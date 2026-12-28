@@ -50,6 +50,18 @@ export function whyUnusable(value: unknown): string | null {
 }
 
 /**
+ * Why KIP refuses to save a value as a whole configuration: not one at all, or one it cannot use (R4). A configuration
+ * saved must also be taken at the next start.
+ *
+ * @param value The configuration to save.
+ * @returns The reason, for the user; null when it can be saved.
+ * @example const why = whyRefused(upgraded); if (why) skip(why);
+ */
+export function whyRefused(value: unknown): string | null {
+  return isKipConfiguration(value) ? whyUnusable(value) : NOT_A_CONFIGURATION_MESSAGE;
+}
+
+/**
  * Whether a value is a whole KIP configuration: its settings with their version, and its dashboards.
  *
  * @param value The value read or uploaded.

@@ -1,4 +1,4 @@
-import { set } from 'lodash-es';
+import { isPlainObject, set } from 'lodash-es';
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ApplicationDataApiClientService, IJsonPatchOperation, TApplicationDataScope } from './application-data-api-client.service';
@@ -93,7 +93,6 @@ export interface IBrowserReaders {
 /** The storage a session's configuration is read from (`config-loader.ts`). */
 export interface IConfigReaders {
   profiles: Pick<IProfilesStorage, 'readOpenId' | 'list' | 'read'>;
-  templates: Pick<ITemplatesStorage, 'readDefault'>;
   /** The files of older KIPs, read only. */
   older: TReader;
 }
@@ -178,11 +177,11 @@ export class ServerProfiles extends ServerCollection implements IProfilesStorage
   }
 
   public async readOpenId(): Promise<ISkHttpResult<string | null>> {
-    return textOf(orNull(await this.client.read<string>('user', CONFIG_FILE_VERSION, ACTIVE_PROFILE_KEY, READ_TIMEOUT_MS)));
+    return textOf(orNull(await this.client.read<string>(this.scope, CONFIG_FILE_VERSION, ACTIVE_PROFILE_KEY, READ_TIMEOUT_MS)));
   }
 
   public open(id: string): Promise<ISkHttpResult<unknown>> {
-    return this.client.patch('user', CONFIG_FILE_VERSION, [{ op: 'add', path: `/${ACTIVE_PROFILE_KEY}`, value: id }]);
+    return this.client.patch(this.scope, CONFIG_FILE_VERSION, [{ op: 'add', path: `/${ACTIVE_PROFILE_KEY}`, value: id }]);
   }
 
   public async saveOpen(id: string, entry: INamedConfig): Promise<ISkHttpResult<unknown>> {
@@ -193,35 +192,32 @@ export class ServerProfiles extends ServerCollection implements IProfilesStorage
 
   public async replaceAll(entries: readonly [string, INamedConfig][], openId: string): Promise<ISkHttpResult<unknown>> {
     // The whole collection at once: they are all there, or none of them, then the open id.
-    const written = await this.client.write('user', CONFIG_FILE_VERSION, PROFILES_KEY, Object.fromEntries(entries));
+    const written = await this.client.write(this.scope, CONFIG_FILE_VERSION, PROFILES_KEY, Object.fromEntries(entries));
     return written.ok ? this.open(openId) : written;
   }
 }
 
-/** The profiles of a read-only account or device (S5): read from the server, changes last until KIP reloads. */
+/** A client whose reads go to `reader`, and whose writes are refused. */
+function readOnlyClient(reader: TReader): TClient {
+  return {
+    read: <T>(scope: TApplicationDataScope, version: number | string, path?: string, timeout?: number) => reader.read<T>(scope, version, path, timeout),
+    listKeys: (scope, version, path, timeout) => reader.listKeys(scope, version, path, timeout),
+    write: () => Promise.resolve(NOT_ALLOWED),
+    patch: () => Promise.resolve(NOT_ALLOWED)
+  };
+}
+
+/**
+ * The profiles of a read-only account or device (S5): read from the server; the changes of the open one last until
+ * KIP reloads, and the other writes are refused.
+ */
 export class ReadOnlyProfiles extends ServerProfiles {
+  constructor(reader: TReader) {
+    super(readOnlyClient(reader));
+  }
+
   public override write(): Promise<ISkHttpResult<unknown>> {
     return Promise.resolve(SAVED);
-  }
-
-  public override save(): Promise<ISkHttpResult<unknown>> {
-    return Promise.resolve(NOT_ALLOWED);
-  }
-
-  public override rename(): Promise<ISkHttpResult<unknown>> {
-    return Promise.resolve(NOT_ALLOWED);
-  }
-
-  public override remove(): Promise<ISkHttpResult<unknown>> {
-    return Promise.resolve(NOT_ALLOWED);
-  }
-
-  public override open(): Promise<ISkHttpResult<unknown>> {
-    return Promise.resolve(NOT_ALLOWED);
-  }
-
-  public override replaceAll(): Promise<ISkHttpResult<unknown>> {
-    return Promise.resolve(NOT_ALLOWED);
   }
 }
 
@@ -232,15 +228,15 @@ export class GlobalTemplates extends ServerCollection implements ITemplatesStora
   }
 
   public async readDefault(timeout = READ_TIMEOUT_MS): Promise<ISkHttpResult<IConfig | null>> {
-    return orNull(await this.client.read<IConfig>('global', CONFIG_FILE_VERSION, DEFAULT_TEMPLATE_KEY, timeout));
+    return orNull(await this.client.read<IConfig>(this.scope, CONFIG_FILE_VERSION, DEFAULT_TEMPLATE_KEY, timeout));
   }
 
   public async readDefaultSource(): Promise<ISkHttpResult<string | null>> {
-    return textOf(orNull(await this.client.read<string>('global', CONFIG_FILE_VERSION, DEFAULT_TEMPLATE_SOURCE_KEY, READ_TIMEOUT_MS)));
+    return textOf(orNull(await this.client.read<string>(this.scope, CONFIG_FILE_VERSION, DEFAULT_TEMPLATE_SOURCE_KEY, READ_TIMEOUT_MS)));
   }
 
   public setDefault(config: IConfig, sourceId: string): Promise<ISkHttpResult<unknown>> {
-    return this.client.patch('global', CONFIG_FILE_VERSION, [
+    return this.client.patch(this.scope, CONFIG_FILE_VERSION, [
       { op: 'add', path: `/${DEFAULT_TEMPLATE_KEY}`, value: config },
       { op: 'add', path: `/${DEFAULT_TEMPLATE_SOURCE_KEY}`, value: sourceId }
     ]);
@@ -248,7 +244,7 @@ export class GlobalTemplates extends ServerCollection implements ITemplatesStora
 
   public removeDefault(): Promise<ISkHttpResult<unknown>> {
     // `add` first: `remove` alone fails on a member that is not there.
-    return this.client.patch('global', CONFIG_FILE_VERSION, [DEFAULT_TEMPLATE_KEY, DEFAULT_TEMPLATE_SOURCE_KEY].flatMap((key): IJsonPatchOperation[] =>
+    return this.client.patch(this.scope, CONFIG_FILE_VERSION, [DEFAULT_TEMPLATE_KEY, DEFAULT_TEMPLATE_SOURCE_KEY].flatMap((key): IJsonPatchOperation[] =>
       [{ op: 'add', path: `/${key}`, value: null }, { op: 'remove', path: `/${key}` }]));
   }
 }
@@ -262,13 +258,7 @@ export class GlobalTemplates extends ServerCollection implements ITemplatesStora
  * @example const found = await loadFromServer(serverReaders(tokenReader(http, v1Url, token, 10_000, absent)));
  */
 export function serverReaders(reader: TReader): IConfigReaders {
-  const client: TClient = {
-    read: reader.read.bind(reader),
-    listKeys: reader.listKeys.bind(reader),
-    write: () => Promise.resolve(NOT_ALLOWED),
-    patch: () => Promise.resolve(NOT_ALLOWED)
-  };
-  return { profiles: new ServerProfiles(client), templates: new GlobalTemplates(client), older: reader };
+  return { profiles: new ServerProfiles(readOnlyClient(reader)), older: reader };
 }
 
 /** This browser's profiles (S4), all under one key: each change rewrites them, all or nothing. */
@@ -276,9 +266,8 @@ export class BrowserProfiles implements IProfilesStorage {
   public write(operations: readonly IConfigOperation[], dashboards: readonly IDashboardsOperation[]): Promise<ISkHttpResult<unknown>> {
     return change(file => {
       for (const { key, value, location } of operations) set(profileIn(file, location.id), settingPath(key).split('/').slice(1), value);
-      // Nothing else writes this browser's dashboards: the list after the last change is the whole change.
-      const last = dashboards.at(-1);
-      if (last) profileIn(file, last.location.id).dashboards = last.dashboards;
+      // Nothing else writes this browser's dashboards: the list after the last change of a profile is its whole change.
+      for (const { location, dashboards: list } of dashboards) profileIn(file, location.id).dashboards = list;
     });
   }
 
@@ -363,7 +352,7 @@ function change(edit: (file: IProfilesFile) => void): Promise<ISkHttpResult<unkn
  */
 export function readBrowserProfiles(): IProfilesFile | null {
   const file = readStoredJson(BROWSER_PROFILES_KEY) as IProfilesFile | null;
-  return file && typeof file === 'object' && file.profiles && typeof file.profiles === 'object' && !Array.isArray(file.profiles) ? file : null;
+  return isPlainObject(file) && isPlainObject(file?.profiles) ? file : null;
 }
 
 /**
@@ -380,14 +369,8 @@ export function readEarlierBrowserConfig(): IConfig | null {
   return { app, theme: readStoredJson('themeConfig') as IConfig['theme'], dashboards: Array.isArray(dashboards) ? dashboards : [] };
 }
 
-/**
- * Reads a JSON value kept in this browser.
- *
- * @param key The `localStorage` key.
- * @returns The value, or null when there is none or it cannot be read.
- * @example const app = readStoredJson('appConfig') as IAppConfig | null;
- */
-export function readStoredJson(key: string): unknown {
+/** A JSON value kept in this browser; null when there is none or it cannot be read. */
+function readStoredJson(key: string): unknown {
   try {
     return JSON.parse(localStorage.getItem(key) ?? 'null');
   } catch {

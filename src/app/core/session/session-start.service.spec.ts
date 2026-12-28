@@ -29,7 +29,7 @@ describe('SessionStartService', () => {
   const session = () => ({ kind: kind() });
   const access = signal<Pick<IConfigAccess, 'storage' | 'canReplace'>>({ storage: 'server', canReplace: true });
   const config = {
-    loadForSession: vi.fn(), resetConfiguration: vi.fn(), replaceDocument: vi.fn(), visitFresh: vi.fn(), load: vi.fn(), access,
+    loadForSession: vi.fn(), startFresh: vi.fn(), replaceDocument: vi.fn(), visitFresh: vi.fn(), load: vi.fn(), access,
     keptBrowserConfig: vi.fn(), templatesToUpgrade: vi.fn(), upgradeTemplates: vi.fn()
   };
   const upgrade = { includeTemplates: vi.fn() };
@@ -62,7 +62,7 @@ describe('SessionStartService', () => {
     startSession = vi.fn<(parts: ISessionStartParts) => Promise<TSessionStartOutcome>>();
     settingsSynced = vi.fn<() => void>();
     openFirstStartDialog = vi.fn();
-    config.resetConfiguration.mockReset().mockResolvedValue(true);
+    config.startFresh.mockReset().mockResolvedValue(true);
     config.replaceDocument.mockReset().mockResolvedValue(true);
     config.keptBrowserConfig.mockReset().mockResolvedValue(null);
     config.templatesToUpgrade.mockReset().mockResolvedValue([]);
@@ -148,14 +148,14 @@ describe('SessionStartService', () => {
       await firstStart(true, true);
 
       expect(config.replaceDocument).toHaveBeenCalledWith(expect.objectContaining({ dashboards: [{ id: 'kept', configuration: [] }] }), true);
-      expect(config.resetConfiguration).not.toHaveBeenCalled();
+      expect(config.startFresh).not.toHaveBeenCalled();
     });
 
     it('D7 starts fresh, from the template else blank, when the user does not keep them, or nothing was asked', async () => {
       await firstStart(false, true);
 
       expect(config.replaceDocument).not.toHaveBeenCalled();
-      expect(config.resetConfiguration).toHaveBeenCalled();
+      expect(config.startFresh).toHaveBeenCalled();
       expect(saved).toBe(true);
     });
 
@@ -174,12 +174,12 @@ describe('SessionStartService', () => {
       await started;
       identity.set('user:skipper');
 
-      expect(config.resetConfiguration).not.toHaveBeenCalled();
+      expect(config.startFresh).not.toHaveBeenCalled();
       expect(saved).toBe(true);
     });
 
     it('tells the startup when the configuration it gives could not be saved', async () => {
-      config.resetConfiguration.mockResolvedValue(false);
+      config.startFresh.mockResolvedValue(false);
 
       await firstStart(false);
 
@@ -212,7 +212,7 @@ describe('SessionStartService', () => {
       expect(openUpgradeDialog).not.toHaveBeenCalled();
       expect(config.load.mock.calls).toEqual(convert ? [[{ ...document, app: { configVersion: 13 } }]] : []);
       expect(config.visitFresh).toHaveBeenCalledTimes(convert ? 0 : 1);
-      expect(config.resetConfiguration).not.toHaveBeenCalled();
+      expect(config.startFresh).not.toHaveBeenCalled();
       expect(config.replaceDocument).not.toHaveBeenCalled();
     });
 
@@ -227,7 +227,7 @@ describe('SessionStartService', () => {
       await olderFound(false, previousFile);
       if (typeof next === 'function') await next();
 
-      expect(config.resetConfiguration).toHaveBeenCalledExactlyOnceWith(true);
+      expect(config.startFresh).toHaveBeenCalledExactlyOnceWith(true);
       expect(openTemplatesUpgradeDialog).not.toHaveBeenCalled();
     });
 
@@ -275,7 +275,7 @@ describe('SessionStartService', () => {
         // An accepted upgrade makes them on its screen; Start fresh makes them before it saves.
         expect(upgrade.includeTemplates).toHaveBeenCalledTimes(own && templates ? 1 : 0);
         expect(config.upgradeTemplates).toHaveBeenCalledTimes(!own && templates ? 1 : 0);
-        expect(config.resetConfiguration).toHaveBeenCalledTimes(own ? 0 : 1);
+        expect(config.startFresh).toHaveBeenCalledTimes(own ? 0 : 1);
       });
 
       it('asks once Global can be read: the question does not come back after this start', async () => {
@@ -303,7 +303,7 @@ describe('SessionStartService', () => {
         await TestBed.inject(SessionStartService).start();
 
         expect(typeof next === 'function' && await next()).toBe(false);
-        expect(config.resetConfiguration).not.toHaveBeenCalled();
+        expect(config.startFresh).not.toHaveBeenCalled();
       });
     });
   });
@@ -338,10 +338,10 @@ describe('SessionStartService', () => {
 
       await startFresh();
       expect(openStartFreshDialog).toHaveBeenCalledWith(why, true);
-      expect(config.resetConfiguration).not.toHaveBeenCalled();
+      expect(config.startFresh).not.toHaveBeenCalled();
 
       expect(await save()).toBe(true);
-      expect(config.resetConfiguration).toHaveBeenCalledWith(true);
+      expect(config.startFresh).toHaveBeenCalledWith(true);
     });
 
     it.each(['user', 'anonymous'] as const)('changes nothing when they cancel (%s)', async who => {
@@ -351,7 +351,7 @@ describe('SessionStartService', () => {
       await startFresh();
 
       expect(next).toBe('canceled');
-      expect(config.resetConfiguration).not.toHaveBeenCalled();
+      expect(config.startFresh).not.toHaveBeenCalled();
     });
 
     it('does not ask again who agreed at the sign-in', async () => {
@@ -362,7 +362,7 @@ describe('SessionStartService', () => {
 
       expect(signInCheck.takeAgreement).toHaveBeenCalledWith('user:skipper');
       expect(openStartFreshDialog).not.toHaveBeenCalled();
-      expect(config.resetConfiguration).toHaveBeenCalledWith(true);
+      expect(config.startFresh).toHaveBeenCalledWith(true);
     });
 
     it.each(['device', 'open'] as const)('offers to try again after Cancel when nobody else can sign in (%s)', async who => {
@@ -395,7 +395,7 @@ describe('SessionStartService', () => {
 
       expect(openUnsupportedConfigurationDialog).toHaveBeenCalledWith(expect.arrayContaining([why]), 'OK');
       expect(config.visitFresh).toHaveBeenCalledOnce();
-      expect(config.resetConfiguration).not.toHaveBeenCalled();
+      expect(config.startFresh).not.toHaveBeenCalled();
     });
   });
 });

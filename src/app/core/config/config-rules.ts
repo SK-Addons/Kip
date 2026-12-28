@@ -2,8 +2,8 @@ import type { IConfig } from '../interfaces/app-settings.interfaces';
 import { defaultConfig } from '../../../default-config/config.blank.const';
 import { DemoAppConfig, DemoDashboardsConfig, DemoThemeConfig } from '../../../default-config/config.demo.const';
 import { UUID } from '../utils/uuid.util';
-import { configOf, INamedConfig, named, newEntryId, PROFILES_KEY } from './config-entries';
-import { isKipConfiguration, LATEST_CONFIG_VERSION, NOT_A_CONFIGURATION_MESSAGE, whyUnusable } from './config-file';
+import { configOf, INamedConfig, INamedSource, named, newEntryId, PROFILES_KEY } from './config-entries';
+import { LATEST_CONFIG_VERSION, whyRefused } from './config-file';
 import { withNewWidgetIds } from './config-dashboards';
 
 /**
@@ -165,38 +165,35 @@ export type TUploaded =
  * @example const uploaded = examineUpload(JSON.parse(text)); if (uploaded.kind === 'unusable') tell(uploaded.why);
  */
 export function examineUpload(value: unknown): TUploaded {
-  if (!isKipConfiguration(value)) return { kind: 'unusable', why: NOT_A_CONFIGURATION_MESSAGE };
-  const why = whyUnusable(value);
+  const why = whyRefused(value);
   if (why) return { kind: 'unusable', why };
   const name = (value as Partial<INamedConfig>).name;
   return {
-    kind: value.app?.configVersion === LATEST_CONFIG_VERSION ? 'current' : 'older',
-    config: configOf(value as INamedConfig),
+    kind: (value as IConfig).app?.configVersion === LATEST_CONFIG_VERSION ? 'current' : 'older',
+    config: configOf(value as IConfig),
     name: typeof name === 'string' && name.trim() ? name.trim() : null
   };
 }
 
-/** A configuration of KIP 3 or 4, upgraded, by the name it had there. */
-export interface IUpgradedConfig {
-  name: string;
-  config: IConfig;
-}
-
 /**
  * The profiles the upgrade makes from the user's or device's configurations of KIP 3 or 4 (CF-U1): the one in use
- * becomes the open profile, "My profile"; the other named ones become profiles under their names.
+ * becomes the open profile, "My profile"; the other named ones become profiles under their names, with dashboard and
+ * widget ids of their own.
  *
  * @param upgraded The configurations, upgraded.
  * @param inUse The name of the one in use (KIP 4's `default`).
  * @returns The profiles, and the id of the one that opens; null when there were none.
  * @example const made = upgradedProfiles(upgraded, 'default');
  */
-export function upgradedProfiles(upgraded: readonly IUpgradedConfig[], inUse: string): { id: string; entries: [string, INamedConfig][] } | null {
+export function upgradedProfiles(upgraded: readonly INamedSource[], inUse: string): { id: string; entries: [string, INamedConfig][] } | null {
   if (upgraded.length === 0) return null;
   // The one in use first: it keeps "My profile", the others give way.
   const ordered = [...upgraded].sort((a, b) => Number(b.name === inUse) - Number(a.name === inUse));
   const names = uniqueNames(ordered.map(({ name }, index) => index === 0 && name === inUse ? DEFAULT_PROFILE_NAME : profileName(name)));
-  const entries = ordered.map(({ config }, index): [string, INamedConfig] => [newEntryId(PROFILES_KEY), named(names[index], config)]);
+  // The one that opens keeps its ids, and its history. The others are mostly backups of it: ids of their own, so that
+  // they share no history with it.
+  const entries = ordered.map(({ config }, index): [string, INamedConfig] =>
+    [newEntryId(PROFILES_KEY), named(names[index], index === 0 ? config : copiedConfig(config))]);
   return { id: entries[0][0], entries };
 }
 
@@ -209,7 +206,7 @@ export function upgradedProfiles(upgraded: readonly IUpgradedConfig[], inUse: st
  * @returns The templates, by new id.
  * @example const templates = upgradedTemplates(upgraded, []);
  */
-export function upgradedTemplates(upgraded: readonly IUpgradedConfig[], taken: readonly string[]): [string, INamedConfig][] {
+export function upgradedTemplates(upgraded: readonly INamedSource[], taken: readonly string[]): [string, INamedConfig][] {
   const names = uniqueNames(upgraded.map(({ name }) => profileName(name)), taken);
   return upgraded.map(({ config }, index) => [newEntryId('templates'), named(names[index], config)]);
 }

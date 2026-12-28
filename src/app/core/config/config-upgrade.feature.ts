@@ -3,10 +3,10 @@ import { signalStoreFeature, withMethods } from '@ngrx/signals';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { IConfigAccess } from './config-access';
 import type { ConfigWriterService } from './config-writer.service';
-import { IEntryRef, named } from './config-entries';
-import { isAutoUpgradable, isKipConfiguration, NOT_A_CONFIGURATION_MESSAGE, SHARED_CONFIG_NAME, whyUnusable } from './config-file';
-import { IPreviousConfig, readPreviousConfigs, readPreviousNames, TConfigLoad } from './config-loader';
-import { IUpgradedConfig, profileName, sameName, upgradedProfiles, upgradedTemplates } from './config-rules';
+import { configOf, IEntryRef, INamedSource, named } from './config-entries';
+import { isAutoUpgradable, SHARED_CONFIG_NAME, whyRefused } from './config-file';
+import { readPreviousConfigs, readPreviousNames, TConfigLoad } from './config-loader';
+import { profileName, sameName, upgradedProfiles, upgradedTemplates } from './config-rules';
 import type { TConfigOutcome } from './config-collection';
 import { upgradeConfig } from './upgrade/upgrade-config.util';
 
@@ -45,7 +45,7 @@ export function withUpgrade(input: IUpgradeInput) {
       const older = () => input._writer.readers().older;
 
       /** The configurations upgraded; one KIP cannot upgrade is left out, and told. */
-      const upgradeAll = (previous: readonly IPreviousConfig[], log: TUpgradeLog): IUpgradedConfig[] => previous.flatMap(({ name, config }) => {
+      const upgradeAll = (previous: readonly INamedSource[], log: TUpgradeLog): INamedSource[] => previous.flatMap(({ name, config }) => {
         const version = config?.app?.configVersion;
         if (!isAutoUpgradable(version)) {
           log(`[Upgrade] ${name}: version ${version} cannot be upgraded. Skipped.`);
@@ -55,7 +55,7 @@ export function withUpgrade(input: IUpgradeInput) {
           log(`[Upgrade] ${name}…`);
           const upgraded = upgradeConfig(config, log);
           // As replaceDocument() checks: KIP never saves what it would refuse at its next start (R4).
-          const why = isKipConfiguration(upgraded) ? whyUnusable(upgraded) : NOT_A_CONFIGURATION_MESSAGE;
+          const why = whyRefused(upgraded);
           if (why) {
             log(`[Upgrade] ${name} could not be upgraded: ${why}`);
             return [];
@@ -68,12 +68,12 @@ export function withUpgrade(input: IUpgradeInput) {
       });
 
       /** Saves the upgraded profiles in place of the session's, opens the one in use, and shows it. */
-      const replaceProfiles = async (upgraded: readonly IUpgradedConfig[]): Promise<TConfigOutcome> => {
+      const replaceProfiles = async (upgraded: readonly INamedSource[]): Promise<TConfigOutcome> => {
         const made = upgradedProfiles(upgraded, SHARED_CONFIG_NAME);
         if (!made) return 'not-found';
         if (!(await input._writer.profiles().replaceAll(made.entries, made.id)).ok) return 'failed';
         const [, open] = made.entries[0];
-        input._show({ app: open.app, theme: open.theme, dashboards: open.dashboards }, { id: made.id, name: open.name });
+        input._show(configOf(open), { id: made.id, name: open.name });
         return 'ok';
       };
 

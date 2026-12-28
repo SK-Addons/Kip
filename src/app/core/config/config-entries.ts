@@ -26,6 +26,12 @@ export const BROWSER_PROFILES_KEY = 'kipProfiles';
 /** A configuration kept under a name: a profile, or a template. */
 export type INamedConfig = IConfig & { name: string };
 
+/** A configuration by a name it had elsewhere: in the file of an older KIP, or upgraded from it. */
+export interface INamedSource {
+  name: string;
+  config: IConfig;
+}
+
 /** A named configuration by its id, and its name as it is kept (it may have none). */
 export interface IEntryRef {
   id: string;
@@ -56,6 +62,17 @@ export interface IProfilesFile {
  */
 export function newEntryId(collection: TCollection): string {
   return `${collection === PROFILES_KEY ? 'p' : 't'}-${UUID.create()}`;
+}
+
+/**
+ * Where a profile is.
+ *
+ * @param id The profile.
+ * @returns Its location.
+ * @example writer.discard(profileAt(id));
+ */
+export function profileAt(id: string): IEntryLocation {
+  return { collection: PROFILES_KEY, id };
 }
 
 /**
@@ -91,7 +108,7 @@ export function entryPointer(location: IEntryLocation, pointer = ''): string {
  * @example writer.profiles().save(location, named('Race', config));
  */
 export function named(name: string, config: IConfig): INamedConfig {
-  return { name, app: config.app ?? null, theme: config.theme ?? null, dashboards: config.dashboards };
+  return { name, ...configOf(config) };
 }
 
 /**
@@ -101,6 +118,6 @@ export function named(name: string, config: IConfig): INamedConfig {
  * @returns Its configuration.
  * @example config.load(configOf(profile));
  */
-export function configOf(entry: INamedConfig): IConfig {
+export function configOf(entry: IConfig): IConfig {
   return { app: entry.app ?? null, theme: entry.theme ?? null, dashboards: entry.dashboards };
 }

@@ -8,10 +8,10 @@ import type { IJsonPatchOperation } from './application-data-api-client.service'
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { ToastService } from '../ui/toast.service';
 import type { Dashboard } from '../dashboard/dashboard.service';
-import { isKipConfiguration, LATEST_CONFIG_VERSION, NOT_A_CONFIGURATION_MESSAGE, READ_ONLY_SAVE_MESSAGE, whyUnusable } from './config-file';
+import { LATEST_CONFIG_VERSION, READ_ONLY_SAVE_MESSAGE, whyRefused } from './config-file';
 import type { TConfigStorage } from './config-access';
 import { checked, keptBrowserConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, TConfigLoad } from './config-loader';
-import { IEntryLocation, IEntryRef, named, newEntryId, PROFILES_KEY } from './config-entries';
+import { IEntryLocation, IEntryRef, named, newEntryId, profileAt, PROFILES_KEY } from './config-entries';
 import { DEFAULT_PROFILE_NAME, demoConfig, freshProfiles, startingConfig } from './config-rules';
 import { DEFAULT_SETTINGS, IKipSettings, normalizeSettings, settingsOf, TSettingKey } from './config-settings';
 import { ConfigWriterService } from './config-writer.service';
@@ -99,10 +99,13 @@ export const ConfigService = signalStore(
     };
     /** The starting configuration (D7): the default template when the session may read it, else the blank one. */
     const starting = async (fromTemplate: boolean): Promise<IConfig> =>
-      startingConfig(fromTemplate ? await readDefaultTemplate(store._writer.readers().templates) : null);
+      startingConfig(fromTemplate ? await readDefaultTemplate(store._writer.templates()) : null);
+    // Start fresh and Reset in this browser start from KIP's blank configuration (C1); only its first start may take the
+    // default template (C4, `startBrowser`).
+    const startingDocument = async (): Promise<IConfig> => withStartingDashboard(await starting(store.access().storage !== 'browser'));
     const location = (): IEntryLocation | null => {
       const profile = store.profile();
-      return profile ? { collection: PROFILES_KEY, id: profile.id } : null;
+      return profile ? profileAt(profile.id) : null;
     };
     // A refused or failed replace: nothing was saved.
     const tell = (message: string): void => { store._toast.show(message, 0, false, 'problem'); };
@@ -144,7 +147,7 @@ export const ConfigService = signalStore(
       const dashboards = isEqual(read, store.dashboards()) ? store.dashboards() : read;
       // Changes made on the configuration this one replaces are dropped with it. Those of another profile, open
       // before, still go to it (CF-B4).
-      store._writer.discard(profile ? { collection: PROFILES_KEY, id: profile.id } : undefined);
+      store._writer.discard(profile ? profileAt(profile.id) : undefined);
       patchState(store, { settings: settingsOf(document.app, document.theme), dashboards, dashboardsInFile, status, loadedFor, document, profile });
       store._writer.setActive(status === 'ready');
     };
@@ -166,14 +169,10 @@ export const ConfigService = signalStore(
         tell(READ_ONLY_SAVE_MESSAGE);
         return false;
       }
-      if (!isKipConfiguration(document)) {
-        tell(NOT_A_CONFIGURATION_MESSAGE);
-        return false;
-      }
-      // Such as the copy kept of one: saved, it would stop KIP at its next start (R4).
-      const unusable = whyUnusable(document);
-      if (unusable) {
-        tell(unusable);
+      // Saved, what KIP cannot use would stop it at its next start (R4).
+      const refused = whyRefused(document);
+      if (refused) {
+        tell(refused);
         return false;
       }
       const open = store.profile();
@@ -277,17 +276,27 @@ export const ConfigService = signalStore(
        *
        * @param quiet A failed save is not told: the caller tries again.
        * @returns True once it is saved and shown.
-       * @example await config.resetConfiguration();
+       * @example await config.startFresh(true);
        */
-      async resetConfiguration(quiet = false): Promise<boolean> {
+      async startFresh(quiet = false): Promise<boolean> {
         if (!store.access().canReplace) {
           tell(READ_ONLY_SAVE_MESSAGE);
           return false;
         }
-        // This browser does not read the admin's template: it starts from KIP's blank configuration (C1).
-        const document = withStartingDashboard(await starting(store.access().storage !== 'browser'));
+        const document = await startingDocument();
         const { id, entries } = freshProfiles(document);
         return saved(await store._writer.profiles().replaceAll(entries, id), document, { id, name: DEFAULT_PROFILE_NAME }, quiet);
+      },
+
+      /**
+       * Puts the starting configuration in place of the open profile's (the older Configuration page's Reset); the
+       * other profiles stay.
+       *
+       * @returns True once it is saved and shown.
+       * @example await config.resetConfiguration();
+       */
+      async resetConfiguration(): Promise<boolean> {
+        return replaceDocument(await startingDocument());
       },
 
       /**

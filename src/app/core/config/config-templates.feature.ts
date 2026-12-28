@@ -5,9 +5,9 @@ import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type { IConfigAccess } from './config-access';
 import type { ConfigWriterService } from './config-writer.service';
-import { IEntryRef, named, newEntryId, TEMPLATES_KEY } from './config-entries';
+import { configOf, INamedConfig, named, newEntryId, TEMPLATES_KEY } from './config-entries';
 import { copiedConfig, profileName, uniqueName } from './config-rules';
-import { collectionOperations, configRead, TConfigOutcome, TNewSource, TUploadChoice } from './config-collection';
+import { collectionOperations, configRead, IShownEntry, shownEntries, TConfigOutcome, TNewSource, TUploadChoice } from './config-collection';
 
 /**
  * The default template as the Templates list shows it (CF-A6): the template it was set from, and whether that one
@@ -22,9 +22,8 @@ export interface IDefaultTemplateState {
 export interface ITemplatesInput {
   _writer: ConfigWriterService;
   access: Signal<IConfigAccess>;
-  /** The profiles as last listed. */
-  profiles: Signal<IEntryRef[] | null>;
-  readProfile(id: string): Promise<ISkHttpResult<IConfig>>;
+  /** A profile as it is now, with its name. */
+  readProfile(id: string): Promise<ISkHttpResult<INamedConfig>>;
 }
 
 /**
@@ -37,7 +36,7 @@ export interface ITemplatesInput {
  */
 export function withTemplates(input: ITemplatesInput) {
   return signalStoreFeature(
-    withState<{ templates: IEntryRef[] | null; defaultTemplate: IDefaultTemplateState | null }>({ templates: null, defaultTemplate: null }),
+    withState<{ templates: IShownEntry[] | null; defaultTemplate: IDefaultTemplateState | null }>({ templates: null, defaultTemplate: null }),
     withMethods(store => {
       const storage = () => input._writer.templates();
       const readTemplate = async (id: string) => configRead(await storage().read(id));
@@ -51,19 +50,22 @@ export function withTemplates(input: ITemplatesInput) {
         // A source deleted since: the default template stays, from no template.
         return source?.ok ? { sourceId: id, changedSince: !isEqual(source.data, config.data) } : { sourceId: null, changedSince: false };
       };
-      const refresh = async (): Promise<boolean> => {
-        const [listed, defaultTemplate] = await Promise.all([storage().list(), readDefaultState()]);
-        patchState(store, { templates: listed.ok ? listed.data.map(({ id, name }) => ({ id, name: profileName(name) })) : null, defaultTemplate });
+      /** Reads the list again: what the operations need. The default template's state is read only when it may change. */
+      const refreshList = async (): Promise<boolean> => {
+        const listed = await storage().list();
+        patchState(store, { templates: shownEntries(listed) });
         return listed.ok;
       };
-      const shared = collectionOperations({ collection: TEMPLATES_KEY, storage, list: store.templates, refresh, read: readTemplate }, readTemplate);
+      const refreshDefault = async (): Promise<void> => patchState(store, { defaultTemplate: await readDefaultState() });
+      const refresh = async (): Promise<boolean> => (await Promise.all([refreshList(), refreshDefault()]))[0];
+      const shared = collectionOperations({ collection: TEMPLATES_KEY, storage, list: store.templates, refresh: refreshList, read: readTemplate }, readTemplate);
       const mayWrite = (): boolean => input.access().canWriteGlobal;
       const refused = (): Promise<TConfigOutcome> => Promise.resolve('refused');
 
-      /** Saves a whole template, then reads the list again. */
+      /** Saves a whole template, then reads the list again; the default template's state too, when it is its source. */
       const save = async (id: string, name: string, config: IConfig): Promise<TConfigOutcome> => {
         const saved = await storage().save(id, named(name, config));
-        await refresh();
+        await (store.defaultTemplate()?.sourceId === id ? refresh() : refreshList());
         return saved.ok ? 'ok' : 'failed';
       };
 
@@ -122,8 +124,11 @@ export function withTemplates(input: ITemplatesInput) {
          * @returns How it ended.
          * @example await config.deleteTemplate(id);
          */
-        deleteTemplate(id: string): Promise<TConfigOutcome> {
-          return mayWrite() ? shared.remove(id) : refused();
+        async deleteTemplate(id: string): Promise<TConfigOutcome> {
+          if (!mayWrite()) return 'refused';
+          const outcome = await shared.remove(id);
+          if (store.defaultTemplate()?.sourceId === id) await refreshDefault();
+          return outcome;
         },
 
         /**
@@ -150,11 +155,9 @@ export function withTemplates(input: ITemplatesInput) {
          */
         async saveAsTemplate(profileId: string): Promise<TConfigOutcome> {
           if (!mayWrite()) return 'refused';
-          if (!await refresh()) return 'failed';
-          const profile = await input.readProfile(profileId);
-          if (!profile.ok) return 'failed';
-          const name = profileName((input.profiles() ?? []).find(({ id }) => id === profileId)?.name);
-          return save(newEntryId(TEMPLATES_KEY), uniqueName(name, shared.names()), copiedConfig(profile.data));
+          const [listed, profile] = await Promise.all([refreshList(), input.readProfile(profileId)]);
+          if (!listed || !profile.ok) return 'failed';
+          return save(newEntryId(TEMPLATES_KEY), uniqueName(profileName(profile.data.name), shared.names()), copiedConfig(configOf(profile.data)));
         },
 
         /**

@@ -346,6 +346,20 @@ describe('ConfigWriterService', () => {
       expect(write.mock.calls.map(call => call[2])).toEqual(['profiles/p-1', 'profiles']);
     });
 
+    it('CF-G7 does not try again a change under way to a profile Start fresh replaced', async () => {
+      let answer: (result: ISkHttpResult<unknown>) => void = () => undefined;
+      patch.mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
+      writer.queue([op('autoNightMode', true)]);
+      await vi.advanceTimersByTimeAsync(1);
+
+      await writer.profiles().replaceAll([['p-9', entry]], 'p-9');
+      answer(failure('network'));
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(patch.mock.calls.filter(([, , operations]) => operations[0].path.startsWith('/profiles/p-1'))).toHaveLength(1);
+      expect(writer.pendingWrites()).toBe(0);
+    });
+
     it('CF-B3 a profile deleted drops what waits for it', async () => {
       writer.setActive(false);
       writer.queue([op('autoNightMode', true, 'user:captain', OTHER)]);

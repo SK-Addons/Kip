@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { keptBrowserConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, readPreviousConfigs, readPreviousNames } from './config-loader';
-import { BrowserProfiles, IBrowserReaders, IConfigReaders, readEarlierBrowserConfig, serverReaders, TReader } from './config-targets';
+import { BrowserProfiles, GlobalTemplates, IBrowserReaders, IConfigReaders, readEarlierBrowserConfig, serverReaders, TClient, TReader } from './config-targets';
 
 const ok = <T>(data: T): ISkHttpResult<T> => ({ ok: true, statusCode: 200, data });
 const failed = (statusCode: number): ISkHttpResult<never> => ({ ok: false, error: { reason: statusCode === 404 ? 'not-found' : 'server', statusCode, message: 'failed' } });
@@ -30,7 +30,7 @@ describe('config loader', () => {
     it('reads it from Global, without holding startup more than 5 s', async () => {
       files({ 'global/13/defaultTemplate': ok(template) });
 
-      expect(await readDefaultTemplate(readers.templates)).toEqual(template);
+      expect(await readDefaultTemplate(new GlobalTemplates(reader as unknown as TClient))).toEqual(template);
       expect(reader.read).toHaveBeenCalledWith('global', 13, 'defaultTemplate', 5000);
     });
 
@@ -41,7 +41,7 @@ describe('config loader', () => {
       ['one that cannot be read', failed(500)]
     ])('ignores %s', async (_, answer) => {
       files({ 'global/13/defaultTemplate': answer });
-      expect(await readDefaultTemplate(readers.templates)).toBeNull();
+      expect(await readDefaultTemplate(new GlobalTemplates(reader as unknown as TClient))).toBeNull();
     });
   });
 

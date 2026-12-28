@@ -10,7 +10,7 @@ import { sessionOf } from '../../../test-helpers/session.test-helper';
 import type { IAppConfig } from '../interfaces/app-settings.interfaces';
 import { ToastService } from '../ui/toast.service';
 import { configAccessFor, IConfigAccess } from './config-access';
-import { BrowserProfiles, readEarlierBrowserConfig, serverReaders, TReader } from './config-targets';
+import { BrowserProfiles, GlobalTemplates, readEarlierBrowserConfig, serverReaders, TClient, TReader } from './config-targets';
 
 const OK = { ok: true, statusCode: 200, data: null };
 const MINE = { id: 'p-1', name: 'Mine' };
@@ -53,6 +53,7 @@ describe('ConfigService', () => {
           provide: ConfigWriterService, useValue: {
             ...writer, access, conflicts,
             readers: () => serverReaders(reader),
+            templates: () => new GlobalTemplates(reader as unknown as TClient),
             browserReaders: () => ({ profiles: new BrowserProfiles(), earlier: readEarlierBrowserConfig }),
             profiles: () => ({ saveOpen: writer.saveOpen, replaceAll: writer.replaceAll })
           }
@@ -251,7 +252,7 @@ describe('ConfigService', () => {
     files = { 'global/13/defaultTemplate': { app: app(), theme: null, dashboards: [{ id: 'club', configuration: [] }] } };
     config.load({ app: app(), theme: null, dashboards: [] }, MINE);
 
-    expect(await config.resetConfiguration()).toBe(true);
+    expect(await config.startFresh()).toBe(true);
 
     const [[[id, fresh]], openId] = writer.replaceAll.mock.calls[0];
     expect(openId).toBe(id);
@@ -262,9 +263,19 @@ describe('ConfigService', () => {
   it('CF-G7 D7 starts fresh on the server from the default template', async () => {
     files = { 'global/13/defaultTemplate': { app: app(), theme: null, dashboards: [{ id: 'club', configuration: [] }] } };
 
-    expect(await config.resetConfiguration()).toBe(true);
+    expect(await config.startFresh()).toBe(true);
 
     expect(writer.replaceAll.mock.calls[0][0][0][1]).toMatchObject({ dashboards: [{ id: 'club' }] });
+  });
+
+  it('resets the open profile to the starting configuration, and leaves the other profiles', async () => {
+    files = { 'global/13/defaultTemplate': { app: app({ splitShellSide: 'right' }), theme: null, dashboards: [] } };
+    config.load({ app: app(), theme: null, dashboards: [] }, MINE);
+
+    expect(await config.resetConfiguration()).toBe(true);
+
+    expect(writer.saveOpen).toHaveBeenCalledWith('p-1', expect.objectContaining({ name: 'Mine', app: expect.objectContaining({ splitShellSide: 'right' }) }));
+    expect(writer.replaceAll).not.toHaveBeenCalled();
   });
 
   it('E9 an upgraded configuration that is no profile yet becomes "My profile"', async () => {
@@ -299,7 +310,7 @@ describe('ConfigService', () => {
   });
 
   it('R4 starts fresh in place of what it cannot use: the profiles are replaced, nothing is kept', async () => {
-    expect(await config.resetConfiguration(true)).toBe(true);
+    expect(await config.startFresh(true)).toBe(true);
 
     expect(writer.replaceAll).toHaveBeenCalledOnce();
     expect(writer.replaceAll.mock.calls[0][0]).toHaveLength(1);
@@ -332,7 +343,7 @@ describe('ConfigService', () => {
   it('R1 keeps quiet about a first configuration that is not saved: the startup tries again, and tells', async () => {
     writer.replaceAll.mockResolvedValue({ ok: false, error: { reason: 'server', statusCode: 500, message: 'disk full' } });
 
-    expect(await config.resetConfiguration(true)).toBe(false);
+    expect(await config.startFresh(true)).toBe(false);
 
     expect(toastShow).not.toHaveBeenCalled();
   });
@@ -360,7 +371,7 @@ describe('ConfigService', () => {
     access.set(configAccessFor(sessionOf('user', { name: 'guest', level: 'readonly' })));
 
     expect(await config.replaceDocument({ app: app(), theme: null, dashboards: [] })).toBe(false);
-    expect(await config.resetConfiguration()).toBe(false);
+    expect(await config.startFresh()).toBe(false);
     expect(writer.saveOpen).not.toHaveBeenCalled();
     expect(writer.replaceAll).not.toHaveBeenCalled();
     expect(toastShow).toHaveBeenCalledWith('Read-only access cannot save a configuration on the server.', 0, false, 'problem');

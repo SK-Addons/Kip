@@ -78,7 +78,7 @@ export class SessionStartService {
     // Someone else took over while the question waited: the answer is not theirs, and their own session starts next.
     if (this.auth.identity() !== this.identity) return () => Promise.resolve(true);
     const kept = keep ? browserConfig : null;
-    return () => kept ? this.config.replaceDocument(kept, true) : this.config.resetConfiguration(true);
+    return () => kept ? this.config.replaceDocument(kept, true) : this.config.startFresh(true);
   }
 
   /**
@@ -108,7 +108,7 @@ export class SessionStartService {
       return 'upgrade';
     }
     // Tried again after a failure: the templates already made are left out.
-    return async () => (!templates || await this.config.upgradeTemplates(() => undefined) === 'ok') && this.config.resetConfiguration(true);
+    return async () => (!templates || await this.config.upgradeTemplates(() => undefined) === 'ok') && this.config.startFresh(true);
   }
 
   /** Global's configurations of an older KIP that are not templates yet, for an admin; a read that failed is tried again. */
@@ -127,7 +127,7 @@ export class SessionStartService {
       await this.retry.answer(this.dialog.openUnsupportedConfigurationDialog([why, 'KIP shows a new one for this visit.'], 'OK'));
       return async () => { await this.config.visitFresh(); return true; };
     }
-    const startFresh = (): Promise<boolean> => this.config.resetConfiguration(true);
+    const startFresh = (): Promise<boolean> => this.config.startFresh(true);
     if (this.signInCheck.takeAgreement(this.identity)) return startFresh;
     if (await this.retry.answer(this.dialog.openStartFreshDialog(why, true))) return startFresh;
     const { kind } = this.auth.session();

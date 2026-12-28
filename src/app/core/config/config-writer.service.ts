@@ -7,7 +7,7 @@ import { AppLifecycleService } from '../platform/app-lifecycle.service';
 import { ToastService } from '../ui/toast.service';
 import { configAccessFor, IConfigAccess, TConfigStorage } from './config-access';
 import { READ_ONLY_REFUSED_MESSAGE } from './config-file';
-import { IEntryLocation, PROFILES_KEY, TCollection, TEMPLATES_KEY } from './config-entries';
+import { IEntryLocation, profileAt, PROFILES_KEY, TCollection, TEMPLATES_KEY } from './config-entries';
 import {
   BrowserProfiles, GlobalTemplates, IBrowserReaders, ICollection, IConfigOperation, IConfigReaders, IDashboardsOperation, IProfilesStorage, ITemplatesStorage, ReadOnlyProfiles,
   readEarlierBrowserConfig, ServerProfiles
@@ -87,9 +87,10 @@ export class ConfigWriterService {
   /** The settings waiting, by entry and key: an entry's changes still go to it once another is open. */
   private readonly pending = signal<ReadonlyMap<string, IConfigOperation>>(new Map());
   private readonly ordered = signal<readonly IDashboardsOperation[]>([]);
-  private readonly sending = signal(0);
+  /** The changes of the batch being sent. */
+  private readonly inFlight = signal<readonly (IConfigOperation | IDashboardsOperation)[]>([]);
   /** Changes not saved yet. */
-  public readonly pendingWrites = computed(() => this.pending().size + this.ordered().length + this.sending());
+  public readonly pendingWrites = computed(() => this.pending().size + this.ordered().length + this.inFlight().length);
   private readonly _conflicts = signal(0);
   /** Counts the saves refused because the file changed elsewhere: each one asks to read the configuration again. */
   public readonly conflicts = this._conflicts.asReadonly();
@@ -244,18 +245,14 @@ export class ConfigWriterService {
   }
 
   /**
-   * The reads of the session's configuration: its profiles where its access says, Global's templates, and the files of
-   * older KIPs. Nothing is read once the session is over.
+   * The reads of the session's configuration: its profiles where its access says, and the files of older KIPs. Nothing is read once the session is over.
    *
    * @returns The readers, for `config-loader.ts`.
    * @example const found = await loadFromServer(writer.readers());
    */
   public readers(): IConfigReaders {
-    const profiles = this.profiles();
-    const templates = this.templates();
     return {
-      profiles: { readOpenId: () => profiles.readOpenId(), list: () => profiles.list(), read: id => profiles.read(id) },
-      templates: { readDefault: timeout => templates.readDefault(timeout) },
+      profiles: this.profiles(),
       older: {
         read: (scope, version, path, timeout) => this.unlessOver(() => this.client.read(scope, version, path, timeout)),
         listKeys: (scope, version, path, timeout) => this.unlessOver(() => this.client.listKeys(scope, version, path, timeout))
@@ -293,13 +290,12 @@ export class ConfigWriterService {
    */
   public profiles(): Omit<IProfilesStorage, 'write'> {
     const storage = this.profileStorages[this.access().storage];
-    const at = (id: string): IEntryLocation => ({ collection: PROFILES_KEY, id });
     return {
       ...this.collection(storage, PROFILES_KEY),
       readOpenId: () => this.unlessOver(() => storage.readOpenId()),
       open: id => this.unlessOver(() => storage.open(id)),
       saveOpen: (id, entry) => this.unlessOver(() => {
-        this.discard(at(id));
+        this.discard(profileAt(id));
         return storage.saveOpen(id, entry);
       }),
       replaceAll: (entries, openId) => this.unlessOver(() => {
@@ -345,8 +341,10 @@ export class ConfigWriterService {
     };
   }
 
+  /** Drops what waits for a whole collection, the batch being sent included: none of it is tried again. */
   private discardCollection(collection: TCollection): void {
-    const ids = new Set([...this.pending().values(), ...this.ordered()].filter(({ location }) => location.collection === collection).map(({ location }) => location.id));
+    const waiting = [...this.pending().values(), ...this.ordered(), ...this.inFlight()];
+    const ids = new Set(waiting.filter(({ location }) => location.collection === collection).map(({ location }) => location.id));
     for (const id of ids) this.discard({ collection, id });
   }
 
@@ -397,13 +395,13 @@ export class ConfigWriterService {
     if (operations.length === 0 && dashboards.length === 0) return;
 
     this.droppedInFlight = new Set();
+    this.inFlight.set([...operations, ...dashboards]);
     const storage = collection === PROFILES_KEY ? this.profileStorages[this.access().storage] : this.templateStorage;
-    this.sending.set(operations.length + dashboards.length);
     let result: ISkHttpResult<unknown>;
     try {
       result = await storage.write(operations, dashboards);
     } finally {
-      this.sending.set(0);
+      this.inFlight.set([]);
     }
     if (this.destroyed) return; // the session ended meanwhile: nothing more to do or tell
 

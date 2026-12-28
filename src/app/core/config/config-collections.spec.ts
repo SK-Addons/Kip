@@ -279,6 +279,14 @@ describe('ConfigService profiles and templates', () => {
       expect(names(config.templates())).toEqual(['Club', 'Race', 'Race 2']);
     });
 
+    it('CF-A5 names the template after the profile as it is now, renamed elsewhere since the list was read', async () => {
+      profiles.entries.set('p-2', entry('Regatta'));
+
+      await config.saveAsTemplate('p-2');
+
+      expect(names(config.templates())).toEqual(['Club', 'Regatta']);
+    });
+
     it('CF-A6 sets the default template from a template, tells once it changed since, and removes it', async () => {
       expect(await config.setDefaultTemplate('t-1')).toBe('ok');
       expect(templates.defaultConfig).toEqual(configOf(entry('Club')));

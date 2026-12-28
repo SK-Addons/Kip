@@ -3,8 +3,9 @@ import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { configOf, IEntryRef, named, TCollection, newEntryId } from './config-entries';
 import type { ICollection } from './config-targets';
 import { copiedConfig, demoConfig, duplicateName, examineUpload, nameProblem, profileName, sameName, startingConfig, uniqueName } from './config-rules';
+import { isPlainObject } from 'lodash-es';
 import { upgradeConfig } from './upgrade/upgrade-config.util';
-import { whyUnusable } from './config-file';
+import { whyRefused, whyUnusable } from './config-file';
 
 /**
  * What the store does the same way for the profiles and the templates: names checked against a list read again,
@@ -26,12 +27,29 @@ export type TNewSource = { kind: 'empty' } | { kind: 'demo' } | { kind: 'templat
 /** What to do with an upload whose name is in use (CF-B5): replace that one, or keep both under a free name. */
 export type TUploadChoice = 'replace' | 'keep-both';
 
+/** An entry of a list as the store shows it: its id, and its name as the user sees it (`profileName()`). */
+export interface IShownEntry {
+  id: string;
+  name: string;
+}
+
+/**
+ * A list read, as the store shows it.
+ *
+ * @param listed What the storage listed.
+ * @returns The entries with their names as the user sees them; null when the list could not be read.
+ * @example patchState(store, { profiles: shownEntries(await storage().list()) });
+ */
+export function shownEntries(listed: ISkHttpResult<IEntryRef[]>): IShownEntry[] | null {
+  return listed.ok ? listed.data.map(({ id, name }) => ({ id, name: profileName(name) })) : null;
+}
+
 /** A collection, with what the store holds of it. */
 export interface ICollectionContext {
   collection: TCollection;
   storage: () => Omit<ICollection, 'write'>;
   /** The list as last read. */
-  list: () => IEntryRef[] | null;
+  list: () => IShownEntry[] | null;
   /** Reads the list again; false when it cannot be read. */
   refresh: () => Promise<boolean>;
   /** The configuration of an entry, as it is now. */
@@ -54,12 +72,19 @@ export interface IPlacedEntry {
  * @example const shared = collectionOperations(context, id => writer.templates().read(id));
  */
 export function collectionOperations(context: ICollectionContext, readTemplate: (id: string) => Promise<ISkHttpResult<IConfig>>) {
-  const names = (except?: string): string[] => (context.list() ?? []).filter(({ id }) => id !== except).map(({ name }) => profileName(name));
+  const names = (except?: string): string[] => (context.list() ?? []).filter(({ id }) => id !== except).map(({ name }) => name);
 
   /** After a failed write: `not-found` when the entry is no longer in the list, read again. */
   const failed = async (id: string): Promise<TConfigOutcome> => {
     await context.refresh();
     return context.list()?.some(entry => entry.id === id) === false ? 'not-found' : 'failed';
+  };
+
+  /** A write done: the list is read again, and a failure says whether the entry is gone. */
+  const written = async (result: ISkHttpResult<unknown>, id: string): Promise<TConfigOutcome> => {
+    if (!result.ok) return failed(id);
+    await context.refresh();
+    return 'ok';
   };
 
   /** Checks a name against the list read again. */
@@ -100,10 +125,10 @@ export function collectionOperations(context: ICollectionContext, readTemplate: 
       if (!config) return 'unusable';
       if (!name.trim()) return 'name-required';
       if (!await context.refresh()) return 'failed';
-      const taken = (context.list() ?? []).find(entry => sameName(profileName(entry.name), name));
+      const taken = (context.list() ?? []).find(entry => sameName(entry.name, name));
       // A new entry is a copy: it shares no history with the one the file came from. Replace keeps the file's ids.
       if (!taken) return { id: newEntryId(context.collection), name: name.trim(), config: copiedConfig(config) };
-      if (choice === 'replace') return { id: taken.id, name: profileName(taken.name), config };
+      if (choice === 'replace') return { id: taken.id, name: taken.name, config };
       if (choice === 'keep-both') return { id: newEntryId(context.collection), name: uniqueName(name, names()), config: copiedConfig(config) };
       return 'name-taken';
     },
@@ -112,28 +137,22 @@ export function collectionOperations(context: ICollectionContext, readTemplate: 
     async rename(id: string, name: string): Promise<TConfigOutcome> {
       const problem = await checkName(name, id);
       if (problem) return problem;
-      if (!(await context.storage().rename(id, name.trim())).ok) return failed(id);
-      await context.refresh();
-      return 'ok';
+      return written(await context.storage().rename(id, name.trim()), id);
     },
 
     /** Adds "<name> copy" of an entry, with new ids, without opening it (CF-B2, CF-A2). */
     async duplicate(id: string): Promise<TConfigOutcome> {
-      if (!await context.refresh()) return 'failed';
-      const source = await context.read(id);
+      const [listed, source] = await Promise.all([context.refresh(), context.read(id)]);
+      if (!listed) return 'failed';
       if (!source.ok) return failed(id);
       const original = context.list()?.find(entry => entry.id === id);
-      const entry = named(duplicateName(profileName(original?.name), names()), copiedConfig(source.data));
-      if (!(await context.storage().save(newEntryId(context.collection), entry)).ok) return 'failed';
-      await context.refresh();
-      return 'ok';
+      const entry = named(duplicateName(original?.name ?? '', names()), copiedConfig(source.data));
+      return written(await context.storage().save(newEntryId(context.collection), entry), id);
     },
 
     /** Deletes an entry (CF-B2, CF-A2). */
     async remove(id: string): Promise<TConfigOutcome> {
-      if (!(await context.storage().remove(id)).ok) return failed(id);
-      await context.refresh();
-      return 'ok';
+      return written(await context.storage().remove(id), id);
     }
   };
 }
@@ -148,14 +167,14 @@ export function collectionOperations(context: ICollectionContext, readTemplate: 
 export function configRead(result: ISkHttpResult<Parameters<typeof configOf>[0]>): ISkHttpResult<IConfig> {
   if (!result.ok) return result;
   // Kept as something else (edited by hand, or by another program): no configuration to take.
-  const isObject = !!result.data && typeof result.data === 'object' && !Array.isArray(result.data);
-  return isObject ? { ...result, data: configOf(result.data) } : { ok: false, error: { reason: 'bad-response', statusCode: result.statusCode, message: 'Not a configuration' } };
+  return isPlainObject(result.data) ? { ...result, data: configOf(result.data) } : { ok: false, error: { reason: 'bad-response', statusCode: result.statusCode, message: 'Not a configuration' } };
 }
 
-/** An older configuration upgraded (CF-U2); null when the upgrade cannot convert it. */
+/** An older configuration upgraded (CF-U2); null when the upgrade cannot convert it into one KIP can take. */
 function upgraded(config: IConfig): IConfig | null {
   try {
-    return upgradeConfig(config);
+    const converted = upgradeConfig(config);
+    return whyRefused(converted) ? null : converted;
   } catch (error) {
     console.warn('[Config] An uploaded configuration could not be upgraded', error);
     return null;

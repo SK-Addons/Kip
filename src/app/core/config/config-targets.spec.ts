@@ -127,7 +127,7 @@ describe('config targets', () => {
       const profiles = new ReadOnlyProfiles(asClient(client));
 
       expect(await profiles.write()).toMatchObject({ ok: true });
-      for (const refused of [profiles.save(), profiles.saveOpen('p-1', entry('a')), profiles.rename(), profiles.remove(), profiles.open(), profiles.replaceAll()]) {
+      for (const refused of [profiles.save('p-1', entry('a')), profiles.saveOpen('p-1', entry('a')), profiles.rename('p-1', 'b'), profiles.remove('p-1'), profiles.open('p-1'), profiles.replaceAll([['p-1', entry('a')]], 'p-1')]) {
         expect(await refused).toMatchObject({ ok: false, error: { reason: 'forbidden' } });
       }
       expect(client.write).not.toHaveBeenCalled();
@@ -202,6 +202,18 @@ describe('config targets', () => {
       ] as never);
 
       expect(keptProfiles().profiles!['p-1'].dashboards).toEqual([{ id: 'a' }, { id: 'b' }]);
+    });
+
+    it('CF-B4 keeps the dashboards of each profile a batch changed', async () => {
+      keep({ profiles: { 'p-1': entry('a'), 'p-2': entry('b') } });
+
+      await new BrowserProfiles().write([], [
+        { patch: [], dashboards: [{ id: 'a1' }], identity: 'none', location: at('p-1') },
+        { patch: [], dashboards: [{ id: 'b1' }], identity: 'none', location: at('p-2') }
+      ] as never);
+
+      expect(keptProfiles().profiles!['p-1'].dashboards).toEqual([{ id: 'a1' }]);
+      expect(keptProfiles().profiles!['p-2'].dashboards).toEqual([{ id: 'b1' }]);
     });
 
     it('CF-G4 does not bring back a profile deleted in another tab: it is a conflict, which reads them again', async () => {

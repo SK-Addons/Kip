@@ -88,6 +88,8 @@ describe('config rules', () => {
       expect(made?.entries.map(([, entry]) => entry.name)).toEqual(['My profile', 'race', 'My profile 2']);
       expect(made?.entries[0]).toEqual([made?.id, { name: 'My profile', ...config('d') }]);
       expect(new Set(made?.entries.map(([id]) => id)).size).toBe(3);
+      // The backups share no history with the one in use.
+      expect(made?.entries[1][1].dashboards[0].id).not.toBe('r');
     });
 
     it('opens the first one when none was in use, and makes none from nothing', () => {

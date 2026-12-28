@@ -1,8 +1,9 @@
 import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ISkHttpError, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { isAutoUpgradable, isKipConfiguration, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, TOO_OLD_REASON, whyUnusable } from './config-file';
-import { configOf, IEntryRef, INamedConfig } from './config-entries';
-import { IBrowserReaders, IConfigReaders, READ_TIMEOUT_MS, TReader } from './config-targets';
+import { configOf, IEntryRef, INamedConfig, INamedSource } from './config-entries';
+import { IBrowserReaders, IConfigReaders, ITemplatesStorage, READ_TIMEOUT_MS, TReader } from './config-targets';
+import { isPlainObject } from 'lodash-es';
 import type { TApplicationDataScope } from './application-data-api-client.service';
 
 /**
@@ -51,7 +52,7 @@ function failed(error: ISkHttpError): TConfigLoad {
 
 /** A profile read: its configuration, and which profile it is. What is no object stays as it is, for `checked`. */
 function loadedProfile(id: string, entry: INamedConfig): TConfigLoad {
-  const isObject = !!entry && typeof entry === 'object' && !Array.isArray(entry);
+  const isObject = isPlainObject(entry);
   return {
     kind: 'loaded',
     document: isObject ? configOf(entry) : entry as unknown as IConfig,
@@ -62,12 +63,8 @@ function loadedProfile(id: string, entry: INamedConfig): TConfigLoad {
 /**
  * The open profile of a user, a device or this browser: the one the file says is open, else its first one, when the
  * open one was deleted elsewhere (CF-G4). Null when there is no profile yet.
- *
- * @param profiles The session's profiles.
- * @returns What was found, or null.
- * @example const own = await loadOpenProfile(readers.profiles);
  */
-export async function loadOpenProfile(profiles: IConfigReaders['profiles']): Promise<TConfigLoad | null> {
+async function loadOpenProfile(profiles: IConfigReaders['profiles']): Promise<TConfigLoad | null> {
   const openId = await profiles.readOpenId();
   if (!openId.ok) return failed(openId.error);
   if (openId.data) {
@@ -98,9 +95,9 @@ async function loadPrevious(older: TReader): Promise<TConfigLoad | null> {
  *
  * @param templates Global's templates.
  * @returns The default template, or null when there is none, it is older or incomplete, or it cannot be read in time.
- * @example const template = await readDefaultTemplate(readers.templates);
+ * @example const template = await readDefaultTemplate(writer.templates());
  */
-export async function readDefaultTemplate(templates: IConfigReaders['templates']): Promise<IConfig | null> {
+export async function readDefaultTemplate(templates: Pick<ITemplatesStorage, 'readDefault'>): Promise<IConfig | null> {
   const result = await templates.readDefault(TEMPLATE_TIMEOUT_MS);
   return result.ok && isKipConfiguration(result.data, LATEST_CONFIG_VERSION) ? result.data : null;
 }
@@ -161,12 +158,6 @@ export async function keptBrowserConfig(browser: IBrowserReaders): Promise<IConf
   return found.kind === 'loaded' && (found.document.dashboards?.length ?? 0) > 0 && isKipConfiguration(found.document) ? found.document : null;
 }
 
-/** A configuration in the file of KIP 3 and 4, by the name it has there. */
-export interface IPreviousConfig {
-  name: string;
-  config: IConfig;
-}
-
 /**
  * The names of the configurations in the file of KIP 3 and 4, for the upgrade (CF-U1).
  *
@@ -189,11 +180,11 @@ export async function readPreviousNames(older: TReader, scope: TApplicationDataS
  * @returns The configurations; failed when one cannot be read.
  * @example const previous = await readPreviousConfigs(readers.older, 'user');
  */
-export async function readPreviousConfigs(older: TReader, scope: TApplicationDataScope, only?: readonly string[]): Promise<ISkHttpResult<IPreviousConfig[]>> {
+export async function readPreviousConfigs(older: TReader, scope: TApplicationDataScope, only?: readonly string[]): Promise<ISkHttpResult<INamedSource[]>> {
   const names = only ? { ok: true as const, statusCode: 200, data: [...only] } : await readPreviousNames(older, scope);
   if (!names.ok) return names;
   const configs = await Promise.all(names.data.map(name => older.read<IConfig>(scope, PREVIOUS_CONFIG_FILE_VERSION, name, READ_TIMEOUT_MS)));
-  const found: IPreviousConfig[] = [];
+  const found: INamedSource[] = [];
   for (const [index, name] of names.data.entries()) {
     const config = configs[index];
     if (!config.ok) return config;

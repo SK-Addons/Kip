@@ -1,11 +1,12 @@
 import type { Signal } from '@angular/core';
 import { patchState, signalStoreFeature, withMethods, withState } from '@ngrx/signals';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
+import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type { IConfigAccess } from './config-access';
 import type { ConfigWriterService } from './config-writer.service';
-import { IEntryRef, named, newEntryId, PROFILES_KEY } from './config-entries';
+import { IEntryRef, INamedConfig, named, newEntryId, PROFILES_KEY } from './config-entries';
 import { profileName } from './config-rules';
-import { collectionOperations, configRead, TConfigOutcome, TNewSource, TUploadChoice } from './config-collection';
+import { collectionOperations, configRead, IShownEntry, shownEntries, TConfigOutcome, TNewSource, TUploadChoice } from './config-collection';
 
 /** What the profiles take from the rest of `ConfigService`. */
 export interface IProfilesInput {
@@ -30,13 +31,13 @@ export interface IProfilesInput {
  */
 export function withProfiles(input: IProfilesInput) {
   return signalStoreFeature(
-    withState<{ profiles: IEntryRef[] | null }>({ profiles: null }),
+    withState<{ profiles: IShownEntry[] | null }>({ profiles: null }),
     withMethods(store => {
       const storage = () => input._writer.profiles();
       const isOpen = (id: string): boolean => input.profile()?.id === id;
       const refresh = async (): Promise<boolean> => {
         const listed = await storage().list();
-        patchState(store, { profiles: listed.ok ? listed.data.map(({ id, name }) => ({ id, name: profileName(name) })) : null });
+        patchState(store, { profiles: shownEntries(listed) });
         return listed.ok;
       };
       const shared = collectionOperations({
@@ -159,14 +160,19 @@ export function withProfiles(input: IProfilesInput) {
         },
 
         /**
-         * A profile as it is now, for Download (CF-B6): the open one as it shows.
+         * A profile as it is now, with its name, for Download (CF-B6) and Save as template: the open one as it shows.
          *
          * @param id The profile.
-         * @returns Its configuration, or the failure.
+         * @returns It, or the failure.
          * @example const profile = await config.readProfile(id);
          */
-        readProfile(id: string) {
-          return shared.read(id);
+        async readProfile(id: string): Promise<ISkHttpResult<INamedConfig>> {
+          const open = input.profile();
+          if (open?.id === id) return { ok: true, statusCode: 200, data: named(profileName(open.name), input.currentDocument()) };
+          const read = await storage().read(id);
+          const document = configRead(read);
+          if (!read.ok || !document.ok) return document.ok ? read as ISkHttpResult<never> : document;
+          return { ok: true, statusCode: 200, data: named(profileName(read.data.name), document.data) };
         }
       };
     })
