@@ -12,12 +12,12 @@ KIP is a marine instrument panel (MFD) for Signal K: an Angular 22 web app plus 
 - `npm run dev`: dev server at `/@mxtommy/kip/`; asks which Signal K server to proxy to (`npm run dev -- <name or URL>` skips the question). How it works: `README.md`, "Choosing the Signal K server".
 - `npm test`: app unit tests (Vitest through `ng test`). `npm run test:plugin`: builds and tests the plugin.
 - `npm run test:e2e`: end-to-end tests (`e2e/`) against real Signal K servers in Docker, which it starts and removes itself. Run by hand, not in CI. Before you run or write one, read `.claude/rules/e2e-tests.md`.
-- `npm run lint`: ESLint (`no-explicit-any` is an error).
+- `npm run lint`: ESLint (`no-explicit-any` is an error). `npm run test:lint-rules`: the tests of KIP's own lint rule (`tools/eslint/`).
 - `npm run build:dev`: quick app build check after a change (use it where a guide says `ng build`; `angular.json` has no default configuration).
 - `npm run build:all`: plugin + production app.
 - `npm run generate:widget`: Host2 widget schematic (see `docs/widget-schematic.md`). `npm run test:schematics`: its tests.
 
-CI runs lint, app tests, schematic tests, plugin tests and the production build. Run the ones that match your change before calling it done.
+CI runs lint, lint rule tests, app tests, schematic tests, plugin tests and the production build. Run the ones that match your change before calling it done.
 
 ## Architecture anchors
 
@@ -27,6 +27,7 @@ CI runs lint, app tests, schematic tests, plugin tests and the production build.
 - No new `reloadApp()` or `location.reload()`. A change of configuration, session or connection reaches the app through its services and their signals, and the app follows without restarting. The one that remains (`AppLifecycleService.reloadApp()`) is the last resort of `SessionScopeService`, when a change of identity fails.
 - Signal K v2 REST: call through `SignalKV2ApiService` and the API's client (`HistoryApiClientService`, `AutopilotApiClientService`, `NotificationsApiClientService`). No hardcoded `/signalk/v2/api` URL. No `HttpClient` in widgets or KIP UI.
 - Signal K types: `import type` from `@signalk/server-api` (`PathValue`, `AlarmStatus`, `AutopilotInfo`, `DiscoveryData`…); never import its values (CommonJS). Keep KIP's `ISkMetadata`, `States`, `Methods` and zone types. Do not write an interface that server-api already has.
+- The mechanisms above, and the browser's storage, each have their owners: the only files that use them directly, listed in `tools/eslint/architecture-owners.cjs`. When `kip/architecture` refuses your code, go through the service its message names. Do not add an owner, change the rule or turn it off, by a comment or another way in: stop and ask the maintainer.
 - Keep Signal K and plugin API contracts stable unless the change is deliberate and coordinated on both sides.
 
 ## Code rules

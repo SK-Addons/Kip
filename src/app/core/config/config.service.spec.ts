@@ -58,7 +58,7 @@ describe('ConfigService', () => {
             readers: () => serverReaders(reader),
             templates: () => new GlobalTemplates(reader as unknown as TClient),
             browserReaders: () => ({ profiles: new BrowserProfiles(), earlier: readEarlierBrowserConfig }),
-            profiles: () => ({ saveOpen: writer.saveOpen, replaceAll: writer.replaceAll })
+            profiles: () => ({ list: () => Promise.resolve({ ok: true, statusCode: 200, data: [] }), saveOpen: writer.saveOpen, replaceAll: writer.replaceAll })
           }
         },
         { provide: ToastService, useValue: { show: toastShow } }
