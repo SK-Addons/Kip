@@ -1,11 +1,13 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormField } from '@angular/forms/signals';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatButton } from '@angular/material/button';
 import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { MatIcon } from '@angular/material/icon';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
-import { firstValueFrom } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { firstValueFrom, map } from 'rxjs';
 import { ConfigService } from '../../../../core/config/config.service';
 import type { IShownEntry, TConfigOutcome, TNewSource } from '../../../../core/config/config-collection';
 import { liveForm } from '../../../../core/config/live-form';
@@ -98,7 +100,11 @@ export class ConfigurationsTabComponent {
   private readonly sheet = inject(MatBottomSheet);
   private readonly connectionLost = inject(DataService).dataStreamLost;
 
-  protected readonly view = signal<TView>('profiles');
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  /** The list shown, kept in the address (`?view=templates`): Done in the template mode comes back to it. */
+  protected readonly view = toSignal(this.route.queryParamMap.pipe(map((params): TView => params.get('view') === 'templates' ? 'templates' : 'profiles')), { requireSync: true });
   /** The session can save its configuration: else the tab says it needs Read/Write access (D16). */
   protected readonly canManage = computed(() => this.config.access().canReplace);
   protected readonly isAdmin = computed(() => this.config.access().canWriteGlobal);
@@ -145,6 +151,11 @@ export class ConfigurationsTabComponent {
       const sub = isDefault ? (defaultTemplate?.changedSince ? 'Default template · changed since it was set' : 'Default template') : '';
       return { ...entry, selected, icon: isDefault ? 'sailing' : 'stacks', sub, label: `${entry.name}${isDefault ? ', default template' : ''}${selected ? ', being edited' : ''}: its actions` };
     });
+  }
+
+  /** Shows the profiles or the templates: the address changes in place, without a step in the history. */
+  protected show(view: TView): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { view: view === 'templates' ? view : null }, replaceUrl: true });
   }
 
   /** Opens a row's actions (CF-B2, CF-A2). */

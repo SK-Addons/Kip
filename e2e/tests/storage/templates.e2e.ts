@@ -36,14 +36,15 @@ async function editNewTemplate(page: Page, name: string): Promise<{ before: stri
   return changeSpeedUnit(page);
 }
 
-/** Done, from another page than the first dashboard: KIP shows the admin's profile again, on its first dashboard. */
-async function doneEditing(page: Page): Promise<void> {
+/** Done: KIP gives the admin's profile back, and shows the templates again, where the edit started. */
+async function doneEditing(page: Page, name: string): Promise<void> {
   await action(page, 'done-editing').click();
-  await opensFirstDashboard(page);
+  await page.waitForURL(/#\/options\/configurations\?view=templates$/);
   await expect(templateBanner(page)).toHaveCount(0);
+  await expect(configurationRow(page, name)).toBeVisible();
 }
 
-test('CF-A3 CF-A1 a new template is edited in place of the profile and saved in Global; Done gives the profile back', async ({ page }) => {
+test('CF-A3 CF-A1 a new template is edited in place of the profile and saved in Global; Done gives the profile back, on the templates', async ({ page }) => {
   await signInAsTestUser(page, 'templates-a1', 'admin');
   const name = `Helm ${Date.now()}`;
 
@@ -51,7 +52,7 @@ test('CF-A3 CF-A1 a new template is edited in place of the profile and saved in 
   await expect(templateBanner(page)).toBeVisible();
   expect(await admin.templateNames()).toContain(name);
 
-  await doneEditing(page);
+  await doneEditing(page, name);
   await expect(await speedUnit(page)).toHaveText(before);
 
   // Edited again: what was saved into the template, read from Global.
@@ -60,7 +61,7 @@ test('CF-A3 CF-A1 a new template is edited in place of the profile and saved in 
   await opensFirstDashboard(page);
   await expect(templateBanner(page)).toContainText(name);
   await expect(await speedUnit(page)).toHaveText(chosen);
-  await doneEditing(page);
+  await doneEditing(page, name);
 });
 
 test('CF-A6 a newcomer starts from the default template; removed, newcomers start from KIP\'s blank configuration', async ({ page, browser }) => {
@@ -68,9 +69,7 @@ test('CF-A6 a newcomer starts from the default template; removed, newcomers star
   const name = `Fleet ${Date.now()}`;
   try {
     const { before, chosen } = await editNewTemplate(page, name);
-    await doneEditing(page);
-
-    await openConfigurations(page, 'templates');
+    await doneEditing(page, name);
     await chooseEntryAction(page, name, 'set-default');
     await expect(configurationRow(page, name)).toContainText('Default template');
 

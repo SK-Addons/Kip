@@ -95,10 +95,10 @@ invalid paths) stays at its end. Nothing in the tab says where profiles are save
 - **CF-A1 Edit a template.** Edit (in the template's actions, or a tap on its row then Edit) puts the admin in the
   template mode: KIP shows the template's dashboards in place of the admin's profile, without reloading, and saves
   every change straight into the template, in Global. A banner on every page, dashboards included, says "Editing
-  the template "<name>"." with **Done**; Done gives the admin their profile back, as it was. During the mode, KIP
-  asks the plugin to record no history for the template's widgets, and Remote Control does not show its dashboards
-  as this device's. A reload ends the mode (CF-P2). Opening one of the admin's profiles, or New in Profiles, ends it
-  too.
+  the template "<name>"." with **Done**; Done gives the admin their profile back, as it was, and shows the
+  Templates list again, where the edit started. During the mode, KIP asks the plugin to record no history for the
+  template's widgets, and Remote Control does not show its dashboards as this device's. A reload ends the mode
+  (CF-P2). Opening one of the admin's profiles, or New in Profiles, ends it too.
 - **CF-A2 Act on a template.** Its actions: **Edit**, **Rename**, **Duplicate**, **Delete** | **Set as default
   template**, **Download**. The template being edited has no Edit and no Delete.
 - **CF-A3 New template.** As CF-B3 in Templates: the template is made and the admin edits it (CF-A1).

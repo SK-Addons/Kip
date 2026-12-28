@@ -53,7 +53,7 @@ The settings of the connection itself, such as this device's name and Remote Con
 
 An admin also sees **Profiles | Templates** at the top of **Options › Configurations**. Templates are starting points anyone can use for a new profile.
 
-- **New** in Templates makes a template and opens it to edit. **Edit** works on a template the same way: KIP shows the template's dashboards in place of your profile, and a banner on every page says which template you are editing. Every change goes into the template. **Done** gives your profile back, as it was.
+- **New** in Templates makes a template and opens it to edit. **Edit** works on a template the same way: KIP shows the template's dashboards in place of your profile, and a banner on every page says which template you are editing. Every change goes into the template. **Done** gives your profile back, as it was, and brings you back to the templates.
 - **Save as template**, in the actions of one of your profiles, makes a template of a copy of it.
 - **Upload** in Templates adds a template from a file; **Download** saves one.
 
