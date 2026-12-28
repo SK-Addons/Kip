@@ -14,7 +14,7 @@ export interface IConfigAccess {
   storage: TConfigStorage;
   /** Changes are saved, on the server or in this browser. */
   canSave: boolean;
-  /** The whole configuration may be replaced: Reset, Demo, Restore, the first-start answers. */
+  /** Whole profiles may be made, replaced or opened: the Configurations tab, Start fresh, the first-start answers. */
   canReplace: boolean;
   /** Configurations in the Global scope may be written, such as the default configuration template. */
   canWriteGlobal: boolean;

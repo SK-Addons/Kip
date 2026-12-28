@@ -67,7 +67,7 @@ export class SessionShellComponent {
       inject(ToastService).show('This display\'s device access was removed or has expired. Request it again in Options › Connection, or sign in.', 0, false, 'issue');
     }
 
-    // The whole configuration replaced while KIP shows it (Reset, Demo, Restore, an upgrade): it opens on its first
+    // The whole configuration replaced while KIP shows it (another profile opened or uploaded, the demo, an upgrade): it opens on its first
     // dashboard. One replaced before (a first start) is the one the session opens with, on the page asked for.
     const openedWith = this.config.replaced();
     effect(() => {

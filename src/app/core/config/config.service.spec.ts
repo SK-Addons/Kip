@@ -291,16 +291,6 @@ describe('ConfigService', () => {
     expect(writer.replaceAll.mock.calls[0][0][0][1]).toMatchObject({ dashboards: [{ id: 'club' }] });
   });
 
-  it('resets the open profile to the starting configuration, and leaves the other profiles', async () => {
-    files = { 'global/13/defaultTemplate': { app: app({ splitShellSide: 'right' }), theme: null, dashboards: [] } };
-    config.load({ app: app(), theme: null, dashboards: [] }, MINE);
-
-    expect(await config.resetConfiguration()).toBe(true);
-
-    expect(writer.saveOpen).toHaveBeenCalledWith('p-1', expect.objectContaining({ name: 'Mine', app: expect.objectContaining({ splitShellSide: 'right' }) }));
-    expect(writer.replaceAll).not.toHaveBeenCalled();
-  });
-
   it('E9 an upgraded configuration that is no profile yet becomes "My profile"', async () => {
     config.load({ app: app({ configVersion: 12 }), theme: null, dashboards: [] });
 

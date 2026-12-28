@@ -347,16 +347,6 @@ export const ConfigService = signalStore(
         return saved(await store._writer.profiles().replaceAll(entries, id), document, { id, name: DEFAULT_PROFILE_NAME }, quiet);
       },
 
-      /**
-       * Puts the starting configuration in place of the open profile's (the older Configuration page's Reset); the
-       * other profiles stay.
-       *
-       * @returns True once it is saved and shown.
-       * @example await config.resetConfiguration();
-       */
-      async resetConfiguration(): Promise<boolean> {
-        return replaceDocument(await startingDocument());
-      },
 
       /**
        * Shows the starting configuration without saving it: a read-only session whose own cannot be used.
