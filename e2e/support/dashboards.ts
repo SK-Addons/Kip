@@ -34,15 +34,27 @@ export async function seed(page: Page, dashboards: object[], app: object = {}): 
   await page.addInitScript(({ list, extra }) => {
     if (localStorage.getItem('kip-e2e-seeded')) return;
     localStorage.setItem('kip-e2e-seeded', '1');
-    localStorage.setItem('appConfig', JSON.stringify({ configVersion: 13, splitShellEnabled: false, ...extra }));
-    localStorage.setItem('themeConfig', JSON.stringify({ themeName: '' }));
-    localStorage.setItem('dashboardsConfig', JSON.stringify(list));
+    // One profile, open: this browser's profiles (profiles-scenarios.md §3).
+    localStorage.setItem('kipProfiles', JSON.stringify({ activeProfile: 'p-e2e', profiles: { 'p-e2e': {
+      name: 'My profile', app: { configVersion: 13, splitShellEnabled: false, ...extra }, theme: { themeName: '' }, dashboards: list
+    } } }));
   }, { list: dashboards, extra: app });
 }
 
+/**
+ * The open profile this browser keeps.
+ *
+ * @param page The page.
+ * @returns Its settings and dashboards.
+ */
+export const savedProfile = (page: Page): Promise<{ app: Record<string, unknown>; dashboards: SavedDashboard[] }> =>
+  page.evaluate(() => {
+    const file = JSON.parse(localStorage.getItem('kipProfiles') ?? 'null');
+    return file.profiles[file.activeProfile];
+  });
+
 /** The dashboards this browser keeps. */
-export const saved = (page: Page): Promise<SavedDashboard[]> =>
-  page.evaluate(() => JSON.parse(localStorage.getItem('dashboardsConfig') ?? 'null'));
+export const saved = async (page: Page): Promise<SavedDashboard[]> => (await savedProfile(page)).dashboards;
 
 /** The config of a widget as this browser keeps it. */
 export async function savedConfig(page: Page, id: string, dashboard = 0): Promise<Record<string, unknown> | undefined> {

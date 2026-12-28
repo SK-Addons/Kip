@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { bench } from '../../support/bench';
-import { cancelEdit as cancel, card, openDashboard, saveDashboard as save, saved, seed as seedDashboards, startEdit, widget, type GridPlace } from '../../support/dashboards';
+import { cancelEdit as cancel, card, openDashboard, saveDashboard as save, saved, savedProfile, seed as seedDashboards, startEdit, widget, type GridPlace } from '../../support/dashboards';
 import { openKip } from '../../support/kip';
 
 // Dashboards and their edit, against a server whose security is off (M1): the configuration is in the browser,
@@ -215,7 +215,7 @@ test('the chartplotter panel keeps the width it was given, once saved', async ({
   await page.mouse.up();
   await save(page);
 
-  const width = () => page.evaluate(() => JSON.parse(localStorage.getItem('appConfig') ?? '{}').splitShellWidth as number);
+  const width = async () => (await savedProfile(page)).app['splitShellWidth'] as number;
   await expect.poll(width).not.toBe(0.5);
   const kept = await width();
   await page.reload();

@@ -7,7 +7,7 @@ import { SignalKAdmin } from '../../support/signalk-admin';
 // played in the browser: the bench's servers are shared, and a server that is off could not serve KIP at all.
 
 const DISCOVERY = /\/signalk\/?$/;
-const CONFIGURATION = '**/signalk/v1/applicationData/user/kip/13/default';
+const CONFIGURATION = '**/signalk/v1/applicationData/user/kip/13/activeProfile';
 
 const fail = (page: Page, url: string | RegExp, status = 502) => page.route(url, route => route.fulfill({ status, body: 'Bad gateway' }));
 const problem = (page: Page) => page.getByRole('dialog').filter({ hasText: 'KIP Cannot Start' });
@@ -76,12 +76,12 @@ test.describe('R4 a configuration KIP cannot use', () => {
     await admin.saveConfiguration(username, NEWER);
   };
   const versionsOf = async (username: string) =>
-    Object.entries(await admin.configurationsOf(username)).map(([name, { app }]) => [name.replace(/-copy-.*/, '-copy'), app.configVersion]);
+    (await admin.configurationsOf(username)).map(({ name, app }) => [name, app.configVersion]);
 
   test.beforeAll(async () => { admin = await SignalKAdmin.signIn(); });
   test.afterAll(() => admin.dispose());
 
-  test('at startup, Start fresh opens a new configuration and keeps a copy of the old one', async ({ page }) => {
+  test('at startup, Start fresh replaces the profiles with a new one, and keeps nothing of the old ones', async ({ page }) => {
     await addUserOfNewerKip('newer-fresh');
     await openKip(page);
     await signIn(page, 'newer-fresh');
@@ -90,7 +90,7 @@ test.describe('R4 a configuration KIP cannot use', () => {
 
     await opensDashboard(page, () => action(page, 'primary').click());
 
-    expect((await versionsOf('newer-fresh')).sort()).toEqual([['default', 13], ['default-copy', 99]]);
+    expect(await versionsOf('newer-fresh')).toEqual([['My profile', 13]]);
   });
 
   test('at startup, Cancel goes back to the sign-in and changes nothing', async ({ page }) => {
@@ -102,7 +102,7 @@ test.describe('R4 a configuration KIP cannot use', () => {
     await action(page, 'secondary').click();
 
     await expect(page.locator('sign-in-dialog')).toBeVisible();
-    expect(await versionsOf('newer-cancel')).toEqual([['default', 99]]);
+    expect(await versionsOf('newer-cancel')).toEqual([['My profile', 99]]);
     await opensDashboard(page, () => signIn(page, bench.users.readWrite));
   });
 
@@ -122,7 +122,7 @@ test.describe('R4 a configuration KIP cannot use', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(shownSessionBlock(page).locator('h3')).toHaveText(`Signed in as: ${bench.users.readWrite}`);
     expect(await (await page.context().request.get('/skServer/loginStatus')).json()).toMatchObject({ username: bench.users.readWrite });
-    expect(await versionsOf('newer-switch-cancel')).toEqual([['default', 99]]);
+    expect(await versionsOf('newer-switch-cancel')).toEqual([['My profile', 99]]);
     expect(new URL(page.url()).hash).toBe('#/options/connection');
     expect(loads()).toBe(0);
   });
@@ -140,7 +140,7 @@ test.describe('R4 a configuration KIP cannot use', () => {
     await action(page, 'primary').click();
 
     // Asked a second time, the question would hold the save back.
-    await expect.poll(async () => (await versionsOf('newer-switch-fresh')).sort()).toEqual([['default', 13], ['default-copy', 99]]);
+    await expect.poll(async () => versionsOf('newer-switch-fresh')).toEqual([['My profile', 13]]);
     await expect(shownSessionBlock(page).locator('h3')).toHaveText('Signed in as: newer-switch-fresh', { timeout: 30_000 });
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(new URL(page.url()).hash).toBe('#/options/connection');
@@ -156,6 +156,6 @@ test.describe('R4 a configuration KIP cannot use', () => {
 
     await opensDashboard(page, () => action(page, 'primary').click());
 
-    expect(await versionsOf('newer-read-only')).toEqual([['default', 99]]);
+    expect(await versionsOf('newer-read-only')).toEqual([['My profile', 99]]);
   });
 });

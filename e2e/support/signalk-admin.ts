@@ -144,29 +144,31 @@ export class SignalKAdmin {
   }
 
   /**
-   * Saves a user's KIP configuration, as another KIP would.
+   * Saves a user's KIP configuration as their only profile, open, as another KIP would.
    *
    * @param username The user, able to write.
    * @param configuration The configuration.
    */
-  public async saveConfiguration(username: string, configuration: unknown): Promise<void> {
+  public async saveConfiguration(username: string, configuration: object): Promise<void> {
     await this.asUser(username, async api => {
-      const sent = await api.post(`${CONFIGURATIONS}/default`, { data: configuration });
+      const profiles = { activeProfile: 'p-e2e', profiles: { 'p-e2e': { name: 'My profile', ...configuration } } };
+      const sent = await api.post(CONFIGURATIONS, { data: profiles });
       expect(sent.ok(), `save the configuration of ${username}`).toBe(true);
     });
   }
 
   /**
-   * Reads all that KIP keeps for a user on the server.
+   * Reads the profiles KIP keeps for a user on the server.
    *
    * @param username The user.
-   * @returns The configurations, by name.
+   * @returns The profiles, each with its name, in the file's order.
    */
-  public async configurationsOf(username: string): Promise<Record<string, { app: { configVersion: number } }>> {
+  public async configurationsOf(username: string): Promise<{ name: string; app: { configVersion: number } }[]> {
     return this.asUser(username, async api => {
       const answer = await api.get(CONFIGURATIONS);
-      expect(answer.ok(), `read the configurations of ${username}`).toBe(true);
-      return await answer.json() as Record<string, { app: { configVersion: number } }>;
+      expect(answer.ok(), `read the profiles of ${username}`).toBe(true);
+      const file = await answer.json() as { profiles?: Record<string, { name: string; app: { configVersion: number } }> };
+      return Object.values(file.profiles ?? {});
     });
   }
 
