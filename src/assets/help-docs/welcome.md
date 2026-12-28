@@ -88,8 +88,8 @@ Choose the look of night mode in the same section, **Night mode look**: **Red on
 ## Chartplotter Mode
 Keep a live Freeboard‑SK chart visible while switching dashboards for an MFD‑style workflow. The chart persists (no reload or flicker), you can choose its side, collapse it per‑dashboard for full data pages, and drag resize the split. Layout auto‑stacks in portrait / narrow screens. See the dedicated Chartplotter Mode help page for setup, performance tips, and troubleshooting.
 
-## Multiple User Profiles and Configuration Sharing
-KIP supports multiple user profiles, allowing different roles on board—such as captain, skipper, tactician, navigator, or engineer—to tailor the interface to their needs. Profiles can also be used to tie specific configuration arrangements to use cases or device form factors. See the Configurations help section for details.
+## Profiles, Templates and Configuration Sharing
+Keep several profiles of dashboards and settings, and switch between them: for a role on board (captain, skipper, tactician, navigator, engineer), a use case or a device. Signed in, your profiles follow you on every device. An admin can prepare templates that anyone starts a new profile from, and the default template newcomers get. See the Login & Configurations help section for details.
 
 ## Remote Control Other KIP Devices
 Control which dashboard is shown on another KIP instance (for example: a mast display, a TV or pilot‑house screen that is hard to reach, or a device with no local input hardware).

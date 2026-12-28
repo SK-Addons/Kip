@@ -17,7 +17,7 @@ When approving the request, the administrator also chooses what this device is a
 <ul class="help-items help-panel">
 <li><span class="material-symbols-outlined">visibility</span><div><strong>Read only</strong><span>The device shows the boat data. Dashboard changes are not saved: it always starts from the boat's default configuration.</span></div></li>
 <li><span class="material-symbols-outlined">edit</span><div><strong>Read/Write</strong><span>The device shows the data, can send commands (autopilot, switches) and keeps its own dashboards.</span></div></li>
-<li><span class="material-symbols-outlined">admin_panel_settings</span><div><strong>Admin</strong><span>Everything Read/Write does, plus the operations only an administrator can do in KIP, such as saving configurations shared with everyone or enabling a plugin. This does not sign the Signal K Admin UI in: it uses its own sign-in.</span></div></li>
+<li><span class="material-symbols-outlined">admin_panel_settings</span><div><strong>Admin</strong><span>Everything Read/Write does, plus the operations only an administrator can do in KIP, such as managing the templates of the boat or enabling a plugin. This does not sign the Signal K Admin UI in: it uses its own sign-in.</span></div></li>
 </ul>
 
 The level can be changed later under **Security › Devices**, without a new request. The list shows the device by its name and its ID; the Sign-in section shows the ID under the device's name. The device uses the new level the next time KIP starts.
