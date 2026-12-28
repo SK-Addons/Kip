@@ -91,7 +91,7 @@ $disabled-opacity: 0.38;
 
 .description {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 6;
   -webkit-box-orient: vertical;
   overflow: hidden;
   font: var(--mat-sys-body-small);
