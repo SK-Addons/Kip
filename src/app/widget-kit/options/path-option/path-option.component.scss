@@ -33,11 +33,9 @@
 
 // A unit of the filter: a one-line menu item, its quantity, and its symbol as trailing text in on-surface-variant.
 .unit-choice {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
+  @include options.menu-item-with-trailing;
 }
 
 .unit-symbol {
-  color: var(--mat-sys-on-surface-variant);
+  @include options.menu-trailing-text;
 }

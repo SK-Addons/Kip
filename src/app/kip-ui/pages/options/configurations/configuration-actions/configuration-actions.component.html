@@ -1,5 +1,5 @@
-<h2 class="name">{{ data.name }}</h2>
 <mat-action-list [attr.aria-label]="'Actions for ' + data.name">
+  <div mat-subheader class="name">{{ data.name }}</div>
   @for (action of data.actions; track action.key; let index = $index) {
     @if (index > 0 && action.group !== data.actions[index - 1].group) {
       <mat-divider />

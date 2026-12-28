@@ -5,8 +5,7 @@ import type { DialogShellContent } from '../../../../shared/dialog-shell/dialog-
 /** The body of a question of the Configurations tab, such as Delete: one line above its actions (CF-S2). */
 @Component({
   selector: 'configuration-question',
-  templateUrl: './configuration-question.component.html',
-  styleUrl: './configuration-question.component.scss'
+  templateUrl: './configuration-question.component.html'
 })
 export class ConfigurationQuestionComponent implements DialogShellContent {
   private readonly dialogRef = inject(MatDialogRef);

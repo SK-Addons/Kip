@@ -24,8 +24,6 @@ export interface DialogShellData {
   providers?: StaticProvider[];
   /** The label of the main action, such as Save: the shell then shows Cancel and this action. The body is a `DialogShellContent`. */
   action?: string;
-  /** The label of a second action, between Cancel and the main one, such as Replace: the body's `alternative()`. */
-  alternative?: string;
   /** The main action takes the focus when the dialog opens, rather than the body (CF-S2: a question, such as Delete). */
   focusAction?: boolean;
   /** No Cancel: the main action only, for a dialog that only tells, such as OK. */
@@ -45,7 +43,7 @@ export interface DialogShellContent {
   submit(): void;
   /** Whether the main action can be sent now: it is greyed while it cannot. Always, without it. */
   canSubmit?: Signal<boolean>;
-  /** The second action (`DialogShellData.alternative`). */
+  /** A second action, between Cancel and the main one, such as Replace. */
   alternative?(): void;
   /** The main action's label as it is now, when it changes with the body (Upload, Keep both). */
   actionLabel?: Signal<string>;
@@ -119,10 +117,7 @@ export class DialogShellComponent {
   /** Whether the main action can be sent now. */
   protected readonly canSubmit = computed(() => this.body()?.canSubmit?.() ?? true);
   protected readonly actionLabel = computed(() => this.body()?.actionLabel?.() ?? this.step().action);
-  protected readonly alternativeLabel = computed(() => {
-    const body = this.body();
-    return body?.alternativeLabel ? body.alternativeLabel() : this.step().alternative ?? null;
-  });
+  protected readonly alternativeLabel = computed(() => this.body()?.alternativeLabel?.() ?? null);
 
   protected submit(): void {
     if (this.canSubmit()) this.body()?.submit();

@@ -4,7 +4,7 @@ import { DemoAppConfig, DemoDashboardsConfig, DemoThemeConfig } from '../../../d
 import { UUID } from '../utils/uuid.util';
 import type { TConfigStorage } from './config-access';
 import { configOf, INamedConfig, INamedSource, named, newEntryId, PROFILES_KEY } from './config-entries';
-import { LATEST_CONFIG_VERSION, whyRefused } from './config-file';
+import { LATEST_CONFIG_VERSION, TOO_OLD_REASON, whyRefused } from './config-file';
 import { withNewWidgetIds } from './config-dashboards';
 
 /**
@@ -163,13 +163,16 @@ export function duplicateName(name: string, taken: readonly string[]): string {
   return uniqueName(`${profileName(name)} copy`, taken);
 }
 
+/** Why KIP cannot use a file uploaded: it comes from a newer KIP, from one too old, or from no KIP. */
+export type TUploadRefusal = 'newer' | 'too-old' | 'not-kip';
+
 /**
  * What a file uploaded is (CF-B5, CF-U2): a configuration of this KIP, one of KIP 3 or 4 that the engine upgrades, or
  * one KIP cannot use. `name`: the one a downloaded profile or template carries, when it has one.
  */
 export type TUploaded =
   | { kind: 'current' | 'older'; config: IConfig; name: string | null }
-  | { kind: 'unusable'; why: string; newer: boolean };
+  | { kind: 'unusable'; why: string; reason: TUploadRefusal };
 
 /**
  * Says what a file uploaded is (CF-B5).
@@ -181,7 +184,10 @@ export type TUploaded =
 export function examineUpload(value: unknown): TUploaded {
   const why = whyRefused(value);
   const version = (value as Partial<IConfig> | null)?.app?.configVersion;
-  if (why) return { kind: 'unusable', why, newer: typeof version === 'number' && version > LATEST_CONFIG_VERSION };
+  if (why) {
+    const reason: TUploadRefusal = why === TOO_OLD_REASON ? 'too-old' : typeof version === 'number' && version > LATEST_CONFIG_VERSION ? 'newer' : 'not-kip';
+    return { kind: 'unusable', why, reason };
+  }
   const name = (value as Partial<INamedConfig>).name;
   return {
     kind: (value as IConfig).app?.configVersion === LATEST_CONFIG_VERSION ? 'current' : 'older',

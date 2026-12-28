@@ -40,22 +40,9 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-// A notice in the settings-warning's look: its icon in the warning colour, the text as a section's.
-.notice {
-  margin: 0;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font: var(--mat-sys-body-medium);
-  color: var(--mat-sys-on-surface-variant);
-
-  mat-icon {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
-    color: var(--kip-zone-warn-color);
-  }
+// In the dialog's column, the column's gap sets it apart.
+settings-warning {
+  margin-bottom: 0;
 }
 
 mat-form-field {

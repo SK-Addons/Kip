@@ -4,6 +4,7 @@ import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, Validatio
 import { MatDialogRef } from '@angular/material/dialog';
 import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
+import { SettingsWarningComponent } from '../../../../shared/settings-warning/settings-warning.component';
 import { MatInput } from '@angular/material/input';
 import { startWith } from 'rxjs';
 import type { TUploadChoice } from '../../../../../core/config/config-collection';
@@ -24,7 +25,7 @@ export interface IConfigurationUploadResult {
   selector: 'configuration-upload',
   templateUrl: './configuration-upload.component.html',
   styleUrl: './configuration-upload.component.scss',
-  imports: [ReactiveFormsModule, MatFormField, MatLabel, MatInput, MatError, MatHint, MatIcon]
+  imports: [ReactiveFormsModule, MatFormField, MatLabel, MatInput, MatError, MatHint, MatIcon, SettingsWarningComponent]
 })
 export class ConfigurationUploadComponent implements DialogShellContent, OnInit {
   private readonly dialogRef = inject(MatDialogRef);
@@ -63,6 +64,9 @@ export class ConfigurationUploadComponent implements DialogShellContent, OnInit 
     const shown = this.shown() !== null && sameName(this.shown()!, clash) ? (this.noun() === 'template' ? ' It is the one being edited.' : ' It is the one open now.') : '';
     return `A ${this.noun()} named “${clash}” already exists.${shown}`;
   });
+  /** What to know before uploading: why KIP cannot use the file, the name in use, or an earlier KIP's file. */
+  protected readonly notice = computed(() =>
+    this.refused() || this.clashText() || (this.older() ? 'This configuration is from an earlier version of KIP. It will be updated.' : ''));
   public readonly canSubmit = computed(() => !!this.refused() || nameProblem(this.typed(), []) === null);
   public readonly actionLabel = computed(() => this.refused() ? 'OK' : this.clash() ? 'Keep both' : 'Upload');
   public readonly alternativeLabel = computed(() => !this.refused() && this.clash() ? 'Replace' : null);

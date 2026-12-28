@@ -80,8 +80,9 @@ describe('config rules', () => {
   it('CF-B5/CF-U2 says what a file uploaded is: this KIP\'s, an earlier one\'s, or one KIP cannot use', () => {
     expect(examineUpload({ name: ' Race ', ...config('a') })).toEqual({ kind: 'current', config: config('a'), name: 'Race' });
     expect(examineUpload({ ...config('a'), app: { configVersion: 12 } })).toMatchObject({ kind: 'older', name: null });
-    expect(examineUpload({ ...config('a'), app: { configVersion: 99 } })).toEqual({ kind: 'unusable', why: expect.stringContaining('newer'), newer: true });
-    expect(examineUpload({ hello: 'world' })).toEqual({ kind: 'unusable', why: expect.stringContaining('not a KIP configuration'), newer: false });
+    expect(examineUpload({ ...config('a'), app: { configVersion: 99 } })).toEqual({ kind: 'unusable', why: expect.stringContaining('newer'), reason: 'newer' });
+    expect(examineUpload({ hello: 'world' })).toEqual({ kind: 'unusable', why: expect.stringContaining('not a KIP configuration'), reason: 'not-kip' });
+    expect(examineUpload({ ...config('a'), app: { configVersion: 10 } })).toMatchObject({ kind: 'unusable', reason: 'too-old' });
   });
 
   describe('CF-U1 the upgrade from KIP 3 and 4', () => {

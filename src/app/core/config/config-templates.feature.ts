@@ -6,9 +6,8 @@ import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type { IConfigAccess } from './config-access';
 import type { ConfigWriterService } from './config-writer.service';
 import { configOf, IEntryRef, INamedConfig, named, newEntryId, TEMPLATES_KEY } from './config-entries';
-import { LATEST_CONFIG_VERSION } from './config-file';
 import { copiedConfig, profileName, uniqueName } from './config-rules';
-import { collectionOperations, configRead, IShownEntry, shownEntries, TConfigOutcome, TNewSource, TUploadChoice } from './config-collection';
+import { collectionOperations, configRead, editableTemplate, IShownEntry, shownEntries, TConfigOutcome, TNewSource, TUploadChoice } from './config-collection';
 
 /**
  * The default template as the Templates list shows it (CF-A6): the template it was set from, and whether that one
@@ -102,7 +101,7 @@ export function withTemplates(input: ITemplatesInput) {
          * @example const template = await config.readTemplate(id);
          */
         async readTemplate(id: string): Promise<ISkHttpResult<INamedConfig>> {
-          // The one being edited as it shows: what waits to be saved included.
+          // The one being edited as it shows (`readTemplate`), under its name.
           const editing = input.editing();
           if (editing?.id === id) return { ok: true, statusCode: 200, data: named(profileName(editing.name), input.currentDocument()) };
           const read = await storage().read(id);
@@ -143,12 +142,12 @@ export function withTemplates(input: ITemplatesInput) {
         async editTemplate(id: string): Promise<TConfigOutcome> {
           if (!mayWrite()) return 'refused';
           if (input.editing()?.id === id) return 'ok';
-          const read = await storage().read(id);
+          // What KIP shows is saved meanwhile.
+          const [read] = await Promise.all([storage().read(id), input._writer.flushNow()]);
           if (!read.ok) return shared.failed(id);
-          const config = configRead(read);
-          // One of an older version would be upgraded as the admin's profile: it is not edited.
-          if (!config.ok || shared.unusable(config.data) || config.data.app?.configVersion !== LATEST_CONFIG_VERSION) return 'unusable';
-          await edit(id, profileName(read.data.name), config.data);
+          const config = editableTemplate(read);
+          if (!config) return 'unusable';
+          input._edit(config, { id, name: profileName(read.data.name) });
           return 'ok';
         },
 

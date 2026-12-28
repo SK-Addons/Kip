@@ -18,8 +18,7 @@ import { SettingsWarningComponent } from '../../../shared/settings-warning/setti
 import { ConfigurationActionsComponent, IConfigurationAction, IConfigurationActionsData } from './configuration-actions/configuration-actions.component';
 import { ConfigurationQuestionComponent } from './configuration-question/configuration-question.component';
 import { ConfigurationUploadComponent, IConfigurationUploadResult } from './configuration-upload/configuration-upload.component';
-import { examineUpload, sameName, TUploaded, uniqueName } from '../../../../core/config/config-rules';
-import { TOO_OLD_REASON } from '../../../../core/config/config-file';
+import { examineUpload, sameName, TUploadRefusal, uniqueName } from '../../../../core/config/config-rules';
 import { ConfigurationNameComponent, IConfigurationNameResult, IConfigurationSourceChoice } from './configuration-name/configuration-name.component';
 
 /** The list shown: the session's profiles, or Global's templates (an admin's switch). */
@@ -44,10 +43,11 @@ const TEXTS: Record<TView, string> = {
 const sameNameAs = (name: string, shown: string | null): boolean => shown !== null && sameName(name, shown);
 
 /** Why KIP cannot use a file uploaded (CF-B5). */
-const refusal = (uploaded: Extract<TUploaded, { kind: 'unusable' }>): string =>
-  uploaded.newer ? 'It comes from a newer version of KIP. Update KIP, then upload it again.'
-    : uploaded.why === TOO_OLD_REASON ? 'It comes from a version of KIP that is too old.'
-      : 'It isn’t a KIP configuration file.';
+const REFUSALS: Record<TUploadRefusal, string> = {
+  newer: 'It comes from a newer version of KIP. Update KIP, then upload it again.',
+  'too-old': 'It comes from a version of KIP that is too old.',
+  'not-kip': 'It isn’t a KIP configuration file.'
+};
 
 /** What a failed operation tells, by its outcome. */
 const FAILED: Partial<Record<TConfigOutcome, string>> = {
@@ -92,6 +92,8 @@ export class ConfigurationsTabComponent {
   protected readonly lost = computed(() => this.config.access().storage !== 'browser' && this.connectionLost().lost);
   /** An operation is under way. */
   protected readonly busy = signal(false);
+  /** The actions wait: for an operation under way, or for the server. */
+  protected readonly locked = computed(() => this.busy() || this.lost());
   protected readonly text = computed(() => TEXTS[this.showsTemplates() ? 'templates' : 'profiles']);
 
   protected readonly rows = computed<IRow[]>(() => this.showsTemplates() ? this.templateRows() : this.profileRows());
@@ -158,8 +160,9 @@ export class ConfigurationsTabComponent {
     if (!row.selected) actions.push({ key: 'edit', label: 'Edit', icon: 'edit', group: 1 });
     actions.push({ key: 'rename', label: 'Rename', icon: 'edit_note', group: 1 }, { key: 'duplicate', label: 'Duplicate', icon: 'add_to_photos', group: 1 });
     if (!row.selected) actions.push({ key: 'delete', label: 'Delete', icon: 'delete_forever', group: 1 });
-    if (!isDefault) actions.push({ key: 'set-default', label: 'Set as default template', icon: 'sailing', group: 2 });
-    if (isDefault && defaultTemplate?.changedSince) actions.push({ key: 'set-default', label: 'Update the default template', icon: 'sailing', group: 2 });
+    if (!isDefault || defaultTemplate?.changedSince) {
+      actions.push({ key: 'set-default', label: isDefault ? 'Update the default template' : 'Set as default template', icon: 'sailing', group: 2 });
+    }
     if (isDefault) actions.push({ key: 'remove-default', label: 'Remove as default template', icon: 'sailing', group: 2 });
     actions.push({ key: 'download', label: 'Download', icon: 'download', group: 2 });
     return actions;
@@ -181,7 +184,7 @@ export class ConfigurationsTabComponent {
   }
 
   private async rename(row: IRow, templates: boolean): Promise<void> {
-    const named = await this.askName(templates ? 'Rename template' : 'Rename profile', 'Rename', row.name, row.id, null);
+    const named = await this.askName(templates, templates ? 'Rename template' : 'Rename profile', 'Rename', row.name, row.id, null);
     if (named) await this.tell(templates ? this.config.renameTemplate(row.id, named.name) : this.config.renameProfile(row.id, named.name), `Renamed “${named.name}”.`);
   }
 
@@ -227,7 +230,7 @@ export class ConfigurationsTabComponent {
     try {
       value = JSON.parse(await file.text());
     } catch {
-      value = null;
+      // Not JSON: no KIP configuration.
     }
     const templates = this.showsTemplates();
     const uploaded = examineUpload(value);
@@ -235,7 +238,7 @@ export class ConfigurationsTabComponent {
       await firstValueFrom(this.dialogs.openShellDialog({
         title: 'Can’t use this file',
         content: ConfigurationUploadComponent,
-        inputs: { file: file.name, refused: refusal(uploaded) },
+        inputs: { file: file.name, refused: REFUSALS[uploaded.reason] },
         action: 'OK',
         noCancel: true,
         focusAction: true
@@ -274,7 +277,7 @@ export class ConfigurationsTabComponent {
   /** New in the list shown (CF-B3, CF-A3): a profile opens, a template is edited. */
   protected async create(): Promise<void> {
     const templates = this.showsTemplates();
-    const named = await this.askName(templates ? 'New template' : 'New profile', 'Create', '', null, this.sources());
+    const named = await this.askName(templates, templates ? 'New template' : 'New profile', 'Create', '', null, this.sources());
     if (!named) return;
     const source = this.sourceOf(named.source);
     await this.tell(templates ? this.config.newTemplate(named.name, source) : this.config.newProfile(named.name, source),
@@ -295,8 +298,8 @@ export class ConfigurationsTabComponent {
     return value === 'empty' || value === 'demo' ? { kind: value } : { kind: 'template', id: value };
   }
 
-  private askName(title: string, action: string, name: string, except: string | null, sources: IConfigurationSourceChoice[] | null): Promise<IConfigurationNameResult | false> {
-    const list = (this.showsTemplates() ? this.config.templates() : this.config.profiles()) ?? [];
+  private askName(templates: boolean, title: string, action: string, name: string, except: string | null, sources: IConfigurationSourceChoice[] | null): Promise<IConfigurationNameResult | false> {
+    const list = (templates ? this.config.templates() : this.config.profiles()) ?? [];
     return firstValueFrom(this.dialogs.openShellDialog<IConfigurationNameResult>({
       title,
       content: ConfigurationNameComponent,

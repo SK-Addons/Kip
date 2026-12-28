@@ -5,7 +5,7 @@ import type { ICollection } from './config-targets';
 import { copiedConfig, demoConfig, duplicateName, examineUpload, nameProblem, profileName, sameName, startingConfig, uniqueName } from './config-rules';
 import { isPlainObject } from 'lodash-es';
 import { upgradeConfig } from './upgrade/upgrade-config.util';
-import { whyRefused, whyUnusable } from './config-file';
+import { LATEST_CONFIG_VERSION, whyRefused, whyUnusable } from './config-file';
 
 /**
  * What the store does the same way for the profiles and the templates: names checked against a list read again,
@@ -179,4 +179,17 @@ function upgraded(config: IConfig): IConfig | null {
     console.warn('[Config] An uploaded configuration could not be upgraded', error);
     return null;
   }
+}
+
+/**
+ * A template KIP can edit (CF-A1): one of this version, which KIP takes whole. One of an older version would be
+ * upgraded as the admin's profile.
+ *
+ * @param result What the storage read.
+ * @returns Its configuration, or null when it cannot be edited.
+ * @example const template = editableTemplate(await writer.templates().read(id));
+ */
+export function editableTemplate(result: ISkHttpResult<Parameters<typeof configOf>[0]>): IConfig | null {
+  const config = configRead(result);
+  return config.ok && !whyRefused(config.data) && config.data.app?.configVersion === LATEST_CONFIG_VERSION ? config.data : null;
 }

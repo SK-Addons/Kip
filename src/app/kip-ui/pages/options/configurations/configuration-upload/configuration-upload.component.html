@@ -8,14 +8,10 @@
       }
     </span>
   </div>
-  @if (refused()) {
-    <p class="notice"><mat-icon aria-hidden="true">warning</mat-icon><span>{{ refused() }}</span></p>
-  } @else {
-    @if (clashText()) {
-      <p class="notice"><mat-icon aria-hidden="true">warning</mat-icon><span>{{ clashText() }}</span></p>
-    } @else if (older()) {
-      <p class="notice"><mat-icon aria-hidden="true">warning</mat-icon><span>This configuration is from an earlier version of KIP. It will be updated.</span></p>
-    }
+  @if (notice()) {
+    <settings-warning>{{ notice() }}</settings-warning>
+  }
+  @if (!refused()) {
     <form [formGroup]="form" (ngSubmit)="submit()">
       <mat-form-field>
         <mat-label>Name</mat-label>

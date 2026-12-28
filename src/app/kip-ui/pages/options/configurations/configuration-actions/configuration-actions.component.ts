@@ -2,7 +2,7 @@ import { Component, inject } from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
-import { MatActionList, MatListItem, MatListItemIcon } from '@angular/material/list';
+import { MatActionList, MatListItem, MatListItemIcon, MatListSubheaderCssMatStyler } from '@angular/material/list';
 
 /** An action of a profile or template (CF-B2, CF-A2). */
 export interface IConfigurationAction {
@@ -27,7 +27,7 @@ export interface IConfigurationActionsData {
   selector: 'configuration-actions',
   templateUrl: './configuration-actions.component.html',
   styleUrl: './configuration-actions.component.scss',
-  imports: [MatActionList, MatListItem, MatListItemIcon, MatIcon, MatDivider]
+  imports: [MatActionList, MatListItem, MatListItemIcon, MatListSubheaderCssMatStyler, MatIcon, MatDivider]
 })
 export class ConfigurationActionsComponent {
   private readonly sheet = inject<MatBottomSheetRef<ConfigurationActionsComponent, string>>(MatBottomSheetRef);

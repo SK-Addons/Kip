@@ -76,6 +76,29 @@ export function profileAt(id: string): IEntryLocation {
 }
 
 /**
+ * Where a template is.
+ *
+ * @param id The template.
+ * @returns Its location.
+ * @example writer.discard(templateAt(id));
+ */
+export function templateAt(id: string): IEntryLocation {
+  return { collection: TEMPLATES_KEY, id };
+}
+
+/**
+ * Where what KIP shows is: the template being edited, else the open profile.
+ *
+ * @param editing The template being edited.
+ * @param profile The open profile.
+ * @returns Its location; null when it is neither, a configuration whose changes are not saved.
+ * @example const at = shownAt(store.editing(), store.profile());
+ */
+export function shownAt(editing: IEntryRef | null, profile: IEntryRef | null): IEntryLocation | null {
+  return editing ? templateAt(editing.id) : profile ? profileAt(profile.id) : null;
+}
+
+/**
  * Where a named configuration, or a part of it, is in its file, as an applicationData path.
  *
  * @param location The entry.

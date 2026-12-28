@@ -59,8 +59,7 @@ export class ConfigurationNameComponent implements DialogShellContent, OnInit {
     name: new FormControl('', { nonNullable: true, validators: [control => this.problem(control)] }),
     source: new FormControl('empty', { nonNullable: true })
   });
-  private readonly valid = toSignal(this.form.statusChanges.pipe(startWith(this.form.status), map(status => status === 'VALID')), { initialValue: false });
-  public readonly canSubmit = computed(() => this.valid());
+  public readonly canSubmit = toSignal(this.form.statusChanges.pipe(startWith(this.form.status), map(status => status === 'VALID')), { initialValue: false });
   private readonly source = toSignal(this.form.controls.source.valueChanges.pipe(startWith(this.form.controls.source.value)), { initialValue: 'empty' });
   /** The choice as the field shows it: without its trailing text. */
   protected readonly sourceLabel = computed(() => this.sources()?.find(({ value }) => value === this.source())?.label ?? '');

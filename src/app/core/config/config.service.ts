@@ -1,7 +1,7 @@
 import { computed, effect, inject, untracked } from '@angular/core';
 import { patchState, signalStore, withComputed, withFeature, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
-import { isEqual, isPlainObject, omit } from 'lodash-es';
+import { isEqual, omit } from 'lodash-es';
 import { AuthenticationService } from '../session/authentication.service';
 import type { IAppConfig, IConfig } from '../interfaces/app-settings.interfaces';
 import type { IJsonPatchOperation } from './application-data-api-client.service';
@@ -11,7 +11,8 @@ import type { Dashboard } from '../dashboard/dashboard.service';
 import { LATEST_CONFIG_VERSION, READ_ONLY_SAVE_MESSAGE, whyRefused } from './config-file';
 import type { TConfigStorage } from './config-access';
 import { checked, keptBrowserConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, TConfigLoad } from './config-loader';
-import { configOf, IEntryLocation, IEntryRef, named, newEntryId, profileAt, PROFILES_KEY, TEMPLATES_KEY } from './config-entries';
+import { IEntryLocation, IEntryRef, named, newEntryId, PROFILES_KEY, shownAt, templateAt, TEMPLATES_KEY } from './config-entries';
+import { editableTemplate } from './config-collection';
 import { copiedConfig, DEFAULT_PROFILE_NAME, demoConfig, freshProfiles, profileName, readsDefaultTemplate, startingConfig } from './config-rules';
 import { DEFAULT_SETTINGS, IKipSettings, normalizeSettings, settingsOf, TSettingKey } from './config-settings';
 import { ConfigWriterService } from './config-writer.service';
@@ -116,12 +117,7 @@ export const ConfigService = signalStore(
     const startingDocument = async (): Promise<IConfig> =>
       withStartingDashboard(await starting(readsDefaultTemplate(store.access().storage, store._auth.session().kind === 'anonymous')));
     /** Where the changes of what KIP shows are saved: the template being edited, else the open profile. */
-    const location = (): IEntryLocation | null => {
-      const editing = store.editing();
-      if (editing) return { collection: TEMPLATES_KEY, id: editing.id };
-      const profile = store.profile();
-      return profile ? profileAt(profile.id) : null;
-    };
+    const location = (): IEntryLocation | null => shownAt(store.editing(), store.profile());
     // A refused or failed replace: nothing was saved.
     const tell = (message: string): void => { store._toast.show(message, 0, false, 'problem'); };
     const identity = (): string => store.loadedFor() ?? store._auth.identity();
@@ -163,7 +159,7 @@ export const ConfigService = signalStore(
       const dashboards = isEqual(read, store.dashboards()) ? store.dashboards() : read;
       // Changes made on the configuration this one replaces are dropped with it. Those of another profile, open
       // before, still go to it (CF-B4).
-      store._writer.discard(editing ? { collection: TEMPLATES_KEY, id: editing.id } : profile ? profileAt(profile.id) : undefined);
+      store._writer.discard(shownAt(editing, profile) ?? undefined);
       patchState(store, { settings: settingsOf(document.app, document.theme), dashboards, dashboardsInFile, status, loadedFor, document, profile, editing });
       store._writer.setActive(status === 'ready');
     };
@@ -196,8 +192,7 @@ export const ConfigService = signalStore(
       if (editing) {
         const result = await store._writer.templates().save(editing.id, named(profileName(editing.name), document));
         if (!result.ok) return saved(result, document, editing, quiet);
-        load(document, store.profile(), editing);
-        patchState(store, { replaced: store.replaced() + 1 });
+        edit(document, editing);
         return true;
       }
       const open = store.profile();
@@ -208,6 +203,12 @@ export const ConfigService = signalStore(
     /** Shows a configuration saved in place of the one shown: the app opens its first dashboard. */
     const show = (document: IConfig, profile: IEntryRef): void => {
       load(document, profile);
+      patchState(store, { replaced: store.replaced() + 1 });
+    };
+
+    /** Shows a template to edit in place of the profile (CF-A1): the app opens its first dashboard. */
+    const edit = (document: IConfig, template: IEntryRef): void => {
+      load(document, store.profile(), template);
       patchState(store, { replaced: store.replaced() + 1 });
     };
 
@@ -243,11 +244,7 @@ export const ConfigService = signalStore(
     return {
       load,
       _show: show,
-      /** Shows a template to edit in place of the profile (CF-A1): the app opens its first dashboard. */
-      _edit(document: IConfig, template: IEntryRef): void {
-        load(document, store.profile(), template);
-        patchState(store, { replaced: store.replaced() + 1 });
-      },
+      _edit: edit,
       _renamedTemplate(id: string, name: string): void {
         const editing = store.editing();
         if (editing?.id === id) patchState(store, { editing: { id, name } });
@@ -328,7 +325,7 @@ export const ConfigService = signalStore(
         const editing = store.editing();
         if (!editing) return null;
         if (save) await store._writer.flushNow();
-        else store._writer.discard({ collection: TEMPLATES_KEY, id: editing.id });
+        else store._writer.discard(templateAt(editing.id));
         const before = store.status();
         const found = await this.loadReplaced();
         if (found.kind !== 'loaded') {
@@ -356,7 +353,6 @@ export const ConfigService = signalStore(
         const { id, entries } = freshProfiles(document);
         return saved(await store._writer.profiles().replaceAll(entries, id), document, { id, name: DEFAULT_PROFILE_NAME }, quiet);
       },
-
 
       /**
        * Shows the starting configuration without saving it: a read-only session whose own cannot be used.
@@ -470,7 +466,7 @@ export const ConfigService = signalStore(
         const conflicted = store._writer.conflictedEntries();
         untracked(() => {
           const editing = store.editing();
-          const shown = editing ? { collection: TEMPLATES_KEY, id: editing.id } : store.profile() && profileAt(store.profile()!.id);
+          const shown = shownAt(editing, store.profile());
           const isShown = ({ collection, id }: IEntryLocation): boolean => !!shown && collection === shown.collection && id === shown.id;
           const others = conflicted.filter(entry => entry.collection === PROFILES_KEY && !isShown(entry));
           if (others.length > 0) {
@@ -506,11 +502,11 @@ export const ConfigService = signalStore(
 
       /** The template being edited changed elsewhere: KIP shows it as it is now, or gives the profile back. */
       const reloadTemplate = async (editing: IEntryRef): Promise<void> => {
-        const read = await store._writer.templates().read(editing.id);
+        const template = editableTemplate(await store._writer.templates().read(editing.id));
         // Done meanwhile: the profile is back, and stays.
         if (store.editing()?.id !== editing.id) return;
-        if (read.ok && isPlainObject(read.data) && !whyRefused(configOf(read.data)) && configOf(read.data).app?.configVersion === LATEST_CONFIG_VERSION) {
-          store.load(configOf(read.data), store.profile(), editing);
+        if (template) {
+          store.load(template, store.profile(), editing);
           store._toast.show(TEMPLATE_CONFLICT_MESSAGE, 0, false, 'issue');
           return;
         }

@@ -179,7 +179,7 @@ export function withProfiles(input: IProfilesInput) {
          */
         async readProfile(id: string): Promise<ISkHttpResult<INamedConfig>> {
           const open = input.profile();
-          if (open?.id === id && isShown(id)) return { ok: true, statusCode: 200, data: named(profileName(open.name), input.currentDocument()) };
+          if (open && isShown(id)) return { ok: true, statusCode: 200, data: named(profileName(open.name), input.currentDocument()) };
           const read = await storage().read(id);
           const document = configRead(read);
           if (!read.ok || !document.ok) return document.ok ? read as ISkHttpResult<never> : document;
