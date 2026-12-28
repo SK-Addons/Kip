@@ -109,6 +109,7 @@ The margin around a page's content, under its header, depends on what the user d
 | A card in the colour of its alarm state, blinking if needed | `_state-bar.scss` |
 | Widgets and containers in edit mode, over gridstack | `_grid-edit.scss` |
 | The header of a page or a dialog: its title, back and close buttons, its height | `_header-bar.scss` |
+| Filter chips on one row that scrolls, with arrows and a fade | `chip-row` (`kip-ui/shared/chip-row/`) |
 | A tab of the Options page, its texts and its segmented buttons | `_settings-page.scss` (global classes) |
 | An 18px icon in a line of text | `text-icon` (`_options.scss`) |
 | An item's name over what it is | `choice-text`, `choice-headline` and `choice-supporting` (`_options.scss`) |

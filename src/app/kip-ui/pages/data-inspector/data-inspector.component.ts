@@ -20,6 +20,7 @@ import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-obser
 import { DataService } from '../../../core/data/data.service';
 import { UnitsService, type IConversionPathList } from '../../../core/data/units.service';
 import { ToastService } from '../../../core/ui/toast.service';
+import { ChipRowComponent } from '../../shared/chip-row/chip-row.component';
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 import { PageContentDirective } from '../../shared/page-content/page-content.directive';
 import { StaleReadingDirective } from '../../../widget-kit/stale/stale-reading.directive';
@@ -42,7 +43,7 @@ import { PathDetailsSheetComponent, type PathDetailsSheetData } from './path-det
   templateUrl: './data-inspector.component.html',
   styleUrl: './data-inspector.component.scss',
   imports: [
-    PageHeaderComponent, PageContentDirective, MatButtonModule, MatButtonToggleModule, MatChipsModule, MatFormFieldModule, MatIconModule,
+    ChipRowComponent, PageHeaderComponent, PageContentDirective, MatButtonModule, MatButtonToggleModule, MatChipsModule, MatFormFieldModule, MatIconModule,
     MatInputModule, MatMenuModule, MatPaginatorModule, MatSidenavModule, MatTableModule, MatTooltipModule,
     StaleReadingDirective, PathDetailsComponent, KipResizeObserverDirective
   ],

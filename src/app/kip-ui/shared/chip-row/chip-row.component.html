@@ -1,0 +1,15 @@
+@if (moreLeft()) {
+  <button mat-icon-button type="button" class="scroll" [attr.aria-label]="`Scroll the ${name()} left`" (click)="scroll(-1)">
+    <mat-icon>chevron_left</mat-icon>
+  </button>
+}
+<div #row class="row" [class.fade-left]="moreLeft()" [class.fade-right]="moreRight()" kipResizeObserver (resizeChange)="measure()">
+  <div class="chips" kipResizeObserver (resizeChange)="measure()">
+    <ng-content />
+  </div>
+</div>
+@if (moreRight()) {
+  <button mat-icon-button type="button" class="scroll" [attr.aria-label]="`Scroll the ${name()} right`" (click)="scroll(1)">
+    <mat-icon>chevron_right</mat-icon>
+  </button>
+}
