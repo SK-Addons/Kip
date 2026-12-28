@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { bench } from './bench';
-import type { SignalKAdmin } from './signalk-admin';
+import type { SignalKAdmin, TPermission } from './signalk-admin';
 
 /**
  * A button by what it does (`data-action`), never by its label: labels can change freely.
@@ -223,15 +223,99 @@ export async function changeSpeedUnit(page: Page): Promise<{ before: string; cho
 }
 
 /**
- * Adds a Read/Write user of the test's own, then signs in with it at startup. For a test that changes the
- * user's rights: the bench's accounts keep theirs for the other tests.
+ * Adds a user of the test's own, then signs in with it at startup. For a test that changes the user's rights,
+ * or needs a user who has never started KIP: the bench's accounts keep theirs for the other tests.
  *
  * @param page A new page.
  * @param admin The bench's admin.
  * @param username A name no other test uses.
+ * @param permissions The user's access level: Read/Write unless the test needs another.
  */
-export async function signInAsNewUser(page: Page, admin: SignalKAdmin, username: string): Promise<void> {
-  await admin.addUser(username, 'readwrite');
+export async function signInAsNewUser(page: Page, admin: SignalKAdmin, username: string, permissions: TPermission = 'readwrite'): Promise<void> {
+  await admin.addUser(username, permissions);
   await openKip(page);
   await opensDashboard(page, () => signIn(page, username));
 }
+
+/**
+ * Opens Options › Configurations, on its profiles or, for an admin, its templates.
+ *
+ * @param page The KIP page.
+ * @param view The list shown.
+ */
+export async function openConfigurations(page: Page, view: 'profiles' | 'templates' = 'profiles'): Promise<void> {
+  await openKip(page, 'options/configurations');
+  if (view === 'templates') await page.locator('configurations-tab mat-button-toggle', { hasText: 'Templates' }).click();
+  await expect(action(page, 'new')).toBeEnabled();
+}
+
+/** The rows of the list shown in Options › Configurations. */
+export const configurationRows = (page: Page): Locator => page.locator('configurations-tab button.row');
+
+/**
+ * A row of the list shown in Options › Configurations: its button opens the entry's actions.
+ *
+ * @param page The KIP page, on the Configurations tab.
+ * @param name The profile's or template's name.
+ * @returns The row.
+ */
+export function configurationRow(page: Page, name: string): Locator {
+  return configurationRows(page).filter({ has: page.locator('.name').getByText(name, { exact: true }) });
+}
+
+/** The name of the open profile, or of the template being edited, in the list shown. */
+export const shownConfiguration = (page: Page): Locator => configurationRows(page).and(page.locator('[aria-current="true"]')).locator('.name');
+
+/**
+ * Opens a row's actions, then chooses one.
+ *
+ * @param page The KIP page, on the Configurations tab.
+ * @param name The profile's or template's name.
+ * @param key The action's `data-action`, such as `open` or `set-default`.
+ */
+export async function chooseEntryAction(page: Page, name: string, key: string): Promise<void> {
+  await configurationRow(page, name).click();
+  await action(page, key).click();
+}
+
+/**
+ * New, in the list shown: names it, picks what it starts from, then Create. A profile opens; a template is edited.
+ * Both show their first dashboard.
+ *
+ * @param page The KIP page, on the Configurations tab.
+ * @param name Its name.
+ * @param source The label of what it starts from: None unless the test needs another.
+ */
+export async function newConfiguration(page: Page, name: string, source?: string): Promise<void> {
+  await action(page, 'new').click();
+  await page.locator('[formcontrolname="name"]').fill(name);
+  if (source) {
+    await page.locator('[formcontrolname="source"]').click();
+    await page.getByRole('option', { name: source }).click();
+  }
+  await action(page, 'submit').click();
+  await opensFirstDashboard(page);
+}
+
+/**
+ * Waits until KIP shows the first dashboard, as it does once a whole configuration replaced the one shown (a profile
+ * opened or uploaded, a template edited or done with). Call it from another page: on the first dashboard, it waits for
+ * nothing.
+ *
+ * @param page The KIP page.
+ */
+export async function opensFirstDashboard(page: Page): Promise<void> {
+  await page.waitForURL(/#\/(dashboard|chartplotter)\/0$/);
+}
+
+/** The banner of the template mode: shown on every page while a template is edited. */
+export const templateBanner = (page: Page): Locator => page.locator('kip-template-banner [role="status"]');
+
+/**
+ * A toast, by part of its text.
+ *
+ * @param page The KIP page.
+ * @param text Part of the message.
+ * @returns The toast.
+ */
+export const toast = (page: Page, text: string | RegExp): Locator => page.locator('.mat-mdc-snack-bar-container', { hasText: text });

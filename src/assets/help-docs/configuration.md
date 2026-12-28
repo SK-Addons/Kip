@@ -47,7 +47,7 @@ A profile holds your dashboards, their widgets and your settings. Every change i
 
 Where your profiles are kept follows how you use KIP: signed in, on the Signal K server under your user, so they follow you on every device where you sign in; with device access, on the server under the device; otherwise, in this browser only. A Read only user has no **Configurations** tab: their changes last until KIP reloads.
 
-The settings of the connection itself, such as this device's name and Remote Control, belong to the device, not to a profile. **Reset** in **Options › Connection › This device** clears them; the profiles stay.
+The settings of the connection itself, such as this device's name and Remote Control, belong to the device, not to a profile. **Reset connection settings** in **Options › Connection › This device** clears them; the profiles stay.
 
 ## Templates
 
