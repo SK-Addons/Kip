@@ -67,7 +67,7 @@ export class ToastService {
 
   /**
    * Shows a message that stays until `unpin()`. It waits for the toast shown to close, and other toasts show over it,
-   * then it comes back. A second call replaces the message.
+   * then it comes back, unless the user closed it. A second call replaces the message.
    *
    * @param message Text to be displayed.
    * @param severity Severity styling, as for `show()`.
@@ -79,6 +79,20 @@ export class ToastService {
     if (this.pinnedRef && this.pinned?.message === message && this.pinned.severity === severity) return;
     this.pinned = { message, severity };
     if (!this.current || this.current === this.pinnedRef) this.openPinned();
+  }
+
+  /**
+   * Changes the text of the pinned message in place, without a new toast. Nothing happens once the user closed it.
+   *
+   * @param message Text to be displayed.
+   *
+   * @example
+   * this.toastService.updatePinned('Retry attempt 2...');
+   */
+  public updatePinned(message: string): void {
+    if (!this.pinned) return;
+    this.pinned = { ...this.pinned, message };
+    this.pinnedRef?.instance.message.set(message);
   }
 
   /**
@@ -106,12 +120,14 @@ export class ToastService {
   }
 
   private open(data: ToastSnackbarData, duration: number): MatSnackBarRef<ToastSnackbarComponent> {
+    this.current = null; // the toast shown closes because it is replaced, not by the user
     const ref = this.snackBar.openFromComponent(ToastSnackbarComponent, { duration, verticalPosition: 'top', data });
     this.current = ref;
     ref.afterDismissed().subscribe(() => {
       if (this.current !== ref) return; // replaced by a newer toast
       this.current = null;
-      if (ref !== this.pinnedRef) this.openPinned(); // the pinned message comes back
+      if (ref === this.pinnedRef) this.pinned = null; // closed by the user: it does not come back
+      else this.openPinned(); // the pinned message comes back
     });
     return ref;
   }

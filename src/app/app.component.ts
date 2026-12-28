@@ -1,11 +1,13 @@
 import { NgComponentOutlet } from '@angular/common';
 import { Component, inject, effect, DestroyRef, untracked, computed } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
 import { StartupScreenComponent } from './kip-ui/session/startup-screen/startup-screen.component';
 import { SessionShellComponent } from './kip-ui/session/session-shell/session-shell.component';
 import { SessionScopeService } from './core/session/session-scope.service';
-import { ConnectionState, ConnectionStateMachine, IConnectionStatus } from './core/signalk/connection-state-machine.service';
+import { ConnectionState, ConnectionStateMachine } from './core/signalk/connection-state-machine.service';
 import { ToastService } from './core/ui/toast.service';
+import type { ToastSeverity } from './kip-ui/shared/toast-snackbar/toast-snackbar.component';
 import { SoundService } from './core/platform/sound.service';
 import { TActivationNeed, UserActivationService } from './core/platform/user-activation.service';
 import { ScreenService } from './core/platform/screen.service';
@@ -29,9 +31,18 @@ export function activationPromptMessage(needs: readonly TActivationNeed[]): stri
   return null;
 }
 
+const CONNECTION_FAILED: ReadonlySet<ConnectionState> = new Set([ConnectionState.HTTPError, ConnectionState.WebSocketRetrying]);
+const CONNECTION_GOOD: ReadonlySet<ConnectionState> = new Set([ConnectionState.HTTPConnected, ConnectionState.Connected]);
+
+/** A message that stays while what it tells lasts. */
+interface PinnedMessage {
+  message: string;
+  severity: ToastSeverity;
+}
+
 /**
  * KIP's root: what lasts as long as the app, whoever is signed in. The browser's swipes kept away, the
- * message that asks for a touch, the connection's toasts and chimes, and the startup screen between two sessions. What the user's session shows is
+ * message that asks for a touch, the connection's toast and chimes, and the startup screen between two sessions. What the user's session shows is
  * in `SessionShellComponent`, created from the session's injector: everything in it injects the session's services.
  */
 @Component({
@@ -68,19 +79,30 @@ export class AppComponent {
   private readonly activationPrompt = computed(() =>
     activationPromptMessage([...this.startupNeeds(), ...this._activation.waiting()])
   );
+  /** Why the connection fails, with the count of retries, until it is back; null while it is good. */
+  private readonly connectionProblem = toSignal(this._connectionStateMachine.status$.pipe(
+    filter(({ state }) => CONNECTION_FAILED.has(state) || CONNECTION_GOOD.has(state)), // the other states are steps
+    map(({ state, message }) => CONNECTION_FAILED.has(state) ? message : null)
+  ), { initialValue: null });
+  /** The message that stays now: a failed connection comes before the touch. */
+  private readonly pinnedMessage = computed<PinnedMessage | null>(() => {
+    // Without a session, the startup screen tells what happens.
+    const problem = this.sessionInjector() ? this.connectionProblem() : null;
+    if (problem) return { message: problem, severity: 'disconnected' };
+    const prompt = this.activationPrompt();
+    return prompt ? { message: prompt, severity: 'issue' } : null;
+  });
+  /** The severity of the message pinned last, which tells the two messages apart. */
+  private pinnedSeverity: ToastSeverity | null = null;
 
   constructor() {
     this._destroyRef.onDestroy(blockBrowserSwipes());
 
-    // One message asks the user to touch the screen, for everything that waits for it.
+    // One toast for a lost connection, its text following the retries, and one for everything that waits for a touch.
     effect(() => {
-      const message = this.activationPrompt();
-      untracked(() => message ? this.toast.pin(message, 'issue') : this.toast.unpin());
+      const pinned = this.pinnedMessage();
+      untracked(() => this.showPinned(pinned));
     });
-
-    this._connectionStateMachine.status$
-      .pipe(takeUntilDestroyed(this._destroyRef))
-      .subscribe((status: IConnectionStatus) => this.displayConnectionsStatusNotification(status));
 
     effect(() => {
       const lost = this._connectionStateMachine.dataStreamLost().lost;
@@ -88,11 +110,12 @@ export class AppComponent {
     });
   }
 
-  private displayConnectionsStatusNotification({ state, message }: IConnectionStatus): void {
-    if (!this.sessionInjector()) return; // the startup screen tells what happens
-    if (state === ConnectionState.HTTPError || state === ConnectionState.WebSocketRetrying) {
-      this.toast.show(message, 3000, true, 'disconnected');
-    }
+  /** Shows a message that stays, changes its text in place, or takes it away. */
+  private showPinned(pinned: PinnedMessage | null): void {
+    if (!pinned) this.toast.unpin();
+    else if (pinned.severity === this.pinnedSeverity) this.toast.updatePinned(pinned.message);
+    else this.toast.pin(pinned.message, pinned.severity);
+    this.pinnedSeverity = pinned?.severity ?? null;
   }
 
   /**

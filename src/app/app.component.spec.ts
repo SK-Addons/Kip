@@ -72,12 +72,34 @@ describe('AppComponent', () => {
       expect(chime.mock.calls).toEqual([['disconnected'], ['connected']]);
     });
 
+    it('keeps one toast from the loss until the connection is back, and counts the retries in it', () => {
+      const toast = TestBed.inject(ToastService);
+      const pin = vi.spyOn(toast, 'pin').mockImplementation(() => undefined);
+      const update = vi.spyOn(toast, 'updatePinned').mockImplementation(() => undefined);
+      const unpin = vi.spyOn(toast, 'unpin').mockImplementation(() => undefined);
+      connect();
+      TestBed.tick();
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        machine.onWebSocketError('connection lost');
+        TestBed.tick();
+      }
+      expect(pin.mock.calls).toEqual([['WebSocket connection failed. Retry attempt 1...', 'disconnected']]);
+      expect(update.mock.calls).toEqual([['WebSocket connection failed. Retry attempt 2...'], ['WebSocket connection failed. Retry attempt 3...']]);
+
+      unpin.mockClear();
+      machine.onWebSocketConnected();
+      TestBed.tick();
+      expect(unpin).toHaveBeenCalledTimes(1);
+      expect(pin).toHaveBeenCalledTimes(1);
+    });
+
     it('adds no chime nor toast while there is no session: the startup tells, however long it lasts', () => {
       connect();
       TestBed.tick();
       shown.set(null);
       TestBed.tick();
-      const show = vi.spyOn(TestBed.inject(ToastService), 'show').mockImplementation(() => undefined as never);
+      const pin = vi.spyOn(TestBed.inject(ToastService), 'pin').mockImplementation(() => undefined);
 
       for (let check = 0; check < 3; check++) {
         machine.startHTTPDiscovery();
@@ -89,7 +111,7 @@ describe('AppComponent', () => {
       TestBed.tick();
 
       expect(chime).not.toHaveBeenCalled();
-      expect(show).not.toHaveBeenCalled();
+      expect(pin).not.toHaveBeenCalled();
     });
   });
 

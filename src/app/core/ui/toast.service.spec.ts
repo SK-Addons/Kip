@@ -24,7 +24,8 @@ class MatSnackBarMock {
         return {
             onAction: () => new BehaviorSubject<void>(undefined).asObservable(),
             afterDismissed: () => dismissed.asObservable(),
-            dismiss: () => toast.dismiss()
+            dismiss: () => toast.dismiss(),
+            instance: { message: { set: (message: string) => { toast.message = message; } } }
         } as unknown as MatSnackBarRef<ToastSnackbarComponent>;
     });
 
@@ -87,6 +88,32 @@ describe('ToastService', () => {
             ref.dismiss();
 
             expect(snackBar.shown()).toBe('Touch the screen');
+        });
+
+        it('does not come back once the user closed it', () => {
+            service.pin('Connection lost');
+            snackBar.toasts[0].dismiss();
+
+            service.show('Saved', 1000).dismiss();
+
+            expect(snackBar.shown()).toBeUndefined();
+        });
+
+        it('changes its text in place, also while another toast shows over it, and not once closed', () => {
+            service.pin('Attempt 1');
+            service.updatePinned('Attempt 2');
+            expect(snackBar.shown()).toBe('Attempt 2');
+            expect(snackBar.openFromComponent).toHaveBeenCalledTimes(1);
+
+            const over = service.show('Saved', 1000);
+            service.updatePinned('Attempt 3');
+            expect(snackBar.shown()).toBe('Saved');
+            over.dismiss();
+            expect(snackBar.shown()).toBe('Attempt 3');
+
+            snackBar.toasts.at(-1)?.dismiss();
+            service.updatePinned('Attempt 4');
+            expect(snackBar.shown()).toBeUndefined();
         });
 
         it('waits for the toast shown to close', () => {
