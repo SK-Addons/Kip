@@ -6,7 +6,7 @@ import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type { IConfigAccess } from './config-access';
 import type { ConfigWriterService } from './config-writer.service';
 import { configOf, IEntryRef, INamedConfig, named, newEntryId, TEMPLATES_KEY } from './config-entries';
-import { copiedConfig, profileName, uniqueName } from './config-rules';
+import { copiedConfig, profileName, templateActions, uniqueName } from './config-rules';
 import { collectionOperations, configRead, editableTemplate, IShownEntry, shownEntries, TConfigOutcome, TNewSource, TUploadChoice } from './config-collection';
 
 /**
@@ -185,9 +185,9 @@ export function withTemplates(input: ITemplatesInput) {
          * @example await config.deleteTemplate(id);
          */
         async deleteTemplate(id: string): Promise<TConfigOutcome> {
-          // The one being edited cannot be (CF-A2).
-          if (!mayWrite() || input.editing()?.id === id) return 'refused';
           const isSource = store.defaultTemplate()?.sourceId === id;
+          const allowed = templateActions({ editing: input.editing()?.id === id, isDefault: isSource, changedSince: false }).includes('delete');
+          if (!mayWrite() || !allowed) return 'refused';
           let outcome = await shared.remove(id);
           // The default template goes with the template it was set from: newcomers start empty (CF-A6).
           if (outcome === 'ok' && isSource && !(await storage().removeDefault()).ok) outcome = 'failed';

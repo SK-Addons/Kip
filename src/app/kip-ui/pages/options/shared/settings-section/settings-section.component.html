@@ -1,4 +1,6 @@
-<h2 class="title" [id]="titleId">{{ label() }}</h2>
+@if (label(); as label) {
+  <h2 class="title" [id]="titleId">{{ label }}</h2>
+}
 @if (text(); as text) {
   <p class="text">{{ text }}</p>
 }

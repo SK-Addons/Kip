@@ -94,3 +94,19 @@
 @mixin menu-trailing-text {
   color: var(--mat-sys-on-surface-variant);
 }
+
+// A block of Material 3 Expressive's segmented list (`settings-item`, a row of the Configurations list): 4px corners,
+// 16px at the list's ends, given by `segment-first` and `segment-last` on the first and last block.
+@mixin segment {
+  border-radius: var(--mat-sys-corner-extra-small);
+}
+
+@mixin segment-first {
+  border-top-left-radius: var(--mat-sys-corner-large);
+  border-top-right-radius: var(--mat-sys-corner-large);
+}
+
+@mixin segment-last {
+  border-bottom-left-radius: var(--mat-sys-corner-large);
+  border-bottom-right-radius: var(--mat-sys-corner-large);
+}

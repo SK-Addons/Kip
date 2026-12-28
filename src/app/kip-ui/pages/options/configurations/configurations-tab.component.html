@@ -11,29 +11,23 @@
     </mat-button-toggle-group>
   }
 
-  <section class="entries" [attr.aria-label]="showsTemplates() ? 'Templates' : 'Profiles'">
-    @if (!isAdmin()) {
-      <h2 class="title">Profiles</h2>
-    }
-    <p class="text">{{ text() }}</p>
+  <settings-section [label]="isAdmin() ? undefined : 'Profiles'" [name]="showsTemplates() ? 'Templates' : 'Profiles'" [text]="text()">
     @if (showsTemplates() && rows().length === 0) {
       <p class="empty">No templates yet.</p>
     }
-    <div class="rows">
-      @for (row of rows(); track row.id) {
-        <button type="button" class="row" [class.selected]="row.selected" aria-haspopup="dialog" [attr.aria-current]="row.selected ? 'true' : null"
-          [attr.aria-label]="row.label" [disabled]="locked()" (click)="openActions(row)">
-          <mat-icon class="lead" aria-hidden="true">{{ row.icon }}</mat-icon>
-          <span class="names">
-            <span class="name">{{ row.name }}</span>
-            @if (row.sub) {
-              <span class="sub">{{ row.sub }}</span>
-            }
-          </span>
-          <mat-icon class="more" aria-hidden="true">more_vert</mat-icon>
-        </button>
-      }
-    </div>
+    @for (row of rows(); track row.id) {
+      <button type="button" class="row" [class.selected]="row.selected" aria-haspopup="dialog" [attr.aria-current]="row.selected ? 'true' : null"
+        [attr.aria-label]="row.label" [disabled]="locked()" (click)="openActions(row)">
+        <mat-icon class="lead" aria-hidden="true">{{ row.icon }}</mat-icon>
+        <span class="names">
+          <span class="name">{{ row.name }}</span>
+          @if (row.sub) {
+            <span class="sub">{{ row.sub }}</span>
+          }
+        </span>
+        <mat-icon class="more" aria-hidden="true">more_vert</mat-icon>
+      </button>
+    }
     <div class="buttons">
       <input #picker type="file" class="picker" accept=".json,application/json" tabindex="-1" aria-hidden="true" (change)="upload(picker)" />
       <button matButton="outlined" type="button" data-action="upload" [disabled]="locked()" (click)="picker.click()">
@@ -43,7 +37,7 @@
         <mat-icon>add</mat-icon>New
       </button>
     </div>
-  </section>
+  </settings-section>
 
   <settings-section label="Advanced">
     <settings-item>

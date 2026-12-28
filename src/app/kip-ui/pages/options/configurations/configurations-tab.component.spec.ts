@@ -82,7 +82,7 @@ describe('ConfigurationsTabComponent', () => {
     const element = render().nativeElement as HTMLElement;
 
     expect(config.refreshProfiles).toHaveBeenCalled();
-    expect(element.querySelector('.entries h2')?.textContent).toBe('Profiles');
+    expect(element.querySelector('settings-section:first-of-type h2')?.textContent).toBe('Profiles');
     expect(element.querySelector('mat-button-toggle-group')).toBeNull();
     expect(rows(element).map(row => [row.querySelector('.lead')?.textContent, row.querySelector('.name')?.textContent, row.getAttribute('aria-current')])).toEqual([
       ['check_circle', 'Cruise', 'true'],
@@ -233,7 +233,7 @@ describe('ConfigurationsTabComponent', () => {
     it('CF-S1 switches between the profiles and the templates, the default one marked', async () => {
       const fixture = render();
       const element = fixture.nativeElement as HTMLElement;
-      expect(element.querySelector('.entries h2')).toBeNull();
+      expect(element.querySelector('settings-section:first-of-type h2')).toBeNull();
 
       element.querySelectorAll<HTMLButtonElement>('mat-button-toggle button')[1].click();
       fixture.detectChanges();

@@ -5,7 +5,7 @@ import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type { IConfigAccess } from './config-access';
 import type { ConfigWriterService } from './config-writer.service';
 import { IEntryRef, INamedConfig, named, newEntryId, PROFILES_KEY } from './config-entries';
-import { profileName } from './config-rules';
+import { profileActions, profileName } from './config-rules';
 import type { TConfigLoad } from './config-loader';
 import { collectionOperations, configRead, IShownEntry, shownEntries, TConfigOutcome, TNewSource, TUploadChoice } from './config-collection';
 
@@ -152,7 +152,8 @@ export function withProfiles(input: IProfilesInput) {
          * @example await config.deleteProfile(id);
          */
         deleteProfile(id: string): Promise<TConfigOutcome> {
-          return mayManage() && !isOpen(id) ? shared.remove(id) : Promise.resolve('refused');
+          const allowed = profileActions({ open: isOpen(id), shown: isShown(id), admin: false }).includes('delete');
+          return mayManage() && allowed ? shared.remove(id) : Promise.resolve('refused');
         },
 
         /**

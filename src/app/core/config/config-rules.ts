@@ -231,3 +231,57 @@ export function upgradedTemplates(upgraded: readonly INamedSource[], taken: read
   const names = uniqueNames(upgraded.map(({ name }) => profileName(name)), taken);
   return upgraded.map(({ config }, index) => [newEntryId('templates'), named(names[index], config)]);
 }
+
+/** What can be done with a profile or a template (CF-B2, CF-A2), in their order: a second group from `save-as-template`. */
+export type TEntryAction = 'open' | 'edit' | 'rename' | 'duplicate' | 'delete' | 'save-as-template' | 'set-default' | 'update-default'
+  | 'remove-default' | 'download';
+
+/** A profile as its actions depend on it. */
+export interface IProfileState {
+  /** The open one, which is never deleted (the one left in the template mode too). */
+  open: boolean;
+  /** The open one, shown: Open has nothing to do. */
+  shown: boolean;
+  /** The session is an admin's: a profile can be saved as a template. */
+  admin: boolean;
+}
+
+/** A template as its actions depend on it. */
+export interface ITemplateState {
+  /** The one being edited: not edited again, nor deleted. */
+  editing: boolean;
+  /** The default template was set from it. */
+  isDefault: boolean;
+  /** It changed since the default template was set from it. */
+  changedSince: boolean;
+}
+
+/**
+ * The actions of a profile (CF-B2): the open one has no Open and no Delete; Download is always last.
+ *
+ * @param state The profile.
+ * @returns Its actions, in their order.
+ * @example profileActions({ open: true, shown: true, admin: false }) // ['rename', 'duplicate', 'download']
+ */
+export function profileActions({ open, shown, admin }: IProfileState): TEntryAction[] {
+  return [
+    ...(shown ? [] : ['open' as const]), 'rename', 'duplicate', ...(open ? [] : ['delete' as const]),
+    ...(admin ? ['save-as-template' as const] : []), 'download'
+  ];
+}
+
+/**
+ * The actions of a template (CF-A2, CF-A6): the one being edited has no Edit and no Delete; the default template's
+ * source offers to update it once it changed, and to remove it.
+ *
+ * @param state The template.
+ * @returns Its actions, in their order.
+ * @example templateActions({ editing: false, isDefault: false, changedSince: false })
+ */
+export function templateActions({ editing, isDefault, changedSince }: ITemplateState): TEntryAction[] {
+  return [
+    ...(editing ? [] : ['edit' as const]), 'rename', 'duplicate', ...(editing ? [] : ['delete' as const]),
+    ...(!isDefault ? ['set-default' as const] : changedSince ? ['update-default' as const] : []),
+    ...(isDefault ? ['remove-default' as const] : []), 'download'
+  ];
+}

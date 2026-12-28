@@ -18,7 +18,7 @@ import { SettingsWarningComponent } from '../../../shared/settings-warning/setti
 import { ConfigurationActionsComponent, IConfigurationAction, IConfigurationActionsData } from './configuration-actions/configuration-actions.component';
 import { ConfigurationQuestionComponent } from './configuration-question/configuration-question.component';
 import { ConfigurationUploadComponent, IConfigurationUploadResult } from './configuration-upload/configuration-upload.component';
-import { examineUpload, sameName, TUploadRefusal, uniqueName } from '../../../../core/config/config-rules';
+import { examineUpload, profileActions, sameName, TEntryAction, templateActions, TUploadRefusal, uniqueName } from '../../../../core/config/config-rules';
 import { ConfigurationNameComponent, IConfigurationNameResult, IConfigurationSourceChoice } from './configuration-name/configuration-name.component';
 
 /** The list shown: the session's profiles, or Global's templates (an admin's switch). */
@@ -38,6 +38,21 @@ const TEXTS: Record<TView, string> = {
   profiles: 'Keep other setups to work on, and switch between them.',
   templates: 'Starting points anyone can use for a new profile.'
 };
+
+/** How each action shows in the sheet: its label, its icon, and its group (the second starts at Save as template). */
+const ACTIONS: Record<TEntryAction, Omit<IConfigurationAction, 'key'>> = {
+  open: { label: 'Open', icon: 'folder_open', group: 1 },
+  edit: { label: 'Edit', icon: 'edit', group: 1 },
+  rename: { label: 'Rename', icon: 'edit_note', group: 1 },
+  duplicate: { label: 'Duplicate', icon: 'add_to_photos', group: 1 },
+  delete: { label: 'Delete', icon: 'delete_forever', group: 1 },
+  'save-as-template': { label: 'Save as template', icon: 'stacks', group: 2 },
+  'set-default': { label: 'Set as default template', icon: 'sailing', group: 2 },
+  'update-default': { label: 'Update the default template', icon: 'sailing', group: 2 },
+  'remove-default': { label: 'Remove as default template', icon: 'sailing', group: 2 },
+  download: { label: 'Download', icon: 'download', group: 2 }
+};
+const shownAction = (key: TEntryAction): IConfigurationAction => ({ key, ...ACTIONS[key] });
 
 /** Whether a name is the one shown now. */
 const sameNameAs = (name: string, shown: string | null): boolean => shown !== null && sameName(name, shown);
@@ -143,29 +158,13 @@ export class ConfigurationsTabComponent {
   }
 
   private profileActions(row: IRow): IConfigurationAction[] {
-    const actions: IConfigurationAction[] = [];
-    if (!row.selected) actions.push({ key: 'open', label: 'Open', icon: 'folder_open', group: 1 });
-    actions.push({ key: 'rename', label: 'Rename', icon: 'edit_note', group: 1 }, { key: 'duplicate', label: 'Duplicate', icon: 'add_to_photos', group: 1 });
-    // The open profile is never deleted; in the template mode, the profile left is the open one too.
-    if (row.id !== this.config.profile()?.id) actions.push({ key: 'delete', label: 'Delete', icon: 'delete_forever', group: 1 });
-    if (this.isAdmin()) actions.push({ key: 'save-as-template', label: 'Save as template', icon: 'stacks', group: 2 });
-    actions.push({ key: 'download', label: 'Download', icon: 'download', group: 2 });
-    return actions;
+    return profileActions({ open: row.id === this.config.profile()?.id, shown: row.selected, admin: this.isAdmin() }).map(shownAction);
   }
 
   private templateActions(row: IRow): IConfigurationAction[] {
-    const actions: IConfigurationAction[] = [];
     const defaultTemplate = this.config.defaultTemplate();
     const isDefault = defaultTemplate?.sourceId === row.id;
-    if (!row.selected) actions.push({ key: 'edit', label: 'Edit', icon: 'edit', group: 1 });
-    actions.push({ key: 'rename', label: 'Rename', icon: 'edit_note', group: 1 }, { key: 'duplicate', label: 'Duplicate', icon: 'add_to_photos', group: 1 });
-    if (!row.selected) actions.push({ key: 'delete', label: 'Delete', icon: 'delete_forever', group: 1 });
-    if (!isDefault || defaultTemplate?.changedSince) {
-      actions.push({ key: 'set-default', label: isDefault ? 'Update the default template' : 'Set as default template', icon: 'sailing', group: 2 });
-    }
-    if (isDefault) actions.push({ key: 'remove-default', label: 'Remove as default template', icon: 'sailing', group: 2 });
-    actions.push({ key: 'download', label: 'Download', icon: 'download', group: 2 });
-    return actions;
+    return templateActions({ editing: row.selected, isDefault, changedSince: isDefault && !!defaultTemplate?.changedSince }).map(shownAction);
   }
 
   private async run(action: string, row: IRow, templates: boolean): Promise<void> {
@@ -175,7 +174,8 @@ export class ConfigurationsTabComponent {
       case 'edit': return this.tell(this.config.editTemplate(row.id), null);
       case 'duplicate': return this.tell(templates ? this.config.duplicateTemplate(row.id) : this.config.duplicateProfile(row.id), `${templates ? 'Template ' : ''}“${row.name} copy” added.`);
       case 'save-as-template': return this.tell(this.config.saveAsTemplate(row.id), `${name} saved as a template.`);
-      case 'set-default': return this.tell(this.config.setDefaultTemplate(row.id), `${name} is now the default template.`);
+      case 'set-default':
+      case 'update-default': return this.tell(this.config.setDefaultTemplate(row.id), `${name} is now the default template.`);
       case 'remove-default': return this.tell(this.config.removeDefaultTemplate(), 'No default template: newcomers start empty.');
       case 'download': return this.download(row, templates);
       case 'rename': return this.rename(row, templates);
