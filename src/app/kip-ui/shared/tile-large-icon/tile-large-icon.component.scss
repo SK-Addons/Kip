@@ -35,7 +35,8 @@
 
 .active-container-accent {
   pointer-events: none;
-  background-color: var(--mat-sys-on-tertiary);
+  // Half the container's colour: a whole tile of it is too strong.
+  background-color: color-mix(in srgb, var(--mat-sys-tertiary-container) 50%, var(--mat-sys-surface-container));
 
   &::after {
     border-color: var(--tile-accent);

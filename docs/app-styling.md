@@ -130,6 +130,8 @@ A dashboard in Settings keeps its yellow in its number, on `surface-container-hi
 
 In the light theme, `--mat-sys-tertiary` is dark enough for text and looks brown on a drawing. `styles.scss` gives the icons and the dashboard tiles a brighter yellow under the same token.
 
+The tile of the dashboard shown is filled with `tertiary-container` at 50 % over the tile's `surface-container`. Its icon and name keep the colours of the other tiles.
+
 The dashboard indicator (`dashboard-scroller`), shown for a moment when the dashboard changes (not when it is picked in the Actions bar, which already shows its place), names the active one in a pill on `tertiary-container`, outlined in `tertiary`. The other icons are grey: `on-surface` at 55 %, their accent too. It has no colour of its own for a theme.
 
 | Line | Meaning |
