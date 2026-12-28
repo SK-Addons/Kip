@@ -71,7 +71,7 @@ const FAILED: Partial<Record<TConfigOutcome, string>> = {
   'not-found': 'This item no longer exists. It may have been deleted on another device.',
   unusable: 'This configuration cannot be used with this version of KIP.',
   refused: 'You do not have permission to do this.',
-  failed: 'Your changes could not be saved. Check the connection to the Signal K server and try again.'
+  failed: 'Your changes could not be saved. Check the connection to Signal K and try again.'
 };
 
 /**
