@@ -1,7 +1,7 @@
 import { computed, effect, inject, untracked } from '@angular/core';
 import { patchState, signalStore, withComputed, withFeature, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
-import { isEqual, omit } from 'lodash-es';
+import { isEqual, isPlainObject, omit } from 'lodash-es';
 import { AuthenticationService } from '../session/authentication.service';
 import type { IAppConfig, IConfig } from '../interfaces/app-settings.interfaces';
 import type { IJsonPatchOperation } from './application-data-api-client.service';
@@ -11,7 +11,7 @@ import type { Dashboard } from '../dashboard/dashboard.service';
 import { LATEST_CONFIG_VERSION, READ_ONLY_SAVE_MESSAGE, whyRefused } from './config-file';
 import type { TConfigStorage } from './config-access';
 import { checked, keptBrowserConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, TConfigLoad } from './config-loader';
-import { IEntryLocation, IEntryRef, named, newEntryId, profileAt, PROFILES_KEY } from './config-entries';
+import { configOf, IEntryLocation, IEntryRef, named, newEntryId, profileAt, PROFILES_KEY, TEMPLATES_KEY } from './config-entries';
 import { copiedConfig, DEFAULT_PROFILE_NAME, demoConfig, freshProfiles, profileName, readsDefaultTemplate, startingConfig } from './config-rules';
 import { DEFAULT_SETTINGS, IKipSettings, normalizeSettings, settingsOf, TSettingKey } from './config-settings';
 import { ConfigWriterService } from './config-writer.service';
@@ -27,6 +27,9 @@ const CONFLICT_MESSAGE = 'Your configuration changed on another device: KIP now 
 /** Told when the changes of a profile not open were refused: it changed on another device. */
 const otherProfileConflict = (name: string | undefined): string =>
   `${name ? `The profile "${name}"` : 'A profile'} changed on another device: your last changes to it are not saved.`;
+const TEMPLATE_CONFLICT_MESSAGE = 'The template changed on another device: KIP now shows it as it is there.';
+const TEMPLATE_GONE_MESSAGE = 'The template changed on another device and could not be read: KIP shows your profile again.';
+const TEMPLATE_RIGHTS_LOST_MESSAGE = 'You can no longer change the template: KIP shows your profile again.';
 const CONFLICT_NOT_READ_MESSAGE = 'Your configuration changed on another device and could not be read again: your last change is not saved.';
 
 /** `loading`: no configuration yet. `upgrade-required`: an older one, nothing is saved until it is upgraded. */
@@ -54,6 +57,11 @@ interface IConfigState {
    */
   profile: IEntryRef | null;
   /**
+   * The template the admin edits (CF-A1): KIP shows it in place of the profile, and saves its changes into it. The
+   * profile stays as it was, and comes back with `doneEditing()`. Null out of the template mode.
+   */
+  editing: IEntryRef | null;
+  /**
    * Counts the configurations that replaced the whole one: the app shows the first dashboard of each. A counter, not
    * `document`: a configuration read again after a conflict changes `document` too, and must not move the user.
    */
@@ -72,7 +80,7 @@ interface IConfigState {
 export const ConfigService = signalStore(
   withState<IConfigState>({
     // KIP always shows a dashboard, a configuration loaded or not.
-    settings: DEFAULT_SETTINGS, dashboards: [blankDashboard()], dashboardsInFile: 'absent', disablePathValidation: false, status: 'loading', loadedFor: null, document: null, profile: null, replaced: 0
+    settings: DEFAULT_SETTINGS, dashboards: [blankDashboard()], dashboardsInFile: 'absent', disablePathValidation: false, status: 'loading', loadedFor: null, document: null, profile: null, editing: null, replaced: 0
   }),
   withProps(() => {
     const writer = inject(ConfigWriterService);
@@ -106,7 +114,10 @@ export const ConfigService = signalStore(
     /** The starting configuration of this session, with its dashboard. */
     const startingDocument = async (): Promise<IConfig> =>
       withStartingDashboard(await starting(readsDefaultTemplate(store.access().storage, store._auth.session().kind === 'anonymous')));
+    /** Where the changes of what KIP shows are saved: the template being edited, else the open profile. */
     const location = (): IEntryLocation | null => {
+      const editing = store.editing();
+      if (editing) return { collection: TEMPLATES_KEY, id: editing.id };
       const profile = store.profile();
       return profile ? profileAt(profile.id) : null;
     };
@@ -136,9 +147,10 @@ export const ConfigService = signalStore(
      *
      * @param loaded The configuration.
      * @param profile The profile it is; none for a configuration whose changes are not saved.
+     * @param editing The template it is, in the template mode: the profile stays the open one.
      * @example config.load(document);
      */
-    const load = (loaded: IConfig, profile: IEntryRef | null = null): void => {
+    const load = (loaded: IConfig, profile: IEntryRef | null = null, editing: IEntryRef | null = null): void => {
       const document = loaded.app ? loaded : { ...loaded, app: { configVersion: LATEST_CONFIG_VERSION } as IAppConfig };
       const status: TConfigStatus = document.app?.configVersion === LATEST_CONFIG_VERSION ? 'ready' : 'upgrade-required';
       const loadedFor = store._auth.session().kind === 'unknown' ? null : store._auth.identity();
@@ -150,8 +162,8 @@ export const ConfigService = signalStore(
       const dashboards = isEqual(read, store.dashboards()) ? store.dashboards() : read;
       // Changes made on the configuration this one replaces are dropped with it. Those of another profile, open
       // before, still go to it (CF-B4).
-      store._writer.discard(profile ? profileAt(profile.id) : undefined);
-      patchState(store, { settings: settingsOf(document.app, document.theme), dashboards, dashboardsInFile, status, loadedFor, document, profile });
+      store._writer.discard(editing ? { collection: TEMPLATES_KEY, id: editing.id } : profile ? profileAt(profile.id) : undefined);
+      patchState(store, { settings: settingsOf(document.app, document.theme), dashboards, dashboardsInFile, status, loadedFor, document, profile, editing });
       store._writer.setActive(status === 'ready');
     };
 
@@ -221,6 +233,15 @@ export const ConfigService = signalStore(
     return {
       load,
       _show: show,
+      /** Shows a template to edit in place of the profile (CF-A1): the app opens its first dashboard. */
+      _edit(document: IConfig, template: IEntryRef): void {
+        load(document, store.profile(), template);
+        patchState(store, { replaced: store.replaced() + 1 });
+      },
+      _renamedTemplate(id: string, name: string): void {
+        const editing = store.editing();
+        if (editing?.id === id) patchState(store, { editing: { id, name } });
+      },
       _renamed(name: string): void {
         const profile = store.profile();
         if (profile) patchState(store, { profile: { ...profile, name } });
@@ -283,6 +304,29 @@ export const ConfigService = signalStore(
       },
 
       replaceDocument,
+
+      /**
+       * Ends the template mode (CF-A1): what waits for the template is saved first, then the admin's profile comes back
+       * as it is kept, and the app opens its first dashboard. When the profile cannot be read, KIP stays on the
+       * template.
+       *
+       * @param save False to drop what waits for the template instead: it can no longer be saved (CF-G2).
+       * @returns What was found of the profile; null out of the template mode.
+       * @example await config.doneEditing();
+       */
+      async doneEditing(save = true): Promise<TConfigLoad | null> {
+        const editing = store.editing();
+        if (!editing) return null;
+        if (save) await store._writer.flushNow();
+        else store._writer.discard({ collection: TEMPLATES_KEY, id: editing.id });
+        const before = store.status();
+        const found = await this.loadReplaced();
+        if (found.kind !== 'loaded') {
+          patchState(store, { status: before });
+          store._writer.setActive(before === 'ready');
+        }
+        return found;
+      },
 
       /**
        * Starts fresh (CF-G7): all the profiles are replaced by one, "My profile", made from the starting configuration:
@@ -419,20 +463,27 @@ export const ConfigService = signalStore(
   withFeature(store => withUpgrade(store)),
   withHooks({
     onInit(store) {
-      // A save of the open profile refused because it changed on another device: KIP takes it as it is now. Another
-      // profile's changes were dropped with it; the open one goes on.
+      // A save refused because what KIP shows changed on another device: KIP takes it as it is now. Another
+      // profile's changes were dropped with it, and the one KIP shows goes on.
       effect(() => {
         if (store._writer.conflicts() === 0) return;
         const conflicted = store._writer.conflictedEntries();
         untracked(() => {
-          const open = store.profile();
-          const others = conflicted.filter(({ collection, id }) => collection === PROFILES_KEY && id !== open?.id);
+          const editing = store.editing();
+          const shown = editing ? { collection: TEMPLATES_KEY, id: editing.id } : store.profile() && profileAt(store.profile()!.id);
+          const isShown = ({ collection, id }: IEntryLocation): boolean => !!shown && collection === shown.collection && id === shown.id;
+          const others = conflicted.filter(entry => entry.collection === PROFILES_KEY && !isShown(entry));
           if (others.length > 0) {
             const name = store.profiles()?.find(({ id }) => id === others[0].id)?.name;
             store._toast.show(otherProfileConflict(name), 0, false, 'issue');
             void store.refreshProfiles();
           }
-          if (!open || !conflicted.some(({ collection, id }) => collection === PROFILES_KEY && id === open.id)) return;
+          if (conflicted.some(entry => entry.collection === TEMPLATES_KEY)) void store.refreshTemplates();
+          if (!conflicted.some(isShown)) return;
+          if (editing) {
+            void reloadTemplate(editing);
+            return;
+          }
           const before = store.status();
           void store.loadForSession().then(found => {
             if (found.kind === 'loaded') {
@@ -450,6 +501,32 @@ export const ConfigService = signalStore(
             store._writer.setActive(before === 'ready');
             store._toast.show(CONFLICT_NOT_READ_MESSAGE, 0, false, 'problem');
           });
+        });
+      });
+
+      /** The template being edited changed elsewhere: KIP shows it as it is now, or gives the profile back. */
+      const reloadTemplate = async (editing: IEntryRef): Promise<void> => {
+        const read = await store._writer.templates().read(editing.id);
+        // Done meanwhile: the profile is back, and stays.
+        if (store.editing()?.id !== editing.id) return;
+        if (read.ok && isPlainObject(read.data) && !whyRefused(configOf(read.data)) && configOf(read.data).app?.configVersion === LATEST_CONFIG_VERSION) {
+          store.load(configOf(read.data), store.profile(), editing);
+          store._toast.show(TEMPLATE_CONFLICT_MESSAGE, 0, false, 'issue');
+          return;
+        }
+        await store.doneEditing();
+        store._toast.show(TEMPLATE_GONE_MESSAGE, 0, false, 'problem');
+      };
+
+      // Admin rights lost in the template mode (CF-G2): the admin gets the profile back at once; what waited for the
+      // template can no longer be saved.
+      let leaving = false;
+      effect(() => {
+        if (!store.editing() || store.access().canWriteGlobal || leaving) return;
+        leaving = true;
+        untracked(() => {
+          store._toast.show(TEMPLATE_RIGHTS_LOST_MESSAGE, 0, false, 'issue');
+          void store.doneEditing(false).finally(() => { leaving = false; });
         });
       });
     }

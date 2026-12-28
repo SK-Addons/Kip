@@ -8,6 +8,7 @@ import { AuthenticationService } from '../session/authentication.service';
 import { DataService } from '../data/data.service';
 import { DashboardService } from './dashboard.service';
 import { LocalConfigService } from '../config/local-config.service';
+import { ConfigService } from '../config/config.service';
 import { sessionOf } from '../../../test-helpers/session.test-helper';
 
 describe('RemoteDashboardsService', () => {
@@ -19,15 +20,18 @@ describe('RemoteDashboardsService', () => {
   const device = { remoteControl: signal(false), deviceName: signal('Helm') };
   const dashboards = signal([{ id: 'd1', name: 'Navigation', icon: 'sailing', configuration: [] }]);
   const activeDashboard = signal<number | null>(0);
+  const editing = signal<{ id: string; name: string } | null>(null);
   const start = (canWrite: boolean): RemoteDashboardsService => {
     putRequest.mockClear();
     kipUUID.set('display-1');
     device.remoteControl.set(false);
+    editing.set(null);
     TestBed.configureTestingModule({
       providers: [
         { provide: DashboardService, useValue: { dashboards, activeDashboard, navigateTo: vi.fn() } },
         { provide: DataService, useValue: { subscribePath: () => NEVER, unsubscribePath: vi.fn() } },
         { provide: SignalkRequestsService, useValue: { putRequest } },
+        { provide: ConfigService, useValue: { editing } },
         { provide: LocalConfigService, useValue: { kipUUID, unsubscribeRemoteSources: signal(false), ...device } },
         { provide: AuthenticationService, useValue: { identityChanged$: new Subject<void>(), identity: signal('none'), isSignedIn: signal(false), canWrite: signal(canWrite), session: signal(sessionOf(canWrite ? 'user' : 'anonymous', { level: canWrite ? 'readwrite' : null })) } }
       ]
@@ -74,6 +78,21 @@ describe('RemoteDashboardsService', () => {
       ['self.kip.remote.setScreenIndex', { displayId: 'display-1', screenIdx: null }],
       ['self.kip.remote.setDisplay', { displayId: 'display-1', display: null }]
     ]);
+  });
+
+  it('CF-A1 keeps to the profile\'s dashboards while a template is edited', () => {
+    start(true);
+    device.remoteControl.set(true);
+    TestBed.tick();
+    putRequest.mockClear();
+
+    editing.set({ id: 't-1', name: 'Club' });
+    dashboards.set([{ id: 't-d1', name: 'Template', icon: 'sailing', configuration: [] }]);
+    activeDashboard.set(0);
+    TestBed.tick();
+
+    expect(putRequest).not.toHaveBeenCalled();
+    dashboards.set([{ id: 'd1', name: 'Navigation', icon: 'sailing', configuration: [] }]);
   });
 
   it('asks another display to show a dashboard', () => {

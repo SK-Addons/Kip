@@ -1,5 +1,6 @@
 import { effect, inject, untracked, Service } from '@angular/core';
 import { LocalConfigService } from '../config/local-config.service';
+import { ConfigService } from '../config/config.service';
 import { DashboardService, Dashboard } from './dashboard.service';
 import { DataService } from '../data/data.service';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -60,6 +61,8 @@ export class RemoteDashboardsService {
   private readonly auth = inject(AuthenticationService);
 
   private readonly localConfig = inject(LocalConfigService);
+  /** A template being edited is not this device's: Remote Control keeps to the profile (CF-A1). */
+  private readonly editingTemplate = inject(ConfigService).editing;
   /** This device's id; a reset of its connection gives it a new one. */
   private readonly kipId = this.localConfig.kipUUID;
   /** This device's name and Remote Control: its own, not its user's (D20). */
@@ -86,6 +89,7 @@ export class RemoteDashboardsService {
     let shared = false;
     effect(() => {
       const id = this.kipId();
+      if (this.editingTemplate()) return;
       const screens = this.isRemoteControl() ? this.getScreensPayload(this.dashboard.dashboards()) : null;
       if (!screens && !shared) return;
       shared = !!screens;
@@ -101,7 +105,7 @@ export class RemoteDashboardsService {
     effect(() => {
       const id = this.kipId();
       const activeIdx = this.dashboard.activeDashboard();
-      if (!this.isRemoteControl() || activeIdx === null) return;
+      if (!this.isRemoteControl() || activeIdx === null || this.editingTemplate()) return;
       untracked(() => this.setActiveDashboardOnRemote(id, activeIdx));
       console.log(`[Remote Dashboards] Sent new dashboard highlight index ${activeIdx} to server.`);
     });
@@ -111,7 +115,7 @@ export class RemoteDashboardsService {
       const changeTo = this.changeDashboardTo();
 
       untracked(() => {
-        if (!this.isRemoteControl()) return;
+        if (!this.isRemoteControl() || this.editingTemplate()) return;
         if (!changeTo) return;
         if (changeTo.data.value == null) return;
         const idx = Number(changeTo.data.value);

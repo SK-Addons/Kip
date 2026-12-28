@@ -173,6 +173,8 @@ describe('DashboardHistorySeriesSyncService', () => {
     let reconcileSpy: Mock;
 
     let configStatus: WritableSignal<TConfigStatus>;
+
+    const editing = signal<{ id: string; name: string } | null>(null);
     let canWrite: WritableSignal<boolean>;
     let recordingOff: WritableSignal<boolean>;
     let connectionLoss: WritableSignal<{ lost: boolean; since: Date | null }>;
@@ -201,7 +203,7 @@ describe('DashboardHistorySeriesSyncService', () => {
                 { provide: SignalKConnectionService, useClass: SignalKConnectionServiceStub },
                 { provide: ConnectionStateMachine, useValue: { dataStreamLost: connectionLoss } },
                 { provide: WidgetService, useValue: widgetServiceMock },
-                { provide: ConfigService, useValue: { status: configStatus } },
+                { provide: ConfigService, useValue: { status: configStatus, editing } },
                 { provide: AuthenticationService, useValue: { canWrite } },
                 {
                     provide: KipSeriesApiClientService,
@@ -424,6 +426,25 @@ describe('DashboardHistorySeriesSyncService', () => {
 
         // An empty set would make the plugin delete every series.
         expect(reconcileSpy).not.toHaveBeenCalled();
+    });
+
+    it('CF-A1 records no history for a template being edited, and keeps the profile\'s series', async () => {
+        vi.useFakeTimers();
+        editing.set({ id: 't-1', name: 'Club' });
+        TestBed.inject(DashboardHistorySeriesSyncService);
+        connectionStub.serverServiceEndpoint$.next({
+            operation: 2,
+            message: 'Connected',
+            serverDescription: 'Signal K',
+            httpServiceUrl: 'http://localhost:3000/signalk/v1/api/',
+            WsServiceUrl: 'ws://localhost:3000/signalk/v1/stream'
+        });
+        dashboardStub.dashboards.set([{ id: 'dash-1', name: 'Dashboard 1', icon: 'dashboard-dashboard', configuration: [] }]);
+
+        await vi.advanceTimersByTimeAsync(800);
+
+        expect(reconcileSpy).not.toHaveBeenCalled();
+        editing.set(null);
     });
 
     it('should include the series of widgets nested in a group', async () => {

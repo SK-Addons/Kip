@@ -1,13 +1,16 @@
 @use '@angular/material' as mat;
 @use '../../../../styles-common/side-bar' as *;
 
-// The shell takes no box of its own: the side bars fill the app as before.
+// The shell fills the app: the template mode's banner on top, when there is one, then the side bars and the pages.
 :host {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 .sidenav-container {
-  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
   @include mat.sidenav-overrides((
     scrim-color: color-mix(in srgb, var(--mat-sys-neutral-variant20) 70%, transparent), // Override the default scrim color to be fully transparent

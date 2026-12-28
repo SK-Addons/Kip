@@ -20,6 +20,7 @@ import { SidebarsService } from '../../../core/ui/sidebars.service';
 import { GestureDirective } from '../../../core/input/gesture.directive';
 import { MenuActionsComponent } from '../../menus/menu-actions/menu-actions.component';
 import { MenuNotificationsComponent } from '../../menus/menu-notifications/menu-notifications.component';
+import { TemplateBannerComponent } from '../template-banner/template-banner.component';
 
 /** Time the notifications side bar takes to close: the alarm badge opens after it. */
 const BADGE_OPEN_DELAY_MS = 300;
@@ -33,7 +34,7 @@ const BADGE_OPEN_DELAY_MS = 300;
   selector: 'kip-session-shell',
   templateUrl: './session-shell.component.html',
   styleUrl: './session-shell.component.scss',
-  imports: [MenuNotificationsComponent, MenuActionsComponent, RouterOutlet, MatSidenavModule, GestureDirective, MatProgressSpinnerModule]
+  imports: [MenuNotificationsComponent, MenuActionsComponent, RouterOutlet, MatSidenavModule, GestureDirective, MatProgressSpinnerModule, TemplateBannerComponent]
 })
 export class SessionShellComponent {
   private readonly config = inject(ConfigService);

@@ -62,6 +62,10 @@ describe('ConfigService profiles and templates', () => {
   let access: ReturnType<typeof signal<IConfigAccess>>;
   let flushNow: ReturnType<typeof vi.fn>;
   let discard: ReturnType<typeof vi.fn>;
+  let queue: ReturnType<typeof vi.fn>;
+  let toastShow: ReturnType<typeof vi.fn>;
+  const conflicts = signal(0);
+  const conflictedEntries = signal<{ collection: string; id: string }[]>([]);
   const names = (list: IEntryRef[] | null) => list?.map(({ name }) => name);
 
   beforeEach(async () => {
@@ -69,15 +73,20 @@ describe('ConfigService profiles and templates', () => {
     templates = new Templates();
     flushNow = vi.fn().mockResolvedValue(undefined);
     discard = vi.fn();
+    queue = vi.fn();
+    toastShow = vi.fn();
+    conflicts.set(0);
     access = signal(configAccessFor(sessionOf('user', { name: 'skipper', level: 'admin' })));
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthenticationService, useValue: { identity: signal('user:skipper'), session: signal(sessionOf('user', { name: 'skipper', level: 'admin' })) } },
-        { provide: ToastService, useValue: { show: vi.fn() } },
+        { provide: ToastService, useValue: { show: toastShow } },
         {
           provide: ConfigWriterService, useValue: {
-            access, conflicts: signal(0), setActive: vi.fn(), queue: vi.fn(), queueDashboards: vi.fn(), discard, flushNow,
-            profiles: () => profiles, templates: () => templates
+            access, conflicts, conflictedEntries, setActive: vi.fn(), queue, queueDashboards: vi.fn(), discard, flushNow,
+            waitUntilReady: vi.fn().mockResolvedValue(true),
+            profiles: () => profiles, templates: () => templates,
+            readers: () => ({ profiles, older: { read: () => Promise.resolve(GONE), listKeys: () => Promise.resolve(GONE) } })
           }
         }
       ]
@@ -253,6 +262,7 @@ describe('ConfigService profiles and templates', () => {
 
     it('CF-A3 makes, renames, duplicates and deletes templates', async () => {
       expect(await config.newTemplate('Fleet', { kind: 'empty' })).toBe('ok');
+      await config.doneEditing();
       const fleet = config.templates()!.find(({ name }) => name === 'Fleet')!.id;
       expect(await config.renameTemplate(fleet, 'Club')).toBe('name-taken');
       expect(await config.renameTemplate(fleet, 'Regatta')).toBe('ok');
@@ -315,6 +325,136 @@ describe('ConfigService profiles and templates', () => {
       expect(await config.setDefaultTemplate('t-1')).toBe('refused');
       expect(await config.saveAsTemplate('p-1')).toBe('refused');
       expect(templates.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('CF-A1 the template mode', () => {
+    beforeEach(async () => {
+      templates.entries.set('t-1', entry('Club'));
+      await config.refreshTemplates();
+    });
+
+    it('shows a template in place of the profile, saves its changes into it, and gives the profile back with Done', async () => {
+      const replaced = config.replaced();
+
+      expect(await config.editTemplate('t-1')).toBe('ok');
+
+      expect(flushNow).toHaveBeenCalled();
+      expect(config.editing()).toEqual({ id: 't-1', name: 'Club' });
+      expect(config.profile()).toEqual({ id: 'p-1', name: 'Mine' });
+      expect(config.dashboards().map(({ id }) => id)).toEqual(['d-Club']);
+      expect(config.replaced()).toBe(replaced + 1);
+
+      config.setSettings({ autoNightMode: true });
+      expect(queue.mock.lastCall?.[0][0].location).toEqual({ collection: 'templates', id: 't-1' });
+
+      await config.doneEditing();
+      expect(config.editing()).toBeNull();
+      expect(config.dashboards().map(({ id }) => id)).toEqual(['d-Mine']);
+    });
+
+    it('CF-A3 edits a new template once it is made', async () => {
+      expect(await config.newTemplate('Fleet', { kind: 'empty' })).toBe('ok');
+
+      expect(config.editing()?.name).toBe('Fleet');
+    });
+
+    it('CF-A2 keeps the template being edited from being deleted, and follows its new name', async () => {
+      await config.editTemplate('t-1');
+
+      expect(await config.deleteTemplate('t-1')).toBe('refused');
+      expect(await config.renameTemplate('t-1', 'Regatta')).toBe('ok');
+      expect(config.editing()).toEqual({ id: 't-1', name: 'Regatta' });
+    });
+
+    it('CF-A4 shows the new dashboards when an upload replaces the template being edited', async () => {
+      await config.editTemplate('t-1');
+
+      expect(await config.uploadTemplate(entry('Fleet'), 'Club', 'replace')).toBe('ok');
+
+      expect(config.editing()).toEqual({ id: 't-1', name: 'Club' });
+      expect(config.dashboards().map(({ id }) => id)).toEqual(['d-Fleet']);
+    });
+
+    it.each([['opening another profile', 'p-2'], ['opening the profile it left', 'p-1']])('ends with %s', async (_, id) => {
+      await config.editTemplate('t-1');
+
+      expect(await config.openProfile(id)).toBe('ok');
+
+      expect(config.editing()).toBeNull();
+      expect(config.profile()?.id).toBe(id);
+    });
+
+    it('reads the open profile as it is kept while a template is shown in its place', async () => {
+      await config.editTemplate('t-1');
+
+      expect(await config.readProfile('p-1')).toMatchObject({ ok: true, data: { name: 'Mine', dashboards: [{ id: 'd-Mine' }] } });
+      expect(await config.duplicateProfile('p-1')).toBe('ok');
+      expect([...profiles.entries.values()].find(({ name }) => name === 'Mine copy')?.app).toEqual(entry('Mine').app);
+    });
+
+    it('stays on the template when the profile cannot be read at Done', async () => {
+      await config.editTemplate('t-1');
+      profiles.failing = DOWN;
+
+      expect(await config.doneEditing()).toMatchObject({ kind: 'error' });
+
+      expect(config.editing()?.id).toBe('t-1');
+      expect(config.status()).toBe('ready');
+    });
+
+    it('does not edit a template of an older version: its upgrade would land in the profile', async () => {
+      templates.entries.set('t-2', entry('Old', 12));
+
+      expect(await config.editTemplate('t-2')).toBe('unusable');
+      expect(config.editing()).toBeNull();
+    });
+
+    it('refuses the template mode without admin rights', async () => {
+      access.set(configAccessFor(sessionOf('user', { name: 'crew', level: 'readwrite' })));
+
+      expect(await config.editTemplate('t-1')).toBe('refused');
+    });
+
+    it('CF-G2 gives the profile back when the admin rights are lost', async () => {
+      await config.editTemplate('t-1');
+
+      access.set(configAccessFor(sessionOf('user', { name: 'skipper', level: 'readwrite' })));
+      TestBed.tick();
+
+      access.set(configAccessFor(sessionOf('user', { name: 'skipper', level: 'readwrite' })));
+      TestBed.tick();
+
+      await vi.waitFor(() => expect(config.editing()).toBeNull());
+      expect(toastShow).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('can no longer change the template'), 0, false, 'issue');
+      expect(flushNow).not.toHaveBeenCalledAfter(toastShow);
+    });
+
+    it('CF-P1 reads the template being edited again when it changed elsewhere, and gives the profile back when it is gone', async () => {
+      await config.editTemplate('t-1');
+      templates.entries.set('t-1', entry('Elsewhere'));
+
+      conflictedEntries.set([{ collection: 'templates', id: 't-1' }]);
+      conflicts.set(1);
+      TestBed.tick();
+      await vi.waitFor(() => expect(config.dashboards().map(({ id }) => id)).toEqual(['d-Elsewhere']));
+      expect(config.editing()?.id).toBe('t-1');
+
+      templates.entries.delete('t-1');
+      conflicts.set(2);
+      TestBed.tick();
+      await vi.waitFor(() => expect(config.editing()).toBeNull());
+    });
+
+    it('CF-P1 does not move away from the template for a conflict of the profile it left', async () => {
+      await config.editTemplate('t-1');
+
+      conflictedEntries.set([{ collection: 'profiles', id: 'p-1' }]);
+      conflicts.set(1);
+      TestBed.tick();
+      await Promise.resolve();
+
+      expect(config.editing()?.id).toBe('t-1');
     });
   });
 });

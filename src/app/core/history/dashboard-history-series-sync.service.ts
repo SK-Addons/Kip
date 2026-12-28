@@ -57,6 +57,12 @@ export class DashboardHistorySeriesSyncService {
         return;
       }
 
+      // A template being edited records no history (CF-A1): the profile's series stay as they are until it is back.
+      if (this.config.editing()) {
+        this.cancelReconcile();
+        return;
+      }
+
       if (!endpoint?.httpServiceUrl) {
         return;
       }
