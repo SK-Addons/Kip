@@ -14,7 +14,7 @@ The Data Inspector is a good way to validate raw data and available paths withou
    - **PUT support**, **Several sources**, **Has zones**.
    - **Stale**: paths with at least one source Signal K has declared stale.
    - **Own boat**, **AIS** or **All**: your vessel's paths, the other vessels', or both.
-3. **Browse**: paths are grouped under their parent path (`electrical.batteries.start`, `navigation`…). Groups start folded: tap one to unfold it, or use the button at the top left to unfold or fold them all. The sort button beside it sorts A to Z or Z to A. Pages hold whole groups: 25 per page on a phone, 50 elsewhere.
+3. **Browse**: paths are grouped under their parent path (`electrical.batteries.start`, `navigation`…). Groups start folded: tap one to unfold it, or use the button at the top left to unfold or fold them all. The sort button beside it sorts A to Z or Z to A. Pages hold whole groups: 25 per page on a phone, 50 elsewhere. When the list has little room, it leaves out the sources, type and copy columns, so the names stay readable: the details have them.
 4. **Details**: tap a path, or its details button, to see its details, beside the list on a large screen, from the bottom on a phone. The same button closes them. The copy button copies the path.
 
 ## The Details of a Path

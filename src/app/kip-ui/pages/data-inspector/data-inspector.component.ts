@@ -16,6 +16,7 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subject, asyncScheduler } from 'rxjs';
 import { debounceTime, map, throttleTime } from 'rxjs/operators';
+import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
 import { DataService } from '../../../core/data/data.service';
 import { UnitsService, type IConversionPathList } from '../../../core/data/units.service';
 import { ToastService } from '../../../core/ui/toast.service';
@@ -23,7 +24,7 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 import { PageContentDirective } from '../../shared/page-content/page-content.directive';
 import { StaleReadingDirective } from '../../../widget-kit/stale/stale-reading.directive';
 import {
-  INSPECTOR_FILTERS, KIP_PATH_TYPES, filterCounts, filterPaths, pageOf, toInspectorPath, toListItems,
+  INSPECTOR_FILTERS, KIP_PATH_TYPES, filterCounts, filterPaths, pageOf, tableLayout, toInspectorPath, toListItems,
   type InspectorContext, type InspectorFilter, type InspectorListItem, type InspectorPath, type KipPathType
 } from './data-inspector.model';
 import { copyPathToClipboard, formatInspectorValue } from './inspector-format';
@@ -43,7 +44,7 @@ import { PathDetailsSheetComponent, type PathDetailsSheetData } from './path-det
   imports: [
     PageHeaderComponent, PageContentDirective, MatButtonModule, MatButtonToggleModule, MatChipsModule, MatFormFieldModule, MatIconModule,
     MatInputModule, MatMenuModule, MatPaginatorModule, MatSidenavModule, MatTableModule, MatTooltipModule,
-    StaleReadingDirective, PathDetailsComponent
+    StaleReadingDirective, PathDetailsComponent, KipResizeObserverDirective
   ],
   providers: [{ provide: MatPaginatorIntl, useFactory: inspectorPaginatorIntl }]
 })
@@ -102,9 +103,10 @@ export class DataInspectorComponent {
   protected readonly currentPage = computed(() =>
     Math.min(this.pageIndex(), Math.max(0, Math.ceil(this.groupCount() / this.pageSize()) - 1)));
   protected readonly pageItems = computed(() => pageOf(this.items(), this.currentPage(), this.pageSize()));
-  protected readonly columns = computed(() => this.isPhone()
-    ? ['expand', 'name', 'value', 'put', 'open']
-    : ['expand', 'name', 'value', 'put', 'type', 'sources', 'copy', 'open']);
+  /** The width there is for the table, which the details take from; 0 until it is measured. */
+  protected readonly tableWidth = signal(0);
+  protected readonly layout = computed(() => tableLayout(this.tableWidth(), this.isPhone()));
+  protected readonly columns = computed(() => this.layout().columns);
   protected readonly isGroup = (_index: number, item: InspectorListItem) => item.kind === 'group';
   protected readonly selected = computed(() => {
     const path = this.selectedPath();

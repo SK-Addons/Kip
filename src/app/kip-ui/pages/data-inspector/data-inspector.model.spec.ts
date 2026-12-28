@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { States } from '../../../core/interfaces/signalk-interfaces';
 import type { ISkPathData } from '../../../core/interfaces/app-interfaces';
 import type { ISkMetadata } from '../../../core/interfaces/signalk-interfaces';
-import { filterCounts, filterPaths, pageOf, toInspectorPath, toListItems, type InspectorQuery } from './data-inspector.model';
+import { filterCounts, filterPaths, pageOf, tableLayout, toInspectorPath, toListItems, type InspectorQuery } from './data-inspector.model';
 
 const NOW = new Date('2026-04-01T10:16:00Z').getTime();
 const STALE_SINCE = '2026-04-01T10:02:00Z';
@@ -78,5 +78,26 @@ describe('Data Inspector model', () => {
     expect(pageOf(items, 0, 2).map(label)).toEqual(['[electrical.batteries.start]', 'temperature', 'voltage', '[electrical.switches.anchorLight]', 'state']);
     expect(pageOf(items, 1, 2).map(label)).toEqual(['[sensors]', 'raw', '[tanks.fuel.0]', 'currentLevel']);
     expect(pageOf(items, 2, 2)).toEqual([]);
+  });
+});
+
+describe('tableLayout', () => {
+  const ALL = ['expand', 'name', 'value', 'put', 'type', 'sources', 'copy', 'open'];
+  const FEWEST = ['expand', 'name', 'value', 'put', 'open'];
+
+  it('shows every column while the names keep 200px, and before the table is measured', () => {
+    expect(tableLayout(808, false)).toEqual({ columns: ALL, narrow: false });
+    expect(tableLayout(0, false)).toEqual({ columns: ALL, narrow: false });
+  });
+
+  it('drops Sources, then Type, then Copy as the table narrows', () => {
+    expect(tableLayout(807, false).columns).toEqual(['expand', 'name', 'value', 'put', 'type', 'copy', 'open']);
+    expect(tableLayout(717, false).columns).toEqual(['expand', 'name', 'value', 'put', 'copy', 'open']);
+    expect(tableLayout(607, false)).toEqual({ columns: FEWEST, narrow: false });
+  });
+
+  it('narrows the columns left once none can go, and always on a phone', () => {
+    expect(tableLayout(551, false)).toEqual({ columns: FEWEST, narrow: true });
+    expect(tableLayout(900, true)).toEqual({ columns: FEWEST, narrow: true });
   });
 });

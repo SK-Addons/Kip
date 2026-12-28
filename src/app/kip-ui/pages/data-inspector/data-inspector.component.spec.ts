@@ -60,6 +60,19 @@ describe('DataInspectorComponent', () => {
     expect(details.querySelector('.source-value')?.textContent?.trim()).toBe(`${(12700).toLocaleString()} mV`);
   });
 
+  it('drops columns for the names when the table is narrow', () => {
+    const page = fixture.componentInstance as unknown as { tableWidth: { set(width: number): void } };
+    const headers = () => [...fixture.nativeElement.querySelectorAll('th')].map((th: HTMLElement) => th.textContent?.trim());
+    expect(headers()).toContain('Sources');
+
+    page.tableWidth.set(470);
+    fixture.detectChanges();
+
+    expect(headers()).not.toContain('Sources');
+    expect(headers()).not.toContain('Type');
+    expect(fixture.nativeElement.querySelector('table.paths')?.classList.contains('narrow')).toBe(true);
+  });
+
   describe('with the keyboard', () => {
     const query = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement | null;
     const settle = async () => {

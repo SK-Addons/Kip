@@ -241,6 +241,7 @@ th.mat-column-name {
   transform: scaleY(-1);
 }
 
+// The columns' widths, the same as in `tableLayout` (data-inspector.model.ts), which drops some when the table is narrow.
 .mat-column-value { width: 180px; }
 .mat-column-put { width: 64px; }
 .mat-column-type { width: 110px; }
@@ -386,19 +387,20 @@ td.mat-column-put {
   color: var(--mat-sys-on-surface-variant);
 }
 
-// On a phone (the same breakpoint as the columns shown and the bottom sheet).
-.inspector.phone {
-  .paths {
-    .mat-column-value { width: 104px; }
-    .mat-column-put { width: 44px; }
-    .mat-column-open { width: 48px; }
+// On a phone, or once the table has no room left for the names (`tableLayout`).
+.paths.narrow {
+  .mat-column-value { width: 104px; }
+  .mat-column-put { width: 44px; }
+  .mat-column-open { width: 48px; }
 
-    th,
-    td {
-      padding: 0 4px;
-    }
+  th,
+  td {
+    padding: 0 4px;
   }
+}
 
+// On a phone (the same breakpoint as the bottom sheet).
+.inspector.phone {
   // The chips stay on one row that scrolls sideways with the thumb.
   .chips {
     overflow-x: auto;
