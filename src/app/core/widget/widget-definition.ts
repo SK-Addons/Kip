@@ -52,6 +52,8 @@ export interface WidgetDefinition {
   config: WidgetConfigFile;
   /** The KIP plugin does not record its numeric paths for its history, as it does for any other widget. */
   automaticHistory?: false;
+  /** The user acts on the boat or the race through it (buttons, switches, a slider): when all its data is stale, the card keeps them readable. */
+  hasControls?: true;
   /** Loads the widget's component, in a chunk of its own. Absent for the group, which the dashboard grid creates. */
   load?: () => Promise<Type<unknown>>;
 }

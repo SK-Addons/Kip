@@ -157,7 +157,7 @@ export class WidgetTanksComponent {
     if (!reading && !WidgetTanksComponent.DESCRIPTIVE_KEYS.has(key)) return false;
     this.tanks.update(current => {
       const tank = { ...(current[id] ?? { id, type, instance }) } as TankSnapshot;
-      // A stale reading keeps its last good value, shown greyed (`[kipStale]`).
+      // A stale reading keeps its last good value, shown under a mask (`[kipStale]`).
       const stale = withStaleness(tank.stale, key, update.staleness);
       const changed = WidgetTanksComponent.applyValue(tank, key, shownValue(update) ?? null, update.state ?? null);
       if (!changed && stale === tank.stale) return current;

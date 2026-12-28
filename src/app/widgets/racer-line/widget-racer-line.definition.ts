@@ -14,5 +14,6 @@ export const racerLineWidget: WidgetDefinition = {
   category: 'Racing',
   config,
   automaticHistory: false,
+  hasControls: true,
   load: () => import('./widget-racer-line.component').then(m => m.WidgetRacerLineComponent),
 };

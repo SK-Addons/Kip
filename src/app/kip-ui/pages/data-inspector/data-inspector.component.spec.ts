@@ -44,6 +44,20 @@ describe('DataInspectorComponent', () => {
     await fixture.whenStable();
   });
 
+  it('masks the row of a path whose sources are all stale, not one with a fresh source', () => {
+    const [path] = tree.value;
+    tree.next([path, { ...path, path: 'self.electrical.batteries.start.current', sources: { bms: path.sources['bms'] } }]);
+    fixture = TestBed.createComponent(DataInspectorComponent);
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('.expand-all') as HTMLElement).click();
+    fixture.detectChanges();
+    tree.next([path]);
+
+    const rows = [...fixture.nativeElement.querySelectorAll('tr.path-row')] as HTMLElement[];
+    const masked = (path: string) => rows.find(row => row.querySelector(`[aria-label$="${path}"]`))?.classList.contains('kip-stale-mask');
+    expect([masked('start.voltage'), masked('start.current')]).toEqual([false, true]);
+  });
+
   it('opens the details of the path chosen: its name, its sources in the display unit, a stale source marked', async () => {
     component().select(component().shown()[0]);
     fixture.detectChanges();
@@ -52,7 +66,7 @@ describe('DataInspectorComponent', () => {
     expect(details.querySelector('.title')?.textContent?.trim()).toBe('Start battery voltage');
     const sources = [...details.querySelectorAll('.source')] as HTMLElement[];
     expect(sources.map(s => s.querySelector('.source-value')?.textContent?.trim())).toEqual(['12.7 V', '12.8 V']);
-    expect(sources[1].classList.contains('kip-stale-mark')).toBe(true);
+    expect(sources[1].classList.contains('kip-stale-mask')).toBe(true);
     expect(details.querySelector('.stale-line')?.textContent).toContain('1 of 2 sources stale');
 
     component().setUnit('mV');

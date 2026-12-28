@@ -12,5 +12,6 @@ export const sliderWidget: WidgetDefinition = {
   category: 'Core',
   config,
   automaticHistory: false,
+  hasControls: true,
   load: () => import('./widget-slider.component').then(m => m.WidgetSliderComponent),
 };

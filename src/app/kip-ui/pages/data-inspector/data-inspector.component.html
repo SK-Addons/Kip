@@ -81,8 +81,7 @@
                 <mat-icon [class.ascending]="!descending()">sort</mat-icon>
               </button>
             </th>
-            <!-- The stale marker sits in the first cell: a table row cannot hold one of its own. -->
-            <td mat-cell *matCellDef="let item" class="name" [kipStale]="item.entry.stale">
+            <td mat-cell *matCellDef="let item" class="name">
               {{ item.entry.name }}@if (item.entry.ageText) {<span class="age kip-stale-message">{{ item.entry.ageText }}</span>}
             </td>
           </ng-container>
@@ -133,7 +132,7 @@
           <tr mat-row class="group-row" *matRowDef="let item; columns: ['group']; when: isGroup"></tr>
           <tr mat-row class="path-row" *matRowDef="let item; columns: columns()"
             [class.odd]="item.odd" [class.first]="item.first" [class.selected]="item.entry.path === selectedPath()"
-            [class.kip-stale]="item.entry.stale" (click)="select(item.entry)"></tr>
+            [kipStale]="item.entry.stale" (click)="select(item.entry)"></tr>
         </table>
         @if (!items().length) {
           <div class="empty">No path matches.</div>

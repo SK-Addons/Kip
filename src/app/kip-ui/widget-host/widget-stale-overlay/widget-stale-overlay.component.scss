@@ -1,18 +1,22 @@
-@use '../../../../styles-common/stale-mark';
+@use '../../../../styles-common/stale-mask';
 
-// Drawn by the widget host over its card, not by the widget: the marker along the card's start edge,
-// shaped like a reading's marker, and one line of text in the card's bottom padding. Tokens:
-// styles-common/_stale-data.scss.
+// Laid by the widget host over its card, not by the widget: the stale mask, the same as a reading's,
+// and one line of text in the card's bottom padding. Tokens: styles-common/_stale-data.scss.
 :host {
-  position: absolute;
+  @include stale-mask.stale-mask;
   inset: 0;
   z-index: 1; // over the widget, under the edit veil
-  pointer-events: none;
 }
 
-.stale-edge {
-  @include stale-mark.stale-mark;
-  inset-block: 0;
+// Over controls, which still work: only a light veil, so they stay readable.
+:host(.light) {
+  --kip-stale-mask-opacity: var(--kip-stale-mask-light-opacity);
+  --kip-stale-mask-filter: none;
+}
+
+:host(.none) {
+  background: none;
+  backdrop-filter: none;
 }
 
 .stale-message {

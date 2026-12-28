@@ -16,6 +16,7 @@ export interface PathDetailsSheetData {
 @Component({
   selector: 'path-details-sheet',
   templateUrl: './path-details-sheet.component.html',
+  styleUrl: './path-details-sheet.component.scss',
   imports: [PathDetailsComponent]
 })
 export class PathDetailsSheetComponent {

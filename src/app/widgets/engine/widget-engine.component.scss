@@ -85,6 +85,11 @@ svg-dial-gauge {
   > * + * {
     padding-left: var(--kip-widget-card-gap);
     border-left: 1px solid var(--kip-contrast-dimmer-color);
+
+    // The engine's own stale mask starts at the line, in the room its padding leaves.
+    &::after {
+      inset-inline-start: 0;
+    }
   }
 }
 

@@ -100,7 +100,6 @@
   grid-template-columns: fit-content(50%) auto minmax(0, 1fr);
   column-gap: 16px;
   align-items: baseline;
-  // Block padding only: a stale source's marker sets the start padding.
   padding-block: 8px;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
 }

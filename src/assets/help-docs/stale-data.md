@@ -7,12 +7,14 @@ KIP relies on Signal K for this. Signal K server watches every path of your boat
 ## What You See
 
 - **A stale value is cleared**: most widgets show `--` in its place, as a chartplotter or an instrument display does.
-- **A whole widget out of date** turns grey, with a red line along its left edge and, at its bottom, a short message: **No data**, with how long ago it last had data (for example *No data · 14 min ago*). The widget comes back by itself as soon as data arrives again.
+- **A whole widget out of date** fades, with a red line along its left edge and, at its bottom, a short message: **No data**, with how long ago it last had data (for example *No data · 14 min ago*). The widget comes back by itself as soon as data arrives again.
 - **When KIP loses its connection** to Signal K, a pale grey veil covers the whole dashboard and a message says KIP is reconnecting. When it reconnects, Signal K sends the latest data at once and the veil goes away.
 
-<img src="assets/help-docs/img/stale-data-widget.svg" alt="A widget with live data next to a widget whose data is stale: greyed, with a red line along its left edge and No data, 14 min ago at its bottom" title="Live and stale widgets" width="100%">
+<img src="assets/help-docs/img/stale-data-widget.svg" alt="A widget with live data next to a widget whose data is stale: faded, with a red line along its left edge and No data, 14 min ago at its bottom" title="Live and stale widgets" width="100%">
 
-A widget that shows several readings (an engine, a battery bank) only turns grey as a whole when all its readings are stale. When only some are, the others stay live and the stale ones show `--`. In the Engine and Tanks widgets, a stale reading keeps its last value instead, greyed, with a red marker beside it; when all the readings of one engine or tank are stale, one marker shows for it.
+A widget that shows several readings (an engine, a battery bank) only fades as a whole when all its readings are stale. When only some are, the others stay live and the stale ones show `--`. In the Engine and Tanks widgets, a stale reading keeps its last value instead, faded, with a red line beside it; when all the readings of one engine or tank are stale, it fades as a whole. A faded value is hard to read on purpose: do not rely on it.
+
+A widget with controls (autopilot, switches, slider, racing start line and timer) fades only a little, so you can still read its buttons. In the Engine widget, a lit alarm lamp always stays visible.
 
 A stale widget still works as usual: you can still edit the dashboard, move the widget or open its options.
 
@@ -32,7 +34,7 @@ By default, Signal K marks a path stale after **75 seconds** without an update. 
 1. Open the Signal K [Data Browser](/../../admin/#/databrowser) and turn on **Meta Data**.
 2. On the path, set **timeout** in seconds: a short delay for a fast sensor (for example 5 for the wind), a longer one for a slow one (for example 900 for a tank level read every 10 minutes), `0` to never mark it stale, or `auto` to let Signal K learn it from how often the path updates.
 
-To check your delays, open KIP's [Data Inspector](#/help/datainspector.md): a stale source keeps its last value there, greyed, with a red line beside it.
+To check your delays, open KIP's [Data Inspector](#/help/datainspector.md): a stale source keeps its last value there, faded, with a red line beside it.
 
 Some data is never marked stale because it only changes now and then: notifications, the anchor and route, the autopilot settings, the navigation state (moored, anchored, sailing), and KIP's own remote control data.
 

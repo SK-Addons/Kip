@@ -1,0 +1,14 @@
+// The stale mask, the same on a reading, a group, a widget card and a table row: one layer over what
+// is stale, with the marker bar on its start side. It fades what is under it to a ghost of itself,
+// drawings included, and nothing under it changes colour or place. Tokens: _stale-data.scss.
+// The caller sets `inset`, and `content` on a pseudo-element.
+@mixin stale-mask {
+  position: absolute;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--kip-stale-mark-color), var(--kip-stale-mark-color)) 0 0 / var(--kip-stale-mark-width) 100% no-repeat,
+    color-mix(in srgb,
+      color-mix(in srgb, var(--mat-sys-on-surface) var(--kip-stale-mask-tint), var(--kip-stale-surface-color)) var(--kip-stale-mask-opacity),
+      transparent);
+  backdrop-filter: var(--kip-stale-mask-filter);
+}

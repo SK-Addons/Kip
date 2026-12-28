@@ -7,19 +7,19 @@
         @case ('classic') {
           @if (classicSides(); as sides) {
             @let v = views()[0];
-            <div class="classic-single">
+            <div class="classic-single" kipStaleGroup [kipStaleGroupLive]="v.lamps.length > 0" #group="kipStaleGroup">
               <div class="side">
-                @for (r of sides.left; track r.kind) { <ng-container *ngTemplateOutlet="smallDial; context: { $implicit: r }" /> }
+                @for (r of sides.left; track r.kind) { <ng-container *ngTemplateOutlet="smallDial; context: { $implicit: r }; injector: group.injector" /> }
               </div>
-              <ng-container *ngTemplateOutlet="tach; context: { $implicit: v }" />
+              <ng-container *ngTemplateOutlet="tach; context: { $implicit: v }; injector: group.injector" />
               <div class="side">
-                @for (r of sides.right; track r.kind) { <ng-container *ngTemplateOutlet="smallDial; context: { $implicit: r }" /> }
+                @for (r of sides.right; track r.kind) { <ng-container *ngTemplateOutlet="smallDial; context: { $implicit: r }; injector: group.injector" /> }
               </div>
             </div>
           } @else {
             <div class="engine-columns">
               @for (v of views(); track v.id) {
-                <div class="classic-col" kipStaleGroup #group="kipStaleGroup">
+                <div class="classic-col" kipStaleGroup [kipStaleGroupLive]="v.lamps.length > 0" #group="kipStaleGroup">
                   <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
                   <ng-container *ngTemplateOutlet="tach; context: { $implicit: v }; injector: group.injector" />
                   <div class="small-row" [style.--n]="smallDialSlots()">
@@ -35,7 +35,7 @@
         @case ('dial') {
           <div class="engine-columns">
             @for (v of views(); track v.id) {
-              <div class="dial-col" [class.named]="showNames()" kipStaleGroup>
+              <div class="dial-col" [class.named]="showNames()" kipStaleGroup [kipStaleGroupLive]="v.lamps.length > 0">
                 @if (showNames()) {
                   <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
                 }
@@ -64,7 +64,7 @@
         @case ('columns') {
           <div class="engine-columns">
             @for (v of views(); track v.id) {
-              <div class="col" [class.single]="!showNames()" kipStaleGroup #group="kipStaleGroup">
+              <div class="col" [class.single]="!showNames()" kipStaleGroup [kipStaleGroupLive]="v.lamps.length > 0" #group="kipStaleGroup">
                 @if (showNames()) {
                   <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
                 }
@@ -72,7 +72,7 @@
                   <ng-container *ngTemplateOutlet="rpmText; context: { $implicit: v }; injector: group.injector" />
                   <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
                 </div>
-                <ng-container *ngTemplateOutlet="rpmBar; context: { $implicit: v }" />
+                <ng-container *ngTemplateOutlet="rpmBar; context: { $implicit: v }; injector: group.injector" />
                 <div class="reading-rows">
                   @for (r of v.readings; track r.kind) {
                     <div class="reading-row" [kipStale]="r.staleness">
@@ -89,13 +89,13 @@
         @case ('compact') {
           <div class="compact-rows" role="list">
             @for (v of views(); track v.id) {
-              <div class="compact-row" role="listitem" kipStaleGroup #group="kipStaleGroup">
+              <div class="compact-row" role="listitem" kipStaleGroup [kipStaleGroupLive]="v.lamps.length > 0" #group="kipStaleGroup">
                 @if (showNames()) {
                   <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
                 }
                 <div class="rpm-line">
                   <ng-container *ngTemplateOutlet="rpmText; context: { $implicit: v }; injector: group.injector" />
-                  <ng-container *ngTemplateOutlet="rpmBar; context: { $implicit: v }" />
+                  <ng-container *ngTemplateOutlet="rpmBar; context: { $implicit: v }; injector: group.injector" />
                   <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
                 </div>
               </div>
@@ -149,7 +149,7 @@
 </ng-template>
 
 <ng-template #rpmBar let-v>
-  <div class="bar rpm-bar">@for (b of v.rpmBands; track $index) { <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b> }<i [style.width.%]="v.rpmFraction * 100" [style.background]="v.rpmColor"></i></div>
+  <div class="bar rpm-bar" [kipStale]="v.rpmStaleness">@for (b of v.rpmBands; track $index) { <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b> }<i [style.width.%]="v.rpmFraction * 100" [style.background]="v.rpmColor"></i></div>
 </ng-template>
 
 <ng-template #lampIcons let-lamps>

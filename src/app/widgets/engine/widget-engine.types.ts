@@ -77,7 +77,7 @@ export interface EngineReadingView {
   state?: TState;
   /** Value in display units; null when the path has no reading now. */
   value: number | null;
-  /** Set while Signal K declares the reading stale: the value is the last good one, shown greyed. */
+  /** Set while Signal K declares the reading stale: the value is the last good one, shown under a mask. */
   staleness: IPathStaleness | null;
   /** Dial scale: classic layout only, else null. */
   scale: EngineDialScale | null;
@@ -99,7 +99,7 @@ export interface EngineView {
   id: string;
   name: string;
   rpmText: string;
-  /** Set while the revs are stale (last good value shown greyed). */
+  /** Set while the revs are stale (last good value shown under a mask). */
   rpmStaleness: IPathStaleness | null;
   /** Revs in thousands, for the tachometer scale. */
   rpmK: number | null;
@@ -114,9 +114,9 @@ export interface EngineView {
   rpmBands: ElectricalBand[];
   /** Hour meter on the tachometer (classic layout; empty on the others). */
   hoursText: string;
-  /** Set while the hours are stale (last good value shown greyed). */
+  /** Set while the hours are stale (last good value shown under a mask). */
   hoursStaleness: IPathStaleness | null;
   readings: EngineReadingView[];
-  /** Lit lamps: active alarms not already shown by a reading on this layout. */
+  /** Lit lamps: active alarms not already shown by a live reading on this layout. */
   lamps: EngineLamp[];
 }

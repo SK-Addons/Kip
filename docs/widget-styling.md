@@ -35,7 +35,7 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 | A racing tile | `racing/_racing-tile.scss` |
 | The unit after a value | `.kip-unit`, or `.kip-degree` for `°`: see Units |
 | A moving needle, bar or value | `core/utils/widget-tween.util.ts` |
-| A stale reading among fresh ones (greyed, with a marker) | `[kipStale]` and `kipStaleGroup` in `stale/`: see Stale data |
+| A stale reading among fresh ones (under a mask) | `[kipStale]` and `kipStaleGroup` in `stale/`: see Stale data |
 
 These are in `src/app/widget-kit/`, except the paths that start with `core/`. What belongs in the kit: `docs/architecture.md`, "Folders".
 
@@ -115,11 +115,15 @@ The code only adds what the styles cannot know:
 
 What a stale reading looks like is decided once, in `src/styles-common/_stale-data.scss`; a widget only says which element shows which reading (`[kipStale]`, `kipStaleGroup`: `.claude/rules/widgets.md`, Stale data).
 
-- A stale reading and everything in it take `--kip-stale-reading-color` (Material's disabled colour); a marker in `--kip-stale-mark-color` (the error colour) sits inside the element's box, on its start side, and moves the content over while it shows.
-- When all the widget's data is stale, the host greys the content, puts the same marker along the card's edge and "No data · 14 min ago" in the card's bottom padding.
-- Text greys; bars, needles and other drawings keep their colours.
-- A line that says data is stale takes the `kip-stale-message` class (the message colour, kept inside a greyed element) and says how old it is with `formatStaleAge()` (`stale/stale-age.ts`), as the card does.
-- A widget that wants its own look reads the staleness it has and uses the same tokens (`--kip-stale-reading-color`, `--kip-stale-mark-color`, `--kip-stale-mark-width`, `--kip-stale-mark-radius`) and the marker's shape (`styles-common/_stale-mark.scss`), never colours of its own.
+- One mask (`styles-common/_stale-mask.scss`) lies over what is stale: the colour of the surface, nearly opaque, over a grey filter, with a bar in `--kip-stale-mark-color` (the error colour) on its start side. What is under it, drawings included, fades to a ghost of itself but keeps its own colours and its place: a widget has nothing to colour, move or make room for. Hard to read is the intent: the value is not to be relied on. The night theme fades a little less and has no grey filter, since its dark reds would turn black.
+- The mask spills around a reading: `--kip-stale-mask-spill` on its start side, a little less elsewhere. A container that clips its content leaves that room (`clip-path`, as `.elec` does), and a group with padding of its own can start its mask at its edge (`::after`, as the engine columns do).
+- When all the widget's data is stale, the host lays the same mask over the card, with "No data · 14 min ago" in the card's bottom padding.
+- A widget the user acts through (`hasControls` in its definition) gets a light mask on its card (`--kip-stale-mask-light-opacity`): its controls still work, so they stay readable.
+- What is not a reading and still holds, such as an active alarm lamp, is never masked: `[kipStaleGroupLive]` on its group. The group and the card then leave the masks to the readings.
+- The mask needs an HTML element: `[kipStale]` goes on an HTML or component element, not on one inside an `<svg>`.
+- A live part that must stay visible over a stale one (the lamps on a dial) comes after it in the template.
+- On a surface other than a widget card, set `--kip-stale-surface-color` to that surface.
+- A line that says data is stale takes the `kip-stale-message` class (the message colour, above the mask) and says how old it is with `formatStaleAge()` (`stale/stale-age.ts`), as the card does.
 
 ## Drawing in SVG
 

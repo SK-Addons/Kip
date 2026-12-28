@@ -373,7 +373,7 @@ describe('WidgetHost2Component', () => {
         expect(unitColor()).toBe('');
     });
 
-    it('greys the widget and marks its card while all its data is stale, and takes the marker from its readings', () => {
+    it('masks the whole card while all its data is stale, and takes the mask from its readings', () => {
         const staleness = signal<IWidgetStaleness>({ level: 'partial', lastUpdate: null });
         // The level comes from the paths the widget uses; set it directly here.
         Object.defineProperty(fixture.debugElement.injector.get(WidgetDataDirective), 'staleness', { value: staleness });
@@ -384,13 +384,11 @@ describe('WidgetHost2Component', () => {
 
         fixture.detectChanges();
         expect(group().marked()).toBe(false);
-        expect(content().classList.contains('kip-stale')).toBe(false);
         expect(message()).toBeNull();
 
         staleness.set({ level: 'all', lastUpdate: null });
         fixture.detectChanges();
         expect(group().marked()).toBe(true);
-        expect(content().classList.contains('kip-stale')).toBe(true);
         expect(message()?.textContent?.trim()).toBe('No data');
         expect(content().querySelector('widget-stale-overlay')).toBeNull();
 
@@ -398,5 +396,22 @@ describe('WidgetHost2Component', () => {
         fixture.detectChanges();
         expect(group().marked()).toBe(false);
         expect(message()).toBeNull();
+    });
+
+    it('lays a light mask over a widget with controls, and none while a part of it is live', () => {
+        Object.defineProperty(fixture.debugElement.injector.get(WidgetDataDirective), 'staleness', { value: signal<IWidgetStaleness>({ level: 'all', lastUpdate: null }) });
+        widgetServiceMock.getDefinition.mockReturnValue({ hasControls: true });
+        const overlay = () => (fixture.nativeElement as HTMLElement).querySelector('widget-stale-overlay')?.className;
+        fixture.detectChanges();
+        expect(overlay()).toBe('light');
+
+        const live = signal(true);
+        const remove = fixture.debugElement.injector.get(StaleGroup).register({ stale: signal(false), live });
+        fixture.detectChanges();
+        expect(overlay()).toBe('none');
+
+        remove();
+        fixture.detectChanges();
+        expect(overlay()).toBe('light');
     });
 });

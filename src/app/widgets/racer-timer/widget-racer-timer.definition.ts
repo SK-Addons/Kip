@@ -14,5 +14,6 @@ export const racerTimerWidget: WidgetDefinition = {
   category: 'Racing',
   config,
   automaticHistory: false,
+  hasControls: true,
   load: () => import('./widget-racer-timer.component').then(m => m.WidgetRacerTimerComponent),
 };

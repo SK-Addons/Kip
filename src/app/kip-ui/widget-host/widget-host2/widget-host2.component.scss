@@ -17,7 +17,7 @@
   // Clip the widget to the card's rounded corners (e.g. the Numeric minichart, which reaches the
   // card's edges).
   overflow: hidden;
-  // Stale data: the marker and message of a widget whose data is all stale are placed against the card.
+  // Stale data: the mask and message of a widget whose data is all stale are placed against the card.
   position: relative;
 }
 
