@@ -95,6 +95,12 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+// A block of its own, as a section of a widget's options: on surface-container-high, large corners, no line.
+@mixin block {
+  border-radius: var(--mat-sys-corner-large);
+  background: var(--mat-sys-surface-container-high);
+}
+
 // A block of Material 3 Expressive's segmented list (`settings-item`, a row of the Configurations list): 4px corners,
 // 16px at the list's ends, given by `segment-first` and `segment-last` on the first and last block.
 @mixin segment {

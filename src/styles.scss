@@ -358,10 +358,12 @@ body {
   ));
 }
 
-// Add Widget and the options of a widget: their body's content pads itself, its tabs edge to edge. On a phone, the
-// dialog takes the whole screen, without corners (Material 3's full-screen dialog).
+// Add Widget and the options of a widget: pages in a dialog, on the background of KIP's pages, so their blocks stand out
+// as on the Options page. Their body's content pads itself, its tabs edge to edge. On a phone, the dialog takes the whole
+// screen, without corners (Material 3's full-screen dialog).
 .kip-dialog-flow {
   @include mat.dialog-overrides((
+    container-color: var(--mat-sys-background),
     content-padding: 0,
     with-actions-content-padding: 0,
   ));

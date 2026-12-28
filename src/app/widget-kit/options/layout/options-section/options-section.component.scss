@@ -1,13 +1,13 @@
 @use '@angular/material' as mat;
 @use '../../../../../styles-common/options';
 
-// Material 3's outlined card: an outline-variant line, medium corners. Its title bar is 48px; only its body has space
-// below, so a closed section is its title bar.
+// A block as those of the Options page (`settings-item`): surface-container-high, large corners, no line. Its border shows
+// only an error. Its title bar is 48px; only its body has space below, so a closed section is its title bar.
 :host {
   display: block;
   padding: 0 16px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--mat-sys-corner-medium);
+  border: 1px solid transparent;
+  @include options.block;
 }
 
 .title {
@@ -58,11 +58,12 @@
   padding-bottom: 8px;
 }
 
-// Flat, on a tab of cards: no outline, the title at the tab's edge and the content 16px in, as Material 3 sets a list
+// Flat, on a tab of cards: no block, the title at the tab's edge and the content 16px in, as Material 3 sets a list
 // under its header.
 :host(.flat) {
   padding: 0;
   border: 0;
+  background: none;
 
   .body {
     padding-left: 16px;
