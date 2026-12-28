@@ -1,0 +1,53 @@
+@use '../../../../styles-common/options';
+
+// ‹ and › take their place beside the chips while some are hidden on their side.
+:host {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.scroll {
+  flex: none;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// The chips fade out over 24px on a side where some are hidden; a side of 0px shows them to its edge.
+.row {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain; // a swipe past its end does not go back a page
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, transparent, black var(--fade-left, 0px), black calc(100% - var(--fade-right, 0px)), transparent);
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  &.fade-left {
+    --fade-left: 24px;
+  }
+
+  &.fade-right {
+    --fade-right: 24px;
+  }
+}
+
+.chips {
+  width: max-content;
+
+  // The chips belong to the template that uses the row.
+  ::ng-deep {
+    mat-chip-listbox {
+      display: block;
+    }
+
+    .mdc-evolution-chip-set__chips {
+      flex-wrap: nowrap;
+    }
+  }
+
+  @include options.filter-chips;
+}

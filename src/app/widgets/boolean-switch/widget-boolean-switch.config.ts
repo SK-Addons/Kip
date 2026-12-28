@@ -31,18 +31,15 @@ const CONTROLS: ListOption<SwitchPanelConfig, SwitchControl> = {
     { kind: 'text', key: 'label', label: 'Label', required: true },
     { kind: 'select', key: 'type', label: 'Type', choices: TYPES },
     { kind: 'color', key: 'color', label: 'Color' },
-    { kind: 'toggle', key: 'numeric', label: 'Use numeric path', wide: true },
     {
       kind: 'path', key: 'path',
       // An indicator only reads. A numeric path is read as it is, 1 or 0: a unit would change it.
       spec: ({ numeric, type }) => ({ pathType: numeric ? 'number' : 'boolean', supportsPut: type !== 'indicator', showConvertUnitTo: false })
-    }
+    },
+    { kind: 'toggle', key: 'numeric', label: 'Use numeric path', wide: true }
   ],
   newItem: { label: '', type: 'toggle', color: 'contrast', numeric: false, path: NEW_PATH },
-  row: ({ label, type, color, path }) => ({
-    icon: TYPE_ICONS[type], title: label, color,
-    summary: `${TYPES.find(({ value }) => value === type)?.label} · ${path.path || 'No path yet'}`
-  })
+  row: ({ label, type, color, path }) => ({ icon: TYPE_ICONS[type], title: label, color, summary: path.path || 'No path yet' })
 };
 
 export const OPTIONS: WidgetOptions<SwitchPanelConfig> = [

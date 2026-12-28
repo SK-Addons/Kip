@@ -23,14 +23,16 @@
       <mat-button-toggle value="all">All</mat-button-toggle>
     </mat-button-toggle-group>
   </div>
-  <mat-chip-listbox class="chips" multiple aria-label="Filters" [value]="[...filters()]" (change)="setFilters($event.value)">
-    @for (chip of filterChips; track chip.id) {
-      <mat-chip-option [value]="chip.id">
-        {{ chip.label }}
-        <span class="chip-count" [class.kip-stale-message]="chip.id === 'stale' && counts()[chip.id] > 0 && !filters().has('stale')">{{ counts()[chip.id] }}</span>
-      </mat-chip-option>
-    }
-  </mat-chip-listbox>
+  <chip-row name="filters">
+    <mat-chip-listbox class="chips" multiple aria-label="Filters" [value]="[...filters()]" (change)="setFilters($event.value)">
+      @for (chip of filterChips; track chip.id) {
+        <mat-chip-option [value]="chip.id">
+          {{ chip.label }}
+          <span class="chip-count" [class.kip-stale-message]="chip.id === 'stale' && counts()[chip.id] > 0 && !filters().has('stale')">{{ counts()[chip.id] }}</span>
+        </mat-chip-option>
+      }
+    </mat-chip-listbox>
+  </chip-row>
 
   <mat-drawer-container class="body" [hasBackdrop]="false">
     <mat-drawer class="details" position="end" mode="side" autoFocus="first-heading" [opened]="drawerOpen()" (closedStart)="onDrawerClosed()">

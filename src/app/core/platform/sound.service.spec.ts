@@ -179,12 +179,39 @@ describe('SoundService', () => {
     expect(context().oscillators).toHaveLength(1);
   });
 
+  it('starts the audio at a later touch when the sounds were off at the first one', () => {
+    setSound({ disableSound: true });
+    touch();
+    setSound({ disableSound: false });
+
+    touch();
+    expect(context().state).toBe('running');
+
+    touch();
+    expect(context().resume).toHaveBeenCalledTimes(1);
+  });
+
   it('makes no audio at the first touch when the user disabled all sounds', () => {
     setSound({ disableSound: true });
 
     touch();
 
     expect(FakeAudioContext.made).toHaveLength(0);
+  });
+
+  it('leaves the other apps their sound on iOS, except while an alarm loops', () => {
+    const audioSession = { type: 'auto' };
+    vi.stubGlobal('navigator', { audioSession });
+    TestBed.resetTestingModule();
+    service = TestBed.inject(SoundService);
+    setSound({ disableSound: true });
+    expect(audioSession.type).toBe('ambient');
+
+    const alarm = service.loop('alarm');
+    expect(audioSession.type).toBe('playback');
+
+    alarm.stop();
+    expect(audioSession.type).toBe('ambient');
   });
 
   it('starts no sound for an alarm stopped before its file loaded', async () => {

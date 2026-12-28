@@ -36,6 +36,9 @@ export class UserActivationService {
    * waiting for anything: the browser allows the request only while the touch is going on.
    */
   public readonly activated$: Observable<void> = this.activations.asObservable();
+  private readonly touches = new Subject<void>();
+  /** Emits during every touch that the browser counts, waited for or not. One touch can emit several times. */
+  public readonly touched$: Observable<void> = this.touches.asObservable();
 
   constructor() {
     const listeners = new AbortController();
@@ -59,9 +62,11 @@ export class UserActivationService {
     if (!browserCountsTheTouch()) return; // the end of a drag on an iPhone: the browser still refuses
     const first = !this.hasBeenActive();
     this.hasBeenActive.set(true);
-    if (!first && !this.waiting().length) return;
-    this.waiting.set([]); // what still fails asks again
-    this.activations.next();
+    if (first || this.waiting().length) {
+      this.waiting.set([]); // what still fails asks again
+      this.activations.next();
+    }
+    this.touches.next();
   };
 }
 

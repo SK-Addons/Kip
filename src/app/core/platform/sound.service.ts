@@ -82,7 +82,8 @@ export class SoundService {
   private loopCount = 0;
 
   constructor() {
-    this.activation.activated$.pipe(takeUntilDestroyed()).subscribe(() => this.startDuringTouch());
+    this.updateAudioSession(); // before anything plays, the video that keeps the screen on included
+    this.activation.touched$.pipe(takeUntilDestroyed()).subscribe(() => this.startDuringTouch());
     // iOS suspends the audio while KIP is in the background. An alarm that cannot start again asks for a touch.
     inject(AppLifecycleService).resumed$.pipe(takeUntilDestroyed()).subscribe(() => {
       const context = this.context;
@@ -215,12 +216,13 @@ export class SoundService {
 
   /**
    * Starts the audio during the user's touch, which Safari requires: a sound asked for later, outside a touch, then
-   * plays. Without a context yet, it makes one, unless the user disabled all sounds. A silent sound plays too: some iOS
+   * plays. Any touch does it while the audio does not run: the first one can come before the settings are known, or
+   * while the user disabled all sounds, and then starts nothing. A silent sound plays too: some iOS
    * versions start the audio only when a sound plays during the touch. Refused during a touch, the audio is refused for
    * another reason: no new ask.
    */
   private startDuringTouch(): void {
-    if (!this.context && !this.soundOn()) return;
+    if (!this.soundOn() && !this.loopCount) return;
     const context = this.getContext();
     if (!context || context.state === 'running') return;
     context.resume().catch(() => undefined);
@@ -309,11 +311,12 @@ export class SoundService {
   }
 
   /**
-   * iOS: while an alarm plays, the audio plays as media, through the silent switch. Otherwise the sounds mix with
-   * the other apps and follow the switch.
+   * iOS: while an alarm plays, the audio plays as media, through the silent switch. Otherwise all that the page plays
+   * mixes with the other apps and follows the switch. Left to itself ('auto'), iOS would stop the music of the other
+   * apps for the silent video of `ScreenWakeLock`, even with KIP's sounds off.
    */
   private updateAudioSession(): void {
     const session = (navigator as NavigatorWithAudioSession).audioSession;
-    if (session) session.type = this.loopCount > 0 ? 'playback' : 'auto';
+    if (session) session.type = this.loopCount > 0 ? 'playback' : 'ambient';
   }
 }

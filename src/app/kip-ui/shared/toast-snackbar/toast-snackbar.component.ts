@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MAT_SNACK_BAR_DATA, MatSnackBarRef } from '@angular/material/snack-bar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -26,6 +26,8 @@ export interface ToastSnackbarData {
 export class ToastSnackbarComponent {
   private readonly ref = inject(MatSnackBarRef<ToastSnackbarComponent>);
   protected readonly data = inject<ToastSnackbarData>(MAT_SNACK_BAR_DATA);
+  /** The text shown. `ToastService` changes it in place while the toast stays. */
+  public readonly message = signal(this.data.message);
 
   protected readonly severity = computed<ToastSeverity>(() => this.data.severity ?? 'message');
   protected readonly hasAction = computed(() => !!this.data.action);

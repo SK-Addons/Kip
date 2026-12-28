@@ -5,27 +5,14 @@
     <input #search matInput type="search" [value]="query()" (input)="query.set(search.value)" placeholder="Name, description or category" />
   </mat-form-field>
 
-  <!-- One row of filter chips: none chosen shows every widget, a second tap on the chosen one too. ‹ and › show while
-       chips are hidden on their side, and the chips fade out inside them. -->
-  <div class="categories">
-    @if (moreLeft()) {
-      <button mat-icon-button type="button" class="scroll" aria-label="Scroll the categories left" (click)="scrollCategories(-1)">
-        <mat-icon>chevron_left</mat-icon>
-      </button>
-    }
-    <div #row class="row" [class.fade-left]="moreLeft()" [class.fade-right]="moreRight()" kipResizeObserver (resizeChange)="measure()">
-      <mat-chip-listbox kipResizeObserver (resizeChange)="measure()" aria-label="Widget categories" [value]="category()" (change)="category.set($event.value ?? null)">
-        @for (name of categories; track name) {
-          <mat-chip-option [value]="name">{{ name }}</mat-chip-option>
-        }
-      </mat-chip-listbox>
-    </div>
-    @if (moreRight()) {
-      <button mat-icon-button type="button" class="scroll" aria-label="Scroll the categories right" (click)="scrollCategories(1)">
-        <mat-icon>chevron_right</mat-icon>
-      </button>
-    }
-  </div>
+  <!-- None chosen shows every widget, a second tap on the chosen one too. -->
+  <chip-row name="categories">
+    <mat-chip-listbox aria-label="Widget categories" [value]="category()" (change)="category.set($event.value ?? null)">
+      @for (name of categories; track name) {
+        <mat-chip-option [value]="name">{{ name }}</mat-chip-option>
+      }
+    </mat-chip-listbox>
+  </chip-row>
 </div>
 <div class="panel">
   <div class="cards">

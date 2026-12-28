@@ -27,13 +27,15 @@
 
 // On a mat-chip-listbox of filter chips: Material 3's chips, 8px apart, each row as tall as a touch target.
 @mixin filter-chips {
-  ::ng-deep .mdc-evolution-chip-set__chips {
-    gap: 0 8px;
-    margin-left: 0;
-  }
+  ::ng-deep {
+    .mdc-evolution-chip-set__chips {
+      gap: 0 8px;
+      margin-left: 0;
+    }
 
-  mat-chip-option {
-    margin: 8px 0;
+    .mat-mdc-chip-option.mdc-evolution-chip { // over Material's own margin, whatever holds the chips
+      margin: 8px 0;
+    }
   }
 }
 

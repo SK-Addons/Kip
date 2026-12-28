@@ -834,7 +834,7 @@ describe('WidgetOptionsFormComponent', () => {
       await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Controls/ });
 
       expect(rows().map(row => [row.querySelector('.icon')?.textContent, row.querySelector('.title')?.textContent?.trim(), row.querySelector('.summary')?.textContent]))
-        .toEqual([['toggle_on', 'pump', `Toggle · ${SWITCH}`], ['lightbulb', 'lamp', `Indicator · ${LAMP}`]]);
+        .toEqual([['toggle_on', 'pump', SWITCH], ['lightbulb', 'lamp', LAMP]]);
       expect(element().querySelector('list-option .items')?.classList).not.toContain('cdk-drop-list-disabled');
 
       await openRow('pump');

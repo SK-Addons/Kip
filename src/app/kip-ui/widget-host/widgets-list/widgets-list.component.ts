@@ -1,17 +1,16 @@
-import { afterNextRender, Component, computed, DestroyRef, type ElementRef, inject, input, signal, OnInit, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, signal, OnInit } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
-import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { turnOnPlugins } from '../../../core/plugin/turn-on-plugins';
 import { SignalKConnectionService } from '../../../core/signalk/signalk-connection.service';
 import { ToastService } from '../../../core/ui/toast.service';
 import { WidgetWithPluginStatus, WidgetService } from '../../../core/widget/widget.service';
 import type { WidgetDefinition } from '../../../core/widget/widget-definition';
+import { ChipRowComponent } from '../../shared/chip-row/chip-row.component';
 import { type CardWork, WidgetListCardComponent } from '../widget-list-card/widget-list-card.component';
 
 /** An administrator's action on plugins, and the step it is at: every card that needs one of them shows it. */
@@ -29,7 +28,7 @@ const delay = (ms: number): Promise<void> => new Promise(resolve => setTimeout(r
 
 @Component({
   selector: 'widgets-list',
-  imports: [MatButtonModule, MatChipsModule, MatFormFieldModule, MatIconModule, MatInputModule, KipResizeObserverDirective, WidgetListCardComponent],
+  imports: [ChipRowComponent, MatChipsModule, MatFormFieldModule, MatIconModule, MatInputModule, WidgetListCardComponent],
   templateUrl: './widgets-list.component.html',
   styleUrl: './widgets-list.component.scss',
   // Back from the App Store, maybe with a plugin installed: the cards are read again.
@@ -63,37 +62,9 @@ export class WidgetsListComponent implements OnInit {
     return (this.widgets() ?? []).filter(widget => (!category || widget.category === category)
       && (!words || [widget.name, widget.description, widget.category].some(text => text.toLowerCase().includes(words))));
   });
-  private readonly row = viewChild.required<ElementRef<HTMLElement>>('row');
-  /** Chips hidden on the left of the row, or on its right: their arrow shows. */
-  protected readonly moreLeft = signal(false);
-  protected readonly moreRight = signal(false);
-
-  constructor() {
-    // Its scroll is listened to outside the template: a scroll event would otherwise check the list at every frame, while
-    // the arrows change only when a side starts or stops hiding chips.
-    afterNextRender(() => {
-      const row = this.row().nativeElement;
-      const measure = (): void => this.measure();
-      row.addEventListener('scroll', measure, { passive: true });
-      this.destroyRef.onDestroy(() => row.removeEventListener('scroll', measure));
-    });
-  }
 
   ngOnInit(): void {
     void this.loadWidgets();
-  }
-
-  /** Which sides of the row of categories hide chips. */
-  protected measure(): void {
-    const { scrollLeft, clientWidth, scrollWidth } = this.row().nativeElement;
-    this.moreLeft.set(scrollLeft > 1);
-    this.moreRight.set(scrollLeft + clientWidth < scrollWidth - 1);
-  }
-
-  /** Scrolls the row of categories by most of its width. */
-  protected scrollCategories(direction: -1 | 1): void {
-    const row = this.row().nativeElement;
-    row.scrollBy({ left: direction * row.clientWidth * 0.8, behavior: 'smooth' });
   }
 
   private async loadWidgets(): Promise<void> {
