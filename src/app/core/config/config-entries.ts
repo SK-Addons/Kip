@@ -18,8 +18,6 @@ export const TEMPLATES_KEY = 'templates';
 export const DEFAULT_TEMPLATE_KEY = 'defaultTemplate';
 /** The member of Global's file that holds the id of the template the default template was set from. */
 export const DEFAULT_TEMPLATE_SOURCE_KEY = 'defaultTemplateSource';
-/** The members the engine keeps in a file: they are no named configurations of the file's top level. */
-export const ENGINE_MEMBERS: ReadonlySet<string> = new Set([ACTIVE_PROFILE_KEY, PROFILES_KEY, TEMPLATES_KEY, DEFAULT_TEMPLATE_KEY, DEFAULT_TEMPLATE_SOURCE_KEY]);
 /** The key of this browser's index of its profiles (S4): the open one, and their ids. */
 export const BROWSER_PROFILES_KEY = 'kipProfiles';
 /** The start of the key of each profile this browser keeps, followed by its id. */

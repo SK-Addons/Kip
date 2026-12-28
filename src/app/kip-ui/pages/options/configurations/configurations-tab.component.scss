@@ -1,89 +1,126 @@
-.flex-item-reset {
-  flex: 1 1 100%;
+@use '../../../../../styles-common/options';
+@use '../../../../../styles-common/tile';
+@use '../../../../../styles-common/breakpoints';
+
+// The switch of the lists, as wide as a phone's screen, 420px on a larger one (CF-S1).
+.view {
+  width: 420px;
+  max-width: 100%;
+  margin: 0;
+
+  mat-button-toggle {
+    flex: 1 1 0;
+  }
 }
 
-h3 {
-  margin-top: 5px;
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-a {
-  font-size: 14px;
-}
-a:hover {
-  text-decoration: underline;
-  cursor: pointer;
+.title {
+  margin: 0;
+  @include options.section-title;
 }
 
-a:link, a:visited {
-  color: var(--mat-sys-primary);
-  text-decoration: none;
+// The same room for both lists' lines, so that switching moves nothing (CF-S1).
+.text {
+  @include options.section-text;
+  margin: -4px 0 8px;
+  min-height: 20px;
+
+  @include breakpoints.phone {
+    min-height: 40px;
+  }
 }
 
-.no-token-notice {
-  height: 58px;
-  contain: content;
-  text-align: center;
-  font-style: italic;
+.empty {
+  margin: 0;
+  padding: 16px;
+  border-radius: var(--mat-sys-corner-large);
+  background: var(--mat-sys-surface-container-high);
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
 }
 
-.btn-div {
-  align-self: center;
+// Material 3 Expressive's segmented list, with a tile's states: the rows 2px apart, their corners 4px, 16px at the
+// list's ends. The open profile, or the template being edited, is the selected item.
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.adv-btn {
+.row {
+  @include tile.tile(var(--mat-sys-primary));
   width: 100%;
+  min-height: 56px;
+  padding: 8px 24px 8px 16px;
+  border: 0;
+  border-radius: var(--mat-sys-corner-extra-small);
+  color: var(--mat-sys-on-surface);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  text-align: start;
+  font: inherit;
+
+  &:first-child {
+    border-top-left-radius: var(--mat-sys-corner-large);
+    border-top-right-radius: var(--mat-sys-corner-large);
+  }
+
+  &:last-child {
+    border-bottom-left-radius: var(--mat-sys-corner-large);
+    border-bottom-right-radius: var(--mat-sys-corner-large);
+  }
+
+  .lead, .more {
+    flex: none;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  &.selected {
+    background-color: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+
+    .lead, .more, .sub {
+      color: var(--mat-sys-on-secondary-container);
+    }
+
+    .name {
+      font-weight: 500;
+    }
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.38;
+  }
 }
 
-.config-operation-container {
-  display: grid;
-  grid-template-columns: [col-start] auto [col1-end] min-content [col2-end];
-  grid-template-rows: [row-start] max-content [row1-end] max-content [row2-end];
-  grid-template-areas:
-    "download-txt download-btn"
-    "upload-txt upload-btn"
-    "demo-txt demo-btn"
-    "reset-txt reset-btn"
-    "config-txt config-btn";
-  row-gap: 20px;
-  column-gap: 10px;
+.names {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.upload-txt {
-  grid-area: upload-txt;
+.name {
+  font: var(--mat-sys-body-large);
+  overflow-wrap: anywhere;
 }
 
-.upload-btn {
-  grid-area: upload-btn;
+.sub {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
 }
 
-.download-txt {
-  grid-area: download-txt;
-}
-
-.download-btn {
-  grid-area: download-btn;
-}
-
-.demo-txt {
-  grid-area: demo-txt;
-}
-
-.demo-btn {
-  grid-area: demo-btn;
-}
-
-.reset-txt {
-  grid-area: reset-txt;
-}
-
-.reset-btn {
-  grid-area: reset-btn;
-}
-
-.config-txt {
-  grid-area: config-txt;
-}
-
-.config-btn {
-  grid-area: config-btn;
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
 }

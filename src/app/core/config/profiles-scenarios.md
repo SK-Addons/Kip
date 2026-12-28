@@ -109,7 +109,7 @@ invalid paths) stays at its end. Nothing in the tab says where profiles are save
   and remembers it as its source. Only this deliberate action changes what newcomers get: editing a template never
   does. The source's row shows a boat and "Default template"; once the source changed since, "Default template ·
   changed since it was set", and its actions offer **Update the default template**. **Remove as default template**
-  deletes the default template: newcomers start from KIP's blank configuration.
+  deletes the default template: newcomers start from KIP's blank configuration. Deleting its source does the same.
 - **CF-A7 Spread a template across a fleet.** On each boat: Templates › Upload, then Set as default template.
 
 ### Who

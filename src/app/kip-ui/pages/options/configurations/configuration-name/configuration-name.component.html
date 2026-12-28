@@ -1,0 +1,31 @@
+<form class="form" [formGroup]="form" (ngSubmit)="submit()">
+  <mat-form-field>
+    <mat-label>Name</mat-label>
+    <input matInput formControlName="name" cdkFocusInitial autocomplete="off" [errorStateMatcher]="matcher" />
+    @if (form.controls.name.hasError('required')) {
+      <mat-error>A name is required.</mat-error>
+    } @else if (form.controls.name.hasError('taken')) {
+      <mat-error>A name already in use.</mat-error>
+    } @else if (hint()) {
+      <mat-hint>{{ hint() }}</mat-hint>
+    }
+  </mat-form-field>
+  @if (sources(); as sources) {
+    <mat-form-field>
+      <mat-label>Template</mat-label>
+      <mat-select formControlName="source">
+        <mat-select-trigger>{{ sourceLabel() }}</mat-select-trigger>
+        @for (source of sources; track source.value) {
+          <mat-option [value]="source.value">
+            <span class="source">
+              <span>{{ source.label }}</span>
+              @if (source.hint) {
+                <span class="source-hint">{{ source.hint }}</span>
+              }
+            </span>
+          </mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+</form>

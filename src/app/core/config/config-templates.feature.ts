@@ -158,7 +158,7 @@ export function withTemplates(input: ITemplatesInput) {
         },
 
         /**
-         * Deletes a template (CF-A2). The default template stays: it is a copy.
+         * Deletes a template (CF-A2), and the default template when it was set from it (CF-A6).
          *
          * @param id The template.
          * @returns How it ended.
@@ -167,8 +167,11 @@ export function withTemplates(input: ITemplatesInput) {
         async deleteTemplate(id: string): Promise<TConfigOutcome> {
           // The one being edited cannot be (CF-A2).
           if (!mayWrite() || input.editing()?.id === id) return 'refused';
+          const isSource = store.defaultTemplate()?.sourceId === id;
           const outcome = await shared.remove(id);
-          if (store.defaultTemplate()?.sourceId === id) await refreshDefault();
+          // The default template goes with the template it was set from: newcomers start empty (CF-A6).
+          if (outcome === 'ok' && isSource) await storage().removeDefault();
+          if (isSource) await refreshDefault();
           return outcome;
         },
 

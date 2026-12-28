@@ -151,7 +151,7 @@ test('L-C1 Sign out where the server allows reading: the startup sign-in shows, 
 
 test('L-C4 D18 Reset connection without a user signed in goes back to the startup sign-in', async ({ page }) => {
   await continueWithoutSigningIn(page);
-  await page.getByRole('tab', { name: 'Configuration' }).click();
+  await page.getByRole('tab', { name: 'Connection' }).click();
 
   await action(page, 'reset-connection').click();
 

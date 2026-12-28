@@ -6,7 +6,7 @@
     </button>
     <h2 mat-dialog-title class="title"><ng-container *ngTemplateOutlet="titleText" /></h2>
     @if (current.action) {
-      <button mat-button type="button" class="top-action" (click)="submit()">{{ current.action }}</button>
+      <button mat-button type="button" class="top-action" data-action="submit" [disabled]="!canSubmit()" (click)="submit()">{{ current.action }}</button>
     }
   </div>
 } @else {
@@ -38,8 +38,11 @@
 @if (current.action && !compact()) {
   <mat-divider />
   <mat-dialog-actions class="actions">
-    <button type="button" mat-button (click)="close()">Cancel</button>
-    <button type="button" mat-flat-button (click)="submit()">{{ current.action }}</button>
+    <button type="button" mat-button data-action="cancel" (click)="close()">Cancel</button>
+    @if (current.alternative) {
+      <button type="button" mat-button data-action="alternative" (click)="alternative()">{{ current.alternative }}</button>
+    }
+    <button type="button" mat-flat-button data-action="submit" [disabled]="!canSubmit()" [attr.cdkFocusInitial]="current.focusAction ? '' : null" (click)="submit()">{{ current.action }}</button>
   </mat-dialog-actions>
 }
 

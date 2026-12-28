@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, RedirectCommand, Router, UrlSegment, type Route } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -6,6 +6,8 @@ import { MatTab, MatTabContent, MatTabGroup } from '@angular/material/tabs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OptionsPageComponent } from './options-page.component';
 import { OPTIONS_TABS, optionsTabGuard } from './options-tabs';
+import { ConfigService } from '../../../../core/config/config.service';
+import { READ_ONLY_ACCESS } from '../../../../core/config/config-access';
 import { PageHeaderComponent } from '../../../shared/page-header/page-header.component';
 import { PageContentDirective } from '../../../shared/page-content/page-content.directive';
 
@@ -21,7 +23,9 @@ class ConnectionTabStub {
   public readonly active = input(true);
 }
 @Component({ selector: 'configurations-tab', template: 'configurations tab' })
-class ConfigurationsTabStub {}
+class ConfigurationsTabStub {
+  public readonly active = input(true);
+}
 
 function runGuard(...paths: string[]) {
   return TestBed.runInInjectionContext(() => optionsTabGuard({} as Route, paths.map(path => new UrlSegment(path, {})), {} as never));
@@ -100,5 +104,40 @@ describe('optionsTabGuard', () => {
     const redirect = result as RedirectCommand;
     expect(TestBed.inject(Router).serializeUrl(redirect.redirectTo)).toBe('/options/display');
     expect(redirect.navigationBehaviorOptions).toEqual({ replaceUrl: true });
+  });
+
+  describe('D16 a session that cannot save', () => {
+    let harness: RouterTestingHarness;
+    const selectedTab = () => harness.routeNativeElement?.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim() ?? '';
+
+    beforeEach(async () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([{ path: 'options/:tab', component: OptionsPageComponent, canMatch: [optionsTabGuard] }])
+        ]
+      });
+      TestBed.overrideComponent(OptionsPageComponent, { set: { imports: [
+        PageHeaderComponent, PageContentDirective, MatTabGroup, MatTab, MatTabContent,
+        DisplayTabStub, UnitsTabStub, NotificationsTabStub, ConnectionTabStub, ConfigurationsTabStub
+      ] } });
+      // A read-only account: the store as it is, with read-only access.
+      Object.assign(TestBed.inject(ConfigService), { access: signal(READ_ONLY_ACCESS) });
+      harness = await RouterTestingHarness.create();
+    });
+
+    const tabLabels = () => [...harness.routeNativeElement?.querySelectorAll('[role="tab"]') ?? []].map(tab => tab.textContent?.trim());
+
+    it('has no Configurations tab', async () => {
+      await harness.navigateByUrl('/options/display', OptionsPageComponent);
+
+      expect(tabLabels()).not.toContain('Configurations');
+    });
+
+    it('opens it by its address, to say why', async () => {
+      await harness.navigateByUrl('/options/configurations', OptionsPageComponent);
+
+      expect(selectedTab()).toBe('Configurations');
+    });
   });
 });

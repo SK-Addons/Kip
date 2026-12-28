@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalConfigService, type TDeviceSettings } from '../../../../../core/config/local-config.service';
 import { AuthenticationService } from '../../../../../core/session/authentication.service';
 import { DeviceAccessService } from '../../../../../core/session/device-access.service';
+import { SessionScopeService } from '../../../../../core/session/session-scope.service';
+import { ToastService } from '../../../../../core/ui/toast.service';
 import { ThisDeviceSettingsComponent } from './this-device.component';
 
 describe('ThisDeviceSettingsComponent', () => {
@@ -13,6 +15,7 @@ describe('ThisDeviceSettingsComponent', () => {
   const auth = { canWrite, isDeviceSession, requestedDeviceName, deviceAccessPending: computed(() => requestedDeviceName() !== null) };
   /** Renames as `DeviceAccessService` does without device access: at once. */
   const rename = vi.fn((name: string) => { if (!isDeviceSession()) device.setDevice({ deviceName: name }); });
+  const signInIfNeeded = vi.fn().mockResolvedValue(undefined);
   let fixture: ComponentFixture<ThisDeviceSettingsComponent>;
   /** This device's own settings, as `LocalConfigService` keeps them. */
   let device: ReturnType<typeof fakeDevice>;
@@ -31,6 +34,8 @@ describe('ThisDeviceSettingsComponent', () => {
     return {
       deviceName,
       remoteControl,
+      canReset: signal(true),
+      reset: vi.fn(() => true),
       setDevice: vi.fn((changes: Partial<TDeviceSettings>) => {
         if (changes.deviceName !== undefined) deviceName.set(changes.deviceName);
         if (changes.remoteControl !== undefined) remoteControl.set(changes.remoteControl);
@@ -44,7 +49,9 @@ describe('ThisDeviceSettingsComponent', () => {
       providers: [
         { provide: LocalConfigService, useValue: device },
         { provide: AuthenticationService, useValue: auth },
-        { provide: DeviceAccessService, useValue: { rename } }
+        { provide: DeviceAccessService, useValue: { rename } },
+        { provide: SessionScopeService, useValue: { signInIfNeeded } },
+        { provide: ToastService, useValue: { show: vi.fn() } }
       ]
     });
     fixture = TestBed.createComponent(ThisDeviceSettingsComponent);
@@ -59,12 +66,14 @@ describe('ThisDeviceSettingsComponent', () => {
     rename.mockClear();
   });
 
-  it('shows the name of this device first, then Remote Control', async () => {
+  it('shows the name of this device first, then Remote Control, then the reset of its connection', async () => {
     await open({ deviceName: 'Mast' });
 
+    const items = [...element().querySelectorAll('settings-item')];
     expect(nameField().value).toBe('Mast');
-    expect(element().querySelector('settings-item:first-child mat-form-field')).not.toBeNull();
-    expect(element().querySelector('settings-item:last-child mat-slide-toggle')?.textContent).toContain('Enable Remote Control');
+    expect(items[0].querySelector('mat-form-field')).not.toBeNull();
+    expect(items[1].querySelector('mat-slide-toggle')?.textContent).toContain('Enable Remote Control');
+    expect(items[2].querySelector('[data-action="reset-connection"]')).not.toBeNull();
   });
 
   describe('while the user types', () => {
@@ -192,5 +201,23 @@ describe('ThisDeviceSettingsComponent', () => {
 
     expect(remoteControl().disabled).toBe(true);
     expect(element().querySelector('settings-warning')?.textContent).toContain('Read/Write');
+  });
+
+  it('L-C4 resets the connection settings, then asks to sign in again when this device needs it', async () => {
+    await open();
+
+    element().querySelector<HTMLButtonElement>('[data-action="reset-connection"]')!.click();
+
+    expect(device.reset).toHaveBeenCalledOnce();
+    expect(signInIfNeeded).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the connection settings of a device with device access, and says why', async () => {
+    await open();
+    device.canReset.set(false);
+    fixture.detectChanges();
+
+    expect(element().querySelector<HTMLButtonElement>('[data-action="reset-connection"]')!.disabled).toBe(true);
+    expect(element().textContent).toContain('first remove device access');
   });
 });

@@ -61,7 +61,7 @@ test('D17 a device keeps its id: Reset connection is greyed until device access 
   await opensDashboard(page, () => admin.answerAccessRequest(clientId, 'approved', 'readwrite'));
   await sessionBlock(page);
 
-  await page.getByRole('tab', { name: 'Configurations' }).click();
+  await page.getByRole('tab', { name: 'Connection' }).click();
 
   await expect(action(page, 'reset-connection')).toBeDisabled();
   expect(await kipUUID(page)).toBe(clientId);

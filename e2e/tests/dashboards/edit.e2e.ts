@@ -185,14 +185,18 @@ test('a deleted dashboard goes with its widgets\' series', async ({ page }) => {
   await expect.poll(series.latest).not.toContain('second-chart');
 });
 
-test('another configuration replaces this one without reloading KIP, and opens its first dashboard', async ({ page }) => {
+test('CF-B3 a new profile from the demo opens without reloading KIP, on its first dashboard', async ({ page }) => {
   await seed(page);
   await openDashboard(page);
   let loads = 0;
   page.on('load', () => loads++);
 
   await openKip(page, 'options/configurations');
-  await page.getByRole('button', { name: 'Demo' }).click();
+  await page.locator('[data-action="new"]').click();
+  await page.locator('[formcontrolname="name"]').fill('Demo');
+  await page.locator('[formcontrolname="source"]').click();
+  await page.getByRole('option', { name: 'Demo' }).click();
+  await page.locator('[data-action="submit"]').click();
 
   await page.waitForURL(/#\/(dashboard|chartplotter)\/0$/);
   // The demo's two dashboards, in place of the seeded ones.

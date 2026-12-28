@@ -26,7 +26,6 @@ import { SidebarsService } from '../ui/sidebars.service';
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { SignalkRequestsService } from '../signalk/signalk-requests.service';
 import { SignalKTrafficService } from '../signalk/signalk-traffic.service';
-import { StorageService } from '../config/storage.service';
 import { TimersService } from '../data/timers.service';
 import { UnitsService } from '../data/units.service';
 import { WidgetDatasetOrchestratorService } from '../history/widget-dataset-orchestrator.service';
@@ -68,7 +67,6 @@ export const SESSION_SERVICES = [
   SignalKDeltaService,
   SignalkRequestsService,
   SignalKTrafficService,
-  StorageService,
   TimersService,
   UnitsService,
   WidgetDatasetOrchestratorService,

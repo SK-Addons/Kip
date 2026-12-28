@@ -310,12 +310,13 @@ describe('ConfigService profiles and templates', () => {
       expect(config.defaultTemplate()).toBeNull();
     });
 
-    it('CF-A6 keeps the default template when its source is deleted', async () => {
+    it('CF-A6 removes the default template with the template it was set from', async () => {
       await config.setDefaultTemplate('t-1');
 
       await config.deleteTemplate('t-1');
 
-      expect(config.defaultTemplate()).toEqual({ sourceId: null, changedSince: false });
+      expect(templates.defaultConfig).toBeNull();
+      expect(config.defaultTemplate()).toBeNull();
     });
 
     it('refuses to write templates without admin rights', async () => {

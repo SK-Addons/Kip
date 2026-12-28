@@ -1,6 +1,6 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, Injector, signal, type StaticProvider, type Type, viewChild } from '@angular/core';
+import { Component, computed, inject, Injector, signal, type Signal, type StaticProvider, type Type, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -24,6 +24,10 @@ export interface DialogShellData {
   providers?: StaticProvider[];
   /** The label of the main action, such as Save: the shell then shows Cancel and this action. The body is a `DialogShellContent`. */
   action?: string;
+  /** The label of a second action, between Cancel and the main one, such as Replace: the body's `alternative()`. */
+  alternative?: string;
+  /** The main action takes the focus when the dialog opens, rather than the body (CF-S2: a question, such as Delete). */
+  focusAction?: boolean;
   /** Called by the back arrow before the title, which shows only with it: the way to the step before, in the same dialog. */
   back?: () => void;
   /**
@@ -37,6 +41,10 @@ export interface DialogShellData {
 /** A body with a main action: the shell's action button calls `submit()`. */
 export interface DialogShellContent {
   submit(): void;
+  /** Whether the main action can be sent now: it is greyed while it cannot. Always, without it. */
+  canSubmit?: Signal<boolean>;
+  /** The second action (`DialogShellData.alternative`). */
+  alternative?(): void;
 }
 
 /**
@@ -98,8 +106,19 @@ export class DialogShellComponent {
     }
   }
 
+  private body(): DialogShellContent | undefined {
+    return this.outlet()?.componentInstance as DialogShellContent | undefined;
+  }
+
+  /** Whether the main action can be sent now. */
+  protected readonly canSubmit = computed(() => this.body()?.canSubmit?.() ?? true);
+
   protected submit(): void {
-    (this.outlet()?.componentInstance as DialogShellContent | undefined)?.submit();
+    if (this.canSubmit()) this.body()?.submit();
+  }
+
+  protected alternative(): void {
+    this.body()?.alternative?.();
   }
 
   /** The first button of the phone's top bar: back to the step before, or close as canceled. */

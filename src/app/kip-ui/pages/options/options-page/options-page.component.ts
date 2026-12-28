@@ -9,6 +9,7 @@ import { DisplayTabComponent } from '../display/display-tab.component';
 import { UnitsTabComponent } from '../units/units-tab.component';
 import { NotificationsTabComponent } from '../notifications/notifications-tab.component';
 import { ConnectionTabComponent } from '../connection/connection-tab.component';
+import { ConfigService } from '../../../../core/config/config.service';
 import { ConfigurationsTabComponent } from '../configurations/configurations-tab.component';
 import { OPTIONS_TABS } from './options-tabs';
 
@@ -37,15 +38,19 @@ import { OPTIONS_TABS } from './options-tabs';
 })
 export class OptionsPageComponent {
   private readonly router = inject(Router);
+  private readonly config = inject(ConfigService);
   private readonly tabKey = toSignal(inject(ActivatedRoute).paramMap.pipe(map(params => params.get('tab'))), { requireSync: true });
 
   protected readonly pageTitle = 'Options';
-  protected readonly tabs = OPTIONS_TABS;
+  private readonly canSave = computed(() => this.config.access().canSave);
+  /** A session that cannot save has no Configurations tab (D16), unless its address opens it: it then says why. */
+  protected readonly tabs = computed(() =>
+    OPTIONS_TABS.filter(tab => tab.key !== 'configurations' || this.canSave() || this.tabKey() === 'configurations'));
   /** The tab the address names; `optionsTabGuard` lets no other key through. */
-  protected readonly selectedIndex = computed(() => Math.max(0, this.tabs.findIndex(tab => tab.key === this.tabKey())));
+  protected readonly selectedIndex = computed(() => Math.max(0, this.tabs().findIndex(tab => tab.key === this.tabKey())));
 
   /** Shows the tab chosen by changing the address in place. */
   protected select(index: number): void {
-    void this.router.navigate(['/options', this.tabs[index].key], { replaceUrl: true });
+    void this.router.navigate(['/options', this.tabs()[index].key], { replaceUrl: true });
   }
 }
