@@ -29,6 +29,9 @@ jobs:
     - name: Lint
       run: ng lint
 
+    - name: Test KIP's lint rules
+      run: npm run test:lint-rules
+
   # Warns only: a new widget sometimes has a good reason to change KIP itself.
   widget-scope:
     if: github.event_name == 'pull_request'
