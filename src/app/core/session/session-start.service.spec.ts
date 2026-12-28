@@ -148,6 +148,7 @@ describe('SessionStartService', () => {
         return 'start';
       });
       const started = TestBed.inject(SessionStartService).start();
+      await vi.waitFor(() => expect(openFirstStartDialog).toHaveBeenCalled());
 
       identity.set('user:crew');
       answer.next(false);
@@ -203,14 +204,11 @@ describe('SessionStartService', () => {
       expect(next).toBe('upgrade');
     });
 
-    it.each([
-      ['keeps a copy of it', undefined, document],
-      ['makes no copy of one that stays in the older KIP\'s file', true, undefined]
-    ] as const)('starts fresh when asked to, and %s', async (_, previousFile, copied) => {
+    it.each([undefined, true] as const)('R4 starts fresh when asked to: it stays as it was where an older KIP left it (previous file: %s)', async previousFile => {
       await olderFound(false, previousFile);
       if (typeof next === 'function') await next();
 
-      expect(config.resetConfiguration).toHaveBeenCalledExactlyOnceWith(true, copied);
+      expect(config.resetConfiguration).toHaveBeenCalledExactlyOnceWith(true);
     });
   });
 
@@ -239,15 +237,15 @@ describe('SessionStartService', () => {
       config.visitFresh.mockReset().mockResolvedValue(undefined);
     });
 
-    it('starts fresh when the user chooses to, and hands over the old one to keep a copy', async () => {
+    it('starts fresh when the user chooses to', async () => {
       answer.mockResolvedValue(true);
 
       await startFresh();
-      expect(openStartFreshDialog).toHaveBeenCalledWith(why, 'server', true);
+      expect(openStartFreshDialog).toHaveBeenCalledWith(why, true);
       expect(config.resetConfiguration).not.toHaveBeenCalled();
 
       expect(await save()).toBe(true);
-      expect(config.resetConfiguration).toHaveBeenCalledWith(true, document);
+      expect(config.resetConfiguration).toHaveBeenCalledWith(true);
     });
 
     it.each(['user', 'anonymous'] as const)('changes nothing when they cancel (%s)', async who => {
@@ -268,7 +266,7 @@ describe('SessionStartService', () => {
 
       expect(signInCheck.takeAgreement).toHaveBeenCalledWith('user:skipper');
       expect(openStartFreshDialog).not.toHaveBeenCalled();
-      expect(config.resetConfiguration).toHaveBeenCalledWith(true, document);
+      expect(config.resetConfiguration).toHaveBeenCalledWith(true);
     });
 
     it.each(['device', 'open'] as const)('offers to try again after Cancel when nobody else can sign in (%s)', async who => {

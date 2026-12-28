@@ -17,6 +17,14 @@ const OWN_WIDGET_ONLY = "A widget does not import another widget: move the share
 // provide a DataService stand-in.
 const NO_DATA_SERVICE = ["(^|/)core/data/data\\.service$", "A widget reads its data through WidgetDataDirective (exact or wildcard paths), not DataService.", ["DataService"]];
 const SPECS = ["**/*.spec.ts"];
+// One configuration engine: only its storage reads and writes applicationData (`.claude/rules/configuration.md`).
+// StorageService goes with the Configurations tab it serves.
+const NO_APP_DATA_CLIENT = ["(^|/)application-data-api-client\\.service$", "Only the configuration storage uses applicationData: go through ConfigService.", ["ApplicationDataApiClientService"]];
+const CONFIG_STORAGE = ["config-writer.service", "config-targets", "application-data-api-client.service", "storage.service"].map(name => `src/app/core/config/${name}.ts`)
+  .concat("src/app/core/session/session-providers.ts");
+const CORE_ONLY = [folders("widget-kit|widgets|kip-ui"), "core/ only imports from core/."];
+// These services open a part of the KIP interface.
+const OPENS_UI = ["ui/dialog", "ui/toast", "notifications/notification-overlay", "dashboard/widget-edit"].map(name => `src/app/core/${name}.service*.ts`);
 // The controls of the options dialog list the paths and sources that DataService knows.
 const OPTION_CONTROLS = ["src/app/widget-kit/options/**/*.ts"];
 // Those that a widget brings are in a folder of the widget named `*-option`.
@@ -65,12 +73,9 @@ module.exports = tseslint.config(
       "no-unassigned-vars": "off",
     },
   },
-  {
-    files: ["src/app/core/**/*.ts"],
-    // These services open a part of the KIP interface.
-    ignores: ["ui/dialog", "ui/toast", "notifications/notification-overlay", "dashboard/widget-edit"].map(name => `src/app/core/${name}.service*.ts`),
-    rules: forbidImports([folders("widget-kit|widgets|kip-ui"), "core/ only imports from core/."]),
-  },
+  { files: ["src/app/core/**/*.ts"], ignores: [...OPENS_UI, ...SPECS, ...CONFIG_STORAGE], rules: forbidImports(CORE_ONLY, NO_APP_DATA_CLIENT) },
+  { files: ["src/app/core/**/*.spec.ts", ...CONFIG_STORAGE], ignores: OPENS_UI, rules: forbidImports(CORE_ONLY) },
+  { files: ["src/app/kip-ui/**/*.ts"], ignores: SPECS, rules: forbidImports(NO_APP_DATA_CLIENT) },
   ...widgetCode(["src/app/widget-kit/**/*.ts"], KIT_ONLY),
   { files: OPTION_CONTROLS, rules: forbidImports(KIT_ONLY) },
   ...widgetCode(["src/app/widgets/*/*.ts"],

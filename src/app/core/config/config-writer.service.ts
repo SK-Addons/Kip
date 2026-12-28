@@ -1,15 +1,17 @@
 import { computed, DestroyRef, effect, inject, Service, signal, untracked } from '@angular/core';
 import type { MatSnackBarRef } from '@angular/material/snack-bar';
 import type { ISkHttpError, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
-import type { IConfig } from '../interfaces/app-settings.interfaces';
 import { AuthenticationService } from '../session/authentication.service';
 import { ApplicationDataApiClientService } from './application-data-api-client.service';
 import { AppLifecycleService } from '../platform/app-lifecycle.service';
 import { ToastService } from '../ui/toast.service';
 import { configAccessFor, IConfigAccess, TConfigStorage } from './config-access';
 import { READ_ONLY_REFUSED_MESSAGE } from './config-file';
-import type { TSettingKey } from './config-settings';
-import { BrowserTarget, IConfigOperation, IConfigTarget, IDashboardsOperation, ReadOnlyTarget, ServerTarget } from './config-targets';
+import { IEntryLocation, PROFILES_KEY, TCollection, TEMPLATES_KEY } from './config-entries';
+import {
+  BrowserProfiles, GlobalTemplates, ICollection, IConfigOperation, IConfigReaders, IDashboardsOperation, IProfilesStorage, ITemplatesStorage, ReadOnlyProfiles,
+  ServerProfiles
+} from './config-targets';
 
 /** A change after a quiet time leaves at once; the changes that follow it within this delay go together. */
 const GROUP_DELAY_MS = 500;
@@ -19,6 +21,7 @@ const RETRY_DELAYS_MS = [5_000, 15_000, 60_000];
 const NOT_SAVED_NOTICE_AFTER_MS = 60_000;
 const NOT_SAVED_MESSAGE = 'Changes not saved: the server cannot be reached. KIP keeps trying.';
 const REFUSED_MESSAGE = 'Changes not saved: the server refused them.';
+const SESSION_OVER: ISkHttpResult<never> = { ok: false, error: { reason: 'cancelled', message: 'The session is over' } };
 
 /**
  * The file is not what KIP holds: a dashboard's position test failed, or a member is missing. Signal K answers 409
@@ -31,6 +34,16 @@ function isConflict({ statusCode = 0, message }: ISkHttpError, withDashboards: b
     || (statusCode === 500 && (withDashboards || /Patch test failed|out of bounds|does not exist/i.test(message)));
 }
 
+/** One entry, as a key. */
+function entryKey({ collection, id }: IEntryLocation): string {
+  return `${collection}/${id}`;
+}
+
+/** Where a setting waits: one change per entry and setting. */
+function pendingKey(operation: IConfigOperation): string {
+  return `${entryKey(operation.location)}\n${operation.key}`;
+}
+
 /** A failure that may pass later: no answer, no server yet, or a server error. */
 function mayPassLater({ reason, statusCode }: ISkHttpError): boolean {
   return reason === 'network' || reason === 'no-endpoint' || reason === 'unavailable'
@@ -38,8 +51,11 @@ function mayPassLater({ reason, statusCode }: ISkHttpError): boolean {
 }
 
 /**
- * Saves the configuration's changes where the session's access says: the server, this browser, or nowhere
- * for read-only access. A change leaves at once; on the server, changes that follow it quickly (a slider) go
+ * The only door to where the configurations are kept: it reads and writes, and knows no rule (`ConfigService` decides).
+ * Profiles go where the session's access says: the server, this browser, or nowhere for read-only access. Templates
+ * are Global's, on the server.
+ *
+ * It saves the open configuration's changes. A change leaves at once; on the server, changes that follow it quickly (a slider) go
  * together in one request, with the last value of each setting. What waits leaves as soon as KIP is hidden (another app or
  * tab, a locked screen, a closing page): a phone may then freeze or end KIP without warning. A request the
  * browser cuts while the page closes is lost, so only a change made in the last half second is at risk.
@@ -51,9 +67,13 @@ function mayPassLater({ reason, statusCode }: ISkHttpError): boolean {
  * a replaced configuration supersedes it. A conflict (the file changed on another device) drops what waits and
  * counts in `conflicts`: the configuration is read again. A refusal checks the session again: once it is
  * read-only, changes last until KIP reloads, and the user is told. Any other failure is dropped and told. An
- * operation made for another identity than the session's is dropped.
+ * operation made for another identity than the session's is dropped. One request carries the changes of one
+ * collection: the profiles' file and Global's are written apart.
  *
- * @example writer.queue([{ key: 'nightModeBrightness', value: 0.3, identity: auth.identity() }]);
+ * The other operations on the profiles and templates (`profiles()`, `templates()`) go through the same client queue.
+ * A whole entry saved, or deleted, drops the changes that wait for it first: they were made on what it replaces.
+ *
+ * @example writer.queue([{ key: 'nightModeBrightness', value: 0.3, identity: auth.identity(), location }]);
  */
 @Service({ autoProvided: false })
 export class ConfigWriterService {
@@ -64,7 +84,8 @@ export class ConfigWriterService {
   /** What the session may do with the configuration. */
   public readonly access = computed<IConfigAccess>(() => configAccessFor(this.auth.session()));
 
-  private readonly pending = signal<ReadonlyMap<TSettingKey, IConfigOperation>>(new Map());
+  /** The settings waiting, by entry and key: an entry's changes still go to it once another is open. */
+  private readonly pending = signal<ReadonlyMap<string, IConfigOperation>>(new Map());
   private readonly ordered = signal<readonly IDashboardsOperation[]>([]);
   private readonly sending = signal(0);
   /** Changes not saved yet. */
@@ -75,19 +96,22 @@ export class ConfigWriterService {
   /** Why the last save failed, until one succeeds. */
   public readonly lastError = signal<string | null>(null);
 
-  private readonly targets: Record<TConfigStorage, IConfigTarget> = {
-    server: new ServerTarget(this.client),
-    'server-read-only': new ReadOnlyTarget(),
-    browser: new BrowserTarget()
+  private readonly profileStorages: Record<TConfigStorage, IProfilesStorage> = {
+    server: new ServerProfiles(this.client),
+    'server-read-only': new ReadOnlyProfiles(this.client),
+    browser: new BrowserProfiles()
   };
+  private readonly templateStorage: ITemplatesStorage = new GlobalTemplates(this.client);
   private active = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private failures = 0;
   private failingSince: number | null = null;
   private lastChangeAt = Number.NEGATIVE_INFINITY;
   private notSavedNotice: MatSnackBarRef<unknown> | null = null;
-  /** Counts `discard()` calls: a failed batch sent before one is not tried again. */
-  private discards = 0;
+  /** The entries `discard()` dropped while a batch was being sent: none of their changes is tried again. */
+  private droppedInFlight: Set<string> | 'all' = new Set();
+  /** The batch being sent and handled, which `flushNow()` waits for: one at a time. */
+  private flushing: Promise<void> | null = null;
   private destroyed = false;
   /** Whom the session is for: the writer is created with it. */
   private readonly identity = this.auth.identity();
@@ -136,12 +160,12 @@ export class ConfigWriterService {
    * Adds changes to save. A newer change of a setting replaces the one still waiting.
    *
    * @param operations The changes.
-   * @example writer.queue([{ key: 'themeName', value: 'night', identity: 'user:skipper' }]);
+   * @example writer.queue([{ key: 'themeName', value: 'night', identity: 'user:skipper', location }]);
    */
   public queue(operations: readonly IConfigOperation[]): void {
     if (operations.length === 0) return;
     const pending = new Map(this.pending());
-    for (const operation of operations) pending.set(operation.key, operation);
+    for (const operation of operations) pending.set(pendingKey(operation), operation);
     this.pending.set(pending);
     this.scheduleAfterChange();
   }
@@ -150,7 +174,7 @@ export class ConfigWriterService {
    * Adds a change of the dashboards to save, after the ones waiting.
    *
    * @param operation The change.
-   * @example writer.queueDashboards({ patch, dashboards, identity: 'user:skipper' });
+   * @example writer.queueDashboards({ patch, dashboards, identity: 'user:skipper', location });
    */
   public queueDashboards(operation: IDashboardsOperation): void {
     this.ordered.update(ordered => [...ordered, operation]);
@@ -172,34 +196,142 @@ export class ConfigWriterService {
   }
 
   /**
-   * Drops the changes not sent yet: the whole configuration is about to be replaced, and they belong to the
-   * one it replaces.
+   * Drops the changes not sent yet of an entry, whose whole configuration is about to be replaced: they belong to the
+   * one it replaces. Without an entry, all of them.
    *
-   * @example writer.discard(); // before the configuration is replaced
+   * @param location The entry.
+   * @example writer.discard({ collection: 'profiles', id }); // before the profile is replaced
    */
-  public discard(): void {
-    clearTimeout(this.timer);
-    this.discards++;
-    this.pending.set(new Map());
-    this.ordered.set([]);
+  public discard(location?: IEntryLocation): void {
+    if (!location) {
+      clearTimeout(this.timer);
+      this.droppedInFlight = 'all';
+      this.pending.set(new Map());
+      this.ordered.set([]);
+      return;
+    }
+    const key = entryKey(location);
+    if (this.droppedInFlight !== 'all') this.droppedInFlight.add(key);
+    this.pending.set(new Map([...this.pending()].filter(([, operation]) => entryKey(operation.location) !== key)));
+    this.ordered.update(ordered => ordered.filter(operation => entryKey(operation.location) !== key));
   }
 
   /**
-   * Replaces the whole configuration where the session's access says. The changes not sent yet are dropped
-   * first: they belong to the configuration this one replaces. Once the session is over, nothing is written: a
-   * configuration prepared for its user would replace the one of whoever is there now, on the server or in this browser.
+   * Sends what waits now, and waits for its answer: before another profile opens, so that the changes of this one
+   * reach it first (CF-B4).
    *
-   * @param config The new configuration.
-   * @param replaced What it takes the place of, to keep a copy of.
-   * @returns The outcome.
-   * @example const result = await writer.replace(demoConfig);
+   * @returns Once what waited is sent and answered; a save that failed stays to be tried again.
+   * @example await writer.flushNow();
    */
-  public replace(config: IConfig, replaced?: unknown): Promise<ISkHttpResult<unknown>> {
-    this.discard();
-    if (this.sessionOver()) {
-      return Promise.resolve({ ok: false, error: { reason: 'cancelled', message: 'The session is over' } });
+  public async flushNow(): Promise<void> {
+    clearTimeout(this.timer);
+    // Until nothing waits that may leave now: a batch carries one collection.
+    while (this.flushing || (this.active && !this.sessionOver() && this.hasPendingFor(this.identity))) {
+      const before = this.pendingWrites();
+      await (this.flushing ?? this.flush());
+      if (this.pendingWrites() >= before) return; // what is left waits for a retry
     }
-    return this.targets[this.access().storage].replace(config, replaced);
+  }
+
+  /**
+   * Waits until the server is there, before a read.
+   *
+   * @returns False when it is not there in time.
+   * @example if (!await writer.waitUntilReady()) tellUnreachable();
+   */
+  public waitUntilReady(): Promise<boolean> {
+    return this.client.waitUntilReady();
+  }
+
+  /**
+   * The reads of the session's configuration: its profiles where its access says, Global's templates, and the files of
+   * older KIPs. Nothing is read once the session is over.
+   *
+   * @returns The readers, for `config-loader.ts`.
+   * @example const found = await loadFromServer(writer.readers());
+   */
+  public readers(): IConfigReaders {
+    const profiles = this.profiles();
+    const templates = this.templates();
+    return {
+      profiles: { readOpenId: () => profiles.readOpenId(), list: () => profiles.list(), read: id => profiles.read(id) },
+      templates: { readDefault: timeout => templates.readDefault(timeout) },
+      older: {
+        read: (scope, version, path, timeout) => this.unlessOver(() => this.client.read(scope, version, path, timeout)),
+        listKeys: (scope, version, path, timeout) => this.unlessOver(() => this.client.listKeys(scope, version, path, timeout))
+      }
+    };
+  }
+
+  /**
+   * The session's profiles, where its access says (`profiles-scenarios.md` §3): their reads, and the writes of whole
+   * profiles. Nothing is read or written once the session is over: a profile prepared for its user would land in the
+   * folder of whoever is there now.
+   *
+   * @returns The profiles.
+   * @example const list = await writer.profiles().list();
+   */
+  public profiles(): Omit<IProfilesStorage, 'write'> {
+    const storage = this.profileStorages[this.access().storage];
+    const at = (id: string): IEntryLocation => ({ collection: PROFILES_KEY, id });
+    return {
+      ...this.collection(storage, PROFILES_KEY),
+      readOpenId: () => this.unlessOver(() => storage.readOpenId()),
+      open: id => this.unlessOver(() => storage.open(id)),
+      saveOpen: (id, entry) => this.unlessOver(() => {
+        this.discard(at(id));
+        return storage.saveOpen(id, entry);
+      }),
+      replaceAll: (entries, openId) => this.unlessOver(() => {
+        this.discardCollection(PROFILES_KEY);
+        return storage.replaceAll(entries, openId);
+      })
+    };
+  }
+
+  /**
+   * Global's templates and the default template: their reads, and the writes of whole templates. Nothing is read or
+   * written once the session is over.
+   *
+   * @returns The templates.
+   * @example const list = await writer.templates().list();
+   */
+  public templates(): Omit<ITemplatesStorage, 'write'> {
+    const storage = this.templateStorage;
+    return {
+      ...this.collection(storage, TEMPLATES_KEY),
+      readDefault: timeout => this.unlessOver(() => storage.readDefault(timeout)),
+      readDefaultSource: () => this.unlessOver(() => storage.readDefaultSource()),
+      setDefault: (config, sourceId) => this.unlessOver(() => storage.setDefault(config, sourceId)),
+      removeDefault: () => this.unlessOver(() => storage.removeDefault())
+    };
+  }
+
+  /** The operations every collection has, guarded; a whole entry saved or deleted drops what waits for it. */
+  private collection(storage: ICollection, collection: TCollection): Omit<ICollection, 'write'> {
+    const at = (id: string): IEntryLocation => ({ collection, id });
+    return {
+      list: () => this.unlessOver(() => storage.list()),
+      read: id => this.unlessOver(() => storage.read(id)),
+      save: (id, entry) => this.unlessOver(() => {
+        this.discard(at(id));
+        return storage.save(id, entry);
+      }),
+      rename: (id, name) => this.unlessOver(() => storage.rename(id, name)),
+      remove: id => this.unlessOver(() => {
+        this.discard(at(id));
+        return storage.remove(id);
+      })
+    };
+  }
+
+  private discardCollection(collection: TCollection): void {
+    const ids = new Set([...this.pending().values(), ...this.ordered()].filter(({ location }) => location.collection === collection).map(({ location }) => location.id));
+    for (const id of ids) this.discard({ collection, id });
+  }
+
+  private unlessOver<T>(run: () => Promise<ISkHttpResult<T>>): Promise<ISkHttpResult<T>> {
+    return this.sessionOver() ? Promise.resolve(SESSION_OVER) : run();
   }
 
   /** Whether this writer's session is over, or about to be: someone else took over, or nobody is there any more. */
@@ -211,26 +343,45 @@ export class ConfigWriterService {
     return this.pending().size > 0 || this.ordered().length > 0;
   }
 
+  private hasPendingFor(identity: string): boolean {
+    return [...this.pending().values(), ...this.ordered()].some(operation => operation.identity === identity);
+  }
+
   private schedule(delay: number): void {
     clearTimeout(this.timer);
     if (this.destroyed) return;
     this.timer = setTimeout(() => void this.flush(), delay);
   }
 
-  private async flush(): Promise<void> {
-    if (!this.active || this.sending() > 0 || this.sessionOver()) return;
+  /** Sends what waits, once the batch before it is handled (its answer, a retry, a session check). */
+  private flush(): Promise<void> {
+    if (this.flushing) return this.flushing;
+    const flushing = this.sendBatch().finally(() => { if (this.flushing === flushing) this.flushing = null; });
+    this.flushing = flushing;
+    return flushing;
+  }
+
+  private async sendBatch(): Promise<void> {
+    if (!this.active || this.sessionOver()) return;
     const { identity } = this;
-    const operations = [...this.pending().values()].filter(operation => operation.identity === identity);
-    const dashboards = this.ordered().filter(operation => operation.identity === identity);
-    this.pending.set(new Map());
-    this.ordered.set([]);
+    const mine = <T extends IConfigOperation | IDashboardsOperation>(operation: T): boolean => operation.identity === identity;
+    // Another identity's changes are dropped; of the others, one collection's go, the profiles' first.
+    const all = [...this.pending().values()].filter(mine);
+    const allDashboards = this.ordered().filter(mine);
+    const collection: TCollection = [...all, ...allDashboards].some(({ location }) => location.collection === PROFILES_KEY) ? PROFILES_KEY : TEMPLATES_KEY;
+    const inBatch = ({ location }: IConfigOperation | IDashboardsOperation): boolean => location.collection === collection;
+    const operations = all.filter(inBatch);
+    const dashboards = allDashboards.filter(inBatch);
+    this.pending.set(new Map(all.filter(operation => !inBatch(operation)).map(operation => [pendingKey(operation), operation])));
+    this.ordered.set(allDashboards.filter(operation => !inBatch(operation)));
     if (operations.length === 0 && dashboards.length === 0) return;
 
-    const discards = this.discards;
+    this.droppedInFlight = new Set();
+    const storage = collection === PROFILES_KEY ? this.profileStorages[this.access().storage] : this.templateStorage;
     this.sending.set(operations.length + dashboards.length);
     let result: ISkHttpResult<unknown>;
     try {
-      result = await this.targets[this.access().storage].write(operations, dashboards);
+      result = await storage.write(operations, dashboards);
     } finally {
       this.sending.set(0);
     }
@@ -242,7 +393,9 @@ export class ConfigWriterService {
       this.conflicted(result.error);
       return;
     } else if (await this.failed(result.error)) {
-      if (discards === this.discards) this.retry(operations, dashboards);
+      const kept = ({ location }: IConfigOperation | IDashboardsOperation): boolean =>
+        this.droppedInFlight !== 'all' && !this.droppedInFlight.has(entryKey(location));
+      this.retry(operations.filter(kept), dashboards.filter(kept));
       return;
     }
     if (this.hasPending()) this.schedule(GROUP_DELAY_MS);
@@ -283,7 +436,7 @@ export class ConfigWriterService {
     const pending = new Map(this.pending());
     for (const operation of operations) {
       // A later change of the setting, waiting now, supersedes this one.
-      if (!pending.has(operation.key)) pending.set(operation.key, operation);
+      if (!pending.has(pendingKey(operation))) pending.set(pendingKey(operation), operation);
     }
     this.pending.set(pending);
     // Changes of the dashboards keep their order: the failed ones go first again.

@@ -25,6 +25,28 @@ export function applicationDataUrl(v1Url: string | null, scope: TApplicationData
   return base ? joinUrl(base, [scope, APP_ID, String(version), path].filter(Boolean).join('/')) : null;
 }
 
+/**
+ * Reads applicationData with a token of its own, outside the session: neither the session's cookie nor its identity
+ * is sent or changed. For a look at a user's configuration before signing them in (`SignInCheckService`).
+ *
+ * @param http The HTTP client.
+ * @param v1Url The v1 API URL that discovery gives.
+ * @param token The token to read with.
+ * @param longestWait Longest wait for each answer, in ms: a shorter wait asked for is kept.
+ * @param absent What a missing file or member is called in the messages.
+ * @returns The reads.
+ * @example const found = await loadFromServer(readersOf(tokenReader(http, v1Url, token, 10_000, 'nothing there')));
+ */
+export function tokenReader(http: HttpClient, v1Url: string | null, token: string, longestWait: number, absent: string): Pick<ApplicationDataApiClientService, 'read' | 'listKeys'> {
+  const wait = (timeout?: number): number => Math.min(timeout ?? longestWait, longestWait);
+  return {
+    read: <T>(scope: TApplicationDataScope, version: number | string, path = '', timeout?: number) =>
+      skHttpRequest<T>(http, 'GET', applicationDataUrl(v1Url, scope, version, path), { as: token, timeout: wait(timeout), absent }),
+    listKeys: (scope: TApplicationDataScope, version: number | string, path = '', timeout?: number) =>
+      skHttpRequest<string[]>(http, 'GET', applicationDataUrl(v1Url, scope, version, path), { as: token, timeout: wait(timeout), absent, params: { keys: true } })
+  };
+}
+
 /** Longest wait for a write's answer: a request the server never answers must not hold the writes behind it. */
 const WRITE_TIMEOUT_MS = 30_000;
 const CANCELLED: ISkHttpFailure = { ok: false, error: { reason: 'cancelled', message: 'Dropped: the identity changed before it was sent' } };
@@ -123,11 +145,12 @@ export class ApplicationDataApiClientService {
    * @param scope Where the file is.
    * @param version The file's version.
    * @param path The part whose keys to list; the file's top level when left out.
-   * @returns The keys, such as the names of the configurations a file holds.
-   * @example const names = await client.listKeys('global', 13);
+   * @param timeout Longest wait for the answer, in ms; none when left out.
+   * @returns The keys, such as the ids of the profiles a file holds.
+   * @example const ids = await client.listKeys('user', 13, 'profiles');
    */
-  public listKeys(scope: TApplicationDataScope, version: number | string, path = ''): Promise<ISkHttpResult<string[]>> {
-    return skHttpRequest<string[]>(this.http, 'GET', this.url(scope, version, path), { params: { keys: true } });
+  public listKeys(scope: TApplicationDataScope, version: number | string, path = '', timeout?: number): Promise<ISkHttpResult<string[]>> {
+    return skHttpRequest<string[]>(this.http, 'GET', this.url(scope, version, path), { params: { keys: true }, timeout });
   }
 
   /**

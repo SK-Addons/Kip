@@ -3,7 +3,8 @@ import { inject, Service } from '@angular/core';
 import { checked, loadFromServer } from '../config/config-loader';
 import type { ISkLoginStatus, TSkUserLevel } from '../interfaces/signalk-auth.interfaces';
 import type { ISkHttpError } from '../interfaces/signalk-http.interfaces';
-import { applicationDataUrl } from '../config/application-data-api-client.service';
+import { tokenReader } from '../config/application-data-api-client.service';
+import { serverReaders } from '../config/config-targets';
 import { DialogService } from '../ui/dialog.service';
 import { SignalKConnectionService } from '../signalk/signalk-connection.service';
 import { skHttpRequest } from '../signalk/signalk-http-request.util';
@@ -48,7 +49,7 @@ export class SignInCheckService {
     if (!wanted()) return 'canceled';
     if (question) {
       // Someone else signing in meanwhile, in another tab, is a no too.
-      if (!await this.retry.answer(this.dialogs.openStartFreshDialog(question.why, 'server'))) return 'canceled';
+      if (!await this.retry.answer(this.dialogs.openStartFreshDialog(question.why))) return 'canceled';
       this.agreed = question.identity;
     }
     const failure = await this.auth.login(username, password);
@@ -83,11 +84,7 @@ export class SignInCheckService {
 
     // What the session's start would find, read as the new user.
     const v1Url = this.connection.serverServiceEndpoint$.value.httpServiceUrl;
-    const found = checked(await loadFromServer({
-      waitUntilReady: () => Promise.resolve(true),
-      read: (scope, version, path) => skHttpRequest(this.http, 'GET', applicationDataUrl(v1Url, scope, version, path),
-        { as: token, timeout: LOOK_TIMEOUT_MS, absent: `nothing there for ${username}` })
-    }));
+    const found = checked(await loadFromServer(serverReaders(tokenReader(this.http, v1Url, token, LOOK_TIMEOUT_MS, `nothing there for ${username}`))));
     if (found.kind !== 'unusable') return null;
 
     const status = await skHttpRequest<ISkLoginStatus>(this.http, 'GET', this.connection.serverUrl + LOGIN_STATUS_PATH, { as: token, timeout: LOOK_TIMEOUT_MS });

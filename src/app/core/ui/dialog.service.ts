@@ -263,13 +263,12 @@ export class DialogService {
    * Asks whether to start fresh in place of a configuration KIP cannot use.
    *
    * @param why Why, in one sentence.
-   * @param place Where it is, and where a copy of it stays.
    * @param startup KIP is starting: over the startup spinner. Else over KIP, like its other dialogs.
    * @returns The dialog; it closes with true to start fresh, false to change nothing.
-   * @example const fresh = await firstValueFrom(dialogs.openStartFreshDialog(why, 'server').afterClosed());
+   * @example const fresh = await firstValueFrom(dialogs.openStartFreshDialog(why).afterClosed());
    */
-  public openStartFreshDialog(why: string, place: 'server' | 'browser', startup = false): MatDialogRef<DialogChoiceComponent, boolean> {
-    return this.openChoice(startFreshPrompt(why, place), startup);
+  public openStartFreshDialog(why: string, startup = false): MatDialogRef<DialogChoiceComponent, boolean> {
+    return this.openChoice(startFreshPrompt(why), startup);
   }
 
   /**

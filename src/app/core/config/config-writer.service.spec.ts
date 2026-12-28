@@ -9,18 +9,23 @@ import { AuthenticationService } from '../session/authentication.service';
 import { ApplicationDataApiClientService } from './application-data-api-client.service';
 import { ToastService } from '../ui/toast.service';
 import { AppLifecycleService } from '../platform/app-lifecycle.service';
-import type { IConfig } from '../interfaces/app-settings.interfaces';
 import { ConfigWriterService } from './config-writer.service';
-import type { IConfigOperation } from './config-targets';
+import type { IConfigOperation, IDashboardsOperation } from './config-targets';
+import type { IEntryLocation, INamedConfig } from './config-entries';
 
 const ok: ISkHttpResult<unknown> = { ok: true, statusCode: 200, data: null };
 const failure = (reason: 'network' | 'unauthorized' | 'server' | 'cancelled' | 'not-found', statusCode?: number): ISkHttpResult<unknown> =>
   ({ ok: false, error: { reason, statusCode, message: reason } });
-const op = (key: IConfigOperation['key'], value: unknown, identity = 'user:captain'): IConfigOperation => ({ key, value, identity });
+const MINE: IEntryLocation = { collection: 'profiles', id: 'p-1' };
+const op = (key: IConfigOperation['key'], value: unknown, identity = 'user:captain', location = MINE): IConfigOperation => ({ key, value, identity, location });
+const change = (id: string, location = MINE): IDashboardsOperation =>
+  ({ patch: [{ op: 'add', path: '/dashboards/-', value: { id } }], dashboards: [], identity: 'user:captain', location });
+const entry = { name: 'Mine', app: null, theme: null, dashboards: [] } as unknown as INamedConfig;
 
 describe('ConfigWriterService', () => {
   let writer: ConfigWriterService;
   let patch: ReturnType<typeof vi.fn>;
+  let write: ReturnType<typeof vi.fn>;
   let session: ReturnType<typeof signal<ISession>>;
   let identity: ReturnType<typeof signal<string>>;
   let refreshLoginStatus: ReturnType<typeof vi.fn>;
@@ -31,6 +36,7 @@ describe('ConfigWriterService', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     patch = vi.fn().mockResolvedValue(ok);
+    write = vi.fn().mockResolvedValue(ok);
     session = signal(sessionOf('user', { name: 'captain', level: 'readwrite' }));
     identity = signal('user:captain');
     refreshLoginStatus = vi.fn();
@@ -38,7 +44,7 @@ describe('ConfigWriterService', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthenticationService, useValue: { session, identity, refreshLoginStatus, identityChanged$: new Subject<void>() } },
-        { provide: ApplicationDataApiClientService, useValue: { patch, ready } },
+        { provide: ApplicationDataApiClientService, useValue: { patch, write, ready } },
         { provide: ToastService, useValue: { show: toastShow } },
         { provide: AppLifecycleService, useValue: { visible } }
       ]
@@ -47,7 +53,10 @@ describe('ConfigWriterService', () => {
     writer.setActive(true);
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
 
   it('sends a change at once, and the ones that follow it quickly in one request, with the last value of each', async () => {
     writer.queue([op('nightModeBrightness', 0.2)]);
@@ -62,8 +71,8 @@ describe('ConfigWriterService', () => {
     await vi.advanceTimersByTimeAsync(500);
     expect(patch).toHaveBeenCalledTimes(2);
     expect(patch.mock.calls[1][2]).toEqual([
-      { op: 'add', path: '/default/app/nightModeBrightness', value: 0.3 },
-      { op: 'add', path: '/default/app/autoNightMode', value: true }
+      { op: 'add', path: '/profiles/p-1/app/nightModeBrightness', value: 0.3 },
+      { op: 'add', path: '/profiles/p-1/app/autoNightMode', value: true }
     ]);
     expect(writer.pendingWrites()).toBe(0);
   });
@@ -186,7 +195,7 @@ describe('ConfigWriterService', () => {
     patch.mockResolvedValue(conflict);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     writer.queue([op('splitShellSide', 'right')]);
-    writer.queueDashboards({ patch: [{ op: 'test', path: '/dashboards/0/id', value: 'a' }], dashboards: [], identity: 'user:captain' });
+    writer.queueDashboards({ patch: [{ op: 'test', path: '/dashboards/0/id', value: 'a' }], dashboards: [], identity: 'user:captain', location: MINE });
 
     await vi.advanceTimersByTimeAsync(500 + 60_000);
 
@@ -198,7 +207,6 @@ describe('ConfigWriterService', () => {
 
   it('sends the dashboards\' changes in order, after the failed ones when it tries again', async () => {
     patch.mockResolvedValueOnce(failure('network')).mockResolvedValue(ok);
-    const change = (id: string) => ({ patch: [{ op: 'add' as const, path: '/dashboards/-', value: { id } }], dashboards: [], identity: 'user:captain' });
     writer.queueDashboards(change('a'));
     await vi.advanceTimersByTimeAsync(1);
     writer.queueDashboards(change('b'));
@@ -207,8 +215,8 @@ describe('ConfigWriterService', () => {
 
     expect(patch).toHaveBeenCalledTimes(2);
     expect(patch.mock.calls[1][2]).toEqual([
-      { op: 'add', path: '/default/dashboards/-', value: { id: 'a' } },
-      { op: 'add', path: '/default/dashboards/-', value: { id: 'b' } }
+      { op: 'add', path: '/profiles/p-1/dashboards/-', value: { id: 'a' } },
+      { op: 'add', path: '/profiles/p-1/dashboards/-', value: { id: 'b' } }
     ]);
   });
 
@@ -243,6 +251,7 @@ describe('ConfigWriterService', () => {
 
   /** A session of its own: a writer belongs to whoever it was created for. */
   const startWithoutAccount = () => {
+    localStorage.setItem('kipProfiles', JSON.stringify({ activeProfile: 'p-1', profiles: { 'p-1': entry } }));
     session.set(sessionOf('anonymous'));
     identity.set('none');
     writer = createEnvironmentInjector([ConfigWriterService], TestBed.inject(EnvironmentInjector)).get(ConfigWriterService);
@@ -252,28 +261,27 @@ describe('ConfigWriterService', () => {
   it.each([
     ['user:crew', 'user'],
     ['none', 'anonymous']
-  ] as const)('replaces nothing once its user is gone: not the configuration of %s', async (next, kind) => {
-    localStorage.setItem('dashboardsConfig', '[{"id":"kept"}]');
+  ] as const)('reads and writes nothing once its user is gone: not the profiles of %s', async (next, kind) => {
+    localStorage.setItem('kipProfiles', '{"profiles":{}}');
     session.set(sessionOf(kind));
     identity.set(next);
 
-    const result = await writer.replace({ app: null, theme: null, dashboards: [] } as unknown as IConfig);
-
-    expect(result).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
-    expect(patch).not.toHaveBeenCalled();
-    expect(localStorage.getItem('dashboardsConfig')).toBe('[{"id":"kept"}]');
-    localStorage.clear();
+    expect(await writer.profiles().saveOpen('p-1', entry)).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
+    expect(await writer.templates().list()).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
+    expect(await writer.readers().older.read('user', 11, 'default')).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
+    expect(write).not.toHaveBeenCalled();
+    expect(localStorage.getItem('kipProfiles')).toBe('{"profiles":{}}');
   });
 
   it('writes each change in this browser before queue returns, so a reload right after keeps it', async () => {
     startWithoutAccount();
+    const theme = () => JSON.parse(localStorage.getItem('kipProfiles')!).profiles['p-1'].theme;
     writer.queue([op('themeName', 'day', 'none')]);
-    expect(JSON.parse(localStorage.getItem('themeConfig')!)).toEqual({ themeName: 'day' });
+    expect(theme()).toEqual({ themeName: 'day' });
     await vi.advanceTimersByTimeAsync(0);
     writer.queue([op('themeName', 'night', 'none')]);
 
-    expect(JSON.parse(localStorage.getItem('themeConfig')!)).toEqual({ themeName: 'night' });
-    localStorage.clear();
+    expect(theme()).toEqual({ themeName: 'night' });
   });
 
   it('saves in this browser without an account', async () => {
@@ -283,7 +291,101 @@ describe('ConfigWriterService', () => {
     await vi.advanceTimersByTimeAsync(500);
 
     expect(patch).not.toHaveBeenCalled();
-    expect(JSON.parse(localStorage.getItem('themeConfig')!)).toEqual({ themeName: 'night' });
-    localStorage.clear();
+    expect(JSON.parse(localStorage.getItem('kipProfiles')!).profiles['p-1'].theme).toEqual({ themeName: 'night' });
+  });
+
+  describe('profiles and templates', () => {
+    const OTHER: IEntryLocation = { collection: 'profiles', id: 'p-2' };
+    const TEMPLATE: IEntryLocation = { collection: 'templates', id: 't-1' };
+
+    it('CF-B4 keeps the changes of a profile no longer open: they still go to it', async () => {
+      writer.setActive(false);
+      writer.queue([op('autoNightMode', true), op('autoNightMode', false, 'user:captain', OTHER)]);
+      writer.setActive(true);
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(patch.mock.calls[0][2]).toEqual([
+        { op: 'add', path: '/profiles/p-1/app/autoNightMode', value: true },
+        { op: 'add', path: '/profiles/p-2/app/autoNightMode', value: false }
+      ]);
+    });
+
+    it('drops only what waits for the entry replaced, and does not try again what of it was under way', async () => {
+      patch.mockResolvedValueOnce(failure('network')).mockResolvedValue(ok);
+      writer.queue([op('autoNightMode', true)]);
+      writer.queueDashboards(change('a', OTHER));
+      await vi.advanceTimersByTimeAsync(1);
+      writer.queue([op('nightModeBrightness', 0.3)]);
+
+      writer.discard(MINE);
+      await vi.advanceTimersByTimeAsync(5_000);
+
+      expect(patch).toHaveBeenCalledTimes(2);
+      expect(patch.mock.calls[1][2]).toEqual([{ op: 'add', path: '/profiles/p-2/dashboards/-', value: { id: 'a' } }]);
+    });
+
+    it('CF-B1/CF-G7 a whole profile saved, or all of them replaced, drops what waits for them first', async () => {
+      writer.setActive(false);
+      writer.queue([op('autoNightMode', true), op('autoNightMode', true, 'user:captain', OTHER)]);
+
+      await writer.profiles().saveOpen('p-1', entry);
+      expect(writer.pendingWrites()).toBe(1);
+      await writer.profiles().replaceAll([['p-9', entry]], 'p-9');
+      expect(writer.pendingWrites()).toBe(0);
+      expect(write.mock.calls.map(call => call[2])).toEqual(['profiles/p-1', 'profiles']);
+    });
+
+    it('CF-B3 a profile deleted drops what waits for it', async () => {
+      writer.setActive(false);
+      writer.queue([op('autoNightMode', true, 'user:captain', OTHER)]);
+
+      await writer.profiles().remove('p-2');
+
+      expect(writer.pendingWrites()).toBe(0);
+      expect(patch).toHaveBeenCalledExactlyOnceWith('user', 13, [{ op: 'remove', path: '/profiles/p-2' }]);
+    });
+
+    it('sends the changes of a template to Global, in a request of its own', async () => {
+      writer.setActive(false);
+      writer.queue([op('autoNightMode', true), op('autoNightMode', false, 'user:captain', TEMPLATE)]);
+      writer.setActive(true);
+
+      await writer.flushNow();
+
+      expect(patch.mock.calls).toEqual([
+        ['user', 13, [{ op: 'add', path: '/profiles/p-1/app/autoNightMode', value: true }]],
+        ['global', 13, [{ op: 'add', path: '/templates/t-1/app/autoNightMode', value: false }]]
+      ]);
+    });
+
+    it('CF-B4 flushNow waits for the batch under way, then sends what waits, before another profile opens', async () => {
+      let answer: (result: ISkHttpResult<unknown>) => void = () => undefined;
+      patch.mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
+      writer.queue([op('autoNightMode', true)]);
+      await vi.advanceTimersByTimeAsync(1);
+      writer.queue([op('nightModeBrightness', 0.3)]);
+
+      let done = false;
+      const flushed = writer.flushNow().then(() => { done = true; });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(done).toBe(false);
+      answer(ok);
+      await flushed;
+
+      expect(patch).toHaveBeenCalledTimes(2);
+      expect(writer.pendingWrites()).toBe(0);
+    });
+
+    it('flushNow ends when what waits fails, leaving it to be tried again', async () => {
+      patch.mockResolvedValue(failure('network'));
+      writer.setActive(false);
+      writer.queue([op('autoNightMode', true)]);
+      writer.setActive(true);
+
+      await writer.flushNow();
+
+      expect(patch).toHaveBeenCalledTimes(1);
+      expect(writer.pendingWrites()).toBe(1);
+    });
   });
 });

@@ -5,6 +5,7 @@ import { IConfig } from "../interfaces/app-settings.interfaces";
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { ApplicationDataApiClientService, TApplicationDataScope } from './application-data-api-client.service';
 import { CONFIG_FILE_VERSION } from './config-file';
+import { ENGINE_MEMBERS } from './config-entries';
 
 export interface Config {
   name: string,
@@ -39,7 +40,7 @@ export class StorageService {
     const version = this.versionOr(forceConfigFileVersion);
     const scopes = ['global', 'user'] as const;
     const lists = await Promise.all(scopes.map(scope => this.client.listKeys(scope, version)));
-    return scopes.flatMap((scope, index) => throwIfFailed(lists[index]).map(name => ({ scope, name })));
+    return scopes.flatMap((scope, index) => throwIfFailed(lists[index]).filter(name => !this.isEngineMember(name, version)).map(name => ({ scope, name })));
   }
 
   /**
@@ -70,6 +71,7 @@ export class StorageService {
    */
   public async setConfig(scope: string, configName: string, config: IConfig, forceConfigFileVersion?: number | string): Promise<null> {
     this.ensureReady();
+    this.refuseEngineMember(configName, this.versionOr(forceConfigFileVersion));
     throwIfFailed(await this.client.write(toScope(scope), this.versionOr(forceConfigFileVersion), configName, config));
     console.log(`[Storage Service] Saved config [${configName}] to [${scope}] scope`);
     return null;
@@ -86,7 +88,17 @@ export class StorageService {
    */
   public async removeItem(scope: string, name: string, forceConfigFileVersion?: number): Promise<void> {
     this.ensureReady();
+    this.refuseEngineMember(name, this.versionOr(forceConfigFileVersion));
     throwIfFailed(await this.client.patch(toScope(scope), this.versionOr(forceConfigFileVersion), [{ op: 'remove', path: `/${name}` }]));
+  }
+
+  /** The profiles and templates the engine keeps in the current file are no named configurations of this page. */
+  private isEngineMember(name: string, version: number | string): boolean {
+    return version === CONFIG_FILE_VERSION && ENGINE_MEMBERS.has(name);
+  }
+
+  private refuseEngineMember(name: string, version: number | string): void {
+    if (this.isEngineMember(name, version)) throw new HttpErrorResponse({ status: 400, statusText: `"${name}" is a name KIP keeps for itself`, error: `"${name}" is a name KIP keeps for itself` });
   }
 
   private versionOr(forced?: number | string): number | string {

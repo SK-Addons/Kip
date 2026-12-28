@@ -124,12 +124,11 @@ describe('DialogService', () => {
     expect(message).toHaveLength(originalStays ? 2 : 1);
   });
 
-  it('R4 asks to start fresh or cancel, says why and where a copy stays, and needs an answer', async () => {
-    const answered = firstValueFrom(service.openStartFreshDialog('It is too old.', 'browser').afterClosed());
+  it('R4 asks to start fresh or cancel, says why, and needs an answer', async () => {
+    const answered = firstValueFrom(service.openStartFreshDialog('It is too old.').afterClosed());
     TestBed.tick();
     const dialog = document.querySelector('mat-dialog-container')!;
     expect(dialog.textContent).toContain('It is too old. Do you want to start fresh?');
-    expect(dialog.textContent).toContain('in this browser');
     expect(dialog.querySelector('[data-action="close"]')).toBeNull();
 
     dialog.querySelector<HTMLButtonElement>('[data-action="secondary"]')!.click();

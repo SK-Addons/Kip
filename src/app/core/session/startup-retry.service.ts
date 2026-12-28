@@ -104,7 +104,7 @@ export class StartupRetryService {
    *
    * @param dialog The dialog.
    * @returns The answer; false when someone else took over.
-   * @example const fresh = await retry.answer(dialogs.openStartFreshDialog(why, 'server', true));
+   * @example const fresh = await retry.answer(dialogs.openStartFreshDialog(why, true));
    */
   public async answer(dialog: MatDialogRef<unknown, boolean>): Promise<boolean> {
     const answer = await firstValueFrom(merge(dialog.afterClosed(), this.auth.identityChanged$.pipe(map(() => false))));
