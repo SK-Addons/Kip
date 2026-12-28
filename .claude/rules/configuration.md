@@ -17,6 +17,7 @@ paths:
 
 ## Working with it
 
+- Profiles, templates and the Configurations tab follow `src/app/core/config/profiles-scenarios.md`. Read it before changing them; when a change would contradict it, stop and ask whether the scenario or the code changes. A case and its test change together, and the test names the case's id (`CF-B5`).
 - Read settings and dashboards from `ConfigService`'s signals. Change them only through its methods: `setSettings()`; `addDashboard()`, `updateDashboard()`, `removeDashboard()`, `moveDashboard()`, `saveLayout()`; `replaceDocument()`, `resetConfiguration()`, `loadDemo()`. Nothing else writes the active configuration: no direct `ApplicationDataApiClientService` or `localStorage` write for it.
 - A page without a Save button binds its controls with `settingsForm()` (or `liveForm()` for other values, such as `LocalConfigService`'s), in `live-form.ts`: a signal form whose every valid change is saved at once.
 - KIP UI reaches dashboards through `DashboardService`, which keeps the UI state (active dashboard, edit mode, edit draft) and calls the store.
