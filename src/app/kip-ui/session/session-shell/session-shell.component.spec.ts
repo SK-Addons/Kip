@@ -29,7 +29,7 @@ describe('SessionShellComponent', () => {
   });
 
   it('opens the first dashboard of a configuration that replaced the whole one, but not of the one it opened with', async () => {
-    vi.spyOn(TestBed.inject(ConfigWriterService), 'profiles').mockReturnValue({ saveOpen: vi.fn().mockResolvedValue({ ok: true, statusCode: 200, data: null }) } as never);
+    vi.spyOn(TestBed.inject(ConfigWriterService), 'profiles').mockReturnValue({ replaceAll: vi.fn().mockResolvedValue({ ok: true, statusCode: 200, data: null }), saveOpen: vi.fn().mockResolvedValue({ ok: true, statusCode: 200, data: null }) } as never);
     const config = TestBed.inject(ConfigService);
     const replaceWith = (id: string) =>
       config.replaceDocument({ app: { configVersion: LATEST_CONFIG_VERSION } as IAppConfig, theme: null, dashboards: [{ id, configuration: [] }] });

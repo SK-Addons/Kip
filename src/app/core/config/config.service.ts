@@ -12,7 +12,7 @@ import { LATEST_CONFIG_VERSION, READ_ONLY_SAVE_MESSAGE, whyRefused } from './con
 import type { TConfigStorage } from './config-access';
 import { checked, keptBrowserConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, TConfigLoad } from './config-loader';
 import { IEntryLocation, IEntryRef, named, newEntryId, profileAt, PROFILES_KEY } from './config-entries';
-import { copiedConfig, DEFAULT_PROFILE_NAME, demoConfig, freshProfiles, readsDefaultTemplate, startingConfig } from './config-rules';
+import { copiedConfig, DEFAULT_PROFILE_NAME, demoConfig, freshProfiles, profileName, readsDefaultTemplate, startingConfig } from './config-rules';
 import { DEFAULT_SETTINGS, IKipSettings, normalizeSettings, settingsOf, TSettingKey } from './config-settings';
 import { ConfigWriterService } from './config-writer.service';
 import { withProfiles } from './config-profiles.feature';
@@ -179,7 +179,7 @@ export const ConfigService = signalStore(
         return false;
       }
       const open = store.profile();
-      const profile = { id: open?.id ?? newEntryId(PROFILES_KEY), name: open?.name ?? DEFAULT_PROFILE_NAME };
+      const profile = { id: open?.id ?? newEntryId(PROFILES_KEY), name: profileName(open?.name) };
       return saved(await store._writer.profiles().saveOpen(profile.id, named(profile.name, document)), document, profile, quiet);
     };
 

@@ -20,8 +20,10 @@ export const DEFAULT_TEMPLATE_KEY = 'defaultTemplate';
 export const DEFAULT_TEMPLATE_SOURCE_KEY = 'defaultTemplateSource';
 /** The members the engine keeps in a file: they are no named configurations of the file's top level. */
 export const ENGINE_MEMBERS: ReadonlySet<string> = new Set([ACTIVE_PROFILE_KEY, PROFILES_KEY, TEMPLATES_KEY, DEFAULT_TEMPLATE_KEY, DEFAULT_TEMPLATE_SOURCE_KEY]);
-/** The key of this browser's profiles (S4). */
+/** The key of this browser's index of its profiles (S4): the open one, and their ids. */
 export const BROWSER_PROFILES_KEY = 'kipProfiles';
+/** The start of the key of each profile this browser keeps, followed by its id. */
+export const BROWSER_PROFILE_PREFIX = 'kipProfile:';
 
 /** A configuration kept under a name: a profile, or a template. */
 export type INamedConfig = IConfig & { name: string };

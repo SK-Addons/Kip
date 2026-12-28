@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { keptBrowserConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, readPreviousConfigs, readPreviousNames } from './config-loader';
 import { BrowserProfiles, GlobalTemplates, IBrowserReaders, IConfigReaders, readEarlierBrowserConfig, serverReaders, TClient, TReader } from './config-targets';
+import { keepBrowserProfiles } from '../../../test-helpers/config.test-helper';
 
 const ok = <T>(data: T): ISkHttpResult<T> => ({ ok: true, statusCode: 200, data });
 const failed = (statusCode: number): ISkHttpResult<never> => ({ ok: false, error: { reason: statusCode === 404 ? 'not-found' : 'server', statusCode, message: 'failed' } });
@@ -120,7 +121,7 @@ describe('config loader', () => {
     const browser = (): IBrowserReaders => ({ profiles: new BrowserProfiles(), earlier: readEarlierBrowserConfig });
 
     it('reads its open profile, and writes nothing', async () => {
-      localStorage.setItem('kipProfiles', JSON.stringify({ activeProfile: 'p-2', profiles: { 'p-1': { name: 'a', ...mine }, 'p-2': { name: 'b', ...template } } }));
+      keepBrowserProfiles({ activeProfile: 'p-2', profiles: { 'p-1': { name: 'a', ...mine }, 'p-2': { name: 'b', ...template } } });
       const before = { ...localStorage };
 
       expect(await loadFromBrowser(browser())).toEqual({ kind: 'loaded', document: template, profile: { id: 'p-2', name: 'b' } });
@@ -148,7 +149,7 @@ describe('config loader', () => {
     });
 
     it('C2 offers nothing to keep from a profile without dashboards', async () => {
-      localStorage.setItem('kipProfiles', JSON.stringify({ activeProfile: 'p-1', profiles: { 'p-1': { name: 'a', ...mine } } }));
+      keepBrowserProfiles({ activeProfile: 'p-1', profiles: { 'p-1': { name: 'a', ...mine } } });
 
       expect(await keptBrowserConfig(browser())).toBeNull();
     });

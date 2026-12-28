@@ -14,7 +14,7 @@ paths:
 - `config-rules.ts`: the rules, pure functions (the starting configuration, copies with new ids, Start fresh, names, uploads, what the upgrade makes). `ConfigService` applies them; the storage knows none.
 - `config-entries.ts`: how the configurations are kept (profiles and templates by id, the default template), and where an entry is.
 - `config-settings.ts`: the settings (`IKipSettings`), their defaults (`DEFAULT_SETTINGS`), their checks (`RULES`) and where each is saved (`settingPath()`).
-- `ConfigWriterService` and `config-targets.ts`: the only door to the storage. Profiles where `access()` says (the server's `applicationData`, this browser, or memory only), templates in Global; changes one request at a time, with retries and conflict handling. `config-loader.ts` only reads, through the writer's readers, and writes nothing at load.
+- `ConfigWriterService` and `config-targets.ts`: the only door to the storage. Each storage says how a save ended (`TWriteResult`); the writer knows no protocol. The applicationData client, and this browser's storage, refuse everything once the session is over. Profiles where `access()` says (the server's `applicationData`, this browser, or memory only), templates in Global; changes one request at a time, with retries and conflict handling. `config-loader.ts` only reads, through the writer's readers, and writes nothing at load.
 - `LocalConfigService`: this device's own settings (`kipUUID`, its name, Remote Control, the sign-in choice, remote sources), kept in its browser, outside the engine.
 
 ## Working with it

@@ -49,7 +49,7 @@ export function tokenReader(http: HttpClient, v1Url: string | null, token: strin
 
 /** Longest wait for a write's answer: a request the server never answers must not hold the writes behind it. */
 const WRITE_TIMEOUT_MS = 30_000;
-const CANCELLED: ISkHttpFailure = { ok: false, error: { reason: 'cancelled', message: 'Dropped: the identity changed before it was sent' } };
+const CANCELLED: ISkHttpFailure = { ok: false, error: { reason: 'cancelled', message: 'Dropped: the session is over' } };
 
 /** `user`: the signed-in user's or device's own folder. `global`: shared, written by admins only. */
 export type TApplicationDataScope = 'user' | 'global';
@@ -69,8 +69,8 @@ export interface IJsonPatchOperation {
  *
  * Every write goes through one queue and leaves only when the previous one has finished, so writes reach the
  * server in the order they were made. A write without an answer after 30 s is aborted, and the next one leaves.
- * Writes still waiting when the identity changes, or when the client is destroyed, are dropped: they belonged to
- * the previous user or device.
+ * It belongs to the session it was created for: once the identity changes, or the client is destroyed, nothing more
+ * is read or written, the writes still waiting included. They belonged to the previous user or device.
  * Results never throw: see `ISkHttpResult`.
  *
  * @example
@@ -93,6 +93,8 @@ export class ApplicationDataApiClientService {
 
   private queue: Promise<unknown> = Promise.resolve();
   private destroyed = false;
+  /** Whom the session is for: the client is created with it. */
+  private readonly identity = this.auth.identity();
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.destroyed = true);
@@ -132,6 +134,7 @@ export class ApplicationDataApiClientService {
    * @example const config = await client.read<IConfig>('user', 13, 'default');
    */
   public read<T>(scope: TApplicationDataScope, version: number | string, path = '', timeout?: number): Promise<ISkHttpResult<T>> {
+    if (this.over()) return Promise.resolve(CANCELLED);
     return skHttpRequest<T>(this.http, 'GET', this.url(scope, version, path), {
       timeout,
       // Normal: a first start, a read-only account, no template. The address does not say whose folder `user` is.
@@ -150,7 +153,8 @@ export class ApplicationDataApiClientService {
    * @example const ids = await client.listKeys('user', 13, 'profiles');
    */
   public listKeys(scope: TApplicationDataScope, version: number | string, path = '', timeout?: number): Promise<ISkHttpResult<string[]>> {
-    return skHttpRequest<string[]>(this.http, 'GET', this.url(scope, version, path), { params: { keys: true }, timeout });
+    if (this.over()) return Promise.resolve(CANCELLED);
+    return skHttpRequest<string[]>(this.http, 'GET', this.url(scope, version, path), { params: { keys: true }, timeout, absent: 'nothing there' });
   }
 
   /**
@@ -184,10 +188,14 @@ export class ApplicationDataApiClientService {
     return applicationDataUrl(this.discovery().v1Url, scope, version, path);
   }
 
+  /** The session is over, or about to be: someone else took over, or nobody is there any more. */
+  private over(): boolean {
+    return this.destroyed || this.auth.identity() !== this.identity;
+  }
+
   private enqueue<T>(send: () => Promise<ISkHttpResult<T>>): Promise<ISkHttpResult<T>> {
     // Checked when the write leaves, not when it is queued: the identity may change while it waits.
-    const identity = this.auth.identity();
-    const result = this.queue.then(async () => !this.destroyed && identity === this.auth.identity() ? send() : CANCELLED);
+    const result = this.queue.then(async () => this.over() ? CANCELLED : send());
     this.queue = result;
     return result;
   }

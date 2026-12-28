@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
+import { keepBrowserProfiles } from '../../../test-helpers/config.test-helper';
 import type { INamedConfig, IProfilesFile } from './config-entries';
 import {
   BrowserProfiles, GlobalTemplates, readBrowserProfiles, readEarlierBrowserConfig, ReadOnlyProfiles, serverReaders, ServerProfiles, TClient
@@ -23,7 +24,7 @@ const asClient = (client: ReturnType<typeof fakeClient>) => client as unknown as
 
 const config = (instanceName: string): IConfig => ({ app: { configVersion: 13, instanceName }, theme: null, dashboards: [] }) as unknown as IConfig;
 const entry = (name: string): INamedConfig => ({ name, ...config(name) });
-const keptProfiles = (): IProfilesFile => JSON.parse(localStorage.getItem('kipProfiles')!);
+const keptProfiles = (): IProfilesFile => readBrowserProfiles()!;
 
 describe('config targets', () => {
   afterEach(() => {
@@ -86,7 +87,7 @@ describe('config targets', () => {
       expect(client.patch).not.toHaveBeenCalled();
     });
 
-    it('CF-B4 saves a profile, then opens it; one not saved is not opened', async () => {
+    it('CF-B4 saves a profile at its own path, which makes the file when it is missing, then opens it; one not saved is not opened', async () => {
       const client = fakeClient();
       const profiles = new ServerProfiles(asClient(client));
 
@@ -100,13 +101,36 @@ describe('config targets', () => {
       expect(client.patch).not.toHaveBeenCalled();
     });
 
-    it('CF-G7 replaces all the profiles at once, then opens the new one', async () => {
+    it('CF-G7 replaces all the profiles and opens the new one in one patch, also in a file not there yet', async () => {
       const client = fakeClient();
 
       await new ServerProfiles(asClient(client)).replaceAll([['p-9', entry('My profile')]], 'p-9');
 
-      expect(client.write).toHaveBeenCalledExactlyOnceWith('user', 13, 'profiles', { 'p-9': entry('My profile') });
-      expect(client.patch).toHaveBeenCalledExactlyOnceWith('user', 13, [{ op: 'add', path: '/activeProfile', value: 'p-9' }]);
+      expect(client.patch).toHaveBeenCalledExactlyOnceWith('user', 13, [
+        { op: 'add', path: '/profiles', value: { 'p-9': entry('My profile') } },
+        { op: 'add', path: '/activeProfile', value: 'p-9' }
+      ]);
+    });
+
+    it('CF-P1 tells the writer what the server\'s answer to a save of changes means', async () => {
+      const client = fakeClient();
+      const profiles = new ServerProfiles(asClient(client));
+      const change = [{ key: 'autoNightMode' as const, value: true, identity: 'user:captain', location: at('p-1') }];
+      const answer = (statusCode: number | undefined, reason: string, message = 'failed') => client.patch.mockResolvedValueOnce({ ok: false, error: { reason, statusCode, message } });
+
+      expect(await profiles.write(change, [])).toEqual({ kind: 'saved' });
+      answer(409, 'server');
+      expect(await profiles.write(change, [])).toMatchObject({ kind: 'conflict' });
+      answer(500, 'server', 'Patch test failed');
+      expect(await profiles.write(change, [])).toMatchObject({ kind: 'conflict' });
+      answer(503, 'server');
+      expect(await profiles.write(change, [])).toMatchObject({ kind: 'retry' });
+      answer(undefined, 'network');
+      expect(await profiles.write(change, [])).toMatchObject({ kind: 'retry' });
+      answer(401, 'unauthorized');
+      expect(await profiles.write(change, [])).toMatchObject({ kind: 'refused' });
+      answer(undefined, 'cancelled');
+      expect(await profiles.write(change, [])).toMatchObject({ kind: 'cancelled' });
     });
 
     it('CF-B2/CF-B3 renames a profile with add, which gives a name to one kept without, and deletes one', async () => {
@@ -126,7 +150,7 @@ describe('config targets', () => {
       const client = fakeClient();
       const profiles = new ReadOnlyProfiles(asClient(client));
 
-      expect(await profiles.write()).toMatchObject({ ok: true });
+      expect(await profiles.write()).toEqual({ kind: 'saved' });
       for (const refused of [profiles.save('p-1', entry('a')), profiles.saveOpen('p-1', entry('a')), profiles.rename('p-1', 'b'), profiles.remove('p-1'), profiles.open('p-1'), profiles.replaceAll([['p-1', entry('a')]], 'p-1')]) {
         expect(await refused).toMatchObject({ ok: false, error: { reason: 'forbidden' } });
       }
@@ -179,7 +203,7 @@ describe('config targets', () => {
   });
 
   describe('in this browser', () => {
-    const keep = (file: IProfilesFile) => localStorage.setItem('kipProfiles', JSON.stringify(file));
+    const keep = keepBrowserProfiles;
 
     it('S4 saves the settings into their profile, keeping what it does not change', async () => {
       keep({ activeProfile: 'p-1', profiles: { 'p-1': { ...entry('a'), app: { configVersion: 13, dataSets: [{ uuid: 'd' }] } } as unknown as INamedConfig, 'p-2': entry('b') } });
@@ -220,18 +244,44 @@ describe('config targets', () => {
       keep({ profiles: { 'p-2': entry('b') } });
       const profiles = new BrowserProfiles();
 
-      expect(await profiles.write([{ key: 'autoNightMode', value: true, identity: 'none', location: at('p-1') }], [])).toMatchObject({ ok: false, error: { statusCode: 409 } });
-      expect(await profiles.open('p-1')).toMatchObject({ ok: false, error: { statusCode: 409 } });
+      expect(await profiles.write([{ key: 'autoNightMode', value: true, identity: 'none', location: at('p-1') }], [])).toMatchObject({ kind: 'conflict' });
+      expect(await profiles.open('p-1')).toMatchObject({ ok: false, error: { statusCode: 404 } });
       expect(keptProfiles()).toEqual({ profiles: { 'p-2': entry('b') } });
+    });
+
+    it('S4 keeps each profile under a key of its own: a change rewrites that profile only', async () => {
+      keep({ activeProfile: 'p-1', profiles: { 'p-1': entry('a'), 'p-2': entry('b') } });
+      const setItem = vi.spyOn(Storage.prototype, 'setItem');
+
+      await new BrowserProfiles().write([{ key: 'autoNightMode', value: true, identity: 'none', location: at('p-1') }], []);
+
+      expect(setItem.mock.calls.map(([key]) => key)).toEqual(['kipProfile:p-1']);
+    });
+
+    it('S4 refuses, instead of failing, when this browser blocks its storage', async () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('blocked', 'SecurityError'); });
+
+      expect(await new BrowserProfiles().saveOpen('p-1', entry('a'))).toMatchObject({ ok: false });
+    });
+
+    it('reads and writes nothing once the session is over', async () => {
+      keep({ profiles: { 'p-1': entry('a') } });
+      const before = { ...localStorage };
+      const profiles = new BrowserProfiles(() => true);
+
+      expect(await profiles.list()).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
+      expect(await profiles.saveOpen('p-2', entry('b'))).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
+      expect(await profiles.write([], [])).toMatchObject({ kind: 'cancelled' });
+      expect({ ...localStorage }).toEqual(before);
     });
 
     it('S4 tells a write this browser refuses (quota exceeded, private mode), and changes nothing', async () => {
       keep({ profiles: { 'p-1': entry('a') } });
-      const before = localStorage.getItem('kipProfiles');
+      const before = { ...localStorage };
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
 
       expect(await new BrowserProfiles().saveOpen('p-2', entry('b'))).toMatchObject({ ok: false });
-      expect(localStorage.getItem('kipProfiles')).toBe(before);
+      expect({ ...localStorage }).toEqual(before);
     });
 
     it('CF-B1/CF-B4/CF-G7 saves, opens, renames, deletes and replaces the profiles', async () => {

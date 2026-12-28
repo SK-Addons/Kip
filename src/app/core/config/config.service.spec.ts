@@ -11,6 +11,7 @@ import type { IAppConfig } from '../interfaces/app-settings.interfaces';
 import { ToastService } from '../ui/toast.service';
 import { configAccessFor, IConfigAccess } from './config-access';
 import { BrowserProfiles, GlobalTemplates, readEarlierBrowserConfig, serverReaders, TClient, TReader } from './config-targets';
+import { keepBrowserProfiles } from '../../../test-helpers/config.test-helper';
 
 const OK = { ok: true, statusCode: 200, data: null };
 const MINE = { id: 'p-1', name: 'Mine' };
@@ -182,7 +183,7 @@ describe('ConfigService', () => {
     afterEach(() => session.set(sessionOf('user', { name: 'captain', level: 'readwrite' })));
 
     it('loads its open profile, and takes it', async () => {
-      localStorage.setItem('kipProfiles', JSON.stringify({ activeProfile: 'p-1', profiles: { 'p-1': { name: 'Mine', app: app({ splitShellSide: 'right' }), theme: null, dashboards: [] } } }));
+      keepBrowserProfiles({ activeProfile: 'p-1', profiles: { 'p-1': { name: 'Mine', app: app({ splitShellSide: 'right' }), theme: null, dashboards: [] } } });
 
       expect(await config.loadForSession()).toMatchObject({ kind: 'loaded', profile: MINE });
       expect(config.settings.splitShellSide()).toBe('right');
@@ -241,7 +242,7 @@ describe('ConfigService', () => {
   });
 
   it('keeps what it shows when the new configuration is not saved', async () => {
-    config.load({ app: app({ splitShellSide: 'left' }), theme: null, dashboards: [] });
+    config.load({ app: app({ splitShellSide: 'left' }), theme: null, dashboards: [] }, MINE);
     writer.saveOpen.mockResolvedValue({ ok: false, error: { reason: 'network', message: 'down' } });
 
     expect(await config.replaceDocument({ app: app({ splitShellSide: 'right' }), theme: null, dashboards: [] })).toBe(false);
@@ -371,6 +372,7 @@ describe('ConfigService', () => {
   });
 
   it('says why a replace was not saved', async () => {
+    config.load({ app: app(), theme: null, dashboards: [] }, MINE);
     writer.saveOpen.mockResolvedValue({ ok: false, error: { reason: 'network', message: 'timeout' } });
 
     expect(await config.replaceDocument({ app: app(), theme: null, dashboards: [] })).toBe(false);

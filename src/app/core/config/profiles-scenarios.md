@@ -43,7 +43,8 @@ names.
 - The profiles of a user or device are one file: the id of the open profile (`activeProfile`), and the profiles by
   id, each with its name. KIP opens `activeProfile` at start, and saves each change straight into the open profile.
   Opening another profile changes `activeProfile` only.
-- In the browser (S4), the same shape under one key.
+- In the browser (S4), the same: an index key with the open profile's id and the ids, and one key per profile, so
+  that a change rewrites that profile only.
 - Global holds the templates by id, each with its name, the default template, and the id of the template it was set
   from (`defaultTemplateSource`).
 - Ids are the keys; names are data. Renaming moves nothing. Names are unique within a list (case and spaces at the

@@ -34,10 +34,11 @@ export async function seed(page: Page, dashboards: object[], app: object = {}): 
   await page.addInitScript(({ list, extra }) => {
     if (localStorage.getItem('kip-e2e-seeded')) return;
     localStorage.setItem('kip-e2e-seeded', '1');
-    // One profile, open: this browser's profiles (profiles-scenarios.md §3).
-    localStorage.setItem('kipProfiles', JSON.stringify({ activeProfile: 'p-e2e', profiles: { 'p-e2e': {
+    // One profile, open: this browser's index of its profiles, and the profile under a key of its own.
+    localStorage.setItem('kipProfiles', JSON.stringify({ activeProfile: 'p-e2e', ids: ['p-e2e'] }));
+    localStorage.setItem('kipProfile:p-e2e', JSON.stringify({
       name: 'My profile', app: { configVersion: 13, splitShellEnabled: false, ...extra }, theme: { themeName: '' }, dashboards: list
-    } } }));
+    }));
   }, { list: dashboards, extra: app });
 }
 
@@ -49,8 +50,8 @@ export async function seed(page: Page, dashboards: object[], app: object = {}): 
  */
 export const savedProfile = (page: Page): Promise<{ app: Record<string, unknown>; dashboards: SavedDashboard[] }> =>
   page.evaluate(() => {
-    const file = JSON.parse(localStorage.getItem('kipProfiles') ?? 'null');
-    return file.profiles[file.activeProfile];
+    const index = JSON.parse(localStorage.getItem('kipProfiles') ?? 'null');
+    return JSON.parse(localStorage.getItem(`kipProfile:${index.activeProfile}`) ?? 'null');
   });
 
 /** The dashboards this browser keeps. */

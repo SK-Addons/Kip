@@ -1,11 +1,11 @@
 import { isPlainObject, set } from 'lodash-es';
-import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
+import type { ISkHttpError, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ApplicationDataApiClientService, IJsonPatchOperation, TApplicationDataScope } from './application-data-api-client.service';
 import type { Dashboard } from '../dashboard/dashboard.service';
 import { CONFIG_FILE_VERSION } from './config-file';
 import {
-  ACTIVE_PROFILE_KEY, BROWSER_PROFILES_KEY, DEFAULT_TEMPLATE_KEY, DEFAULT_TEMPLATE_SOURCE_KEY, entryPath, entryPointer, IEntryLocation,
+  ACTIVE_PROFILE_KEY, BROWSER_PROFILE_PREFIX, BROWSER_PROFILES_KEY, DEFAULT_TEMPLATE_KEY, DEFAULT_TEMPLATE_SOURCE_KEY, entryPath, entryPointer, IEntryLocation,
   IEntryRef, INamedConfig, IProfilesFile, PROFILES_KEY, TCollection, TEMPLATES_KEY
 } from './config-entries';
 import { settingPath, TSettingKey } from './config-settings';
@@ -43,10 +43,17 @@ export type TReader = Pick<ApplicationDataApiClientService, 'read' | 'listKeys'>
 /** The client calls the storage makes. */
 export type TClient = TReader & Pick<ApplicationDataApiClientService, 'write' | 'patch'>;
 
+/**
+ * How a save of changes ended, for `ConfigWriterService`: each storage says it in these words, so the writer knows no
+ * protocol. `conflict`: the entry changed elsewhere (CF-P1). `retry`: it may pass later. `refused`: it will not pass.
+ * `cancelled`: the session is over.
+ */
+export type TWriteResult = { kind: 'saved' } | { kind: 'conflict' | 'retry' | 'refused' | 'cancelled'; error: ISkHttpError };
+
 /** A collection of named configurations: the profiles of a session, or Global's templates. */
 export interface ICollection {
-  /** Saves the changes of the one open, all or nothing. */
-  write(operations: readonly IConfigOperation[], dashboards: readonly IDashboardsOperation[]): Promise<ISkHttpResult<unknown>>;
+  /** Saves the changes of one entry, all or nothing. */
+  write(operations: readonly IConfigOperation[], dashboards: readonly IDashboardsOperation[]): Promise<TWriteResult>;
   /** The ids, and the names as they are kept; none when the file or the collection is missing. */
   list(): Promise<ISkHttpResult<IEntryRef[]>>;
   /** One whole entry. */
@@ -98,11 +105,12 @@ export interface IConfigReaders {
 }
 
 const SAVED: ISkHttpResult<unknown> = { ok: true, statusCode: 200, data: null };
+const WRITTEN: TWriteResult = { kind: 'saved' };
+const SESSION_OVER_ERROR: ISkHttpError = { reason: 'cancelled', message: 'The session is over' };
+const SESSION_OVER: ISkHttpResult<never> = { ok: false, error: SESSION_OVER_ERROR };
 const NONE: ISkHttpResult<never[]> = { ok: true, statusCode: 200, data: [] };
 const NOT_ALLOWED: ISkHttpResult<never> = { ok: false, error: { reason: 'forbidden', message: 'Read-only access cannot change the configurations' } };
 const NOT_FOUND: ISkHttpResult<never> = { ok: false, error: { reason: 'not-found', statusCode: 404, message: 'No such configuration' } };
-/** A change of a profile another tab deleted: as the server's answer to a patch on a missing member, a conflict. */
-const GONE: ISkHttpResult<never> = { ok: false, error: { reason: 'server', statusCode: 409, message: 'The profile changed in another tab' } };
 
 /** A 404 is an answer like another: nothing there. */
 function orNull<T>(result: ISkHttpResult<T>): ISkHttpResult<T | null> {
@@ -112,6 +120,32 @@ function orNull<T>(result: ISkHttpResult<T>): ISkHttpResult<T | null> {
 /** A text read: a value that is no text counts as none. */
 function textOf(result: ISkHttpResult<string | null>): ISkHttpResult<string | null> {
   return result.ok ? { ...result, data: typeof result.data === 'string' ? result.data : null } : result;
+}
+
+/**
+ * The file is not what KIP holds: a dashboard's position test failed, or a member is missing. Signal K answers 409
+ * (SignalK/signalk-server#3476); a 2.38 server without it answers 500 with the JSON Patch library's message. A 500
+ * on a patch with dashboard changes counts as one too, whatever its message: trying them again could block every
+ * later save. A gateway error (502–504, a server restarting) is tried again.
+ */
+function isConflict({ statusCode = 0, message }: ISkHttpError, withDashboards: boolean): boolean {
+  return statusCode === 409
+    || (statusCode === 500 && (withDashboards || /Patch test failed|out of bounds|does not exist/i.test(message)));
+}
+
+/** A failure that may pass later: no answer, no server yet, or a server error. */
+function mayPassLater({ reason, statusCode }: ISkHttpError): boolean {
+  return reason === 'network' || reason === 'no-endpoint' || reason === 'unavailable'
+    || (reason === 'server' && (statusCode ?? 0) >= 500);
+}
+
+/** What the server's answer to a save of changes means. */
+function serverWriteResult(result: ISkHttpResult<unknown>, withDashboards: boolean): TWriteResult {
+  if (result.ok) return WRITTEN;
+  const { error } = result;
+  if (error.reason === 'cancelled') return { kind: 'cancelled', error };
+  if (isConflict(error, withDashboards)) return { kind: 'conflict', error };
+  return { kind: mayPassLater(error) ? 'retry' : 'refused', error };
 }
 
 /** The JSON Patch of a batch of changes of the open configuration, from the file's top level. */
@@ -131,8 +165,8 @@ function patchOf(operations: readonly IConfigOperation[], dashboards: readonly I
 class ServerCollection implements ICollection {
   constructor(protected readonly client: TClient, protected readonly scope: TApplicationDataScope, private readonly collection: TCollection) {}
 
-  public write(operations: readonly IConfigOperation[], dashboards: readonly IDashboardsOperation[]): Promise<ISkHttpResult<unknown>> {
-    return this.client.patch(this.scope, CONFIG_FILE_VERSION, patchOf(operations, dashboards));
+  public async write(operations: readonly IConfigOperation[], dashboards: readonly IDashboardsOperation[]): Promise<TWriteResult> {
+    return serverWriteResult(await this.client.patch(this.scope, CONFIG_FILE_VERSION, patchOf(operations, dashboards)), dashboards.length > 0);
   }
 
   public async list(): Promise<ISkHttpResult<IEntryRef[]>> {
@@ -185,15 +219,19 @@ export class ServerProfiles extends ServerCollection implements IProfilesStorage
   }
 
   public async saveOpen(id: string, entry: INamedConfig): Promise<ISkHttpResult<unknown>> {
-    // The profile first: without the open id, the profiles open their first one; tried again, the same id is written.
+    // At its own path, which makes the file and the collection when they are missing (a JSON Patch could not), and
+    // keeps another device's first profile saved meanwhile. The profile first: without the open id, the profiles
+    // open their first one; tried again, the same id is written.
     const saved = await this.save(id, entry);
     return saved.ok ? this.open(id) : saved;
   }
 
-  public async replaceAll(entries: readonly [string, INamedConfig][], openId: string): Promise<ISkHttpResult<unknown>> {
-    // The whole collection at once: they are all there, or none of them, then the open id.
-    const written = await this.client.write(this.scope, CONFIG_FILE_VERSION, PROFILES_KEY, Object.fromEntries(entries));
-    return written.ok ? this.open(openId) : written;
+  public replaceAll(entries: readonly [string, INamedConfig][], openId: string): Promise<ISkHttpResult<unknown>> {
+    // One patch from the file's top level: it works on a file not there yet, and nothing else in it changes.
+    return this.client.patch(this.scope, CONFIG_FILE_VERSION, [
+      { op: 'add', path: `/${PROFILES_KEY}`, value: Object.fromEntries(entries) },
+      { op: 'add', path: `/${ACTIVE_PROFILE_KEY}`, value: openId }
+    ]);
   }
 }
 
@@ -216,8 +254,8 @@ export class ReadOnlyProfiles extends ServerProfiles {
     super(readOnlyClient(reader));
   }
 
-  public override write(): Promise<ISkHttpResult<unknown>> {
-    return Promise.resolve(SAVED);
+  public override write(): Promise<TWriteResult> {
+    return Promise.resolve(WRITTEN);
   }
 }
 
@@ -261,87 +299,153 @@ export function serverReaders(reader: TReader): IConfigReaders {
   return { profiles: new ServerProfiles(readOnlyClient(reader)), older: reader };
 }
 
-/** This browser's profiles (S4), all under one key: each change rewrites them, all or nothing. */
+/** What this browser keeps of its profiles under its index key: the open one, and the ids in their order. */
+interface IBrowserIndex {
+  activeProfile?: string;
+  ids: string[];
+}
+
+/** Where this browser keeps a profile: one key each, so that a change rewrites that profile only. */
+const profileKey = (id: string): string => `${BROWSER_PROFILE_PREFIX}${id}`;
+
+/**
+ * This browser's profiles (S4): an index key, and one key per profile. A change rewrites the profile it changes;
+ * what makes or deletes profiles writes them first and the index last, so that the index never names a profile that
+ * is not there. Nothing is read or written once the session is over (`isOver`).
+ */
 export class BrowserProfiles implements IProfilesStorage {
-  public write(operations: readonly IConfigOperation[], dashboards: readonly IDashboardsOperation[]): Promise<ISkHttpResult<unknown>> {
-    return change(file => {
-      for (const { key, value, location } of operations) set(profileIn(file, location.id), settingPath(key).split('/').slice(1), value);
-      // Nothing else writes this browser's dashboards: the list after the last change of a profile is its whole change.
-      for (const { location, dashboards: list } of dashboards) profileIn(file, location.id).dashboards = list;
-    });
+  constructor(private readonly isOver: () => boolean = () => false) {}
+
+  public write(operations: readonly IConfigOperation[], dashboards: readonly IDashboardsOperation[]): Promise<TWriteResult> {
+    if (this.isOver()) return Promise.resolve({ kind: 'cancelled', error: SESSION_OVER_ERROR });
+    const index = readIndex();
+    const changed = new Map<string, INamedConfig>();
+    const entry = (id: string): INamedConfig | null => {
+      if (!changed.has(id)) {
+        const kept = index?.ids.includes(id) ? readProfile(id) : null;
+        if (!kept) return null;
+        changed.set(id, kept);
+      }
+      return changed.get(id)!;
+    };
+    for (const { key, value, location } of operations) {
+      const profile = entry(location.id);
+      // Deleted meanwhile (another tab): a conflict, as the server's answer to a patch on a missing member.
+      if (!profile) return Promise.resolve({ kind: 'conflict', error: { reason: 'not-found', message: 'The profile changed in another tab' } });
+      set(profile, settingPath(key).split('/').slice(1), value);
+    }
+    // Nothing else writes this browser's dashboards: the list after the last change of a profile is its whole change.
+    for (const { location, dashboards: list } of dashboards) {
+      const profile = entry(location.id);
+      if (!profile) return Promise.resolve({ kind: 'conflict', error: { reason: 'not-found', message: 'The profile changed in another tab' } });
+      profile.dashboards = list;
+    }
+    const written = keep([...changed].map(([id, profile]) => [profileKey(id), profile]));
+    return Promise.resolve(written.ok ? WRITTEN : { kind: 'refused', error: written.error });
   }
 
   public list(): Promise<ISkHttpResult<IEntryRef[]>> {
-    const profiles = readBrowserProfiles()?.profiles ?? {};
-    return Promise.resolve({ ok: true, statusCode: 200, data: Object.entries(profiles).map(([id, entry]) => ({ id, name: typeof entry?.name === 'string' ? entry.name : null })) });
+    return this.answer(() => (readIndex()?.ids ?? []).flatMap(id => {
+      const entry = readProfile(id);
+      return entry ? [{ id, name: typeof entry.name === 'string' ? entry.name : null }] : [];
+    }));
   }
 
   public read(id: string): Promise<ISkHttpResult<INamedConfig>> {
+    if (this.isOver()) return Promise.resolve(SESSION_OVER);
     // Read from the key each time: a copy of its own.
-    const entry = readBrowserProfiles()?.profiles?.[id];
+    const entry = readIndex()?.ids.includes(id) ? readProfile(id) : null;
     return Promise.resolve(entry ? { ok: true, statusCode: 200, data: entry } : NOT_FOUND);
   }
 
+  public readOpenId(): Promise<ISkHttpResult<string | null>> {
+    return this.answer(() => readIndex()?.activeProfile ?? null);
+  }
+
   public save(id: string, entry: INamedConfig): Promise<ISkHttpResult<unknown>> {
-    return change(file => { (file.profiles ??= {})[id] = entry; });
+    return this.change(index => [[[profileKey(id), entry]], index.ids.includes(id) ? null : { ...index, ids: [...index.ids, id] }]);
   }
 
   public rename(id: string, name: string): Promise<ISkHttpResult<unknown>> {
-    return change(file => { profileIn(file, id).name = name; });
+    return this.change(index => {
+      const entry = index.ids.includes(id) ? readProfile(id) : null;
+      return entry ? [[[profileKey(id), { ...entry, name }]], null] : null;
+    });
   }
 
   public remove(id: string): Promise<ISkHttpResult<unknown>> {
-    return change(file => {
-      profileIn(file, id);
-      delete file.profiles![id];
-    });
-  }
-
-  public readOpenId(): Promise<ISkHttpResult<string | null>> {
-    return Promise.resolve({ ok: true, statusCode: 200, data: readBrowserProfiles()?.activeProfile ?? null });
+    return this.change(index => index.ids.includes(id) ? [[], { ...index, ids: index.ids.filter(other => other !== id) }, [id]] : null);
   }
 
   public open(id: string): Promise<ISkHttpResult<unknown>> {
-    return change(file => {
-      profileIn(file, id);
-      file.activeProfile = id;
-    });
+    return this.change(index => index.ids.includes(id) ? [[], { ...index, activeProfile: id }] : null);
   }
 
   public saveOpen(id: string, entry: INamedConfig): Promise<ISkHttpResult<unknown>> {
-    return change(file => {
-      (file.profiles ??= {})[id] = entry;
-      file.activeProfile = id;
-    });
+    return this.change(index => [[[profileKey(id), entry]], { activeProfile: id, ids: index.ids.includes(id) ? index.ids : [...index.ids, id] }]);
   }
 
   public replaceAll(entries: readonly [string, INamedConfig][], openId: string): Promise<ISkHttpResult<unknown>> {
-    return change(file => {
-      file.profiles = Object.fromEntries(entries);
-      file.activeProfile = openId;
+    return this.change(index => {
+      const ids = entries.map(([id]) => id);
+      return [entries.map(([id, entry]) => [profileKey(id), entry]), { activeProfile: openId, ids }, index.ids.filter(id => !ids.includes(id))];
     });
   }
-}
 
-/** A profile this browser has: a write to one deleted meanwhile (another tab) is a conflict, instead of vanishing. */
-function profileIn(file: IProfilesFile, id: string): INamedConfig {
-  const entry = file.profiles?.[id];
-  if (!entry) throw new NoSuchProfile();
-  return entry;
-}
-
-class NoSuchProfile extends Error {}
-
-/** Changes this browser's profiles in one write: refused when the quota is exceeded, or storage is off in private mode. */
-function change(edit: (file: IProfilesFile) => void): Promise<ISkHttpResult<unknown>> {
-  try {
-    const file = readBrowserProfiles() ?? {};
-    edit(file);
-    localStorage.setItem(BROWSER_PROFILES_KEY, JSON.stringify(file));
-    return Promise.resolve(SAVED);
-  } catch (error) {
-    return Promise.resolve(error instanceof NoSuchProfile ? GONE : { ok: false, error: { reason: 'bad-response', message: String(error) } });
+  private answer<T>(read: () => T): Promise<ISkHttpResult<T>> {
+    return Promise.resolve(this.isOver() ? SESSION_OVER : { ok: true, statusCode: 200, data: read() });
   }
+
+  /**
+   * One change of this browser's profiles: the profiles it writes, then the index, then the profiles it deletes. A
+   * profile written for a change that fails is taken away again. Refused when the quota is exceeded, or storage is
+   * off in private mode; `null` from `plan` means the profile is not there.
+   */
+  private change(plan: (index: IBrowserIndex) => [[string, INamedConfig][], IBrowserIndex | null, string[]?] | null): Promise<ISkHttpResult<unknown>> {
+    if (this.isOver()) return Promise.resolve(SESSION_OVER);
+    try {
+      const index = readIndex() ?? { ids: [] };
+      const planned = plan(index);
+      if (!planned) return Promise.resolve(NOT_FOUND);
+      const [profiles, newIndex, deleted = []] = planned;
+      const before = profiles.map(([key]) => [key, localStorage.getItem(key)] as const);
+      const written = keep([...profiles, ...(newIndex ? [[BROWSER_PROFILES_KEY, newIndex] as [string, unknown]] : [])]);
+      if (!written.ok) {
+        for (const [key, value] of before) {
+          if (value === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, value);
+        }
+        return Promise.resolve(written);
+      }
+      for (const id of deleted) localStorage.removeItem(profileKey(id));
+      return Promise.resolve(SAVED);
+    } catch (error) {
+      // Storage off (private mode, blocked site data), or a rollback refused.
+      return Promise.resolve({ ok: false, error: { reason: 'bad-response', message: String(error) } });
+    }
+  }
+}
+
+/** Writes values in this browser, in order; refused when the quota is exceeded, or storage is off in private mode. */
+function keep(values: readonly [string, unknown][]): ISkHttpResult<unknown> {
+  try {
+    for (const [key, value] of values) localStorage.setItem(key, JSON.stringify(value));
+    return SAVED;
+  } catch (error) {
+    return { ok: false, error: { reason: 'bad-response', message: String(error) } };
+  }
+}
+
+/** This browser's index of its profiles; null when it keeps none KIP can read. */
+function readIndex(): IBrowserIndex | null {
+  const index = readStoredJson(BROWSER_PROFILES_KEY) as IBrowserIndex | null;
+  return isPlainObject(index) && Array.isArray(index?.ids) && index.ids.every(id => typeof id === 'string') ? index : null;
+}
+
+/** One profile this browser keeps; null when there is none KIP can read. */
+function readProfile(id: string): INamedConfig | null {
+  const entry = readStoredJson(profileKey(id));
+  return isPlainObject(entry) ? entry as INamedConfig : null;
 }
 
 /**
@@ -351,8 +455,13 @@ function change(edit: (file: IProfilesFile) => void): Promise<ISkHttpResult<unkn
  * @example const file = readBrowserProfiles();
  */
 export function readBrowserProfiles(): IProfilesFile | null {
-  const file = readStoredJson(BROWSER_PROFILES_KEY) as IProfilesFile | null;
-  return isPlainObject(file) && isPlainObject(file?.profiles) ? file : null;
+  const index = readIndex();
+  if (!index) return null;
+  const profiles = Object.fromEntries(index.ids.flatMap(id => {
+    const entry = readProfile(id);
+    return entry ? [[id, entry]] : [];
+  }));
+  return { ...(index.activeProfile !== undefined && { activeProfile: index.activeProfile }), profiles };
 }
 
 /**

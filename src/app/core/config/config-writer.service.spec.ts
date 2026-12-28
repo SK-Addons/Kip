@@ -10,8 +10,9 @@ import { ApplicationDataApiClientService } from './application-data-api-client.s
 import { ToastService } from '../ui/toast.service';
 import { AppLifecycleService } from '../platform/app-lifecycle.service';
 import { ConfigWriterService } from './config-writer.service';
-import type { IConfigOperation, IDashboardsOperation } from './config-targets';
+import { readBrowserProfiles, type IConfigOperation, type IDashboardsOperation } from './config-targets';
 import type { IEntryLocation, INamedConfig } from './config-entries';
+import { keepBrowserProfiles } from '../../../test-helpers/config.test-helper';
 
 const ok: ISkHttpResult<unknown> = { ok: true, statusCode: 200, data: null };
 const failure = (reason: 'network' | 'unauthorized' | 'server' | 'cancelled' | 'not-found', statusCode?: number): ISkHttpResult<unknown> =>
@@ -251,7 +252,7 @@ describe('ConfigWriterService', () => {
 
   /** A session of its own: a writer belongs to whoever it was created for. */
   const startWithoutAccount = () => {
-    localStorage.setItem('kipProfiles', JSON.stringify({ activeProfile: 'p-1', profiles: { 'p-1': entry } }));
+    keepBrowserProfiles({ activeProfile: 'p-1', profiles: { 'p-1': entry } });
     session.set(sessionOf('anonymous'));
     identity.set('none');
     writer = createEnvironmentInjector([ConfigWriterService], TestBed.inject(EnvironmentInjector)).get(ConfigWriterService);
@@ -260,24 +261,22 @@ describe('ConfigWriterService', () => {
 
   it.each([
     ['user:crew', 'user'],
-    ['none', 'anonymous']
-  ] as const)('reads and writes nothing once its user is gone: not the profiles of %s', async (next, kind) => {
-    localStorage.setItem('kipProfiles', '{"profiles":{}}');
+    ['open', 'open']
+  ] as const)('reads and writes nothing in this browser once its session is over: not for %s', async (next, kind) => {
+    startWithoutAccount();
+    const before = { ...localStorage };
     session.set(sessionOf(kind));
     identity.set(next);
 
-    expect(await writer.profiles().saveOpen('p-1', entry)).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
-    expect(await writer.templates().list()).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
-    expect(await writer.readers().older.read('user', 11, 'default')).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
     expect(await writer.browserReaders().profiles.list()).toMatchObject({ ok: false, error: { reason: 'cancelled' } });
     localStorage.setItem('appConfig', '{"configVersion":12}');
     expect(writer.browserReaders().earlier()).toBeNull();
-    expect(write).not.toHaveBeenCalled();
-    expect(localStorage.getItem('kipProfiles')).toBe('{"profiles":{}}');
+    localStorage.removeItem('appConfig');
+    expect({ ...localStorage }).toEqual(before);
   });
 
   it('C2 reads this browser\'s profiles whatever the session\'s storage, for a first sign-in that offers to keep them', async () => {
-    localStorage.setItem('kipProfiles', JSON.stringify({ activeProfile: 'p-1', profiles: { 'p-1': entry } }));
+    keepBrowserProfiles({ activeProfile: 'p-1', profiles: { 'p-1': entry } });
     localStorage.setItem('appConfig', '{"configVersion":12}');
 
     expect(await writer.browserReaders().profiles.list()).toMatchObject({ ok: true, data: [{ id: 'p-1', name: 'Mine' }] });
@@ -286,7 +285,7 @@ describe('ConfigWriterService', () => {
 
   it('writes each change in this browser before queue returns, so a reload right after keeps it', async () => {
     startWithoutAccount();
-    const theme = () => JSON.parse(localStorage.getItem('kipProfiles')!).profiles['p-1'].theme;
+    const theme = () => readBrowserProfiles()!.profiles!['p-1'].theme;
     writer.queue([op('themeName', 'day', 'none')]);
     expect(theme()).toEqual({ themeName: 'day' });
     await vi.advanceTimersByTimeAsync(0);
@@ -302,7 +301,7 @@ describe('ConfigWriterService', () => {
     await vi.advanceTimersByTimeAsync(500);
 
     expect(patch).not.toHaveBeenCalled();
-    expect(JSON.parse(localStorage.getItem('kipProfiles')!).profiles['p-1'].theme).toEqual({ themeName: 'night' });
+    expect(readBrowserProfiles()!.profiles!['p-1'].theme).toEqual({ themeName: 'night' });
   });
 
   describe('profiles and templates', () => {
@@ -344,7 +343,8 @@ describe('ConfigWriterService', () => {
       expect(writer.pendingWrites()).toBe(1);
       await writer.profiles().replaceAll([['p-9', entry]], 'p-9');
       expect(writer.pendingWrites()).toBe(0);
-      expect(write.mock.calls.map(call => call[2])).toEqual(['profiles/p-1', 'profiles']);
+      expect(write.mock.calls.map(call => call[2])).toEqual(['profiles/p-1']);
+      expect(patch.mock.calls.at(-1)?.[2][0].path).toBe('/profiles');
     });
 
     it('CF-G7 does not try again a change under way to a profile Start fresh replaced', async () => {
@@ -373,6 +373,19 @@ describe('ConfigWriterService', () => {
       expect(writer.conflictedEntries()).toEqual([OTHER]);
       expect(patch).toHaveBeenCalledTimes(2);
       expect(patch.mock.calls[1][2]).toEqual([{ op: 'add', path: '/profiles/p-1/app/autoNightMode', value: false }]);
+    });
+
+    it('goes on with the others\' changes after one profile\'s are refused', async () => {
+      patch.mockResolvedValueOnce(failure('server', 400)).mockResolvedValue(ok);
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      writer.setActive(false);
+      writer.queue([op('autoNightMode', true, 'user:captain', OTHER), op('autoNightMode', false)]);
+      writer.setActive(true);
+
+      await vi.advanceTimersByTimeAsync(2000);
+
+      expect(patch).toHaveBeenCalledTimes(2);
+      expect(writer.pendingWrites()).toBe(0);
     });
 
     it('CF-B3 a profile deleted drops what waits for it', async () => {
