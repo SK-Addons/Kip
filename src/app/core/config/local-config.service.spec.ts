@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthenticationService } from '../session/authentication.service';
 import { LocalConfigService, readLocalConfig } from './local-config.service';
 
@@ -16,6 +16,8 @@ describe('LocalConfigService', () => {
     return TestBed.inject(LocalConfigService);
   };
 
+  // Before each test too: another spec file may have left its configuration in the shared storage.
+  beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
 
   it('creates and keeps a configuration for a display that has none', () => {
@@ -55,6 +57,17 @@ describe('LocalConfigService', () => {
     expect(service.deviceName()).toBe('Mast');
     expect(service.remoteControl()).toBe(true);
     expect(stored()).toMatchObject({ deviceName: 'Mast', remoteControl: true });
+  });
+
+  it('keeps the theme for the next startup, also when the settings start over', () => {
+    const service = start();
+    expect(stored()).not.toHaveProperty('lightTheme');
+
+    service.setLightTheme(true);
+    expect(stored()).toMatchObject({ lightTheme: true });
+
+    service.reset();
+    expect(stored()).toMatchObject({ lightTheme: true });
   });
 
   it('D18 D20 starts over with a new id, no name and Remote Control off', () => {

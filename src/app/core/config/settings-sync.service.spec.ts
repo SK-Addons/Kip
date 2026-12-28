@@ -4,11 +4,13 @@ import { fakeConfigService, IFakeConfigService } from '../../../test-helpers/con
 import { ScreenService } from '../platform/screen.service';
 import { SoundService } from '../platform/sound.service';
 import { ConfigService } from './config.service';
+import { LocalConfigService } from './local-config.service';
 import { SettingsSyncService } from './settings-sync.service';
 
 describe('SettingsSyncService', () => {
   let config: IFakeConfigService;
   let sound: { applySettings: ReturnType<typeof vi.fn> };
+  let localConfig: { setLightTheme: ReturnType<typeof vi.fn> };
   let screen: { setWakeLockDisabled: ReturnType<typeof vi.fn> };
 
   const setSound = (changes: { disableSound?: boolean; muteApp?: boolean }) => {
@@ -20,11 +22,13 @@ describe('SettingsSyncService', () => {
     config = fakeConfigService({ wakeLockDisabled: false });
     sound = { applySettings: vi.fn() };
     screen = { setWakeLockDisabled: vi.fn() };
+    localConfig = { setLightTheme: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         { provide: ConfigService, useValue: config },
         { provide: SoundService, useValue: sound },
-        { provide: ScreenService, useValue: screen }
+        { provide: ScreenService, useValue: screen },
+        { provide: LocalConfigService, useValue: localConfig }
       ]
     });
     TestBed.inject(SettingsSyncService);
@@ -52,5 +56,15 @@ describe('SettingsSyncService', () => {
     config.setSettings({ wakeLockDisabled: true });
     TestBed.tick();
     expect(screen.setWakeLockDisabled).toHaveBeenLastCalledWith(true);
+  });
+
+  it('keeps the theme on this device for the next startup, and follows its changes', () => {
+    config.setSettings({ themeName: 'light-theme' });
+    TestBed.tick();
+    expect(localConfig.setLightTheme).toHaveBeenLastCalledWith(true);
+
+    config.setSettings({ themeName: '' });
+    TestBed.tick();
+    expect(localConfig.setLightTheme).toHaveBeenLastCalledWith(false);
   });
 });

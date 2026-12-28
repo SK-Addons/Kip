@@ -19,7 +19,7 @@ test.describe('SSO sign-in from the dialog', () => {
     await expect(session.locator('mat-chip')).toHaveText('Read/Write');
   });
 
-  test('D13 Use a Signal K account shows the form, and a local account signs in as usual', async ({ page }) => {
+  test('D13 Use another account shows the form, and a local account signs in as usual', async ({ page }) => {
     await openKip(page);
 
     await action(page, 'use-account').click();

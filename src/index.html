@@ -45,8 +45,19 @@
     <link rel="apple-touch-startup-image" href="assets/apple-splash-1136-640.jpg" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
   </head>
   <body class="mat-typography" id="app-filter-wrapper">
+    <script>
+      // The startup screen in the light theme, when the last session on this device used it (LocalConfigService keeps
+      // it). Dark when it is not known, and from 19:00 to 7:00. Once the configuration is read, ThemeService decides.
+      try {
+        const device = JSON.parse(localStorage.getItem('connectionConfig'));
+        const hour = new Date().getHours();
+        if (device?.lightTheme === true && hour >= 7 && hour < 19) document.body.classList.add('light-theme');
+      } catch { /* Unreadable: dark. */ }
+    </script>
     <div class="app-shell">
       <app-root>
+        <!-- Keeps the light theme in the styles the build puts in this page: it only takes the classes it finds here. -->
+        <div class="light-theme" hidden></div>
         <div class="loader-container">
           <div id="loader">
             <div class="dot"></div>

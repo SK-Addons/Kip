@@ -18,6 +18,8 @@ export interface IConnectionConfig {
   deviceName: string;
   /** Other KIP devices may view and control this one (Remote Control); it needs the device's name. */
   remoteControl: boolean;
+  /** The last session used the light theme: the startup screen of index.html follows it. Absent until a session starts. */
+  lightTheme?: boolean;
 }
 export interface IConfig {
   app: IAppConfig | null;

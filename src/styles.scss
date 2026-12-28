@@ -98,7 +98,6 @@
 }
 
 body.light-theme {
-  --kip-dashboard-background-color: var(--mat-sys-surface-dim); /* the darkest surface, for white cards to stand out */
   --kip-widget-track-color: var(--kip-dashboard-background-color);
   --kip-widget-card-background-color: #{light.$kip-widget-card-background-color};
   --kip-group-background-color: var(--mat-sys-surface-container-high); /* between the dashboard and white cards */
@@ -219,6 +218,10 @@ html {
 
 // Material 3's light scheme, from the same palettes as the dark theme: the same blue and yellow, at their light tones.
 .light-theme {
+  // The darkest surface, for white cards and the startup's dialogs to stand out. Here and not with KIP's other light
+  // variables (body.light-theme): the build puts this rule in index.html, for the startup screen's first display.
+  --kip-dashboard-background-color: var(--mat-sys-surface-dim);
+
   @include mat.theme((
     color: (
       primary: dark.$primary-palette,
@@ -481,7 +484,7 @@ div.mat-mdc-autocomplete-panel.kip-choice-list {
 .loader-container {
   height: 100%;
   width: 100%;
-  background-color: var(--mat-sys-background);
+  background-color: var(--kip-dashboard-background-color);
   position: relative;
 }
 

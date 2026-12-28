@@ -5,7 +5,6 @@ import type { TConfigLoad } from '../config/config-loader';
 import type { ConfigService } from '../config/config.service';
 import { StartupProblem, StartupRetryService } from './startup-retry.service';
 import { SsoSignInService } from './sso-sign-in.service';
-import { ssoProviderName } from './sso-sign-in.util';
 import { LocalConfigService } from '../config/local-config.service';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../ui/dialog.service';
@@ -247,7 +246,7 @@ export class AppNetworkInitService {
     // Automatic SSO (D14): only for someone who chose to sign in on this display, not after a Sign out.
     // Nor for one who is still signed in, but for whom nothing opens: the provider would only bring them back.
     if (!refused && sso.enabled && sso.autoLogin && this.localConfig.signInExpected() && this.sso.autoSignIn(sso) === 'redirected') {
-      this.showStartupStep(`Signing in with ${ssoProviderName(sso)}...`);
+      this.showStartupStep('Signing in...');
       return 'leaving';
     }
     if (this.auth.consumeDeviceAccessEnded()) notice = DEVICE_ACCESS_ENDED_NOTICE;
@@ -278,7 +277,7 @@ export class AppNetworkInitService {
               break;
             }
             this.localConfig.setSignInExpected(true);
-            this.showStartupStep(`Signing in with ${ssoProviderName(sso)}...`);
+            this.showStartupStep('Signing in...');
             return 'leaving';
           case 'continue':
             this.localConfig.setSignInExpected(false);
