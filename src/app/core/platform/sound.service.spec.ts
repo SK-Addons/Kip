@@ -179,6 +179,18 @@ describe('SoundService', () => {
     expect(context().oscillators).toHaveLength(1);
   });
 
+  it('starts the audio at a later touch when the sounds were off at the first one', () => {
+    setSound({ disableSound: true });
+    touch();
+    setSound({ disableSound: false });
+
+    touch();
+    expect(context().state).toBe('running');
+
+    touch();
+    expect(context().resume).toHaveBeenCalledTimes(1);
+  });
+
   it('makes no audio at the first touch when the user disabled all sounds', () => {
     setSound({ disableSound: true });
 
