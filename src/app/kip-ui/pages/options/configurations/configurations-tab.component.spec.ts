@@ -30,7 +30,9 @@ describe('ConfigurationsTabComponent', () => {
     newTemplate: vi.fn().mockResolvedValue('ok'),
     deleteProfile: vi.fn().mockResolvedValue('ok'),
     editTemplate: vi.fn().mockResolvedValue('ok'),
-    renameProfile: vi.fn().mockResolvedValue('ok')
+    renameProfile: vi.fn().mockResolvedValue('ok'),
+    uploadProfile: vi.fn().mockResolvedValue('ok'),
+    readProfile: vi.fn().mockResolvedValue({ ok: true, statusCode: 200, data: { name: 'Race', app: null, theme: null, dashboards: [] } })
   };
   const openShellDialog = vi.fn();
   const sheetOpen = vi.fn();
@@ -96,7 +98,7 @@ describe('ConfigurationsTabComponent', () => {
     await settle(fixture);
 
     const [, options] = sheetOpen.mock.calls[0];
-    expect(options.data.actions.map(({ key }: { key: string }) => key)).toEqual(['open', 'rename', 'duplicate', 'delete']);
+    expect(options.data.actions.map(({ key }: { key: string }) => key)).toEqual(['open', 'rename', 'duplicate', 'delete', 'download']);
     expect(config.openProfile).toHaveBeenCalledWith('p-2');
     expect(toastShow).toHaveBeenCalledWith('“Race” opened.', 3000, true, 'confirmation');
   });
@@ -108,7 +110,7 @@ describe('ConfigurationsTabComponent', () => {
     rows(fixture.nativeElement)[0].click();
     await settle(fixture);
 
-    expect(sheetOpen.mock.calls[0][1].data.actions.map(({ key }: { key: string }) => key)).toEqual(['rename', 'duplicate']);
+    expect(sheetOpen.mock.calls[0][1].data.actions.map(({ key }: { key: string }) => key)).toEqual(['rename', 'duplicate', 'download']);
   });
 
   it('CF-B2 deletes a profile once asked, and says why when it fails', async () => {
@@ -152,6 +154,79 @@ describe('ConfigurationsTabComponent', () => {
     expect(rows(element).every(row => row.disabled)).toBe(true);
   });
 
+  describe('CF-B5 upload', () => {
+    /** Picks a file in the browser's picker. */
+    const pick = async (fixture: ReturnType<typeof render>, name: string, text: string) => {
+      const picker = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(picker, 'files', { value: [new File([text], name, { type: 'application/json' })], configurable: true });
+      picker.dispatchEvent(new Event('change'));
+      await vi.waitFor(() => expect(openShellDialog).toHaveBeenCalled());
+      await settle(fixture);
+    };
+    const kip5 = JSON.stringify({ name: 'Fleet', app: { configVersion: 13 }, theme: null, dashboards: [] });
+
+    it('asks for the name, filled in from the file, then makes the profile and opens it', async () => {
+      openShellDialog.mockReturnValue(of({ name: 'Fleet' }));
+      const fixture = render();
+
+      await pick(fixture, 'fleet.json', kip5);
+
+      expect(openShellDialog.mock.calls[0][0]).toMatchObject({ title: 'Upload profile', inputs: { file: 'fleet.json', kind: 'KIP profile', name: 'Fleet', older: false, taken: ['Cruise', 'Race'], shown: 'Cruise' } });
+      expect(config.uploadProfile).toHaveBeenCalledWith(JSON.parse(kip5), 'Fleet', undefined);
+    });
+
+    it('CF-U2 says a file of an earlier KIP is updated, and names it after the file', async () => {
+      openShellDialog.mockReturnValue(of(false));
+      const fixture = render();
+
+      await pick(fixture, 'kip-4-backup.json', JSON.stringify({ app: { configVersion: 12 }, theme: null, dashboards: [] }));
+
+      expect(openShellDialog.mock.calls[0][0].inputs).toMatchObject({ kind: 'Earlier KIP configuration', older: true, name: 'kip-4-backup' });
+      expect(config.uploadProfile).not.toHaveBeenCalled();
+    });
+
+    it('says the name the engine gives when both are kept', async () => {
+      openShellDialog.mockReturnValue(of({ name: 'Race', choice: 'keep-both' }));
+      const fixture = render();
+
+      await pick(fixture, 'race.json', kip5);
+
+      expect(config.refreshProfiles).toHaveBeenCalled();
+      expect(config.uploadProfile).toHaveBeenCalledWith(JSON.parse(kip5), 'Race', 'keep-both');
+      await vi.waitFor(() => expect(toastShow).toHaveBeenCalledWith('“Race 2” uploaded and opened.', 3000, true, 'confirmation'));
+    });
+
+    it.each([
+      ['a too old KIP\'s', JSON.stringify({ app: { configVersion: 10 }, theme: null, dashboards: [] }), 'too old'],
+      ['a newer KIP\'s', JSON.stringify({ app: { configVersion: 99 }, theme: null, dashboards: [] }), 'It comes from a newer version of KIP.'],
+      ['no KIP', 'notes', 'It isn’t a KIP configuration file.']
+    ])('makes nothing of %s file, and says why', async (_, text, why) => {
+      openShellDialog.mockReturnValue(of(false));
+      const fixture = render();
+
+      await pick(fixture, 'file.json', text);
+
+      expect(openShellDialog.mock.calls[0][0]).toMatchObject({ title: 'Can’t use this file', action: 'OK', noCancel: true, inputs: { refused: expect.stringContaining(why) } });
+      expect(config.uploadProfile).not.toHaveBeenCalled();
+    });
+  });
+
+  it('CF-B6 downloads a profile as a file named after it', async () => {
+    chooseInSheet('download');
+    const createObjectURL = vi.fn().mockReturnValue('blob:kip');
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const fixture = render();
+
+    rows(fixture.nativeElement)[1].click();
+    await settle(fixture);
+
+    expect(config.readProfile).toHaveBeenCalledWith('p-2');
+    expect((click.mock.instances[0] as unknown as HTMLAnchorElement).download).toBe('Race.json');
+    expect(toastShow).toHaveBeenCalledWith('Race.json downloaded.', 3000, true, 'confirmation');
+    click.mockRestore();
+  });
+
   describe('admin', () => {
     beforeEach(() => access.set(configAccessFor(sessionOf('user', { name: 'skipper', level: 'admin' }))));
 
@@ -176,7 +251,7 @@ describe('ConfigurationsTabComponent', () => {
       rows(fixture.nativeElement)[1].click();
       await settle(fixture);
 
-      expect(sheetOpen.mock.calls[0][1].data.actions.map(({ key }: { key: string }) => key)).toEqual(['edit', 'rename', 'duplicate', 'delete', 'set-default']);
+      expect(sheetOpen.mock.calls[0][1].data.actions.map(({ key }: { key: string }) => key)).toEqual(['edit', 'rename', 'duplicate', 'delete', 'set-default', 'download']);
       expect(config.editTemplate).toHaveBeenCalledWith('t-2');
     });
 
@@ -187,7 +262,7 @@ describe('ConfigurationsTabComponent', () => {
       rows(fixture.nativeElement)[1].click();
       await settle(fixture);
 
-      expect(sheetOpen.mock.calls[0][1].data.actions.at(-1)).toMatchObject({ key: 'save-as-template', group: 2 });
+      expect(sheetOpen.mock.calls[0][1].data.actions.slice(-2)).toMatchObject([{ key: 'save-as-template', group: 2 }, { key: 'download', group: 2 }]);
     });
   });
 });

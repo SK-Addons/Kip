@@ -17,6 +17,9 @@ import { SettingsSectionComponent } from '../shared/settings-section/settings-se
 import { SettingsWarningComponent } from '../../../shared/settings-warning/settings-warning.component';
 import { ConfigurationActionsComponent, IConfigurationAction, IConfigurationActionsData } from './configuration-actions/configuration-actions.component';
 import { ConfigurationQuestionComponent } from './configuration-question/configuration-question.component';
+import { ConfigurationUploadComponent, IConfigurationUploadResult } from './configuration-upload/configuration-upload.component';
+import { examineUpload, sameName, TUploaded, uniqueName } from '../../../../core/config/config-rules';
+import { TOO_OLD_REASON } from '../../../../core/config/config-file';
 import { ConfigurationNameComponent, IConfigurationNameResult, IConfigurationSourceChoice } from './configuration-name/configuration-name.component';
 
 /** The list shown: the session's profiles, or Global's templates (an admin's switch). */
@@ -36,6 +39,15 @@ const TEXTS: Record<TView, string> = {
   profiles: 'Keep other setups to work on, and switch between them.',
   templates: 'Starting points anyone can use for a new profile.'
 };
+
+/** Whether a name is the one shown now. */
+const sameNameAs = (name: string, shown: string | null): boolean => shown !== null && sameName(name, shown);
+
+/** Why KIP cannot use a file uploaded (CF-B5). */
+const refusal = (uploaded: Extract<TUploaded, { kind: 'unusable' }>): string =>
+  uploaded.newer ? 'It comes from a newer version of KIP. Update KIP, then upload it again.'
+    : uploaded.why === TOO_OLD_REASON ? 'It comes from a version of KIP that is too old.'
+      : 'It isn’t a KIP configuration file.';
 
 /** What a failed operation tells, by its outcome. */
 const FAILED: Partial<Record<TConfigOutcome, string>> = {
@@ -135,6 +147,7 @@ export class ConfigurationsTabComponent {
     // The open profile is never deleted; in the template mode, the profile left is the open one too.
     if (row.id !== this.config.profile()?.id) actions.push({ key: 'delete', label: 'Delete', icon: 'delete_forever', group: 1 });
     if (this.isAdmin()) actions.push({ key: 'save-as-template', label: 'Save as template', icon: 'stacks', group: 2 });
+    actions.push({ key: 'download', label: 'Download', icon: 'download', group: 2 });
     return actions;
   }
 
@@ -148,6 +161,7 @@ export class ConfigurationsTabComponent {
     if (!isDefault) actions.push({ key: 'set-default', label: 'Set as default template', icon: 'sailing', group: 2 });
     if (isDefault && defaultTemplate?.changedSince) actions.push({ key: 'set-default', label: 'Update the default template', icon: 'sailing', group: 2 });
     if (isDefault) actions.push({ key: 'remove-default', label: 'Remove as default template', icon: 'sailing', group: 2 });
+    actions.push({ key: 'download', label: 'Download', icon: 'download', group: 2 });
     return actions;
   }
 
@@ -160,6 +174,7 @@ export class ConfigurationsTabComponent {
       case 'save-as-template': return this.tell(this.config.saveAsTemplate(row.id), `${name} saved as a template.`);
       case 'set-default': return this.tell(this.config.setDefaultTemplate(row.id), `${name} is now the default template.`);
       case 'remove-default': return this.tell(this.config.removeDefaultTemplate(), 'No default template: newcomers start empty.');
+      case 'download': return this.download(row, templates);
       case 'rename': return this.rename(row, templates);
       case 'delete': return this.delete(row, templates);
     }
@@ -180,6 +195,80 @@ export class ConfigurationsTabComponent {
       focusAction: true
     }));
     if (asked) await this.tell(templates ? this.config.deleteTemplate(row.id) : this.config.deleteProfile(row.id), `${templates ? 'Template ' : ''}“${row.name}” deleted.`);
+  }
+
+  /** Download (CF-B6): the profile or template, with its name, as a JSON file named after it. */
+  private async download(row: IRow, templates: boolean): Promise<void> {
+    const read = templates ? await this.config.readTemplate(row.id) : await this.config.readProfile(row.id);
+    if (!read.ok) {
+      this.toast.show(FAILED.failed!, 0, false, 'problem');
+      return;
+    }
+    const file = `${row.name}.json`;
+    const address = URL.createObjectURL(new Blob([JSON.stringify(read.data, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = address;
+    link.download = file;
+    link.click();
+    // Some browsers read the file after the click: the address goes once they have.
+    setTimeout(() => URL.revokeObjectURL(address));
+    this.toast.show(`${file} downloaded.`, 3000, true, 'confirmation');
+  }
+
+  /**
+   * Upload (CF-B5, CF-A4): the file the browser's picker gives, in the list shown. KIP says what it is, and asks for its
+   * name; one in use is replaced, or both are kept.
+   */
+  protected async upload(picker: HTMLInputElement): Promise<void> {
+    const file = picker.files?.[0];
+    picker.value = '';
+    if (!file) return;
+    let value: unknown = null;
+    try {
+      value = JSON.parse(await file.text());
+    } catch {
+      value = null;
+    }
+    const templates = this.showsTemplates();
+    const uploaded = examineUpload(value);
+    if (uploaded.kind === 'unusable') {
+      await firstValueFrom(this.dialogs.openShellDialog({
+        title: 'Can’t use this file',
+        content: ConfigurationUploadComponent,
+        inputs: { file: file.name, refused: refusal(uploaded) },
+        action: 'OK',
+        noCancel: true,
+        focusAction: true
+      }));
+      return;
+    }
+    // The names as they are now: a name in use asks Replace or Keep both.
+    await (templates ? this.config.refreshTemplates() : this.config.refreshProfiles());
+    const list = (templates ? this.config.templates() : this.config.profiles()) ?? [];
+    const taken = list.map(({ name }) => name);
+    const shown = templates ? this.config.editing()?.name ?? null : this.config.editing() ? null : this.config.profile()?.name ?? null;
+    const asked = await firstValueFrom(this.dialogs.openShellDialog<IConfigurationUploadResult>({
+      title: templates ? 'Upload template' : 'Upload profile',
+      content: ConfigurationUploadComponent,
+      inputs: {
+        file: file.name,
+        kind: uploaded.kind === 'older' ? 'Earlier KIP configuration' : templates ? 'KIP template' : 'KIP profile',
+        older: uploaded.kind === 'older',
+        name: uploaded.name ?? file.name.replace(/\.json$/i, ''),
+        taken,
+        noun: templates ? 'template' : 'profile',
+        shown,
+        hint: templates ? '' : 'The new profile opens once uploaded.'
+      },
+      action: 'Upload'
+    }));
+    if (!asked) return;
+    // Keep both saves it under a free name, as the engine gives it.
+    const saved = asked.choice === 'keep-both' ? uniqueName(asked.name, taken) : asked.name;
+    const done = asked.choice === 'replace'
+      ? templates ? `Template “${saved}” replaced by the file${sameNameAs(saved, shown) ? ': its dashboards are shown.' : '.'}` : `“${saved}” replaced by the file and opened.`
+      : templates ? `Template “${saved}” added.` : `“${saved}” uploaded and opened.`;
+    await this.tell(templates ? this.config.uploadTemplate(value, asked.name, asked.choice) : this.config.uploadProfile(value, asked.name, asked.choice), done);
   }
 
   /** New in the list shown (CF-B3, CF-A3): a profile opens, a template is edited. */

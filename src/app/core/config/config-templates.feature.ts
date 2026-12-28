@@ -27,6 +27,8 @@ export interface ITemplatesInput {
   readProfile(id: string): Promise<ISkHttpResult<INamedConfig>>;
   /** The template being edited (CF-A1). */
   editing: Signal<IEntryRef | null>;
+  /** What KIP shows, as it is now. */
+  currentDocument: Signal<IConfig>;
   /** Shows a template to edit in place of the profile. */
   _edit(document: IConfig, template: IEntryRef): void;
   /** Gives the template being edited its new name. */
@@ -89,6 +91,23 @@ export function withTemplates(input: ITemplatesInput) {
          * @example await config.refreshTemplates();
          */
         refreshTemplates: refresh,
+
+        /**
+         * A template, with its name, for Download (CF-B6): the one being edited as it shows.
+         *
+         * @param id The template.
+         * @returns It, or the failure.
+         * @example const template = await config.readTemplate(id);
+         */
+        async readTemplate(id: string): Promise<ISkHttpResult<INamedConfig>> {
+          // The one being edited as it shows: what waits to be saved included.
+          const editing = input.editing();
+          if (editing?.id === id) return { ok: true, statusCode: 200, data: named(profileName(editing.name), input.currentDocument()) };
+          const read = await storage().read(id);
+          const config = configRead(read);
+          if (!read.ok || !config.ok) return config.ok ? read as ISkHttpResult<never> : config;
+          return { ok: true, statusCode: 200, data: named(profileName(read.data.name), config.data) };
+        },
 
         /**
          * Makes a template (CF-A3).

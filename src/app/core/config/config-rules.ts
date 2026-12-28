@@ -169,7 +169,7 @@ export function duplicateName(name: string, taken: readonly string[]): string {
  */
 export type TUploaded =
   | { kind: 'current' | 'older'; config: IConfig; name: string | null }
-  | { kind: 'unusable'; why: string };
+  | { kind: 'unusable'; why: string; newer: boolean };
 
 /**
  * Says what a file uploaded is (CF-B5).
@@ -180,7 +180,8 @@ export type TUploaded =
  */
 export function examineUpload(value: unknown): TUploaded {
   const why = whyRefused(value);
-  if (why) return { kind: 'unusable', why };
+  const version = (value as Partial<IConfig> | null)?.app?.configVersion;
+  if (why) return { kind: 'unusable', why, newer: typeof version === 'number' && version > LATEST_CONFIG_VERSION };
   const name = (value as Partial<INamedConfig>).name;
   return {
     kind: (value as IConfig).app?.configVersion === LATEST_CONFIG_VERSION ? 'current' : 'older',

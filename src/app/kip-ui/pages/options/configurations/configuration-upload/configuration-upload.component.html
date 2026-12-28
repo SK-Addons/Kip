@@ -1,0 +1,31 @@
+<div class="body">
+  <div class="file">
+    <mat-icon aria-hidden="true">description</mat-icon>
+    <span class="file-names">
+      <span class="file-name">{{ file() }}</span>
+      @if (kind()) {
+        <span class="file-kind">{{ kind() }}</span>
+      }
+    </span>
+  </div>
+  @if (refused()) {
+    <p class="notice"><mat-icon aria-hidden="true">warning</mat-icon><span>{{ refused() }}</span></p>
+  } @else {
+    @if (clashText()) {
+      <p class="notice"><mat-icon aria-hidden="true">warning</mat-icon><span>{{ clashText() }}</span></p>
+    } @else if (older()) {
+      <p class="notice"><mat-icon aria-hidden="true">warning</mat-icon><span>This configuration is from an earlier version of KIP. It will be updated.</span></p>
+    }
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <mat-form-field>
+        <mat-label>Name</mat-label>
+        <input matInput formControlName="name" autocomplete="off" />
+        @if (nameControl.hasError('required')) {
+          <mat-error>A name is required.</mat-error>
+        } @else if (hint()) {
+          <mat-hint>{{ hint() }}</mat-hint>
+        }
+      </mat-form-field>
+    </form>
+  }
+</div>

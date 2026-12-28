@@ -35,6 +35,10 @@
       }
     </div>
     <div class="buttons">
+      <input #picker type="file" class="picker" accept=".json,application/json" tabindex="-1" aria-hidden="true" (change)="upload(picker)" />
+      <button matButton="outlined" type="button" data-action="upload" [disabled]="busy() || lost()" (click)="picker.click()">
+        <mat-icon>upload</mat-icon>Upload
+      </button>
       <button matButton="filled" type="button" data-action="new" [disabled]="busy() || lost()" (click)="create()">
         <mat-icon>add</mat-icon>New
       </button>

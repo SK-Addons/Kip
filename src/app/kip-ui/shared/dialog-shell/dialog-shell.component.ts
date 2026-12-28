@@ -28,6 +28,8 @@ export interface DialogShellData {
   alternative?: string;
   /** The main action takes the focus when the dialog opens, rather than the body (CF-S2: a question, such as Delete). */
   focusAction?: boolean;
+  /** No Cancel: the main action only, for a dialog that only tells, such as OK. */
+  noCancel?: boolean;
   /** Called by the back arrow before the title, which shows only with it: the way to the step before, in the same dialog. */
   back?: () => void;
   /**
@@ -45,6 +47,10 @@ export interface DialogShellContent {
   canSubmit?: Signal<boolean>;
   /** The second action (`DialogShellData.alternative`). */
   alternative?(): void;
+  /** The main action's label as it is now, when it changes with the body (Upload, Keep both). */
+  actionLabel?: Signal<string>;
+  /** The second action's label as it is now; none hides it. */
+  alternativeLabel?: Signal<string | null>;
 }
 
 /**
@@ -112,6 +118,11 @@ export class DialogShellComponent {
 
   /** Whether the main action can be sent now. */
   protected readonly canSubmit = computed(() => this.body()?.canSubmit?.() ?? true);
+  protected readonly actionLabel = computed(() => this.body()?.actionLabel?.() ?? this.step().action);
+  protected readonly alternativeLabel = computed(() => {
+    const body = this.body();
+    return body?.alternativeLabel ? body.alternativeLabel() : this.step().alternative ?? null;
+  });
 
   protected submit(): void {
     if (this.canSubmit()) this.body()?.submit();

@@ -124,3 +124,8 @@
   gap: 8px;
   padding-top: 8px;
 }
+
+// The browser's own file picker, opened by Upload.
+.picker {
+  display: none;
+}
