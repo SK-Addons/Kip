@@ -411,6 +411,25 @@ describe('ConfigService profiles and templates', () => {
       expect(config.editing()).toBeNull();
     });
 
+    it('puts a whole configuration, such as the demo, into the template being edited, and stays in the mode', async () => {
+      await config.editTemplate('t-1');
+
+      expect(await config.loadDemo()).toBe(true);
+
+      expect(config.editing()?.id).toBe('t-1');
+      expect(templates.entries.get('t-1')?.dashboards.length).toBeGreaterThan(1);
+      expect(profiles.entries.get('p-1')).toEqual(entry('Mine'));
+    });
+
+    it('sets the default template from the template being edited as it shows', async () => {
+      await config.editTemplate('t-1');
+      config.setSettings({ autoNightMode: true });
+
+      await config.setDefaultTemplate('t-1');
+
+      expect(templates.defaultConfig?.app?.autoNightMode).toBe(true);
+    });
+
     it('refuses the template mode without admin rights', async () => {
       access.set(configAccessFor(sessionOf('user', { name: 'crew', level: 'readwrite' })));
 

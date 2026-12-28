@@ -29,6 +29,7 @@ const otherProfileConflict = (name: string | undefined): string =>
   `${name ? `The profile "${name}"` : 'A profile'} changed on another device: your last changes to it are not saved.`;
 const TEMPLATE_CONFLICT_MESSAGE = 'The template changed on another device: KIP now shows it as it is there.';
 const TEMPLATE_GONE_MESSAGE = 'The template changed on another device and could not be read: KIP shows your profile again.';
+const PROFILE_NOT_READ_MESSAGE = 'Your profile could not be read: KIP still shows the template, whose changes are not saved. Reload KIP.';
 const TEMPLATE_RIGHTS_LOST_MESSAGE = 'You can no longer change the template: KIP shows your profile again.';
 const CONFLICT_NOT_READ_MESSAGE = 'Your configuration changed on another device and could not be read again: your last change is not saved.';
 
@@ -189,6 +190,15 @@ export const ConfigService = signalStore(
       if (refused) {
         tell(refused);
         return false;
+      }
+      // In the template mode, the whole configuration goes into the template being edited, which stays shown.
+      const editing = store.editing();
+      if (editing) {
+        const result = await store._writer.templates().save(editing.id, named(profileName(editing.name), document));
+        if (!result.ok) return saved(result, document, editing, quiet);
+        load(document, store.profile(), editing);
+        patchState(store, { replaced: store.replaced() + 1 });
+        return true;
       }
       const open = store.profile();
       const profile = { id: open?.id ?? newEntryId(PROFILES_KEY), name: profileName(open?.name) };
@@ -504,8 +514,8 @@ export const ConfigService = signalStore(
           store._toast.show(TEMPLATE_CONFLICT_MESSAGE, 0, false, 'issue');
           return;
         }
-        await store.doneEditing();
-        store._toast.show(TEMPLATE_GONE_MESSAGE, 0, false, 'problem');
+        const found = await store.doneEditing();
+        store._toast.show(found?.kind === 'loaded' ? TEMPLATE_GONE_MESSAGE : PROFILE_NOT_READ_MESSAGE, 0, false, 'problem');
       };
 
       // Admin rights lost in the template mode (CF-G2): the admin gets the profile back at once; what waited for the
@@ -515,8 +525,9 @@ export const ConfigService = signalStore(
         if (!store.editing() || store.access().canWriteGlobal || leaving) return;
         leaving = true;
         untracked(() => {
-          store._toast.show(TEMPLATE_RIGHTS_LOST_MESSAGE, 0, false, 'issue');
-          void store.doneEditing(false).finally(() => { leaving = false; });
+          void store.doneEditing(false).then(found => {
+            store._toast.show(found?.kind === 'loaded' ? TEMPLATE_RIGHTS_LOST_MESSAGE : PROFILE_NOT_READ_MESSAGE, 0, false, found?.kind === 'loaded' ? 'issue' : 'problem');
+          }).finally(() => { leaving = false; });
         });
       });
     }

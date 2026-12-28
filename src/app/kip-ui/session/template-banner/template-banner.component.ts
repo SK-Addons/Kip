@@ -1,7 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { ConfigService } from '../../../core/config/config.service';
+import { ToastService } from '../../../core/ui/toast.service';
 
 /**
  * The template mode's banner (CF-A1), above every page while the admin edits a template: what KIP shows, and Done to
@@ -15,8 +16,17 @@ import { ConfigService } from '../../../core/config/config.service';
 })
 export class TemplateBannerComponent {
   protected readonly config = inject(ConfigService);
+  private readonly toast = inject(ToastService);
+  /** Done is under way: it waits for the template's changes and the profile. */
+  protected readonly leaving = signal(false);
 
-  protected done(): void {
-    void this.config.doneEditing();
+  protected async done(): Promise<void> {
+    this.leaving.set(true);
+    try {
+      const found = await this.config.doneEditing();
+      if (found && found.kind !== 'loaded') this.toast.show('Your profile could not be read: KIP still shows the template. Try Done again.', 0, false, 'problem');
+    } finally {
+      this.leaving.set(false);
+    }
   }
 }

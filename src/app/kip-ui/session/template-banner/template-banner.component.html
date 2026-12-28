@@ -2,6 +2,6 @@
   <div class="template-banner" role="status">
     <mat-icon aria-hidden="true">edit</mat-icon>
     <span class="text">Editing the template “{{ template.name }}”.</span>
-    <button matButton type="button" data-action="done-editing" (click)="done()">Done</button>
+    <button matButton type="button" data-action="done-editing" [disabled]="leaving()" (click)="done()">Done</button>
   </div>
 }

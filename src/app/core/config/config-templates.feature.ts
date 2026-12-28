@@ -48,7 +48,9 @@ export function withTemplates(input: ITemplatesInput) {
     withState<{ templates: IShownEntry[] | null; defaultTemplate: IDefaultTemplateState | null }>({ templates: null, defaultTemplate: null }),
     withMethods(store => {
       const storage = () => input._writer.templates();
-      const readTemplate = async (id: string) => configRead(await storage().read(id));
+      // The one being edited as it shows: what waits to be saved included.
+      const readTemplate = async (id: string): Promise<ISkHttpResult<IConfig>> =>
+        input.editing()?.id === id ? { ok: true, statusCode: 200, data: input.currentDocument() } : configRead(await storage().read(id));
 
       /** The default template and whether its source changed since it was set (CF-A6). */
       const readDefaultState = async (): Promise<IDefaultTemplateState | null> => {
@@ -187,9 +189,9 @@ export function withTemplates(input: ITemplatesInput) {
           // The one being edited cannot be (CF-A2).
           if (!mayWrite() || input.editing()?.id === id) return 'refused';
           const isSource = store.defaultTemplate()?.sourceId === id;
-          const outcome = await shared.remove(id);
+          let outcome = await shared.remove(id);
           // The default template goes with the template it was set from: newcomers start empty (CF-A6).
-          if (outcome === 'ok' && isSource) await storage().removeDefault();
+          if (outcome === 'ok' && isSource && !(await storage().removeDefault()).ok) outcome = 'failed';
           if (isSource) await refreshDefault();
           return outcome;
         },
