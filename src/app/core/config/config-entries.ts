@@ -23,9 +23,6 @@ export const ENGINE_MEMBERS: ReadonlySet<string> = new Set([ACTIVE_PROFILE_KEY, 
 /** The key of this browser's profiles (S4). */
 export const BROWSER_PROFILES_KEY = 'kipProfiles';
 
-/** The name of the profile KIP makes for a user, a device or this browser that has none (a first start, Start fresh). */
-export const DEFAULT_PROFILE_NAME = 'My profile';
-
 /** A configuration kept under a name: a profile, or a template. */
 export type INamedConfig = IConfig & { name: string };
 

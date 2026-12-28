@@ -343,6 +343,18 @@ describe('ConfigService', () => {
     expect(toastShow).toHaveBeenCalledWith('Configuration not saved: timeout', 0, false, 'problem');
   });
 
+  it('C3/C7 D8 shows a read-only account without a profile the starting configuration, and saves nothing', async () => {
+    access.set(configAccessFor(sessionOf('user', { name: 'guest', level: 'readonly' })));
+    files = { 'global/13/defaultTemplate': { app: app({ splitShellSide: 'right' }), theme: null, dashboards: [] } };
+
+    expect(await config.loadForSession()).toMatchObject({ kind: 'loaded' });
+
+    expect(config.settings.splitShellSide()).toBe('right');
+    expect(config.dashboards().map(({ name }) => name)).toEqual(['Dashboard 1']);
+    expect(config.profile()).toBeNull();
+    expect(writer.saveOpen).not.toHaveBeenCalled();
+  });
+
   it('C3 refuses to replace a read-only configuration, and says so', async () => {
     access.set(configAccessFor(sessionOf('user', { name: 'guest', level: 'readonly' })));
 

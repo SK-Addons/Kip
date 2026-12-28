@@ -1,10 +1,8 @@
 import type { IConfig } from '../interfaces/app-settings.interfaces';
 import type { ISkHttpError, ISkHttpResult } from '../interfaces/signalk-http.interfaces';
-import { defaultConfig } from '../../../default-config/config.blank.const';
 import { isAutoUpgradable, isKipConfiguration, LATEST_CONFIG_VERSION, PREVIOUS_CONFIG_FILE_VERSION, SHARED_CONFIG_NAME, TOO_OLD_REASON, whyUnusable } from './config-file';
 import { configOf, IEntryRef, INamedConfig } from './config-entries';
 import { BrowserProfiles, IConfigReaders, READ_TIMEOUT_MS, readBrowserProfiles, readEarlierBrowserConfig, TReader } from './config-targets';
-import { withStartingDashboard } from './config-dashboards';
 
 /**
  * What the storage holds for a session, read and nothing written: the read side of the configuration engine.
@@ -107,28 +105,6 @@ export async function readDefaultTemplate(templates: IConfigReaders['templates']
 }
 
 /**
- * The configuration a user, device or browser starts from: the admin's template, else KIP's blank configuration.
- *
- * @param templates Global's templates.
- * @returns A configuration of its own (a copy).
- * @example await config.replaceDocument(await startingConfig(readers.templates));
- */
-export async function startingConfig(templates: IConfigReaders['templates']): Promise<IConfig> {
-  const template = await readDefaultTemplate(templates);
-  return template ? withStartingDashboard(template) : blankConfig();
-}
-
-/**
- * KIP's blank configuration: the default settings and the blank dashboard.
- *
- * @returns A configuration of its own.
- * @example await config.replaceDocument(blankConfig());
- */
-export function blankConfig(): IConfig {
-  return withStartingDashboard(structuredClone(defaultConfig));
-}
-
-/**
  * The configuration of a user or device who may save (C2, C6). On the first start after an update from KIP 3
  * or 4 it is only in the previous file: KIP then starts with that one, to upgrade it. One of KIP 2 cannot be used.
  *
@@ -146,14 +122,14 @@ export async function loadFromServer(readers: IConfigReaders): Promise<TConfigLo
 
 /**
  * The configuration of a read-only account or device (C3, C7, D1, D8): its own, when an admin placed one on
- * the server, else the one an older KIP left (E9), else the template, else the blank configuration. It cannot save, so no
- * first start.
+ * the server, else the one an older KIP left (E9). `missing` when it has neither: it cannot save, so it starts from
+ * the starting configuration for the visit.
  *
  * @param readers The session's storage.
  * @returns What was found.
  */
 export async function loadReadOnly(readers: IConfigReaders): Promise<TConfigLoad> {
-  return await loadOpenProfile(readers.profiles) ?? await loadPrevious(readers.older) ?? { kind: 'loaded', document: await startingConfig(readers.templates) };
+  return await loadOpenProfile(readers.profiles) ?? await loadPrevious(readers.older) ?? { kind: 'missing' };
 }
 
 /**

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
-import { keptBrowserConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, readPreviousConfigs, startingConfig } from './config-loader';
+import { keptBrowserConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, readPreviousConfigs } from './config-loader';
 import { IConfigReaders, serverReaders, TReader } from './config-targets';
 
 const ok = <T>(data: T): ISkHttpResult<T> => ({ ok: true, statusCode: 200, data });
@@ -42,14 +42,6 @@ describe('config loader', () => {
     ])('ignores %s', async (_, answer) => {
       files({ 'global/13/defaultTemplate': answer });
       expect(await readDefaultTemplate(readers.templates)).toBeNull();
-    });
-
-    it('D7 starts from the template, else the blank configuration', async () => {
-      files({ 'global/13/defaultTemplate': ok(template) });
-      expect(await startingConfig(readers.templates)).toEqual(template);
-
-      files({});
-      expect(await startingConfig(readers.templates)).toMatchObject({ dashboards: [expect.objectContaining({ name: 'Dashboard 1' })] });
     });
   });
 
@@ -114,15 +106,12 @@ describe('config loader', () => {
       expect(await loadReadOnly(readers)).toEqual({ kind: 'loaded', document: older, previousFile: true });
     });
 
-    it('reads its own profile, else the template, else the blank configuration', async () => {
+    it('reads its own profile, else finds none: it cannot save, so no first start', async () => {
       files({ 'user/13/activeProfile': ok('p-1'), 'user/13/profiles/p-1': ok({ name: 'Mine', ...mine }) });
       expect(await loadReadOnly(readers)).toMatchObject({ kind: 'loaded', document: mine });
 
       files({ 'global/13/defaultTemplate': ok(template) });
-      expect(await loadReadOnly(readers)).toEqual({ kind: 'loaded', document: template });
-
-      files({});
-      expect(await loadReadOnly(readers)).toMatchObject({ kind: 'loaded', document: { dashboards: [expect.objectContaining({ name: 'Dashboard 1' })] } });
+      expect(await loadReadOnly(readers)).toEqual({ kind: 'missing' });
     });
   });
 

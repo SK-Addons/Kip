@@ -10,10 +10,9 @@ import { ToastService } from '../ui/toast.service';
 import type { Dashboard } from '../dashboard/dashboard.service';
 import { isKipConfiguration, LATEST_CONFIG_VERSION, NOT_A_CONFIGURATION_MESSAGE, READ_ONLY_SAVE_MESSAGE, whyUnusable } from './config-file';
 import type { TConfigStorage } from './config-access';
-import { checked, blankConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, startingConfig, TConfigLoad } from './config-loader';
-import { defaultConfig } from '../../../default-config/config.blank.const';
-import { DEFAULT_PROFILE_NAME, IEntryLocation, IEntryRef, named, newEntryId, PROFILES_KEY } from './config-entries';
-import { DemoAppConfig, DemoDashboardsConfig, DemoThemeConfig } from '../../../default-config/config.demo.const';
+import { checked, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, TConfigLoad } from './config-loader';
+import { IEntryLocation, IEntryRef, named, newEntryId, PROFILES_KEY } from './config-entries';
+import { DEFAULT_PROFILE_NAME, demoConfig, freshProfiles, startingConfig } from './config-rules';
 import { DEFAULT_SETTINGS, IKipSettings, normalizeSettings, settingsOf, TSettingKey } from './config-settings';
 import { ConfigWriterService } from './config-writer.service';
 import {
@@ -95,6 +94,9 @@ export const ConfigService = signalStore(
       'server-read-only': fromServer(loadReadOnly),
       browser: loadFromBrowser
     };
+    /** The starting configuration (D7): the default template when the session may read it, else the blank one. */
+    const starting = async (fromTemplate: boolean): Promise<IConfig> =>
+      startingConfig(fromTemplate ? await readDefaultTemplate(store._writer.readers().templates) : null);
     const location = (): IEntryLocation | null => {
       const profile = store.profile();
       return profile ? { collection: PROFILES_KEY, id: profile.id } : null;
@@ -198,8 +200,7 @@ export const ConfigService = signalStore(
       if (found.kind !== 'loaded' && found.kind !== 'missing') return found;
       // Without the template's dashboards, none is saved: the blank one shows until the user changes it, and a
       // browser never used keeps no dashboards to offer at a first sign-in.
-      const document = found.kind === 'loaded' ? found.document
-        : (store._auth.session().kind === 'anonymous' ? await readDefaultTemplate(store._writer.readers().templates) : null) ?? structuredClone(defaultConfig);
+      const document = found.kind === 'loaded' ? found.document : await starting(store._auth.session().kind === 'anonymous');
       const profile = { id: newEntryId(PROFILES_KEY), name: DEFAULT_PROFILE_NAME };
       // Not saved (storage full, or off in private mode): KIP still starts with it; its changes fail and are told.
       await store._writer.profiles().saveOpen(profile.id, named(profile.name, document));
@@ -222,6 +223,8 @@ export const ConfigService = signalStore(
         const storage = store.access().storage;
         let found = checked(await loaders[storage]());
         if (storage === 'browser') found = await startBrowser(found);
+        // Read-only, it cannot save: no first start, the starting configuration for the visit (C3, C7).
+        if (storage === 'server-read-only' && found.kind === 'missing') found = { kind: 'loaded', document: withStartingDashboard(await starting(true)) };
         if (found.kind !== 'loaded') return found;
         load(found.document, found.profile ?? null);
         return found;
@@ -257,9 +260,9 @@ export const ConfigService = signalStore(
           return false;
         }
         // This browser does not read the admin's template: it starts from KIP's blank configuration (C1).
-        const document = store.access().storage === 'browser' ? blankConfig() : await startingConfig(store._writer.readers().templates);
-        const profile = { id: newEntryId(PROFILES_KEY), name: DEFAULT_PROFILE_NAME };
-        return saved(await store._writer.profiles().replaceAll([[profile.id, named(profile.name, document)]], profile.id), document, profile, quiet);
+        const document = withStartingDashboard(await starting(store.access().storage !== 'browser'));
+        const { id, entries } = freshProfiles(document);
+        return saved(await store._writer.profiles().replaceAll(entries, id), document, { id, name: DEFAULT_PROFILE_NAME }, quiet);
       },
 
       /**
@@ -268,7 +271,7 @@ export const ConfigService = signalStore(
        * @example await config.visitFresh();
        */
       async visitFresh(): Promise<void> {
-        load(await startingConfig(store._writer.readers().templates));
+        load(withStartingDashboard(await starting(true)));
       },
 
       /**
@@ -278,7 +281,7 @@ export const ConfigService = signalStore(
        * @example await config.loadDemo();
        */
       loadDemo(): Promise<boolean> {
-        return replaceDocument(structuredClone({ app: DemoAppConfig, dashboards: DemoDashboardsConfig, theme: DemoThemeConfig }));
+        return replaceDocument(demoConfig());
       },
 
       /**
