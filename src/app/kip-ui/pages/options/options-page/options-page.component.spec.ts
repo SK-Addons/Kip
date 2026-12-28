@@ -86,6 +86,15 @@ describe('OptionsPageComponent', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/options', 'connection'], { replaceUrl: true });
   });
+
+  it('keeps what the address asks of a tab when the address opens it from another one', async () => {
+    await harness.navigateByUrl('/options/units', OptionsPageComponent);
+    await harness.navigateByUrl('/options/configurations?view=templates', OptionsPageComponent);
+    await harness.fixture.whenStable();
+
+    expect(selectedTab()).toBe('Configurations');
+    expect(TestBed.inject(Router).url).toBe('/options/configurations?view=templates');
+  });
 });
 
 describe('optionsTabGuard', () => {

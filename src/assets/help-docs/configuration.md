@@ -47,13 +47,13 @@ A profile holds your dashboards, their widgets and your settings. Every change i
 
 Where your profiles are kept follows how you use KIP: signed in, on the Signal K server under your user, so they follow you on every device where you sign in; with device access, on the server under the device; otherwise, in this browser only. A Read only user has no **Configurations** tab: their changes last until KIP reloads.
 
-The settings of the connection itself, such as this device's name and Remote Control, belong to the device, not to a profile. **Reset** in **Options › Connection › This device** clears them; the profiles stay.
+The settings of the connection itself, such as this device's name and Remote Control, belong to the device, not to a profile. **Reset connection settings** in **Options › Connection › This device** clears them; the profiles stay.
 
 ## Templates
 
 An admin also sees **Profiles | Templates** at the top of **Options › Configurations**. Templates are starting points anyone can use for a new profile.
 
-- **New** in Templates makes a template and opens it to edit. **Edit** works on a template the same way: KIP shows the template's dashboards in place of your profile, and a banner on every page says which template you are editing. Every change goes into the template. **Done** gives your profile back, as it was.
+- **New** in Templates makes a template and opens it to edit. **Edit** works on a template the same way: KIP shows the template's dashboards in place of your profile, and a banner on every page says which template you are editing. Every change goes into the template. **Done** gives your profile back, as it was, and brings you back to the templates.
 - **Save as template**, in the actions of one of your profiles, makes a template of a copy of it.
 - **Upload** in Templates adds a template from a file; **Download** saves one.
 

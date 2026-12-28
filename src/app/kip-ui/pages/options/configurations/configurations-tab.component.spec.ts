@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '../../../../core/config/config.service';
@@ -45,6 +46,7 @@ describe('ConfigurationsTabComponent', () => {
     TestBed.configureTestingModule({
       imports: [ConfigurationsTabComponent],
       providers: [
+        provideRouter([]),
         { provide: ConfigService, useValue: config },
         { provide: DataService, useValue: { dataStreamLost: lost } },
         { provide: DialogService, useValue: { openShellDialog } },
@@ -236,17 +238,37 @@ describe('ConfigurationsTabComponent', () => {
       expect(element.querySelector('settings-section:first-of-type h2')).toBeNull();
 
       element.querySelectorAll<HTMLButtonElement>('mat-button-toggle button')[1].click();
-      fixture.detectChanges();
+      await settle(fixture);
 
+      expect(TestBed.inject(Router).url).toBe('/?view=templates');
       expect(element.querySelector('.text')?.textContent).toBe('Starting points anyone can use for a new profile.');
       expect(rows(element).map(row => row.querySelector('.sub')?.textContent ?? '')).toEqual(['Default template', '']);
+    });
+
+    it('CF-A1 shows the templates when its address names them, where Done comes back to', async () => {
+      const fixture = render();
+      await TestBed.inject(Router).navigateByUrl('/?view=templates');
+      await settle(fixture);
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.text')?.textContent).toBe('Starting points anyone can use for a new profile.');
+    });
+
+    it('keeps the templates shown after a visit to another tab, whose address names no list', async () => {
+      const fixture = render();
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('mat-button-toggle button')[1].click();
+      await settle(fixture);
+
+      await TestBed.inject(Router).navigateByUrl('/');
+      await settle(fixture);
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.text')?.textContent).toBe('Starting points anyone can use for a new profile.');
     });
 
     it('CF-A1 edits a template from its actions', async () => {
       chooseInSheet('edit');
       const fixture = render();
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('mat-button-toggle button')[1].click();
-      fixture.detectChanges();
+      await settle(fixture);
 
       rows(fixture.nativeElement)[1].click();
       await settle(fixture);

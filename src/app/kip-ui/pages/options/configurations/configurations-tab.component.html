@@ -5,7 +5,7 @@
   }
 
   @if (isAdmin()) {
-    <mat-button-toggle-group class="settings-choice view" aria-label="Show" [value]="view()" (change)="view.set($event.value)" [disabled]="busy()">
+    <mat-button-toggle-group class="settings-choice view" aria-label="Show" [value]="view()" (change)="show($event.value)" [disabled]="busy()">
       <mat-button-toggle value="profiles">Profiles</mat-button-toggle>
       <mat-button-toggle value="templates">Templates</mat-button-toggle>
     </mat-button-toggle-group>

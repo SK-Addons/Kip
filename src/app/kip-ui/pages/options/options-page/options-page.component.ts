@@ -49,8 +49,12 @@ export class OptionsPageComponent {
   /** The tab the address names; `optionsTabGuard` lets no other key through. */
   protected readonly selectedIndex = computed(() => Math.max(0, this.tabs().findIndex(tab => tab.key === this.tabKey())));
 
-  /** Shows the tab chosen by changing the address in place. */
+  /**
+   * Shows the tab chosen by changing the address in place. The group also says so when the address moved it: that
+   * address stays as it is, with what it asks of the tab (`?view=templates`).
+   */
   protected select(index: number): void {
-    void this.router.navigate(['/options', this.tabs()[index].key], { replaceUrl: true });
+    const key = this.tabs()[index].key;
+    if (key !== this.tabKey()) void this.router.navigate(['/options', key], { replaceUrl: true });
   }
 }

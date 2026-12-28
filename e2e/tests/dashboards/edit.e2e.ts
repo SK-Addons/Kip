@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { bench } from '../../support/bench';
 import { cancelEdit as cancel, card, openDashboard, saveDashboard as save, saved, savedProfile, seed as seedDashboards, startEdit, widget, type GridPlace } from '../../support/dashboards';
-import { openKip } from '../../support/kip';
+import { countLoads, newConfiguration, openConfigurations, openKip } from '../../support/kip';
 
 // Dashboards and their edit, against a server whose security is off (M1): the configuration is in the browser,
 // and KIP records history series on the KIP plugin. Each widget kind with its own dataset mechanics is here once:
@@ -188,21 +188,15 @@ test('a deleted dashboard goes with its widgets\' series', async ({ page }) => {
 test('CF-B3 a new profile from the demo opens without reloading KIP, on its first dashboard', async ({ page }) => {
   await seed(page);
   await openDashboard(page);
-  let loads = 0;
-  page.on('load', () => loads++);
+  const loads = countLoads(page);
 
-  await openKip(page, 'options/configurations');
-  await page.locator('[data-action="new"]').click();
-  await page.locator('[formcontrolname="name"]').fill('Demo');
-  await page.locator('[formcontrolname="source"]').click();
-  await page.getByRole('option', { name: 'Demo' }).click();
-  await page.locator('[data-action="submit"]').click();
+  await openConfigurations(page);
+  await newConfiguration(page, 'Demo', 'Demo');
 
-  await page.waitForURL(/#\/(dashboard|chartplotter)\/0$/);
   // The demo's two dashboards, in place of the seeded ones.
   await expect.poll(async () => (await saved(page)).map(({ id }) => id)).not.toContain('main');
   expect(await saved(page)).toHaveLength(2);
-  expect(loads).toBe(0);
+  expect(loads()).toBe(0);
 });
 
 test('the chartplotter panel keeps the width it was given, once saved', async ({ page }) => {

@@ -64,8 +64,9 @@ interface IConfigState {
    */
   editing: IEntryRef | null;
   /**
-   * Counts the configurations that replaced the whole one: the app shows the first dashboard of each. A counter, not
-   * `document`: a configuration read again after a conflict changes `document` too, and must not move the user.
+   * Counts the configurations that replaced the whole one: the app shows the first dashboard of each, unless the
+   * operation takes the user elsewhere (Done in the template mode). A counter, not `document`: a configuration read
+   * again after a conflict changes `document` too, and must not move the user.
    */
   replaced: number;
 }
@@ -317,17 +318,18 @@ export const ConfigService = signalStore(
        * as it is kept, and the app opens its first dashboard. When the profile cannot be read, KIP stays on the
        * template.
        *
-       * @param save False to drop what waits for the template instead: it can no longer be saved (CF-G2).
+       * @param options `save`: false to drop what waits for the template instead, as it can no longer be saved (CF-G2).
+       *   `opensFirst`: false when the caller takes the admin elsewhere, as Done does.
        * @returns What was found of the profile; null out of the template mode.
-       * @example await config.doneEditing();
+       * @example await config.doneEditing({ opensFirst: false });
        */
-      async doneEditing(save = true): Promise<TConfigLoad | null> {
+      async doneEditing({ save = true, opensFirst = true }: { save?: boolean; opensFirst?: boolean } = {}): Promise<TConfigLoad | null> {
         const editing = store.editing();
         if (!editing) return null;
         if (save) await store._writer.flushNow();
         else store._writer.discard(templateAt(editing.id));
         const before = store.status();
-        const found = await this.loadReplaced();
+        const found = await (opensFirst ? this.loadReplaced() : this.loadForSession());
         if (found.kind !== 'loaded') {
           patchState(store, { status: before });
           store._writer.setActive(before === 'ready');
@@ -521,7 +523,7 @@ export const ConfigService = signalStore(
         if (!store.editing() || store.access().canWriteGlobal || leaving) return;
         leaving = true;
         untracked(() => {
-          void store.doneEditing(false).then(found => {
+          void store.doneEditing({ save: false }).then(found => {
             store._toast.show(found?.kind === 'loaded' ? TEMPLATE_RIGHTS_LOST_MESSAGE : PROFILE_NOT_READ_MESSAGE, 0, false, found?.kind === 'loaded' ? 'issue' : 'problem');
           }).finally(() => { leaving = false; });
         });

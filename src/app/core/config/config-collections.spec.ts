@@ -352,6 +352,17 @@ describe('ConfigService profiles and templates', () => {
       await config.doneEditing();
       expect(config.editing()).toBeNull();
       expect(config.dashboards().map(({ id }) => id)).toEqual(['d-Mine']);
+      expect(config.replaced()).toBe(replaced + 2);
+    });
+
+    it('gives the profile back without opening its first dashboard when Done takes the admin elsewhere', async () => {
+      await config.editTemplate('t-1');
+      const replaced = config.replaced();
+
+      await config.doneEditing({ opensFirst: false });
+
+      expect(config.dashboards().map(({ id }) => id)).toEqual(['d-Mine']);
+      expect(config.replaced()).toBe(replaced);
     });
 
     it('CF-A3 edits a new template once it is made', async () => {
