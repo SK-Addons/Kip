@@ -2,31 +2,6 @@
 @use './help-text';
 @use './options';
 
-.formActionFooter {
-  width: 100%;
-  text-align: end;
-  margin-top: 10px;
-}
-
-.formActionDivider {
-  padding-bottom: 10px;
-}
-
-.flex-container {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  align-content: flex-start;
-  // The space between rows is the one each field keeps under it: its supporting line and 8px (`styles.scss`).
-  column-gap: 10px;
-}
-
-.flex-item-card {
-  flex: 1 1 29%;
-}
-
 .full-width {
   width: 100%;
 }
