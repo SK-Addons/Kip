@@ -38,7 +38,7 @@
 
 // Mode key: the dark button of the multi-state switch, with the mode and a caret.
 .ap-modes .ap-mode-btn {
-  background: var(--mat-sys-background);
+  background: var(--kip-widget-track-color);
 }
 
 // Mode value and engage label: same size, centred in their keys.
@@ -94,7 +94,7 @@
   padding: 0.5em 1em;
   border-radius: 0.6em;
   text-align: center;
-  background-color: var(--mat-sys-background);
+  background-color: var(--kip-widget-track-color);
 }
 
 .ap-overlay-msg {

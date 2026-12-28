@@ -137,7 +137,65 @@ $primary-palette: map.merge(map.get($_palettes, primary), $_rest);
 $tertiary-palette: map.merge(map.get($_palettes, tertiary), $_rest);
 
 $_widget-card-background-color: map.get(map.get($_palettes, primary), 0);
-$_background: #101415;
+$_widget-track: #2a0909; // on the black cards, as much lighter than them as in the dark theme
+
+// Material's roles for the red night mode, to keep the eyes used to the dark: dark red surfaces, no pale tone and no
+// blue or green light. Material's own dark scheme has pale pink texts and accents. The texts read by the darkness of the
+// surfaces, not by their own brightness; only an error and what is chosen are a little brighter.
+$_text: #831d1d;
+$_strong: #a83232;
+$_surface: #0c0303;
+$_container: #3d0d0d;
+
+$scheme: (
+  background: $_surface,
+  on-background: $_text,
+  surface: $_surface,
+  surface-dim: $_surface,
+  surface-container-lowest: #060101,
+  surface-container-low: #120404,
+  surface-container: #180606,
+  surface-container-high: #200808,
+  surface-container-highest: #280a0a,
+  surface-bright: #320d0d,
+  surface-variant: #280a0a,
+  surface-tint: $_text,
+  on-surface: $_text,
+  on-surface-variant: $_text,
+  outline: $_text,
+  outline-variant: #4a1212,
+  inverse-surface: $_text,
+  inverse-on-surface: $_surface,
+  inverse-primary: #4a1212,
+  primary: $_text,
+  on-primary: $_surface,
+  primary-container: $_container,
+  on-primary-container: $_strong,
+  primary-fixed: $_text,
+  primary-fixed-dim: #6b1717,
+  on-primary-fixed: $_surface,
+  on-primary-fixed-variant: $_surface,
+  secondary: $_text,
+  on-secondary: $_surface,
+  secondary-container: $_container,
+  on-secondary-container: $_strong,
+  secondary-fixed: $_text,
+  secondary-fixed-dim: #6b1717,
+  on-secondary-fixed: $_surface,
+  on-secondary-fixed-variant: $_surface,
+  tertiary: $_text,
+  on-tertiary: #280a0a,
+  tertiary-container: $_container,
+  on-tertiary-container: $_strong,
+  tertiary-fixed: #520000,
+  tertiary-fixed-dim: #520000,
+  on-tertiary-fixed: $_text,
+  on-tertiary-fixed-variant: $_text,
+  error: #c62828,
+  on-error: $_surface,
+  error-container: #5c0000,
+  on-error-container: #c62828,
+);
 
 $kip-night-color: (
   blue: #520000, blue-dim: #520000b6, blue-dimmer: #260000c5,
@@ -157,13 +215,11 @@ $kip-night-color: (
   zone-emergency: #bd0000,
   widget-card-background-color: #{$_widget-card-background-color},
   widget-card-border-color: #252525,
-  background: #{$_background}
+  widget-track-color: #{$_widget-track}
 );
 
-// Get App (dark) CSS theming value
-$background: map.get($kip-night-color, background);
-
-// Get default (dark) KIP CSS theming value
+// Get default (night) KIP CSS theming value
+$kip-widget-track-color: map.get($kip-night-color, widget-track-color);
 $kip-widget-card-background-color: map.get($kip-night-color, widget-card-background-color);
 $kip-widget-card-border-color: map.get($kip-night-color, widget-card-border-color);
 $kip-widget-action-button-color: map.get($kip-night-color, widget-action-button-color);

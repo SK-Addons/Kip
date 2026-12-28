@@ -59,7 +59,7 @@ These are in `src/app/widget-kit/`, except the paths that start with `core/`. Wh
 - The user picks one widget colour. It has three tones: `color` for the value, `dim` for titles and secondary text (a container's title uses `color`: it stands on its own surface), `dimmer` for backgrounds and fills.
 - In SCSS, the same tones are `--kip-<name>-color`, `--kip-<name>-dim-color` and `--kip-<name>-dimmer-color`. `contrast` is the neutral one: white on dark themes, black on light. `paletteColorVar(color, shade)` gives the variable for a colour name; `getColors(color, theme)` gives the values, for a canvas or a D3 drawing.
 - Zone states: `resolveZoneAwareColor()`, which also handles `ignoreZones`. Zones colour the value; titles and unit symbols keep the widget colour.
-- Tile background: `--kip-widget-card-background-color`. Group background: `--kip-group-background-color`. Unfilled part of a bar or ring: `--mat-sys-background`.
+- Tile background: `--kip-widget-card-background-color`. Group background: `--kip-group-background-color`. Unfilled part of a bar or ring: `--kip-widget-track-color`.
 
 ## Icon
 

@@ -3,7 +3,7 @@
 
 .option {
   @include panel-button;
-  background: var(--mat-sys-background);
+  background: var(--kip-widget-track-color);
   color: var(--kip-contrast-color);
 
   // States that turn the device off (isOn: false): same dark button as the modes, power

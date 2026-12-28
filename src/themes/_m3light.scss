@@ -4,34 +4,35 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
 
+// The pages take Material's light scheme as it is, from the palettes of the dark theme (styles.scss). The dashboard is
+// for full sun: white cards on a grey a step darker, as the dark theme has black cards on a grey a step lighter, and
+// saturated colours dark enough to read on white (4.5:1; their dim tones, 3:1 or more).
 $_widget-card-background-color: #ffffff;
-$_background: #e1e4ec;
+$_dashboard-background-color: #e6e8e9; // neutral 92
 
 $kip-light-color: (
-  blue: #005bb5, blue-dim: #005bb5b6, blue-dimmer: #005bb578,
-  green: #007a00, green-dim: #007a00b6, green-dimmer: #007a0078,
-  purple: #6a00a8, purple-dim: #6a00a8b6, purple-dimmer: #6a00a878,
-  yellow: #bfa800, yellow-dim: #bfa800b6, yellow-dimmer: #bfa80078,
-  pink: #b00070, pink-dim: #b00070b6, pink-dimmer: #b0007078,
-  orange: #c56200, orange-dim: #c56200b6, orange-dimmer: #c5620078,
+  blue: #005bb5, blue-dim: #005bb5d9, blue-dimmer: #005bb578,
+  green: #007a00, green-dim: #007a00d9, green-dimmer: #007a0078,
+  purple: #6a00a8, purple-dim: #6a00a8d9, purple-dimmer: #6a00a878,
+  yellow: #8a6d00, yellow-dim: #8a6d00d9, yellow-dimmer: #8a6d0078,
+  pink: #b00070, pink-dim: #b00070d9, pink-dimmer: #b0007078,
+  orange: #b85000, orange-dim: #b85000d9, orange-dimmer: #b8500078,
   contrast: #000000, contrast-dim: #000000b6, contrast-dimmer: #00000029,
-  grey: #666666, grey-dim: #666666b6, grey-dimmer: #66666629,
+  grey: #595959, grey-dim: #595959d9, grey-dimmer: #59595929,
   port: #b70000,
   starboard: #008700,
-  zone-nominal: #0182fa,
-  zone-alert: #f0f032,
-  zone-warn: #ff8534,
-  zone-alarm: #ff0000,
+  zone-nominal: #0164fa,
+  zone-alert: #927300,
+  zone-warn: #c24e00,
+  zone-alarm: #dd0000,
   zone-emergency: #741e1e,
   widget-card-background-color: #{$_widget-card-background-color},
   widget-card-border-color: #252525,
-  background: #{$_background}
+  dashboard-background-color: #{$_dashboard-background-color}
 );
 
-// Get App (dark) CSS theming value
-$background: map.get($kip-light-color, background);
-
-// Get default (dark) KIP CSS theming value
+// Get default (light) KIP CSS theming value
+$kip-dashboard-background-color: map.get($kip-light-color, dashboard-background-color);
 $kip-widget-card-background-color: map.get($kip-light-color, widget-card-background-color);
 $kip-widget-card-border-color: map.get($kip-light-color, widget-card-border-color);
 $kip-widget-action-button-color: map.get($kip-light-color, widget-action-button-color);

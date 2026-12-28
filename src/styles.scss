@@ -26,6 +26,10 @@
   --mat-sys-background: #{dark.$background};
 
   --kip-nightModeBrightness: 1;
+  // Behind the widgets.
+  --kip-dashboard-background-color: #{dark.$background};
+  // The unfilled part of the widgets' bars and rings.
+  --kip-widget-track-color: var(--kip-dashboard-background-color);
   --kip-widget-card-background-color: #{dark.$kip-widget-card-background-color};
   --kip-group-background-color: var(--mat-sys-surface-container-high);
   // The second tone of the widget icons; the first is currentColor.
@@ -94,9 +98,10 @@
 }
 
 body.light-theme {
-  --mat-sys-background: #{light.$background};
+  --kip-dashboard-background-color: #{light.$kip-dashboard-background-color};
+  --kip-widget-track-color: var(--kip-dashboard-background-color);
   --kip-widget-card-background-color: #{light.$kip-widget-card-background-color};
-  --kip-group-background-color: var(--mat-sys-surface-container-high);
+  --kip-group-background-color: var(--mat-sys-surface-dim); /* stands out from the dashboard and from white cards */
   --kip-icon-accent-color: var(--mat-sys-primary);
   --kip-widget-card-border-color: #{light.$kip-widget-card-border-color};
 
@@ -131,13 +136,14 @@ body.light-theme {
   --kip-zone-warn-color: #{light.$zone-warn};
   --kip-zone-alarm-color: #{light.$zone-alarm};
   --kip-zone-emergency-color: #{light.$zone-emergency};
-  --kip-state-tint-strength: 5%; /* zone colour over the card of a notification or zone row */
+  --kip-state-tint-strength: 10%; /* zone colour over the card of a notification or zone row */
 }
 
 body.night-theme {
-  --mat-sys-background: #{night.$background};
+  --kip-dashboard-background-color: var(--mat-sys-background); /* gives as little light as the pages */
+  --kip-widget-track-color: #{night.$kip-widget-track-color};
   --kip-widget-card-background-color: #{night.$kip-widget-card-background-color};
-  --kip-group-background-color: var(--mat-sys-surface-container-lowest); /* darker than the red text on it */
+  --kip-group-background-color: var(--mat-sys-surface-container); /* a little lighter than the dashboard */
   --kip-icon-accent-color: var(--mat-sys-primary);
   --kip-widget-card-border-color: #{night.$kip-widget-card-border-color};
 
@@ -211,21 +217,29 @@ html {
   ));
 }
 
+// Material 3's light scheme, from the same palettes as the dark theme: the same blue and yellow, at their light tones.
 .light-theme {
   @include mat.theme((
     color: (
-      primary: mat.$blue-palette,
-      tertiary: mat.$yellow-palette,
+      primary: dark.$primary-palette,
+      tertiary: dark.$tertiary-palette,
       theme-type: light,
     ),
     typography: Roboto,
     density: 0
   ));
 
-  // Material's line under the tabs (surface-variant) is nearly the colour of the light background.
+  // Material's line under the tabs (surface-variant) is too pale on the light background.
   @include mat.tabs-overrides((
     divider-color: var(--mat-sys-outline-variant),
   ));
+
+  // The light scheme's yellow is dark enough for text, and looks brown on a drawing: KIP's own yellow for the accents of
+  // the icons, whose lines carry the shape, and for the dashboard tiles.
+  mat-icon svg,
+  tile-large-icon {
+    --mat-sys-tertiary: #{map.get(dark.$tertiary-palette, 70)};
+  }
 }
 
 .night-theme {
@@ -239,25 +253,14 @@ html {
     density: 0
   ));
 
-  @include mat.button-overrides((
-    filled-container-color: var(--kip-contrast-dim-color),
-    outlined-outline-color: var(--kip-contrast-color),
-  ));
+  @include mat.theme-overrides(night.$scheme);
 
-  @include mat.icon-overrides((
-    color: var(--kip-contrast-color),
+  // A toast is a dark surface too: Material's inverse surface would be the brightest area of the screen.
+  @include mat.snack-bar-overrides((
+    container-color: var(--mat-sys-surface-container-highest),
+    supporting-text-color: var(--mat-sys-on-surface),
+    button-color: var(--mat-sys-primary),
   ));
-
-  @include mat.theme-overrides((
-    on-background: #831d1d,
-    on-surface: #831d1d,
-    on-surface-variant: #831d1d,
-    inverse-surface: #831d1d,
-    primary: #831d1d,
-    outline: #831d1d,
-    tertiary-fixed: var(--kip-contrast-color),
-    tertiary-fixed-dim: var(--kip-contrast-color),
-    ));
 }
 
 // Unit symbol after a value, in HTML or SVG: put it inside the value's element (or beside it, in an
