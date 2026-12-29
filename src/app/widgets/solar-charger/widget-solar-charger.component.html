@@ -1,60 +1,63 @@
-<widget-layout [titleText]="displayLabel()" [color]="colorRole()">
-  @if (hasChargers()) {
-    <div class="elec" [style.--items]="modernItems().length || 1" [style.--accent]="colors().color">
+<widget-layout [titleText]="title()" [color]="colorRole()">
+  @if (views().length) {
+    <div class="elec" [style.--items]="views().length" [style.--value-color]="color()">
       @if (layout() === 'arc') {
         <div class="elec-cards" role="list">
-          @for (item of modernItems(); track item.key) {
-            <div class="ecard arc-card" role="listitem">
+          @for (item of views(); track item.id) {
+            <div class="ecard arc-card" role="listitem" kipStaleGroup #group="kipStaleGroup">
               @if (!single()) {
                 <div class="name">{{ item.name }}</div>
               }
-              <div class="arc">
-                <svg viewBox="0 0 200 108" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
-                  <path class="arc-track" d="M 14 100 A 86 86 0 0 1 186 100" pathLength="100" />
-                  <path class="arc-value" d="M 14 100 A 86 86 0 0 1 186 100" pathLength="100" [style.stroke]="item.powerColor" [attr.stroke-dasharray]="item.arcPct + ' 100'" />
-                </svg>
-                <div class="arc-text">
-                  <span class="big" [class.long]="item.powerText.length > 3" [style.color]="item.powerColor">{{ item.powerText }}<span class="kip-unit">W</span></span>
-                  @if (item.scaleText) {
-                    <span class="muted">{{ item.scaleText }}</span>
-                  }
-                  <ng-container *ngTemplateOutlet="chips; context: { $implicit: item }" />
+              <div class="arc" [class.with-chip]="item.stageText">
+                <!-- The power: one mask over the arc and its number. In watts, as its scale -->
+                <div class="arc-dial" kipStaleGroup>
+                  <svg viewBox="0 0 200 108" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+                    <path class="arc-track" d="M 14 100 A 86 86 0 0 1 186 100" pathLength="100" />
+                    <path class="arc-value" d="M 14 100 A 86 86 0 0 1 186 100" pathLength="100" [style.stroke]="item.powerColor" [attr.stroke-dasharray]="item.arcPct + ' 100'" />
+                  </svg>
+                  <div class="arc-text">
+                    <widget-value class="big" [class.long]="(item.power.value ?? 0) >= 999.5" [reading]="item.power" [decimals]="0" />
+                    @if (item.scaleText) {
+                      <span class="muted">{{ item.scaleText }}</span>
+                    }
+                  </div>
                 </div>
+                <ng-container *ngTemplateOutlet="chip; context: { $implicit: item }; injector: group.injector" />
               </div>
               <div class="boxes">
-                <ng-container *ngTemplateOutlet="panel; context: { $implicit: item, cls: 'box' }" />
-                <ng-container *ngTemplateOutlet="battery; context: { $implicit: item, cls: 'box' }" />
+                <ng-container *ngTemplateOutlet="panel; context: { $implicit: item, cls: 'box' }; injector: group.injector" />
+                <ng-container *ngTemplateOutlet="battery; context: { $implicit: item, cls: 'box' }; injector: group.injector" />
               </div>
-              <ng-container *ngTemplateOutlet="yields; context: { $implicit: item }" />
+              <ng-container *ngTemplateOutlet="yields; context: { $implicit: item }; injector: group.injector" />
             </div>
           }
         </div>
       } @else {
         <div class="elec-rows" role="list">
-          @for (item of modernItems(); track item.key) {
-            <div class="erow solar" role="listitem">
+          @for (item of views(); track item.id) {
+            <div class="erow solar" role="listitem" kipStaleGroup #group="kipStaleGroup">
               @if (!single()) {
                 <div class="erow-head">
                   <span class="name">{{ item.name }}</span>
-                  <ng-container *ngTemplateOutlet="chips; context: { $implicit: item }" />
+                  <ng-container *ngTemplateOutlet="chip; context: { $implicit: item }; injector: group.injector" />
                 </div>
               }
-              <div class="flow" aria-hidden="true">
-                <ng-container *ngTemplateOutlet="panel; context: { $implicit: item, cls: 'node' }" />
-                <span class="flow-arrow"></span>
+              <div class="flow">
+                <ng-container *ngTemplateOutlet="panel; context: { $implicit: item, cls: 'node' }; injector: group.injector" />
+                <span class="flow-arrow" aria-hidden="true"></span>
                 <div class="node node-power">
-                  <span class="big" [style.color]="item.powerColor">{{ item.powerText }}<span class="kip-unit">W</span></span>
+                  <widget-value class="big" [power]="!item.ratedText" [reading]="item.power" [decimals]="0" />
                   @if (item.ratedText) {
                     <span class="muted">{{ item.ratedText }}</span>
                   }
                   @if (single()) {
-                    <ng-container *ngTemplateOutlet="chips; context: { $implicit: item }" />
+                    <ng-container *ngTemplateOutlet="chip; context: { $implicit: item }; injector: group.injector" />
                   }
                 </div>
-                <span class="flow-arrow"></span>
-                <ng-container *ngTemplateOutlet="battery; context: { $implicit: item, cls: 'node' }" />
+                <span class="flow-arrow" aria-hidden="true"></span>
+                <ng-container *ngTemplateOutlet="battery; context: { $implicit: item, cls: 'node' }; injector: group.injector" />
               </div>
-              <ng-container *ngTemplateOutlet="yields; context: { $implicit: item }" />
+              <ng-container *ngTemplateOutlet="yields; context: { $implicit: item }; injector: group.injector" />
             </div>
           }
         </div>
@@ -68,29 +71,39 @@
   }
 </widget-layout>
 
-<!-- Charging state -->
-<ng-template #chips let-item>
-  @if (item.stateText) {
-    <span class="chips">
-      <span class="chip" [style.--chip-color]="item.stateColor">{{ item.stateText }}</span>
-    </span>
+<!-- Charging stage -->
+<ng-template #chip let-item>
+  @if (item.stageText) {
+    <span class="chip" [style.--chip-color]="item.stageColor" [kipStale]="item.mode">{{ item.stageText }}</span>
   }
 </ng-template>
 
 <ng-template #panel let-item let-cls="cls">
-  <div [class]="cls"><span class="node-label">Panel</span><span class="side-strong" [style.color]="item.panelMainColor">{{ item.panelMain }}</span><span class="muted" [style.color]="item.panelSubColor">{{ item.panelSub }}</span></div>
+  <div [class]="cls" kipStaleGroup>
+    <span class="node-label">Panel</span>
+    <widget-value class="side-strong" plainUnit [reading]="item.panelVoltage" />
+    <widget-details class="muted" [details]="item.panelDetails" />
+  </div>
 </ng-template>
 
 <ng-template #battery let-item let-cls="cls">
-  <div [class]="cls"><span class="node-label">Battery</span><span class="side-strong" [style.color]="item.batteryMainColor">{{ item.batteryMain }}</span><span class="muted" [style.color]="item.batterySubColor">{{ item.batterySub }}</span></div>
+  <div [class]="cls" kipStaleGroup>
+    <span class="node-label">Battery</span>
+    <widget-value class="side-strong" plainUnit [reading]="item.current" />
+    <widget-details class="muted" [details]="item.batteryDetails" />
+  </div>
 </ng-template>
 
 <ng-template #yields let-item>
   <div class="yield">
-    <span class="muted">Today</span><span class="ybar"><span [style.width.%]="item.todayPct"></span></span><span class="yval">{{ item.todayText }}</span>
-    <span class="muted">Yesterday</span><span class="ybar dim"><span [style.width.%]="item.yesterdayPct"></span></span><span class="yval muted">{{ item.yesterdayText }}</span>
+    <span class="muted">Today</span>
+    <span class="ybar" [kipStale]="item.today"><span [style.width.%]="item.todayPct"></span></span>
+    <widget-value class="yval" plainUnit [reading]="item.today" />
+    <span class="muted">Yesterday</span>
+    <span class="ybar dim" [kipStale]="item.yesterday"><span [style.width.%]="item.yesterdayPct"></span></span>
+    <widget-value class="yval muted" plainUnit [reading]="item.yesterday" />
   </div>
-  @if (item.loadText) {
-    <div class="details" [style.color]="item.loadColor">{{ item.loadText }}</div>
+  @if (item.load.value !== null || item.loadCurrent.value !== null) {
+    <div class="details">Load <widget-value [reading]="item.load" />@if (item.loadCurrent.value !== null) { · <widget-value plainUnit [reading]="item.loadCurrent" />}</div>
   }
 </ng-template>

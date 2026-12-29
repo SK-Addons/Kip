@@ -1,6 +1,10 @@
 @use '../../widget-kit/devices/electrical-modern';
 
-// --- Modern solar layouts -------------------------------------------------
+// The readings take the colour of the widget; the rest of a unit stays neutral.
+.big,
+.side-strong {
+  color: var(--value-color);
+}
 
 // A single unit has much more room: scale type up from the shared row size.
 .elec-rows:has(.solar:only-child) {
@@ -35,6 +39,12 @@
   background: var(--kip-widget-track-color);
   // Tracks inside a grey box use the card colour, so they stay visible.
   --elec-track: var(--kip-widget-card-background-color);
+  --kip-stale-surface-color: var(--kip-widget-track-color);
+
+  // As wide as its text, and so is its stale mask.
+  .side-strong {
+    align-self: flex-start;
+  }
 }
 
 .yield {
@@ -53,21 +63,25 @@
   background: var(--elec-track);
   overflow: hidden;
 
+  &.kip-stale-mask {
+    overflow: visible;
+  }
+
   span {
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: var(--accent);
+    background: var(--value-color);
     transition: width 600ms ease-out;
   }
 
   &.dim span {
-    background: color-mix(in srgb, var(--accent) 45%, var(--elec-track));
+    background: color-mix(in srgb, var(--value-color) 45%, var(--elec-track));
   }
 }
 
 .yval {
-  text-align: right;
+  justify-self: end;
 }
 
 .flow {
@@ -107,11 +121,12 @@
   gap: 0.4em;
   background: transparent;
   padding: 0;
+  --kip-stale-surface-color: var(--kip-widget-card-background-color);
 }
 
 .flow-arrow {
   height: 2px;
-  background: repeating-linear-gradient(90deg, var(--accent) 0 4px, transparent 4px 8px);
+  background: repeating-linear-gradient(90deg, var(--value-color) 0 4px, transparent 4px 8px);
   position: relative;
 
   &::after {
@@ -120,7 +135,7 @@
     right: -2px;
     top: -4px;
     border: 5px solid transparent;
-    border-left-color: var(--accent);
+    border-left-color: var(--value-color);
   }
 }
 
@@ -164,16 +179,22 @@
   transition: stroke-dasharray 600ms ease-out;
 }
 
+// The arc and its number, which share a stale mask.
+.arc-dial {
+  position: absolute;
+  inset: 0;
+}
+
 .arc-text {
+  // Sized from the drawn arc: its width, or its height when the box is wider than the arc.
+  // The number's top corners stay ~6 units (of 200) inside the arc's inner edge.
+  font-size: min(7cqw, 13cqh, 21px);
   position: absolute;
   inset: auto 0 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.1em;
-  // Sized from the drawn arc: its width, or its height when the box is wider than the arc.
-  // The number's top corners stay ~6 units (of 200) inside the arc's inner edge.
-  font-size: min(7cqw, 13cqh, 21px);
 
   .big {
     font-size: 3em;
@@ -185,10 +206,20 @@
       font-size: 2.6em;
     }
   }
+}
 
-  .chips {
-    margin-top: 0.15em;
-  }
+.arc.with-chip .arc-text {
+  padding-bottom: 1.3em;
+}
+
+// Beside the dial and not in it: its reading is another one, which may be live while the power is stale.
+.arc .chip {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50%;
+  font-size: min(5cqw, 9.4cqh, 15.1px);
+  line-height: 1.2;
 }
 
 // ---- Flow rows: fit any number of chargers -----------------------------------

@@ -3,7 +3,7 @@ import { FRESH_STALENESS, type IPathStaleness, type IPathUpdate } from '../data/
 import type { UnitsService } from '../data/units.service';
 import type { ISkZone, TState } from '../interfaces/signalk-interfaces';
 import { mostSevereState } from '../utils/zone-state.util';
-import { formatFixed } from '../utils/number-format.util';
+import { formatNumber, type NumberFormatOptions } from '../utils/number-format.util';
 
 /**
  * The data of a path now, ready to show. Get one with `WidgetDataDirective.reading()`.
@@ -127,13 +127,13 @@ export function zonesInUnit(zones: readonly ISkZone[], convert: (bound: number) 
  *
  * @param value The reading's value.
  * @param decimals Decimals of a number.
- * @param integers Fewest integer digits of a number, filled with zeros.
- * @returns The number formatted, a text as it is, `--` with no value.
+ * @param options Fewest integer digits, plus sign.
+ * @returns The number as the language of the browser writes it, a text as it is, `--` with no value.
  * @example readingText(12.34, 1) // '12.3'
  */
-export function readingText(value: unknown, decimals: number, integers = 1): string {
+export function readingText(value: unknown, decimals: number, options?: NumberFormatOptions): string {
   if (value == null) return '--';
-  return typeof value === 'number' ? formatFixed(value, integers, decimals) : String(value);
+  return typeof value === 'number' ? formatNumber(value, decimals, options) : String(value);
 }
 
 /**
@@ -159,4 +159,17 @@ export function combine<V extends readonly unknown[], T>(
     zones: NO_ZONES,
     staleness: all.find(reading => reading.staleness.stale)?.staleness ?? FRESH_STALENESS
   };
+}
+
+/**
+ * Of several readings of the same thing, the first that has a live value, else the first that has one. For a
+ * value a device sends that can also be worked out: a stale one does not hide the live one.
+ *
+ * @param readings The readings, the preferred first.
+ * @returns One of them; the first when none has a value.
+ * @example firstLive(c.power, combine([c.voltage, c.current], (volts, amps) => volts * amps, 'W'))
+ */
+export function firstLive<T>(...readings: [Reading<T>, ...Reading<T>[]]): Reading<T> {
+  const withValue = readings.filter(reading => reading.value !== null);
+  return withValue.find(reading => !reading.staleness.stale) ?? withValue[0] ?? readings[0];
 }

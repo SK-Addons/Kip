@@ -1,254 +1,227 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
-import { WidgetBmsComponent } from './widget-bms.component';
-import { PATHS } from './widget-bms.config';
-import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { describe, expect, it } from 'vitest';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import type { IPathUpdateWithPath } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
-import { States } from '../../core/interfaces/signalk-interfaces';
-import type { ITheme } from '../../core/theme/theme.service';
+import { States, type TState } from '../../core/interfaces/signalk-interfaces';
+import { formatNumber } from '../../core/utils/number-format.util';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetBmsComponent } from './widget-bms.component';
+
+const ROOT = 'self.electrical.batteries';
+const update = (path: string, value: unknown, state?: TState) => FakeWidgetData.pathUpdate(`${ROOT}.${path}`, value, state);
+const stale = (path: string, lastValue: unknown) => FakeWidgetData.staleUpdate(`${ROOT}.${path}`, lastValue);
+
+/** The factor of each unit the widget uses. */
+const FACTORS: Record<string, number> = { percent: 100, Ah: 1 / 3600 };
+const SYMBOLS: Record<string, string> = { percent: '%', celsius: '°C' };
+const units = {
+  convertToUnit: (unit: string, value: number) => value * (FACTORS[unit] ?? 1),
+  getDefaults: () => ({ Temperature: 'celsius' }),
+  getSymbol: (unit: string | null) => SYMBOLS[unit ?? ''] ?? unit ?? ''
+};
 
 describe('WidgetBmsComponent', () => {
-    let fixture: ComponentFixture<WidgetBmsComponent>;
-    let component: WidgetBmsComponent;
-    let liveSubject: Subject<IPathUpdateWithPath>;
-    let streams: FakeWidgetData;
+  let fixture: ComponentFixture<WidgetBmsComponent>;
+  let live: Subject<IPathUpdateWithPath>;
+  let streams: FakeWidgetData;
 
-    const runtimeOptions = {
-        color: 'contrast',
-        ignoreZones: false,
-        bmsLayout: 'rows' as 'rows' | 'rings',
-        bms: {
-            trackedDevices: [] as { id: string }[],
-            banks: [] as unknown[],
-            cardMode: {
-                displayMode: 'full' as 'full' | 'compact',
-                metrics: [] as string[]
-            }
-        }
-    };
+  const host = () => fixture.nativeElement as HTMLElement;
+  /** The text of each element, without the spaces around it. */
+  const texts = (selector: string) => [...host().querySelectorAll(selector)].map(element => element.textContent?.replace(/\s+/g, ' ').trim());
+  const volts = (value: number) => `${formatNumber(value, 1)}V`;
+  const amps = (value: number) => `${formatNumber(value, 1, { signed: true })}A`;
 
-    const runtimeMock = {
-        options: () => runtimeOptions
-    };
+  const setup = (initial: IPathUpdateWithPath[], options: Record<string, unknown> = {}) => {
+    live = new Subject();
+    streams = new FakeWidgetData({ devices: { initial, live$: live } });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: WidgetDataDirective, useValue: streams },
+        { provide: WidgetRuntimeDirective, useValue: { options: () => options } },
+        { provide: UnitsService, useValue: units }
+      ]
+    });
+    fixture = TestBed.createComponent(WidgetBmsComponent);
+    fixture.componentRef.setInput('id', 'w-bms-1');
+    fixture.componentRef.setInput('type', 'widget-bms');
+    fixture.componentRef.setInput('theme', {});
+    fixture.detectChanges();
+  };
+  const push = (...updates: IPathUpdateWithPath[]) => {
+    updates.forEach(item => live.next(item));
+    fixture.detectChanges();
+  };
+  const bank = (batteryIds: string[], connectionMode = 'parallel') => ({ bms: { banks: [{ id: 'b', name: 'House Bank', batteryIds, connectionMode }] } });
 
-    const unitsMock = {
-        convertToUnit: (unit: string, value: unknown) => {
-            if (unit === 'D HH:MM:SS' && typeof value === 'number') {
-                return `${Math.floor(value / 3600)}:${Math.floor((value % 3600) / 60).toString().padStart(2, '0')}:${Math.floor(value % 60).toString().padStart(2, '0')}`;
-            }
-            // 1 Ah = 3600 C, as UnitsService converts it.
-            if (unit === 'Ah' && typeof value === 'number') {
-                return value / 3600;
-            }
-            return value;
-        },
-        getDefaults: () => ({ Temperature: 'celsius' }),
-        getSymbol: (measure: string) => (measure === 'celsius' ? '°C' : measure)
-    };
+  it('shows a row per battery, with its charge, status, readings and time', () => {
+    setup([
+      update('house.name', 'House'),
+      update('house.capacity.stateOfCharge', 0.78),
+      update('house.voltage', 13.2),
+      update('house.current', 18.4),
+      update('house.temperature', 21),
+      update('house.capacity.timeRemaining', 5400),
+      update('start.capacity.stateOfCharge', 0.95),
+      update('start.current', -0.6),
+      update('spare.current', 0.1)
+    ]);
+    expect(texts('widget-title')).toEqual(['Batteries']);
+    expect(texts('.name')).toEqual(['House', 'Battery spare', 'Battery start']);
+    expect(texts('.big')).toEqual(['78%', '--%', '95%']);
+    expect(texts('.chip')).toEqual(['Charging', 'Idle', 'Discharging']);
+    expect(texts('.va')[0]).toBe(`${volts(13.2)}${amps(18.4)}`);
+    expect(texts('.details')).toEqual([`243W · ${formatNumber(21, 1)}°C`, '', '']);
+    expect(texts('.meta .muted')).toEqual(['1 h 30 m to full', 'State of charge', 'State of charge']);
+    expect(host().querySelector('.seg')?.querySelectorAll('.lit')).toHaveLength(8);
+    expect(host().querySelector('.ring')).toBeNull();
+  });
 
-    const themeMock = {
-        contrast: '#fff',
-        green: '#00aa00',
-        orange: '#ff8800',
-        dim: '#ccc',
-        dimmer: '#999',
-        zoneNominal: '#00ff00',
-        zoneWarn: '#ffaa00',
-        zoneAlarm: '#ff0000',
-        zoneAlert: '#ff00ff'
-    } as unknown as ITheme;
+  it('names the widget after its only battery, and does not repeat it in the row', () => {
+    setup([update('house.name', 'House'), update('house.voltage', 13)]);
+    expect(texts('widget-title')).toEqual(['House']);
+    expect(texts('.name')).toEqual([]);
+  });
 
-    const makeUpdate = (path: string, value: number | string | null): IPathUpdateWithPath => ({
-        path,
-        update: {
-            data: { value, timestamp: new Date('2026-01-01T00:00:00.000Z') },
-            state: States.Normal,
-            staleness: FRESH_STALENESS, meta: null
-        }
+  it('shows the remaining charge in Ah, for a battery that tells its capacity, and a big power in kW', () => {
+    setup([
+      update('house.voltage', 13), update('house.current', -100),
+      update('house.capacity.actual', 720000), update('house.capacity.remaining', 360000),
+      update('start.capacity.actual', 180000), update('start.capacity.remaining', 27000),
+      update('zero.capacity.remaining', 27000)
+    ]);
+    expect(texts('.details')).toEqual([`${formatNumber(-1.3, 2)}kW · 100Ah`, `${formatNumber(7.5, 1)}Ah`, '']);
+  });
+
+  it('gives each reading the colour of its zone', () => {
+    setup([
+      update('start.capacity.stateOfCharge', 0.2, States.Warn), update('start.voltage', 11),
+      update('start.temperature', 60, States.Alarm)
+    ], { color: 'blue' });
+    const color = (selector: string) => host().querySelector<HTMLElement>(selector)?.style.color;
+    expect(host().querySelector<HTMLElement>('.elec')?.style.getPropertyValue('--value-color')).toBe('var(--kip-blue-color)');
+    expect(color('.big')).toBe('var(--kip-zone-warn-color)');
+    expect(color('.va widget-value')).toBe('');
+    expect(color('.details widget-value')).toBe('var(--kip-zone-alarm-color)');
+    expect(host().querySelector<HTMLElement>('.seg')?.style.getPropertyValue('--seg-color')).toBe('var(--kip-zone-warn-color)');
+  });
+
+  it('shows the rings', () => {
+    setup([update('bat1.capacity.stateOfCharge', 0.5), update('bat1.current', 5)], { bmsLayout: 'rings' });
+    expect(host().querySelector('.ring-value')?.getAttribute('stroke-dasharray')).toBe(`${0.5 * 2 * Math.PI * 42} 1000`);
+    expect(texts('.ring .big')).toEqual(['50%']);
+    expect(host().querySelector('.ecard')?.getAttribute('aria-label')).toBe('Battery bat1 50 percent');
+    expect(host().querySelector('.erow')).toBeNull();
+  });
+
+  it('says so when there is no battery', () => {
+    setup([update('bat1.lifetimeDischarge', 5)], bank(['bat1']));
+    expect(host().querySelector('.elec-empty')).not.toBeNull();
+  });
+
+  describe('selection', () => {
+    it('shows the selected batteries and the banks, and counts the staleness of what it shows', () => {
+      setup([
+        update('bat1.voltage', 12.4), update('bat2.voltage', 12.6), update('bat3.voltage', 12.7),
+        update('bat2.name', 'Second'), update('bat2.lifetimeDischarge', 1000)
+      ], { bms: { trackedDevices: [{ id: 'bat2' }], banks: bank(['bat1']).bms.banks } });
+      expect(texts('.name')).toEqual(['House BankBank', 'Second']);
+      const used = (path: string) => streams.used.get(`${ROOT}.${path}`);
+      expect([used('bat1.voltage'), used('bat2.voltage'), used('bat3.voltage')]).toEqual([true, true, false]);
+      expect([used('bat2.name'), used('bat2.lifetimeDischarge')]).toEqual([false, false]);
     });
 
-    beforeEach(async () => {
-        liveSubject = new Subject<IPathUpdateWithPath>();
-        runtimeOptions.color = 'contrast';
-        runtimeOptions.ignoreZones = false;
-        runtimeOptions.bmsLayout = 'rows';
-        runtimeOptions.bms.trackedDevices = [];
-        runtimeOptions.bms.banks = [];
-        runtimeOptions.bms.cardMode.displayMode = 'full';
-        runtimeOptions.bms.cardMode.metrics = [];
+    it('lists the banks first, then the batteries that are in none', () => {
+      setup([update('bat1.voltage', 12), update('bat2.voltage', 12), update('bat10.voltage', 12)], bank(['bat1']));
+      expect(texts('.name')).toEqual(['House BankBank', 'Battery bat2', 'Battery bat10']);
+      expect(texts('widget-title')).toEqual(['House Bank']);
+    });
+  });
 
-        await TestBed.configureTestingModule({
-            imports: [WidgetBmsComponent],
-            providers: [
-                // Resolved when the component is created, so each test's createWith() sets its paths first.
-                { provide: WidgetDataDirective, useFactory: () => streams },
-                { provide: WidgetRuntimeDirective, useValue: runtimeMock },
-                { provide: UnitsService, useValue: unitsMock }
-            ]
-        }).compileComponents();
+  describe('bank', () => {
+    const two = [
+      update('a.voltage', 13), update('a.current', 10), update('a.capacity.timeRemaining', 3600),
+      update('b.voltage', 13), update('b.current', 5), update('b.capacity.timeRemaining', 7200)
+    ];
+
+    it('adds up batteries in parallel', () => {
+      setup(two, bank(['a', 'b']));
+      expect(texts('.va')).toEqual([amps(15)]);
+      expect(texts('.details')).toEqual(['195W']);
+      expect(texts('.meta .muted')).toEqual(['1 h 30 m to full']);
     });
 
-    const createWith = (initial: IPathUpdateWithPath[]) => {
-        streams = new FakeWidgetData({ devices: { initial, live$: liveSubject.asObservable() } });
-        fixture = TestBed.createComponent(WidgetBmsComponent);
-        component = fixture.componentInstance;
-        fixture.componentRef.setInput('id', 'w-bms-1');
-        fixture.componentRef.setInput('type', 'widget-bms');
-        fixture.componentRef.setInput('theme', themeMock);
-        fixture.detectChanges();
-        return fixture.nativeElement as HTMLElement;
-    };
-
-    it('paints the initial cached paths at once, then applies each live update', () => {
-        createWith([
-            makeUpdate('self.electrical.batteries.bat1.voltage', 12.4),
-            makeUpdate('self.electrical.batteries.bat2.voltage', 12.6)
-        ]);
-
-        expect(PATHS).toMatchObject({ devices: { path: 'self.electrical.batteries.*' } });
-        expect(streams.observed).toContain('devices');
-        const discovered = () => (component as unknown as { discoveredBatteryIds: () => string[] }).discoveredBatteryIds();
-        expect(discovered()).toEqual(['bat1', 'bat2']);
-
-        liveSubject.next(makeUpdate('self.electrical.batteries.bat3.voltage', 12.7));
-        liveSubject.next(makeUpdate('self.electrical.batteries.bat1.voltage', 12.9));
-
-        expect(discovered()).toEqual(['bat1', 'bat2', 'bat3']);
-        expect(items().find(i => i.id === 'bat3')?.voltsText).toBe('12.7');
-        expect(items().find(i => i.id === 'bat1')?.voltsText).toBe('12.9');
+    it('takes the average current and the shortest time in series', () => {
+      setup(two, bank(['a', 'b'], 'series'));
+      expect(texts('.va')).toEqual([amps(7.5)]);
+      expect(texts('.meta .muted')).toEqual(['1 h 00 m to full']);
     });
 
-    const items = () => (component as unknown as {
-        modernItems: () => { id: string; name: string; isBank: boolean; socValue: string; stateText: string; voltsText: string; ampsText: string; details: string; timeText: string; litSegments: number }[];
-    }).modernItems();
-
-    it('shows the remaining capacity in Ah, from the coulombs Signal K sends', () => {
-        createWith([
-            makeUpdate('self.electrical.batteries.house.current', 18.4),
-            makeUpdate('self.electrical.batteries.house.voltage', 13.2),
-            makeUpdate('self.electrical.batteries.house.capacity.actual', 720000),
-            makeUpdate('self.electrical.batteries.house.capacity.remaining', 360000),
-            makeUpdate('self.electrical.batteries.start.capacity.actual', 180000),
-            makeUpdate('self.electrical.batteries.start.capacity.remaining', 27000)
-        ]);
-
-        expect(items().find(i => i.id === 'house')?.details).toBe('243 W · 100 Ah');
-        expect(items().find(i => i.id === 'start')?.details).toBe('7.5 Ah');
+    it('shows no total while a battery has no value, and leaves out one that never sent it', () => {
+      setup([...two, update('c.voltage', 13)], bank(['a', 'b', 'c']));
+      expect(texts('.details')).toEqual(['195W']);
+      push(update('b.current', null));
+      expect(texts('.va')).toEqual([]);
+      expect(texts('.details')).toEqual(['']);
     });
 
-    it('builds one row per battery with charge state, details and time', () => {
-        const host = createWith([
-            makeUpdate('self.electrical.batteries.house.name', 'House'),
-            makeUpdate('self.electrical.batteries.house.capacity.stateOfCharge', 0.78),
-            makeUpdate('self.electrical.batteries.house.voltage', 13.2),
-            makeUpdate('self.electrical.batteries.house.current', 18.4),
-            makeUpdate('self.electrical.batteries.house.capacity.timeRemaining', 5400),
-            makeUpdate('self.electrical.batteries.start.capacity.stateOfCharge', 0.95),
-            makeUpdate('self.electrical.batteries.start.current', -0.6),
-            makeUpdate('self.electrical.batteries.spare.current', 0.1)
-        ]);
-
-        const byId = (id: string) => items().find(i => i.id === id)!;
-        const [house, start, spare] = [byId('house'), byId('start'), byId('spare')];
-        expect(house).toMatchObject({ name: 'House', socValue: '78', stateText: 'Charging', timeText: '1 h 30 m to full' });
-        expect(house).toMatchObject({ voltsText: '13.2', ampsText: '+18.4', details: '243 W' });
-        expect(house.litSegments).toBe(8);
-        expect(start).toMatchObject({ name: 'Battery start', socValue: '95', stateText: 'Discharging' });
-        expect(spare).toMatchObject({ socValue: '--', stateText: 'Idle' });
-
-        expect(host.querySelectorAll('.erow')).toHaveLength(3);
-        expect(host.querySelector('.ring')).toBeNull();
+    it('works out the charge from the capacities, else from the average charge', () => {
+      setup([update('a.capacity.stateOfCharge', 0.4), update('b.capacity.stateOfCharge', 0.6, States.Warn)], bank(['a', 'b']));
+      expect(texts('.big')).toEqual(['50%']);
+      expect(host().querySelector<HTMLElement>('.big')?.style.color).toBe('var(--kip-zone-warn-color)');
+      push(update('a.capacity.remaining', 90000), update('a.capacity.actual', 360000));
+      expect(texts('.big')).toEqual(['25%']);
     });
 
-    it('uses the widget colour for charge and status, and the zone colour for readings in a zone', () => {
-        const warn = (path: string, value: number): IPathUpdateWithPath => ({ ...makeUpdate(path, value), update: { data: { value, timestamp: new Date() }, state: States.Warn, staleness: FRESH_STALENESS, meta: null } });
-        createWith([
-            makeUpdate('self.electrical.batteries.house.capacity.stateOfCharge', 0.78),
-            makeUpdate('self.electrical.batteries.house.current', 18.4),
-            warn('self.electrical.batteries.start.temperature', 330),
-            warn('self.electrical.batteries.start.capacity.stateOfCharge', 0.2)
-        ]);
+    it('shows a voltage only for a battery in a zone, and the temperature of the worst one', () => {
+      setup([
+        update('a.voltage', 13), update('b.voltage', 15, States.Alarm),
+        update('a.temperature', 20), update('b.temperature', 50, States.Warn)
+      ], bank(['a', 'b'], 'series'));
+      expect(texts('.va')).toEqual([volts(15)]);
+      expect(texts('.details')).toEqual([`${formatNumber(50, 1)}°C`]);
+      push(update('b.voltage', 13));
+      expect(texts('.va')).toEqual([]);
+    });
+  });
 
-        const all = (component as unknown as {
-            modernItems: () => { id: string; socColor: string; stateColor: string; ampsColor: string; detailsColor: string }[];
-        }).modernItems();
-        const house = all.find(i => i.id === 'house');
-        const start = all.find(i => i.id === 'start');
-        expect(house).toMatchObject({ socColor: '#fff', stateColor: '#fff', ampsColor: '#fff' });
-        expect(start).toMatchObject({ socColor: '#ffaa00', detailsColor: '#ffaa00' });
-        // No zone pill or glow: the state is carried by the colours alone.
-        expect((fixture.nativeElement as HTMLElement).querySelector('.pill, .zone-cue')).toBeNull();
+  describe('stale data', () => {
+    const masked = () => [...host().querySelectorAll('.kip-stale-mask')]
+      .map(element => ['erow', 'ecard', 'ring-dial', 'seg', 'big'].find(name => element.classList.contains(name)) ?? 'value');
+    const battery = [update('a.capacity.stateOfCharge', 0.5), update('a.voltage', 13), update('a.current', 10), update('a.capacity.timeRemaining', 3600)];
+
+    it.each([['rows', 'erow', ['big', 'seg']], ['rings', 'ecard', ['ring-dial']]] as const)('%s: masks the charge alone, then the battery', (bmsLayout, container, charge) => {
+      setup(battery, { bmsLayout });
+      push(stale('a.capacity.stateOfCharge', 0.5));
+      expect(masked()).toEqual(charge);
+      expect(texts('.big')).toEqual(['50%']);
+      push(stale('a.voltage', 13), stale('a.current', 10), stale('a.capacity.timeRemaining', 3600));
+      expect(masked()).toEqual([container]);
     });
 
-    it('shows the KIP widget title', () => {
-        const host = createWith([makeUpdate('self.electrical.batteries.bat1.capacity.stateOfCharge', 0.5), makeUpdate('self.electrical.batteries.bat2.capacity.stateOfCharge', 0.9)]);
-        expect(host.querySelector('widget-title')).not.toBeNull();
-        expect((component as unknown as { displayLabel: () => string }).displayLabel()).toBe('Batteries');
+    it('does not mask the place of a time there is not', () => {
+      setup(battery);
+      push(stale('a.capacity.timeRemaining', 0));
+      expect(texts('.meta .muted')).toEqual(['State of charge']);
+      expect(masked()).toEqual([]);
     });
 
-    it('lists banks before batteries that are not in a bank', () => {
-        runtimeOptions.bms.banks = [{ id: 'bank-1', name: 'House Bank', batteryIds: ['bat1'], connectionMode: 'parallel' }];
-        createWith([
-            makeUpdate('self.electrical.batteries.bat1.capacity.stateOfCharge', 0.5),
-            makeUpdate('self.electrical.batteries.bat2.capacity.stateOfCharge', 0.9)
-        ]);
-
-        expect(items().map(i => [i.name, i.isBank])).toEqual([['House Bank', true], ['Battery bat2', false]]);
+    it('keeps the alarm of a stale battery in its bank, masked', () => {
+      setup([
+        update('a.temperature', 20), update('a.capacity.stateOfCharge', 0.5),
+        update('b.temperature', 60, States.Alarm)
+      ], bank(['a', 'b']));
+      const item = stale('b.temperature', 60);
+      push({ ...item, update: { ...item.update, state: States.Alarm } });
+      expect(texts('.kip-stale-mask')).toEqual([`${formatNumber(60, 1)}°C`]);
     });
 
-    it('shows no bank total while a member has no reading, and no power for a battery without current', () => {
-        runtimeOptions.bms.banks = [{ id: 'bank-1', name: 'House Bank', batteryIds: ['bat1', 'bat2'], connectionMode: 'parallel' }];
-        createWith([
-            makeUpdate('self.electrical.batteries.bat1.voltage', 13),
-            makeUpdate('self.electrical.batteries.bat1.current', 10),
-            makeUpdate('self.electrical.batteries.bat2.voltage', 13),
-            makeUpdate('self.electrical.batteries.bat2.current', 5)
-        ]);
-        const bank = () => items().find(i => i.isBank)!;
-        expect(bank()).toMatchObject({ ampsText: '+15.0', details: '195 W' });
-
-        liveSubject.next(makeUpdate('self.electrical.batteries.bat2.current', null));
-        expect(bank()).toMatchObject({ ampsText: '', details: '' });
+    it('masks the totals of a bank that a stale battery is part of', () => {
+      setup([update('a.capacity.stateOfCharge', 0.5), update('a.voltage', 13), update('a.current', 10), update('b.voltage', 13), update('b.current', 5)], bank(['a', 'b']));
+      push(stale('b.current', 5));
+      expect(texts('.kip-stale-mask')).toEqual(['Charging', amps(15), '195W']);
     });
-
-    it('reports a path used for a selected or banked battery, unused for another battery or an unread key', () => {
-        runtimeOptions.bms.trackedDevices = [{ id: 'bat2' }];
-        runtimeOptions.bms.banks = [{ id: 'bank-1', name: 'House Bank', batteryIds: ['bat1'], connectionMode: 'parallel' }];
-        createWith([
-            makeUpdate('self.electrical.batteries.bat1.voltage', 12.4),
-            makeUpdate('self.electrical.batteries.bat2.voltage', 12.6),
-            makeUpdate('self.electrical.batteries.bat3.voltage', 12.7),
-            makeUpdate('self.electrical.batteries.bat2.lifetimeDischarge', 1000)
-        ]);
-
-        expect(streams.used.get('self.electrical.batteries.bat1.voltage')).toBe(true);
-        expect(streams.used.get('self.electrical.batteries.bat2.voltage')).toBe(true);
-        expect(streams.used.get('self.electrical.batteries.bat3.voltage')).toBe(false);
-        expect(streams.used.get('self.electrical.batteries.bat2.lifetimeDischarge')).toBe(false);
-    });
-
-    it('applies descriptive paths but reports them unused: their staleness does not count', () => {
-        createWith([
-            makeUpdate('self.electrical.batteries.house.name', 'House'),
-            makeUpdate('self.electrical.batteries.house.capacity.nominal', 720000),
-            makeUpdate('self.electrical.batteries.house.capacity.stateOfCharge', 0.78)
-        ]);
-
-        expect(items().find(i => i.id === 'house')?.name).toBe('House');
-        expect(streams.used.get('self.electrical.batteries.house.name')).toBe(false);
-        expect(streams.used.get('self.electrical.batteries.house.capacity.nominal')).toBe(false);
-        expect(streams.used.get('self.electrical.batteries.house.capacity.stateOfCharge')).toBe(true);
-    });
-
-    it('renders rings when the rings layout is selected', () => {
-        runtimeOptions.bmsLayout = 'rings';
-        const host = createWith([makeUpdate('self.electrical.batteries.bat1.capacity.stateOfCharge', 0.5)]);
-
-        expect(host.querySelectorAll('.ecard .ring')).toHaveLength(1);
-        expect(host.querySelector('.ring-value')?.getAttribute('stroke-dasharray')).toBe(`${0.5 * 2 * Math.PI * 42} 1000`);
-    });
+  });
 });

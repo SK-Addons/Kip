@@ -3,7 +3,7 @@ import type { IPathUpdate } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { WidgetPaths } from '../../core/widget/widget-paths';
-import { hasSent, type Reading, readingOf, shownValue } from '../../core/widget/widget-reading';
+import { combine, hasSent, type Reading, readingOf, shownValue } from '../../core/widget/widget-reading';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { DEVICE_PATHS_KEY, isDeviceShown, sameItems } from './device-discovery';
 
@@ -100,13 +100,25 @@ export function deviceReadings<M extends DeviceMetrics>(paths: WidgetPaths, metr
 
   return computed(() => {
     const found = entries();
-    const ids = selected().length ? selected() : [...found.keys()].sort((a, b) => a.localeCompare(b));
+    const ids = selected().length ? selected() : [...found.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     return ids.flatMap(id => found.get(id)?.device() ?? []);
   }, { equal: sameItems });
 }
 
 function pathsOf({ path }: DeviceMetric): readonly string[] {
   return typeof path === 'string' ? [path] : path;
+}
+
+/**
+ * The power worked out from a voltage and a current.
+ *
+ * @param voltage In volts.
+ * @param current In amperes.
+ * @returns A reading in watts.
+ * @example firstLive(c.power, powerFrom(c.voltage, c.current)) // the one sent, else the one worked out
+ */
+export function powerFrom(voltage: Reading<number>, current: Reading<number>): Reading<number> {
+  return combine([voltage, current], (volts, amps) => volts * amps, 'W');
 }
 
 /** The reading of a metric, from the latest update of each of its paths. */

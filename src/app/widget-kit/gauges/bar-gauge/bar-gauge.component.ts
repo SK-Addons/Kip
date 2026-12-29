@@ -86,7 +86,7 @@ export class BarGaugeComponent implements OnDestroy {
   });
   protected readonly shownText = computed(() => {
     const reading = this.reading();
-    return reading ? readingText(this.shownValue() ?? reading.value, this.decimals(), this.integers()) : this.valueText();
+    return reading ? readingText(this.shownValue() ?? reading.value, this.decimals(), { integers: this.integers() }) : this.valueText();
   });
   protected readonly shownUnit = computed(() => this.unit() ?? this.reading()?.unit ?? '');
   protected readonly shownColor = computed(() => zoneColorVar(this.reading()?.state) ?? this.color());

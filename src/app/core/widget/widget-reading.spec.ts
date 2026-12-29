@@ -6,7 +6,7 @@ import { UnitsService } from '../data/units.service';
 import { ISkMetadata, States } from '../interfaces/signalk-interfaces';
 import type { WidgetConfig } from './widget-config';
 import { WidgetDataDirective } from './widget-data.directive';
-import { combine, NO_READING, type Reading } from './widget-reading';
+import { combine, firstLive, NO_READING, type Reading } from './widget-reading';
 
 /** As DataService: a path delivers its current value at once. */
 class FakeDataService {
@@ -205,8 +205,9 @@ describe('WidgetDataDirective reading()', () => {
   });
 });
 
+const reading = (value: number | null, more: Partial<Reading<number>> = {}): Reading<number> => ({ ...NO_READING, received: true, value, state: States.Normal, ...more });
+
 describe('combine', () => {
-  const reading = (value: number | null, more: Partial<Reading<number>> = {}): Reading<number> => ({ ...NO_READING, received: true, value, state: States.Normal, ...more });
   const power = (volts: Reading<number>, amps: Reading<number>) => combine([volts, amps], (v, a) => v * a, 'W');
 
   it('works out a value in its own unit, and none while a reading has none', () => {
@@ -220,5 +221,18 @@ describe('combine', () => {
     const result = power(reading(12, { state: States.Warn }), reading(3, { state: States.Alarm, staleness }));
     expect(result.state).toBe(States.Alarm);
     expect(result.staleness).toBe(staleness);
+  });
+});
+
+describe('firstLive', () => {
+  const stale = (value: number) => reading(value, { staleness: { stale: true, since: new Date(), lastValue: value } });
+
+  it('takes the first live value, else the first stale one', () => {
+    expect(firstLive(reading(1), reading(2)).value).toBe(1);
+    expect(firstLive(stale(1), reading(2)).value).toBe(2);
+    expect(firstLive(reading(null), stale(2)).value).toBe(2);
+    expect(firstLive(stale(1), stale(2)).value).toBe(1);
+    const first = reading(null);
+    expect(firstLive(first, NO_READING)).toBe(first);
   });
 });

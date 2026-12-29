@@ -11,7 +11,8 @@ import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/wid
 import type { ITheme } from '../../core/theme/theme.service';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { chargeStageStep } from '../../widget-kit/devices/charge-stage';
-import { autoScale, clamp01, formatNumber, formatPower, formatTemperature, positiveOrNull, ratingOf, titleCase } from '../../widget-kit/devices/electrical-format';
+import { formatNumber, formatPower } from '../../core/utils/number-format.util';
+import { autoScale, clamp01, formatTemperature, positiveOrNull, ratingOf, titleCase } from '../../widget-kit/devices/electrical-format';
 import { ElectricalMeta, ValueAliases } from '../../widget-kit/devices/electrical-meta';
 import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
 import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';

@@ -49,7 +49,8 @@ export class StaleGroupDirective implements StaleGroup {
   private readonly allStale = computed(() => !this.live() && this.members.allStale());
 
   /** True when this group shows the mask: all stale, and no enclosing group shows it already. */
-  public readonly marked: Signal<boolean> = computed(() => this.allStale() && !this.parent?.marked());
+  public readonly marked: Signal<boolean> = computed(() => this.allStale() && !this.parent?.covered());
+  public readonly covered: Signal<boolean> = computed(() => this.marked() || !!this.parent?.covered());
 
   constructor() {
     if (this.parent) inject(DestroyRef).onDestroy(this.parent.register({ stale: this.allStale, live: this.live, empty: this.empty }));

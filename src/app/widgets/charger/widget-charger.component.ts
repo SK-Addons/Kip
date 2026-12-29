@@ -4,9 +4,10 @@ import { paletteColorVar } from '../../core/theme/theme-colors.util';
 import type { ITheme } from '../../core/theme/theme.service';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { widgetConfig } from '../../core/widget/widget-config';
-import { combine, NO_READING, type Reading } from '../../core/widget/widget-reading';
+import { firstLive, NO_READING, type Reading } from '../../core/widget/widget-reading';
 import { CHARGE_STAGES, chargeStageLabel, chargeStageStep } from '../../widget-kit/devices/charge-stage';
-import { type Device, type DeviceMetrics, deviceReadings } from '../../widget-kit/devices/device-readings';
+import { type Device, type DeviceMetrics, deviceReadings, powerFrom } from '../../widget-kit/devices/device-readings';
+import { type WidgetDetail, WidgetDetailsComponent } from '../../widget-kit/layout/widget-details/widget-details.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetValueComponent } from '../../widget-kit/layout/widget-value/widget-value.component';
 import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
@@ -54,15 +55,14 @@ interface ChargerView {
   stageStale: StaleInput;
   voltage: Reading<number>;
   current: Reading<number>;
-  /** Power and temperature, the ones there are. */
-  details: Reading<number>[];
+  details: WidgetDetail[];
 }
 
 @Component({
   selector: 'widget-charger',
   templateUrl: './widget-charger.component.html',
   styleUrl: './widget-charger.component.scss',
-  imports: [NgTemplateOutlet, StaleGroupDirective, StaleReadingDirective, WidgetLayoutComponent, WidgetValueComponent],
+  imports: [NgTemplateOutlet, StaleGroupDirective, StaleReadingDirective, WidgetDetailsComponent, WidgetLayoutComponent, WidgetValueComponent],
 })
 export class WidgetChargerComponent {
   public id = input.required<string>();
@@ -91,6 +91,7 @@ export class WidgetChargerComponent {
 
 function chargerView(charger: Charger): ChargerView {
   const { voltage, current } = charger;
+  const power = firstLive(charger.power, powerFrom(voltage, current));
   const { text: stageText, stale: stageStale } = stageOf(charger);
   const stageIndex = chargeStageStep(stageText);
   const fault = FAULT_LEDS.some(led => charger[led].value === true && !charger[led].staleness.stale);
@@ -105,7 +106,7 @@ function chargerView(charger: Charger): ChargerView {
     stageStale: fault ? false : stageStale,
     voltage,
     current,
-    details: [powerOf(charger), charger.temperature].filter(reading => reading.value !== null)
+    details: [{ reading: power, decimals: 0 }, { reading: charger.temperature, decimals: 0 }]
   };
 }
 
@@ -118,11 +119,4 @@ function stageOf(charger: Charger): { text: string; stale: StaleInput } {
   if (!live.length && mode.text) return mode;
   const text = (live.length ? live : lit).map(([, label]) => label).join(' / ');
   return { text, stale: text ? !live.length : NO_READING };
-}
-
-/** The power sent, else the one worked out from the voltage and current, also when only that one is live. */
-function powerOf({ power, voltage, current }: Charger): Reading<number> {
-  if (power.value !== null && !power.staleness.stale) return power;
-  const worked = combine([voltage, current], (volts, amps) => volts * amps, 'W');
-  return power.value !== null && (worked.value === null || worked.staleness.stale) ? power : worked;
 }

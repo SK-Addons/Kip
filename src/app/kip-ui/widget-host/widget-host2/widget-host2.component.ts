@@ -75,7 +75,7 @@ export class WidgetHost2Component extends BaseWidget implements OnInit, OnDestro
   private readonly staleGroup = inject(StaleGroup, { self: true });
   /** The card's mask: light over controls, none while a part of the widget must stay visible and its readings take their own. */
   protected readonly staleMask = computed<StaleCardMask>(() => {
-    if (!this.staleGroup.marked()) return 'none';
+    if (!this.staleGroup.covered()) return 'none';
     return this.widgetService.getDefinition(this.widgetProperties().type)?.hasControls ? 'light' : 'full';
   });
 

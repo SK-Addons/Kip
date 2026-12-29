@@ -1,479 +1,149 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { chargeStageLabel, chargeStageStep } from '../../widget-kit/devices/charge-stage';
-import { controlColors } from '../../widget-kit/controls/control-colors';
-import { formatTemperature } from '../../widget-kit/devices/electrical-format';
-import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
-import { mostSevereState } from '../../core/utils/zone-state.util';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { widgetConfig } from '../../core/widget/widget-config';
-import type { IPathUpdate } from '../../core/data/data.service';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { UnitsService } from '../../core/data/units.service';
+import { Component, computed, effect, input, signal, untracked } from '@angular/core';
 import type { ITheme } from '../../core/theme/theme.service';
-import { TState } from '../../core/interfaces/signalk-interfaces';
-import type { SolarChargerSnapshot } from './widget.solar-charger.types';
+import { paletteColorVar, zoneColorVar } from '../../core/theme/theme-colors.util';
+import { formatNumber } from '../../core/utils/number-format.util';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
-import { sameItems } from '../../widget-kit/devices/device-discovery';
-import { DEFAULT_CONFIG, type SolarChargerConfig, type SolarOptionConfig } from './widget-solar-charger.config';
+import { widgetConfig } from '../../core/widget/widget-config';
+import { firstLive, type Reading } from '../../core/widget/widget-reading';
+import { chargeStageLabel, chargeStageStep } from '../../widget-kit/devices/charge-stage';
+import { type Device, type DeviceMetrics, deviceReadings, powerFrom } from '../../widget-kit/devices/device-readings';
+import { clamp01, positiveOrNull } from '../../widget-kit/devices/electrical-format';
+import { type WidgetDetail, WidgetDetailsComponent } from '../../widget-kit/layout/widget-details/widget-details.component';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { WidgetValueComponent } from '../../widget-kit/layout/widget-value/widget-value.component';
+import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
+import { DEFAULT_CONFIG, PATHS } from './widget-solar-charger.config';
+
+/** On or off, or a word of the unit's own. */
+const LOAD_PATHS = ['load', 'loadState', 'load.state', 'controller.load', 'controller.loadState', 'controller.load.state'];
+
+/** What the widget shows of each unit. Renogy controllers use `controller.*`, `solar.*` and `charge.status`. */
+const METRICS = {
+  name: { path: ['name', 'controller.name'], type: 'text', descriptive: true },
+  mode: { path: ['chargingMode', 'controller.chargingMode', 'controllerMode', 'controller.controllerMode', 'charge.status'], type: 'text' },
+  panelVoltage: { path: ['panelVoltage', 'controller.panelVoltage', 'solar.voltage'], unit: 'V' },
+  panelCurrent: { path: ['panelCurrent', 'controller.panelCurrent', 'solar.current'], unit: 'A' },
+  panelPower: { path: ['panelPower', 'controller.panelPower', 'solar.power'], unit: 'W' },
+  voltage: { path: ['voltage', 'controller.voltage'], unit: 'V' },
+  current: { path: ['current', 'controller.current'], unit: 'A' },
+  power: { path: ['power', 'controller.power'], unit: 'W' },
+  temperature: { path: ['temperature', 'controller.temperature'], userUnit: 'Temperature' },
+  today: { path: ['yieldToday', 'controller.yieldToday'], unit: 'kWh' },
+  yesterday: { path: ['yieldYesterday', 'controller.yieldYesterday'], unit: 'kWh', descriptive: true },
+  load: { path: LOAD_PATHS, type: 'flag' },
+  loadText: { path: LOAD_PATHS, type: 'text' },
+  loadCurrent: { path: ['loadCurrent', 'controller.loadCurrent'], unit: 'A' }
+} satisfies DeviceMetrics;
+
+type SolarUnit = Device<typeof METRICS>;
+
+/** A unit as the flow and the arc show it. */
+interface SolarView extends Pick<SolarUnit, 'id' | 'mode' | 'panelVoltage' | 'current' | 'today' | 'yesterday' | 'loadCurrent'> {
+  name: string;
+  stageText: string;
+  stageColor: string;
+  /** Of the panels, else to the battery for a unit that says nothing of its panels. */
+  power: Reading<number>;
+  powerColor: string;
+  /** `of 400 W`, when the user gave the power of the array. */
+  ratedText: string;
+  /** What the arc is full at: the power of the array, else today's peak (`peak 380 W`). */
+  scaleText: string;
+  /** Arc fill, 0-100. */
+  arcPct: number;
+  panelDetails: WidgetDetail[];
+  batteryDetails: WidgetDetail[];
+  todayPct: number;
+  yesterdayPct: number;
+  /** On or Off, else the word the unit sends. */
+  load: Reading<string>;
+}
 
 @Component({
   selector: 'widget-solar-charger',
   templateUrl: './widget-solar-charger.component.html',
   styleUrl: './widget-solar-charger.component.scss',
-  imports: [NgTemplateOutlet, WidgetLayoutComponent]
+  imports: [NgTemplateOutlet, StaleGroupDirective, StaleReadingDirective, WidgetDetailsComponent, WidgetLayoutComponent, WidgetValueComponent]
 })
 export class WidgetSolarChargerComponent {
-  /** Live readings applyChargerValue reads (after normalizeSolarMetricKey): their staleness counts for the widget. */
-  private static readonly READING_KEYS: ReadonlySet<string> = new Set([
-    'voltage', 'current', 'power', 'temperature', 'chargingMode', 'controllerMode', 'panelVoltage', 'panelCurrent',
-    'panelPower', 'panelTemperature', 'yieldToday', 'load', 'loadState', 'load.state', 'loadCurrent'
-  ]);
-  /**
-   * Descriptive values and settings applyChargerValue reads, often sent once or rarely: applied, but
-   * their staleness does not count.
-   */
-  private static readonly DESCRIPTIVE_KEYS: ReadonlySet<string> = new Set([
-    'name', 'location', 'associatedBus', 'chargingAlgorithm', 'chargerRole', 'setpointVoltage', 'setpointCurrent',
-    'yieldYesterday'
-  ]);
-
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  protected readonly config = widgetConfig(DEFAULT_CONFIG);
-  private readonly streams = inject(WidgetDataDirective);
-  private readonly units = inject(UnitsService);
-
-  /** Widget title: the unit's name when there is one unit, else 'Solar Chargers'. */
-  protected readonly displayLabel = computed(() => {
-    const solarUnits = this.visibleSolarUnits();
-    if (solarUnits.length !== 1) {
-      return 'Solar Chargers';
-    }
-
-    return this.resolveTitleText(solarUnits[0]);
-  });
-  /** Widget colour (readings, yield bars, flow arrows) and its dim tone, from the KIP palette. */
-  protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
-
-  protected readonly discoveredSolarIds = signal<string[]>([]);
-  /** Ids of the selected devices; empty shows every discovered one. */
-  protected readonly trackedIds = signal<string[]>([]);
-  protected readonly optionsById = signal<Record<string, SolarOptionConfig>>({});
-  protected readonly chargersById = signal<Record<string, SolarChargerSnapshot>>({});
-
-  /** The ids shown: the selected devices, else every discovered one. */
-  protected readonly visibleSolarIds = computed(() => {
-    const tracked = this.trackedIds();
-    if (tracked.length) return tracked;
-    const map = this.chargersById();
-    return this.discoveredSolarIds().filter(id => !!map[id]);
-  });
-
-  protected readonly visibleSolarUnits = computed<SolarChargerSnapshot[]>(() => {
-    const map = this.chargersById();
-    return this.visibleSolarIds().map(id => map[id]).filter((item): item is SolarChargerSnapshot => !!item);
-  }, { equal: sameItems });
-
-  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
-  protected readonly ignoreZones = computed(() => this.config().ignoreZones ?? false);
-
-  protected readonly hasChargers = computed(() => this.visibleSolarUnits().length > 0);
-
-  protected readonly layout = computed(() => this.config().solarLayout === 'arc' ? 'arc' : 'flow');
-
-  /** Highest panel power seen today per unit id (resets at local midnight). */
+  private readonly config = widgetConfig(DEFAULT_CONFIG);
+  private readonly units = deviceReadings(PATHS, METRICS, () => trackedDeviceIds(this.config().solarCharger?.trackedDevices));
+  /** Highest power seen today per unit (resets at local midnight). */
   private readonly peaks = signal<Record<string, { day: string; watts: number }>>({});
 
-  /** One unit: the widget title names it, so its row / card doesn't repeat the name. */
-  protected readonly single = computed(() => this.modernItems().length === 1);
-
-  protected readonly modernItems = computed<ModernSolarItem[]>(() => {
-    const theme = this.theme();
-    const options = this.optionsById();
+  protected readonly layout = computed(() => this.config().solarLayout === 'arc' ? 'arc' : 'flow');
+  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
+  /** Colour of the readings, yield bars and flow arrows. */
+  protected readonly color = computed(() => paletteColorVar(this.colorRole()));
+  protected readonly views = computed(() => {
+    const options = this.config().solarCharger?.optionsById;
     const peaks = this.peaks();
-    const ignoreZones = this.ignoreZones();
-    const colors = this.colors();
-    const widgetColor = colors.color;
-    // Readings take their zone colour while in a zone, as in KIP.
-    const zoneColor = (state: TState | null | undefined, base: string) => resolveZoneAwareColor(state, base, theme, ignoreZones);
-    const dim = 'var(--kip-contrast-dim-color)';
-    const day = new Date().toDateString();
-    const join = (...parts: string[]) => parts.filter(Boolean).join(' · ');
-    return this.visibleSolarUnits().map(s => {
-      const mode = s.chargingMode ?? s.controllerMode ?? '';
-      // State in the widget colour while charging (dim otherwise).
-      const charging = chargeStageStep(mode) >= 0;
-      // The big reading is panel power, else battery power; it takes the zone colour of what it shows
-      // (panel current when panel power is derived from V x I, as KIP did).
-      const power = displayPower(s);
-      const powerColor = zoneColor(s.panelPower != null ? s.panelPowerState ?? s.panelCurrentState : s.currentState, widgetColor);
-      const today = s.yieldToday ?? null;
-      const yesterday = s.yieldYesterday ?? null;
-      const yieldMax = Math.max(today ?? 0, yesterday ?? 0) || 1;
-      // Arc scale: the array's rated power when set, else today's peak so far.
-      const rated = options[s.id]?.arrayRatedPowerW ?? null;
-      const peak = peaks[s.id]?.day === day ? peaks[s.id].watts : 0;
-      const scale = rated && rated > 0 ? rated : peak;
-      return {
-        key: s.id,
-        name: this.resolveTitleText(s),
-        stateText: chargeStageLabel(mode),
-        stateColor: charging ? widgetColor : dim,
-        powerColor,
-        panelMainColor: zoneColor(s.panelVoltageState, widgetColor),
-        panelSubColor: zoneColor(mostSevereState([s.panelCurrentState, s.panelTemperatureState]), dim),
-        batteryMainColor: zoneColor(s.currentState, widgetColor),
-        batterySubColor: zoneColor(mostSevereState([s.voltageState, s.temperatureState]), dim),
-        loadColor: zoneColor(s.loadCurrentState, dim),
-        powerText: power == null ? '--' : power.toFixed(0),
-        ratedText: rated ? `of ${rated} W` : '',
-        arcPct: power == null || !(scale > 0) ? 0 : Math.max(0, Math.min(100, (power / scale) * 100)),
-        scaleText: rated ? `of ${rated} W` : scale > 0 ? `peak ${scale.toFixed(0)} W` : '',
-        panelMain: s.panelVoltage == null ? '-- V' : `${s.panelVoltage.toFixed(1)} V`,
-        panelSub: join(s.panelCurrent != null ? `${s.panelCurrent.toFixed(1)} A` : '', s.panelPower != null ? `${s.panelPower.toFixed(0)} W` : ''),
-        batteryMain: s.current == null ? '-- A' : `${s.current.toFixed(1)} A`,
-        batterySub: join(s.voltage != null ? `${s.voltage.toFixed(1)} V` : '', formatTemperature(this.units, s.temperature, 1)),
-        loadText: s.load == null && s.loadCurrent == null ? '' : join(`Load ${this.formatRelayState(s.load) || '--'}`, s.loadCurrent != null ? `${s.loadCurrent.toFixed(1)} A` : ''),
-        todayText: today == null ? '--' : `${today.toFixed(1)} kWh`,
-        yesterdayText: yesterday == null ? '--' : `${yesterday.toFixed(1)} kWh`,
-        todayPct: today == null ? 0 : (today / yieldMax) * 100,
-        yesterdayPct: yesterday == null ? 0 : (yesterday / yieldMax) * 100,
-      };
+    const day = today();
+    return this.units().map(unit => {
+      const peak = peaks[unit.id];
+      return solarView(unit, positiveOrNull(options?.[unit.id]?.arrayRatedPowerW), peak?.day === day ? peak.watts : 0);
     });
   });
+  /** One unit: the widget title names it, so its row or card does not repeat the name. */
+  protected readonly single = computed(() => this.views().length === 1);
+  protected readonly title = computed(() => this.single() ? this.views()[0].name : 'Solar Chargers');
 
   constructor() {
-    // Today's peak panel power per unit, the arc's scale when no array rating is set.
     effect(() => {
-      const units = this.visibleSolarUnits();
-      untracked(() => {
-        const day = new Date().toDateString();
-        let peaks = this.peaks();
-        let copied = false;
-        for (const s of units) {
-          const watts = displayPower(s);
-          if (watts == null) continue;
-          const prev = peaks[s.id];
-          if (prev && prev.day === day && watts <= prev.watts) continue;
-          if (!copied) {
-            peaks = { ...peaks };
-            copied = true;
-          }
-          peaks[s.id] = { day, watts };
-        }
-        if (copied) this.peaks.set(peaks);
-      });
-    });
-
-    effect(() => {
-      const cfg = this.config();
-      untracked(() => {
-        // Observe before the first config: the initial snapshot then keeps every charger (not only
-        // the tracked ones), so clearing the selection shows them all at once.
-        this.observeSolarChargers();
-        this.applyConfig(cfg);
-      });
+      const units = this.units();
+      untracked(() => units.forEach(unit => this.keepPeak(unit)));
     });
   }
 
-  private applyConfig(cfg: SolarChargerConfig): void {
-    this.trackedIds.set(trackedDeviceIds(cfg.solarCharger.trackedDevices));
-    this.optionsById.set(this.normalizeOptionsById(cfg.solarCharger.optionsById));
+  private keepPeak(unit: SolarUnit): void {
+    const { value: watts, staleness } = powerOf(unit);
+    if (watts === null || staleness.stale) return;
+    const day = today();
+    const peak = this.peaks()[unit.id];
+    if (peak?.day !== day || watts > peak.watts) this.peaks.update(peaks => ({ ...peaks, [unit.id]: { day, watts } }));
   }
-
-  private normalizeOptionsById(value: unknown): Record<string, SolarOptionConfig> {
-    if (!value || typeof value !== 'object') {
-      return {};
-    }
-
-    const entries = Object.entries(value as Record<string, unknown>);
-    const next: Record<string, SolarOptionConfig> = {};
-
-    entries.forEach(([id, rawOption]) => {
-      const normalizedId = this.normalizeOptionalString(id);
-      if (!normalizedId) {
-        return;
-      }
-
-      const arrayRatedPowerW = (rawOption as { arrayRatedPowerW?: unknown })?.arrayRatedPowerW;
-      next[normalizedId] = {
-        arrayRatedPowerW: typeof arrayRatedPowerW === 'number' && Number.isFinite(arrayRatedPowerW)
-          ? arrayRatedPowerW
-          : null
-      };
-    });
-
-    return next;
-  }
-
-  private normalizeOptionalString(value: unknown): string | null {
-    if (typeof value !== 'string') {
-      return null;
-    }
-
-    const normalized = value.trim();
-    return normalized.length > 0 ? normalized : null;
-  }
-
-  /**
-   * Observes the solar charger paths. The directive delivers the known ones at once, then each
-   * path's latest update once per sample. Observing again (config change) keeps the subscription.
-   */
-  private observeSolarChargers(): void {
-    this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
-  }
-
-  /**
-   * One solar charger path update: discovers the charger and applies the value to its snapshot(s).
-   * Returns whether the widget uses the path: a reading, of a charger it shows.
-   */
-  private onPathUpdate(path: string, update: IPathUpdate): boolean {
-    if (!path) return false;
-    const match = this.parseSolarPath(path);
-    if (!match) return false;
-
-    const { id, key } = match;
-    const value = update.data.value ?? null;
-    const state = update.state ?? null;
-    this.trackDiscoveredSolar(id);
-    const reading = WidgetSolarChargerComponent.READING_KEYS.has(key);
-    if (!reading && !WidgetSolarChargerComponent.DESCRIPTIVE_KEYS.has(key)) return false;
-
-    // One snapshot per device id: its data comes from the widget's one source.
-    this.chargersById.update(current => {
-      const next = { ...(current[id] ?? { id }) } as SolarChargerSnapshot;
-      const changed = this.applyChargerValue(next, key, value, state);
-
-      let derivedChanged = false;
-      const batteryPower = this.resolvePowerValue(next.rawBatteryPower, next.voltage, next.current);
-      if (!Object.is(next.power, batteryPower)) {
-        next.power = batteryPower;
-        derivedChanged = true;
-      }
-
-      const panelPower = this.resolvePowerValue(next.rawPanelPower, next.panelVoltage, next.panelCurrent);
-      if (!Object.is(next.panelPower, panelPower)) {
-        next.panelPower = panelPower;
-        derivedChanged = true;
-      }
-
-      return changed || derivedChanged ? { ...current, [id]: next } : current;
-    });
-    return reading && isDeviceShown(this.trackedIds(), id);
-  }
-
-  private parseSolarPath(path: string): { id: string; key: string } | null {
-    const match = path.match(/self\.electrical\.solar\.([^.]+)\.(.+)$/);
-    if (!match) return null;
-    const id = match[1];
-    const rawKey = match[2];
-    const key = this.normalizeSolarMetricKey(rawKey);
-    return { id, key };
-  }
-
-  private normalizeSolarMetricKey(rawKey: string): string {
-    // Transform Renogy to specs/Victron paths
-    // Strip controller prefix if present
-    if (rawKey.startsWith('controller.')) {
-      return rawKey.slice('controller.'.length);
-    }
-
-    switch (rawKey) {
-      // Transform Renogy to specs/Victron paths
-      case 'solar.power':
-        return 'panelPower';
-      case 'solar.voltage':
-        return 'panelVoltage';
-      case 'solar.current':
-        return 'panelCurrent';
-      case 'solar.temperature':
-        return 'panelTemperature';
-      case 'charge.status':
-        return 'controllerMode';
-      default:
-        return rawKey;
-    }
-  }
-
-  private trackDiscoveredSolar(id: string): void {
-    const ids = this.discoveredSolarIds();
-    if (ids.includes(id)) return;
-    this.discoveredSolarIds.set([...ids, id].sort());
-  }
-
-  private applyChargerValue(charger: SolarChargerSnapshot, key: string, value: unknown, state: TState | null): boolean {
-    switch (key) {
-      case 'name': return this.setValue(charger, 'name', this.toStringValue(value));
-      case 'location': return this.setValue(charger, 'location', this.toStringValue(value));
-      case 'associatedBus': return this.setValue(charger, 'associatedBus', this.toStringValue(value));
-      case 'voltage': {
-        const nextValue = this.toNumber(value, 'V');
-        const stateChanged = !Object.is(charger.voltageState ?? null, state ?? null);
-        if (Object.is(charger.voltage, nextValue) && !stateChanged) return false;
-        charger.voltage = nextValue;
-        charger.voltageState = state;
-        return true;
-      }
-      case 'current': {
-        const nextValue = this.toNumber(value, 'A');
-        const stateChanged = !Object.is(charger.currentState ?? null, state ?? null);
-        if (Object.is(charger.current, nextValue) && !stateChanged) return false;
-        charger.current = nextValue;
-        charger.currentState = state;
-        return true;
-      }
-      case 'power': return this.setPowerPathValue(charger, 'rawBatteryPower', value);
-      case 'temperature': {
-        const nextValue = this.toNumber(value, this.units.getDefaults().Temperature);
-        const stateChanged = !Object.is(charger.temperatureState ?? null, state ?? null);
-        if (Object.is(charger.temperature, nextValue) && !stateChanged) return false;
-        charger.temperature = nextValue;
-        charger.temperatureState = state;
-        return true;
-      }
-      case 'chargingAlgorithm': return this.setValue(charger, 'chargingAlgorithm', this.toStringValue(value));
-      case 'chargerRole': return this.setValue(charger, 'chargerRole', this.toStringValue(value));
-      case 'chargingMode': return this.setValue(charger, 'chargingMode', this.toStringValue(value));
-      case 'setpointVoltage': return this.setValue(charger, 'setpointVoltage', this.toNumber(value, 'V'));
-      case 'setpointCurrent': return this.setValue(charger, 'setpointCurrent', this.toNumber(value, 'A'));
-      case 'controllerMode': return this.setValue(charger, 'controllerMode', this.toStringValue(value));
-      case 'panelVoltage': {
-        const nextValue = this.toNumber(value, 'V');
-        const stateChanged = !Object.is(charger.panelVoltageState ?? null, state ?? null);
-        if (Object.is(charger.panelVoltage, nextValue) && !stateChanged) return false;
-        charger.panelVoltage = nextValue;
-        charger.panelVoltageState = state;
-        return true;
-      }
-      case 'panelCurrent': {
-        const nextValue = this.toNumber(value, 'A');
-        const stateChanged = !Object.is(charger.panelCurrentState ?? null, state ?? null);
-        if (Object.is(charger.panelCurrent, nextValue) && !stateChanged) return false;
-        charger.panelCurrent = nextValue;
-        charger.panelCurrentState = state;
-        return true;
-      }
-      case 'panelPower': {
-        const nextValue = this.toNumber(value, 'W');
-        const stateChanged = !Object.is(charger.panelPowerState ?? null, state ?? null);
-        if (Object.is(charger.rawPanelPower, nextValue) && !stateChanged) return false;
-        charger.rawPanelPower = nextValue;
-        charger.panelPowerState = state;
-        return true;
-      }
-      case 'yieldToday': return this.setValue(charger, 'yieldToday', this.toNumber(value, 'kWh'));
-      case 'yieldYesterday': return this.setValue(charger, 'yieldYesterday', this.toNumber(value, 'kWh'));
-      case 'panelTemperature': {
-        const nextValue = this.toNumber(value, this.units.getDefaults().Temperature);
-        const stateChanged = !Object.is(charger.panelTemperatureState ?? null, state ?? null);
-        if (Object.is(charger.panelTemperature, nextValue) && !stateChanged) return false;
-        charger.panelTemperature = nextValue;
-        charger.panelTemperatureState = state;
-        return true;
-      }
-      case 'load':
-      case 'loadState':
-      case 'load.state':
-        return this.setValue(charger, 'load', value as string | number | boolean | null);
-      case 'loadCurrent': {
-        const nextValue = this.toNumber(value, 'A');
-        const stateChanged = !Object.is(charger.loadCurrentState ?? null, state ?? null);
-        if (Object.is(charger.loadCurrent, nextValue) && !stateChanged) return false;
-        charger.loadCurrent = nextValue;
-        charger.loadCurrentState = state;
-        return true;
-      }
-      default:
-        return false;
-    }
-  }
-
-  private setPowerPathValue(charger: SolarChargerSnapshot, key: 'rawBatteryPower' | 'rawPanelPower', value: unknown): boolean {
-    const parsedValue = this.toNumber(value, 'W');
-    return this.setValue(charger, key, parsedValue);
-  }
-
-  private setValue<K extends keyof SolarChargerSnapshot>(snapshot: SolarChargerSnapshot, key: K, value: SolarChargerSnapshot[K]): boolean {
-    if (Object.is(snapshot[key], value)) return false;
-    snapshot[key] = value;
-    return true;
-  }
-
-  private resolvePowerValue(pathPower: number | null | undefined, voltage: number | null | undefined, current: number | null | undefined): number | undefined {
-    if (pathPower != null) {
-      return pathPower;
-    }
-
-    if (voltage != null && current != null) {
-      return voltage * current;
-    }
-
-    return undefined;
-  }
-
-  private resolveTitleText(solar: SolarChargerSnapshot): string {
-    return solar.name || `Solar ${solar.id}`;
-  }
-
-  private toNumber(value: unknown, unit: string): number | null {
-    if (value == null || typeof value !== 'number') return null;
-    return this.units.convertToUnit(unit, value) ?? value;
-  }
-
-  private toStringValue(value: unknown): string | null {
-    if (typeof value === 'string') return value;
-    if (value == null) return null;
-    return `${value}`;
-  }
-
-  private formatRelayState(value: string | number | boolean | null | undefined): string {
-    if (value === null) return '--';
-    if (value === undefined) return '';
-    if (typeof value === 'boolean') return value ? 'On' : 'Off';
-    if (typeof value === 'number') return value > 0 ? 'On' : 'Off';
-    return value;
-  }
-
 }
 
-/**
- * The unit's headline power: panel power, else battery power. Both already fall back on each
- * update to their raw path value, then to V x I (see resolvePowerValue).
- */
-function displayPower(s: SolarChargerSnapshot): number | null {
-  return s.panelPower ?? s.power ?? null;
+const today = (): string => new Date().toDateString();
+
+/** The power of the panels: the one sent, else the one worked out. */
+function panelPowerOf({ panelPower, panelVoltage, panelCurrent }: SolarUnit): Reading<number> {
+  return firstLive(panelPower, powerFrom(panelVoltage, panelCurrent));
 }
 
-/** View model for the power / flow layouts. */
-interface ModernSolarItem {
-  key: string;
-  name: string;
-  stateText: string;
-  stateColor: string;
-  /** Zone-aware colours of the readings. */
-  powerColor: string;
-  panelMainColor: string;
-  panelSubColor: string;
-  batteryMainColor: string;
-  batterySubColor: string;
-  loadColor: string;
-  powerText: string;
-  ratedText: string;
-  /** Arc fill, 0-100: power against the rated array power, else today's peak. */
-  arcPct: number;
-  /** Arc scale caption: 'of 400 W' (rated) or 'peak 380 W' (today). */
-  scaleText: string;
-  panelMain: string;
-  panelSub: string;
-  batteryMain: string;
-  batterySub: string;
-  loadText: string;
-  todayText: string;
-  yesterdayText: string;
-  todayPct: number;
-  yesterdayPct: number;
+/** The power a unit shows first: of its panels, else to its battery. Not the same thing, so a stale one does not give way. */
+function powerOf(unit: SolarUnit, panel = panelPowerOf(unit)): Reading<number> {
+  return panel.value !== null ? panel : firstLive(unit.power, powerFrom(unit.voltage, unit.current));
+}
+
+function solarView(unit: SolarUnit, rated: number | null, peak: number): SolarView {
+  const panelPower = panelPowerOf(unit);
+  const power = powerOf(unit, panelPower);
+  const scale = rated ?? peak;
+  const yieldMax = Math.max(unit.today.value ?? 0, unit.yesterday.value ?? 0) || 1;
+  const ratedText = rated ? `of ${formatNumber(rated, 0)} W` : '';
+  const { load } = unit;
+  return {
+    ...unit,
+    name: unit.name.value || `Solar ${unit.id}`,
+    stageText: chargeStageLabel(unit.mode.value),
+    // In the widget colour while charging.
+    stageColor: chargeStageStep(unit.mode.value) >= 0 ? 'var(--value-color)' : 'var(--kip-contrast-dim-color)',
+    power,
+    powerColor: zoneColorVar(power.state) ?? 'var(--value-color)',
+    ratedText,
+    scaleText: ratedText || (peak > 0 ? `peak ${formatNumber(peak, 0)} W` : ''),
+    arcPct: power.value === null || scale <= 0 ? 0 : clamp01(power.value / scale) * 100,
+    panelDetails: [{ reading: unit.panelCurrent, decimals: 1 }, { reading: panelPower, decimals: 0 }],
+    batteryDetails: [{ reading: unit.voltage, decimals: 1 }, { reading: unit.temperature, decimals: 1 }],
+    todayPct: (unit.today.value ?? 0) / yieldMax * 100,
+    yesterdayPct: (unit.yesterday.value ?? 0) / yieldMax * 100,
+    load: load.value === null ? unit.loadText : { ...load, value: load.value ? 'On' : 'Off' }
+  };
 }

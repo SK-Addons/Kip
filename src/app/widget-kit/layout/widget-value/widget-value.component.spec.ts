@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { States } from '../../../core/interfaces/signalk-interfaces';
+import { formatNumber } from '../../../core/utils/number-format.util';
 import { NO_READING, type Reading } from '../../../core/widget/widget-reading';
 import { WidgetValueComponent } from './widget-value.component';
 
@@ -22,8 +23,19 @@ describe('WidgetValueComponent', () => {
 
   it('shows the value with its decimals and integer digits, and its unit in the symbol style', () => {
     show({ value: 12.345 }, { decimals: 2, integers: 3 });
-    expect(element().textContent?.trim()).toBe('012.35V');
+    expect(element().textContent?.trim()).toBe(`${formatNumber(12.35, 2, { integers: 3 })}V`);
     expect(element().querySelector('.kip-unit')?.textContent).toBe('V');
+  });
+
+  it('shows a power in kW from 1000 W up, and the sign of a value that goes both ways', () => {
+    show({ value: 1240, unit: 'W' }, { power: true, decimals: 0 });
+    expect(element().textContent?.trim()).toBe(`${formatNumber(1.24, 2)}kW`);
+    show({ value: 240, unit: 'W' });
+    expect(element().textContent?.trim()).toBe('240W');
+    show({ value: null, unit: 'W' });
+    expect(element().textContent?.trim()).toBe('--W');
+    show({ value: 18, unit: 'A' }, { power: false, signed: true });
+    expect(element().textContent?.trim()).toBe('+18A');
   });
 
   it('raises a degree sign, and leaves a plain unit as the text', () => {

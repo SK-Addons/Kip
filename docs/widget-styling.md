@@ -31,6 +31,7 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 | Another dial | `gauges/_dial-surface.scss` and `gauges/dial-geometry.ts` |
 | A scale on an arc: band, ticks, numerals and needle | `gauges/arc-scale.ts` and `gauges/_arc-scale.scss` |
 | Readouts in the corners of a dial | `gauges/_corner-readout.scss` and `gauges/corner-readout.ts` |
+| A line of small readings with a dot between them (`12.3 A · 160 W`) | `<widget-details>` |
 | Rows or cards of devices | `devices/_electrical-modern.scss`, with the readings of `deviceReadings()` |
 | A panel of controls, its buttons | `controls/_control-panel.scss`, `controls/_panel-button.scss` |
 | A racing tile | `racing/_racing-tile.scss` |
@@ -79,7 +80,8 @@ The unit after a main reading has one style, in `src/styles.scss`: `.kip-degree`
 - Put the symbol inside the value's element: its size follows the value's.
 - It takes the dim shade of the widget's colour. Zones colour the value, never the symbol. A widget, or a part of one, with its own colour sets `--kip-unit-color`.
 - A symbol in its own SVG `<text>`: `SvgValueLayout`. The width of a symbol, in a calculation: `unitWidthEm()`.
-- Units inside small detail lines ("12.3 A · 160 W") stay plain text: `plainUnit` on `<widget-value>`.
+- Numbers are written as the language of the browser does (`1,234.5`, `1 234,5`): `<widget-value>` and `<bar-gauge>` do it, and `formatNumber()` (`core/utils/number-format.util.ts`) elsewhere. A power of an electrical widget goes to kW from 1000 W up (`power` on `<widget-value>`), but stays in watts beside the maximum it is compared to.
+- Units inside small detail lines ("12.3 A · 160 W") stay plain text: `<widget-details>` does it, and `plainUnit` on `<widget-value>`.
 
 ## Spacing and text size
 

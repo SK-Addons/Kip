@@ -383,18 +383,18 @@ describe('WidgetHost2Component', () => {
         const message = () => card().querySelector(':scope > widget-stale-overlay .stale-message');
 
         fixture.detectChanges();
-        expect(group().marked()).toBe(false);
+        expect(group().covered()).toBe(false);
         expect(message()).toBeNull();
 
         staleness.set({ level: 'all', lastUpdate: null });
         fixture.detectChanges();
-        expect(group().marked()).toBe(true);
+        expect(group().covered()).toBe(true);
         expect(message()?.textContent?.trim()).toBe('No data');
         expect(content().querySelector('widget-stale-overlay')).toBeNull();
 
         staleness.set({ level: 'none', lastUpdate: null });
         fixture.detectChanges();
-        expect(group().marked()).toBe(false);
+        expect(group().covered()).toBe(false);
         expect(message()).toBeNull();
     });
 
