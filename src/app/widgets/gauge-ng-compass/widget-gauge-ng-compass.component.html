@@ -1,15 +1,12 @@
-@if (shouldRenderGauge()) {
+@if (reading().received) {
   <svg-compass-dial
     [label]="title()"
-    [value]="value() ?? null"
-    [valueText]="valueText()"
-    [unit]="unit()"
+    [reading]="reading()"
     [mode]="mode()"
     [useNumbers]="cfg().gauge?.compassUseNumbers ?? false"
     [showValue]="cfg().gauge?.showValueBox ?? false"
-    [color]="needleColor()"
+    [color]="color()"
     [scaleColor]="scaleColor()"
-    [valueColor]="valueColor()"
     [animationMs]="animationMs()"
   />
 }

@@ -1,20 +1,19 @@
 <widget-layout [titleText]="title()">
-  @if (shouldRenderGauge()) {
+  @if (reading().received) {
     <bar-gauge
-      [valueText]="valueText()"
-      [unit]="unit()"
-      [value]="value() ?? null"
+      [reading]="reading()"
+      [integers]="cfg().numInt ?? 1"
+      [decimals]="cfg().numDecimal ?? 0"
       [min]="scale().min"
       [max]="scale().max"
       [majorTicks]="scale().majorTicks"
       [minorTicks]="scale().minorTicks ?? []"
       [labelTicks]="scale().labelTicks ?? []"
-      [highlights]="highlights()"
-      [zoneWidth]="normalizedConfig().gauge?.zoneWidth ?? 5"
-      [color]="barColor()"
-      [orientation]="normalizedConfig().gauge?.subType === 'horizontal' ? 'horizontal' : 'vertical'"
-      [showTicks]="normalizedConfig().gauge?.enableTicks ?? true"
-      [showNeedle]="normalizedConfig().gauge?.enableNeedle ?? false"
+      [zoneWidth]="cfg().gauge?.zoneWidth ?? 5"
+      [color]="color()"
+      [orientation]="cfg().gauge?.subType === 'horizontal' ? 'horizontal' : 'vertical'"
+      [showTicks]="cfg().gauge?.enableTicks ?? true"
+      [showNeedle]="cfg().gauge?.enableNeedle ?? false"
       [animationMs]="animationMs()"
     />
   }

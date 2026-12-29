@@ -4,16 +4,15 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, map } from 'rxjs';
 import { type IUnitDefaults, UnitsService } from '../../core/data/units.service';
 import { States, type TState } from '../../core/interfaces/signalk-interfaces';
-import type { IDataHighlight } from '../../core/interfaces/widgets-interface';
 import { type INotification, NotificationsService } from '../../core/notifications/notifications.service';
 import type { ITheme } from '../../core/theme/theme.service';
 import { paletteColorVar, zoneColorVar } from '../../core/theme/theme-colors.util';
 import { adjustLinearScaleAndMajorTicks } from '../../core/utils/data-scales.util';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
-import { zoneHighlights } from '../../core/utils/zones-highlight.util';
 import { widgetConfig } from '../../core/widget/widget-config';
-import { type Reading, type ReadingRange, readingText } from '../../core/widget/widget-reading';
+import { valueOnScale } from '../../core/utils/zones-highlight.util';
+import { type Reading, type ReadingRange, readingText, zonesInUnit } from '../../core/widget/widget-reading';
 import { DEVICE_PATHS_KEY } from '../../widget-kit/devices/device-discovery';
 import { type Device, type DeviceMetrics, deviceReadings } from '../../widget-kit/devices/device-readings';
 import { clamp01, type ElectricalBand, titleCase, zoneBands } from '../../widget-kit/devices/electrical-format';
@@ -100,7 +99,6 @@ interface DialScale extends ReadingRange {
   majorTicks: number[];
   minorTicks: number[];
   labelTicks: number[];
-  highlights: IDataHighlight[];
 }
 
 interface ReadingView {
@@ -109,8 +107,8 @@ interface ReadingView {
   /** With the state of its alarms, when worse than its zone. */
   reading: Reading<number>;
   decimals: number;
-  text: string;
-  color: string;
+  /** On a dial whose scale is KIP's own, not Signal K's: the true number, even past the ends of the scale. */
+  text: string | undefined;
   /** Classic layout only. */
   scale: DialScale | null;
 }
@@ -127,7 +125,7 @@ interface EngineView {
   revsText: string;
   revsColor: string;
   /** In thousands of rpm, as the tachometer. */
-  revsK: number | null;
+  revsK: Reading<number>;
   revsPct: number;
   /** Tachometer, in thousands of rpm: classic and dial layouts only. */
   tach: DialScale | null;
@@ -220,8 +218,10 @@ export class WidgetEngineComponent {
 
   private engineView(engine: Engine, alarms: readonly EngineAlarm[], options: ViewOptions): EngineView {
     const { layout, maxRpm } = options;
-    const { revs, label, hours } = engine;
-    const revsMax = revs.range && revs.range.max > 0 ? revs.range.max : maxRpm;
+    const { label, hours } = engine;
+    const revsMax = engine.revs.range && engine.revs.range.max > 0 ? engine.revs.range.max : maxRpm;
+    // Its scale is set in Signal K or in the options: the number stops at its ends, on every layout.
+    const revs = { ...engine.revs, value: valueOnScale(engine.revs.value, 0, revsMax) };
     const revsPct = revs.value === null ? 0 : clamp01(revs.value / revsMax) * 100;
     const onDial = layout === 'classic' || layout === 'dial';
     return {
@@ -231,9 +231,9 @@ export class WidgetEngineComponent {
       revs,
       revsText: readingText(revs.value, 0),
       revsColor: colorOf(revs),
-      revsK: revs.value === null ? null : revs.value / 1000,
+      revsK: this.inThousands(engine.id, revs),
       revsPct,
-      tach: onDial ? this.tachScale(engine.id, revs, revsMax) : null,
+      tach: onDial ? this.dialScale(`${engine.id}|revs`, { min: 0, max: revsMax / 1000 }) : null,
       bands: onDial ? [] : zoneBands(revs, revsMax),
       hours,
       ...this.readingsAndLamps(engine, alarms, options)
@@ -263,9 +263,8 @@ export class WidgetEngineComponent {
       const range = layout === 'classic' ? reading.range ?? this.defaultRange(engine, kind, units) : null;
       readings.push({
         kind, label: READING_LABELS[kind], reading: shown, decimals,
-        text: readingText(reading.value, decimals),
-        color: colorOf(shown),
-        scale: range && this.dialScale(`${engine.id}|${kind}`, range, reading.zones)
+        text: reading.range ? undefined : readingText(reading.value, decimals),
+        scale: range && this.dialScale(`${engine.id}|${kind}`, range)
       });
     }
     const lamps = [...lampStates].flatMap(([kind, state]) => {
@@ -290,13 +289,14 @@ export class WidgetEngineComponent {
     }
   }
 
-  private dialScale(key: string, { min, max }: ReadingRange, zones: Reading['zones']): DialScale {
-    return this.scales.get(key, [min, max, zones], () => scaleOf(min, max, zoneHighlights(zones, min, max)));
+  private dialScale(key: string, { min, max }: ReadingRange): DialScale {
+    return this.scales.get(key, [min, max], () => scaleOf(min, max));
   }
 
-  private tachScale(id: string, { zones }: Reading<number>, max: number): DialScale {
-    return this.scales.get(`${id}|revs`, [max, zones], () => scaleOf(0, max / 1000,
-      zoneHighlights(zones, 0, max).map(zone => ({ ...zone, from: zone.from / 1000, to: zone.to / 1000 }))));
+  /** The revs for a dial in thousands, its zones too. */
+  private inThousands(id: string, revs: Reading<number>): Reading<number> {
+    const zones = this.scales.get(`${id}|zones`, [revs.zones], () => zonesInUnit(revs.zones, bound => Number(bound) / 1000));
+    return { ...revs, value: revs.value === null ? null : revs.value / 1000, unit: '', zones };
   }
 }
 
@@ -317,9 +317,9 @@ function decimalsOf(kind: ReadingKind, units: IUnitDefaults): number {
 /** The zone's colour, else the widget's. */
 const colorOf = (reading: Reading): string => zoneColorVar(reading.state) ?? 'var(--value-color)';
 
-function scaleOf(from: number, to: number, highlights: IDataHighlight[]): DialScale {
+function scaleOf(from: number, to: number): DialScale {
   const { min, max, majorTicks, minorTicks, labelTicks } = adjustLinearScaleAndMajorTicks(from, to);
-  return { min, max, majorTicks, minorTicks: minorTicks ?? [], labelTicks: labelTicks ?? majorTicks, highlights };
+  return { min, max, majorTicks, minorTicks: minorTicks ?? [], labelTicks: labelTicks ?? majorTicks };
 }
 
 /** The active on/off alarms of the engines of this boat, by engine. */

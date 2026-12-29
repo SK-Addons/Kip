@@ -97,6 +97,12 @@ describe('WidgetEngineComponent', () => {
   const dials = () => fixture.debugElement.queryAll(By.directive(SvgDialGaugeComponent)).map(element => element.componentInstance as SvgDialGaugeComponent);
   const dial = (label: string) => dials().find(shown => shown.label() === label)!;
   const tach = () => dial('RPM × 1000');
+  /** The text, unit and colour of a dial's value, as drawn. */
+  const drawn = (label: string) => {
+    const svg = [...host().querySelectorAll('svg-dial-gauge svg')].find(shown => shown.querySelector('.label')?.textContent === label)!;
+    const value = svg.querySelector('.value')!;
+    return { text: value.textContent, unit: svg.querySelector('.value-unit')!.textContent?.trim(), color: value.getAttribute('fill') };
+  };
   const lamps = () => [...host().querySelectorAll<SVGElement>('.lamp')].map(lamp => {
     const drawn = lamp.querySelector('path')!.getAttribute('d');
     const kind = Object.entries(ENGINE_ICONS).find(([, parts]) => parts[0].d === drawn)![0];
@@ -131,10 +137,10 @@ describe('WidgetEngineComponent', () => {
     await create(portFull);
     expect(PATHS).toMatchObject({ devices: { path: 'self.propulsion.*' } });
     expect(streams.observed).toEqual(['devices']);
-    expect(tach().valueText()).toBe(formatNumber(2150, 0));
-    expect(tach().value()).toBeCloseTo(2.15);
+    expect(drawn('RPM × 1000').text).toBe(formatNumber(2150, 0));
+    expect(tach().reading().value).toBeCloseTo(2.15);
     expect(texts('.hours')).toEqual([`${formatNumber(1284.6, 1)}h`]);
-    expect(dials().filter(shown => shown !== tach()).map(shown => [shown.label(), shown.valueText(), shown.unit(), shown.color()])).toEqual([
+    expect(dials().filter(shown => shown !== tach()).map(shown => shown.label()).map(label => [label, ...Object.values(drawn(label))])).toEqual([
       ['Oil', formatNumber(3.8, 1), 'bar', WIDGET_COLOR], ['Coolant', '96', '°C', color('warn')],
       ['Volts', formatNumber(14.2, 1), 'V', WIDGET_COLOR], ['Fuel', formatNumber(6.4, 1), 'l/h', WIDGET_COLOR]
     ]);
@@ -144,12 +150,12 @@ describe('WidgetEngineComponent', () => {
   it('takes the units of the user that suit an engine, else its own', async () => {
     Object.assign(userUnits, { Temperature: 'fahrenheit', Pressure: 'psi', Flow: 'g/min' });
     await create(portFull);
-    expect([dial('Oil'), dial('Coolant'), dial('Fuel')].map(shown => [shown.valueText(), shown.unit(), shown.max()])).toEqual([
+    expect(['Oil', 'Coolant', 'Fuel'].map(label => [drawn(label).text, drawn(label).unit, dial(label).max()])).toEqual([
       ['55', 'psi', 100], ['205', '°F', 250], [formatNumber(1.7, 1), 'g/h', 5]
     ]);
     Object.assign(userUnits, { Temperature: 'kelvin', Pressure: 'mmHg', Flow: 'l/min' });
     await recreate(portFull);
-    expect([dial('Oil'), dial('Coolant'), dial('Fuel')].map(shown => shown.unit())).toEqual(['bar', '°C', 'l/h']);
+    expect(['Oil', 'Coolant', 'Fuel'].map(label => drawn(label).unit)).toEqual(['bar', '°C', 'l/h']);
   });
 
   it('names several engines: display name of Signal K, else label, else id; in natural order', async () => {
@@ -172,7 +178,7 @@ describe('WidgetEngineComponent', () => {
     await create([update('self.propulsion.main.revolutions', 30), update('self.propulsion.main.temperature', 350)]);
     expect(dials().map(shown => shown.label()).sort()).toEqual(['Coolant', 'RPM × 1000']);
     push(update('self.propulsion.main.temperature', null), update('self.propulsion.main.revolutions', null));
-    expect([dial('Coolant'), tach()].map(shown => [shown.valueText(), shown.value()])).toEqual([['--', null], ['--', null]]);
+    expect(['Coolant', 'RPM × 1000'].map(label => drawn(label).text)).toEqual(['--', '--']);
   });
 
   it('shows the selected engines only, and counts their readings only for the staleness', async () => {
@@ -216,7 +222,7 @@ describe('WidgetEngineComponent', () => {
       ];
       await create(portFull, alarms);
       expect(lamps()).toEqual([['engine', color('warn')]]);
-      expect(dial('Oil').color()).toBe(color('alarm'));
+      expect(drawn('Oil').color).toBe(color('alarm'));
       // Without an oil sender, the oil alarm needs its lamp.
       await recreate([update(`${P}.revolutions`, 30), update(`${P}.temperature`, 350)], alarms);
       expect(lampKinds()).toEqual(['oil', 'engine']);
@@ -233,7 +239,7 @@ describe('WidgetEngineComponent', () => {
       options.engineLayout = layout;
       await create(portFull, [oilAlarm]);
       expect(lampKinds()).toEqual(layout === 'compact' ? ['oil'] : []);
-      const colors = layout === 'classic' ? [dial('Oil').color(), dial('Coolant').color()]
+      const colors = layout === 'classic' ? [drawn('Oil').color, drawn('Coolant').color]
         : [...host().querySelectorAll<HTMLElement>('widget-value.value')].slice(0, 2).map(value => value.style.color);
       if (layout !== 'compact') expect(colors).toEqual([color('alarm'), layout === 'classic' ? WIDGET_COLOR : '']);
     });
@@ -264,11 +270,11 @@ describe('WidgetEngineComponent', () => {
     it('shows coolantTemperature in place of temperature once the engine sends it, even stale', async () => {
       meta[`${P}.coolantTemperature`] = { displayScale: { lower: 273.15, upper: 373.15, type: 'linear' } };
       await create(portFull);
-      expect(dial('Coolant').valueText()).toBe('96');
+      expect(drawn('Coolant').text).toBe('96');
       push(update(`${P}.coolantTemperature`, 273.15 + 82));
-      expect([dial('Coolant').valueText(), dial('Coolant').color(), dial('Coolant').max()]).toEqual(['82', WIDGET_COLOR, 100]);
+      expect([drawn('Coolant').text, drawn('Coolant').color, dial('Coolant').max()]).toEqual(['82', WIDGET_COLOR, 100]);
       push(staleUpdate(`${P}.coolantTemperature`, 273.15 + 81));
-      expect(dial('Coolant').valueText()).toBe('81');
+      expect(drawn('Coolant').text).toBe('81');
     });
   });
 
@@ -278,7 +284,18 @@ describe('WidgetEngineComponent', () => {
       meta[`${P}.revolutions`] = { zones: [{ lower: 3000 / 60, upper: 4000 / 60, state: 'alarm' }] };
       await create(portFull);
       expect([tach().max(), tach().majorTicks().at(-1)]).toEqual([3.5, 3.5]);
-      expect(tach().highlights()).toEqual([{ from: 3, to: 3.5, color: color('alarm') }]);
+      expect(tach().reading().zones).toEqual([{ lower: expect.closeTo(3), upper: expect.closeTo(4), state: 'alarm' }]);
+    });
+
+    it('blocks the revs at the end of the tachometer', async () => {
+      options.engineMaxRpm = 2000;
+      await create(portFull);
+      expect(drawn('RPM × 1000').text).toBe(formatNumber(2000, 0));
+      for (const layout of ['columns', 'compact']) {
+        options.engineLayout = layout;
+        await recreate(portFull);
+        expect(texts('.rpm')).toEqual([`${formatNumber(2000, 0)}rpm`]);
+      }
     });
 
     it('takes at least 1000 rpm, and 4000 without a maximum', async () => {
@@ -300,6 +317,14 @@ describe('WidgetEngineComponent', () => {
       expect(dial('Oil').majorTicks()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     });
 
+    it('shows the true number past the end of its own scale, and blocks it at the end of the one of Signal K', async () => {
+      await create([update(`${P}.revolutions`, 30), update(`${P}.temperature`, 273.15 + 135)]);
+      expect([drawn('Coolant').text, dial('Coolant').max()]).toEqual(['135', 120]);
+      setMeta(`${P}.temperature`, { displayScale: { lower: 273.15, upper: 373.15, type: 'linear' } });
+      fixture.detectChanges();
+      expect(drawn('Coolant').text).toBe('100');
+    });
+
     it('takes the scale of a 24 V system for its voltage', async () => {
       await create([update(`${P}.revolutions`, 30), update(`${P}.alternatorVoltage`, 27)]);
       expect([dial('Volts').min(), dial('Volts').max()]).toEqual([20, 32]);
@@ -309,16 +334,16 @@ describe('WidgetEngineComponent', () => {
       await create(portFull);
       push(update(`${P}.fuel.rate`, 30 / 3600000));
       push(update(`${P}.fuel.rate`, 5 / 3600000));
-      expect([dial('Fuel').valueText(), dial('Fuel').max()]).toEqual([formatNumber(5, 1), 40]);
+      expect([drawn('Fuel').text, dial('Fuel').max()]).toEqual([formatNumber(5, 1), 40]);
     });
 
     it('does not make the scales again for a new value', async () => {
       meta[`${P}.revolutions`] = { zones: [{ lower: 3000 / 60, upper: 3500 / 60, state: 'alarm' }] };
       await create(portFull);
-      const before = [tach().majorTicks(), tach().highlights(), dial('Oil').majorTicks()];
+      const before = [tach().majorTicks(), tach().reading().zones, dial('Oil').majorTicks()];
       push(update(`${P}.revolutions`, 2200 / 60), update(`${P}.oilPressure`, 390000));
-      expect(dial('Oil').valueText()).toBe(formatNumber(3.9, 1));
-      [tach().majorTicks(), tach().highlights(), dial('Oil').majorTicks()].forEach((part, i) => expect(part).toBe(before[i]));
+      expect(drawn('Oil').text).toBe(formatNumber(3.9, 1));
+      [tach().majorTicks(), tach().reading().zones, dial('Oil').majorTicks()].forEach((part, i) => expect(part).toBe(before[i]));
     });
 
     it('draws the zones of the revs on their bar', async () => {

@@ -1,9 +1,12 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, input, untracked, viewChild } from '@angular/core';
-import { IDataHighlight } from '../../../core/interfaces/widgets-interface';
 import { DIAL_CX, DIAL_CY, R_BEZEL, R_FACE, R_TICK, polar, ringArc, taper, ticks } from '../dial-geometry';
 import { interpolateValue, stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
 import { SvgValueLayout, fitSvgText } from '../../../core/utils/widget-text.util';
 import { formatTicks } from '../../../core/utils/data-scales.util';
+import { zoneColorVar } from '../../../core/theme/theme-colors.util';
+import { valueOnScale, zoneHighlights } from '../../../core/utils/zones-highlight.util';
+import { type Reading, readingText } from '../../../core/widget/widget-reading';
+import { StaleReadingDirective } from '../../stale/stale-reading.directive';
 
 export type DialGaugeMode = 'measuring' | 'capacity';
 export type DialNeedleStyle = 'cursor' | 'floating' | 'pointer';
@@ -41,37 +44,44 @@ const TWEEN = 'value';
 /**
  * Presentational SVG dial gauge: bezel and face, tick ring with numerals,
  * zone bands on the outer edge, a value bar and/or needle, and a centred
- * label / value / unit. The host widget passes zone-aware colours.
+ * label / value / unit.
+ *
+ * It takes the value, unit, zones, zone colour and stale mask from its `reading`, and keeps the value, its
+ * number included, within `min` and `max`. The zone colour is the one of the true value.
  *
  * The value bar and needle are animated with widget-tween (d3-transition) and are
  * not bound in the template.
+ *
+ * @example
+ * <svg-dial-gauge label="Volts" [reading]="volts()" [min]="10" [max]="16" [decimals]="1" />
  */
 @Component({
   selector: 'svg-dial-gauge',
   templateUrl: './svg-dial-gauge.component.svg',
   styleUrl: './svg-dial-gauge.component.scss',
+  hostDirectives: [{ directive: StaleReadingDirective, inputs: ['kipStale: reading'] }],
 })
 export class SvgDialGaugeComponent implements OnDestroy {
   public readonly label = input<string>('');
-  public readonly valueText = input<string>('--');
-  /** Unit symbol shown after the value. */
-  public readonly unit = input<string>('');
-  /** Value to draw; `null` (no reading) hides the bar and the needle. */
-  public readonly value = input<number | null>(0);
+  /** What to show (`WidgetDataDirective.reading()`); with no number in it, the bar and the needle are hidden. */
+  public readonly reading = input.required<Reading<unknown>>();
+  /** Decimals of the number, and its fewest integer digits, filled with zeros. */
+  public readonly decimals = input<number>(1);
+  public readonly integers = input<number>(1);
+  /** The number as text, only to write it otherwise than the scale: revs in full on a scale in thousands. */
+  public readonly valueText = input<string>();
   public readonly min = input<number>(0);
   public readonly max = input<number>(100);
   /** Tick values from adjustLinearScaleAndMajorTicks: marks, half-length marks and printed numbers. */
   public readonly majorTicks = input<number[]>([]);
   public readonly minorTicks = input<number[]>([]);
   public readonly labelTicks = input<number[]>([]);
-  public readonly highlights = input<IDataHighlight[]>([]);
   /** Zone band width (the gauge zoneWidth setting). */
   public readonly zoneWidth = input<number>(5);
-  /** Bar and needle colour. */
+  /** Bar, needle and value colour, while the zone of the reading has none. */
   public readonly color = input<string>('var(--kip-contrast-color)');
   /** Ring around the face (dim shade of the widget colour, like the compass). */
   public readonly scaleColor = input<string>('var(--kip-contrast-dim-color)');
-  public readonly valueColor = input<string>('var(--kip-contrast-color)');
   public readonly mode = input<DialGaugeMode>('measuring');
   /**
    * Measuring only: 'right' runs the scale from max on the left to min on the right;
@@ -103,6 +113,14 @@ export class SvgDialGaugeComponent implements OnDestroy {
   /** Value currently drawn; null while nothing is (no reading yet, or none). */
   private shown: number | null = null;
 
+  /** The value within the scale; null when there is none to draw. */
+  protected readonly shownValue = computed(() => valueOnScale(this.reading().value, this.min(), this.max()));
+  protected readonly shownText = computed(() => this.valueText()
+    ?? readingText(this.shownValue() ?? this.reading().value, this.decimals(), { integers: this.integers() }));
+  protected readonly shownColor = computed(() => zoneColorVar(this.reading().state) ?? this.color());
+  /** The zones apart from the value: they stay the same array from one value to the next. */
+  private readonly readingZones = computed(() => this.reading().zones);
+
   protected readonly isCapacity = computed(() => this.mode() === 'capacity');
   protected readonly valueY = computed(() => this.isCapacity() ? DIAL_CY + 20 : DIAL_CY + 16);
 
@@ -113,7 +131,7 @@ export class SvgDialGaugeComponent implements OnDestroy {
   protected readonly zones = computed<IDialZone[]>(() => {
     if (this.isCapacity()) return [];
     const width = Math.max(0, this.zoneWidth()) * ZONE_WIDTH_SCALE;
-    return this.highlights()
+    return zoneHighlights(this.readingZones(), this.min(), this.max())
       .filter(h => h.to > h.from)
       .map(h => ({ d: ringArc(R_ZONE_OUTER - width, R_ZONE_OUTER, this.angleOf(h.from), this.angleOf(h.to)), color: h.color }));
   });
@@ -139,7 +157,7 @@ export class SvgDialGaugeComponent implements OnDestroy {
     });
   });
 
-  protected readonly ariaLabel = computed(() => `${this.label()} ${this.valueText()} ${this.unit()}`.trim());
+  protected readonly ariaLabel = computed(() => `${this.label()} ${this.shownText()} ${this.reading().unit}`.trim());
 
   constructor() {
     afterRenderEffect(() => fitSvgText(this.labelEl().nativeElement, this.label(), LABEL_MAX_WIDTH, LABEL_MAX_SIZE, LABEL_MIN_SIZE));
@@ -158,13 +176,13 @@ export class SvgDialGaugeComponent implements OnDestroy {
       const value = this.valueEl()?.nativeElement;
       const unit = this.unitEl()?.nativeElement;
       if (!value || !unit) return;
-      layout.place(value, unit, this.valueText(), this.unit(), this.isCapacity() ? VALUE_CAPACITY_SIZE : VALUE_SIZE);
+      layout.place(value, unit, this.shownText(), this.reading().unit, this.isCapacity() ? VALUE_CAPACITY_SIZE : VALUE_SIZE);
     });
   }
 
   private animate(): void {
     afterRenderEffect(() => {
-      const target = this.value();
+      const target = this.shownValue();
       const duration = this.animationMs();
       // Anything that changes the shapes: draw them again.
       this.min(); this.max(); this.mode(); this.barStart(); this.scaleStart();

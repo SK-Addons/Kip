@@ -1,27 +1,17 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { <%= className %> } from './<%= selector %>.component';
 import * as config from './<%= selector %>.config';
 import { DEFAULT_CONFIG } from './<%= selector %>.config';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-<% if (isNumber) { %>import { UnitsService } from '../../core/data/units.service';
-<% } %>import type { WidgetConfig } from '../../core/widget/widget-config';
+import type { WidgetConfig } from '../../core/widget/widget-config';
 import { resolvedConfig } from '../../core/widget/widget-paths';
-import type { IPathUpdate } from '../../core/data/data.service';
-import type { TState } from '../../core/interfaces/signalk-interfaces';
-
-const THEME = {
-  contrast: '#ffffff',
-  contrastDim: '#cccccc',
-  contrastDimmer: '#999999',
-  zoneNominal: '#00ff00',
-  zoneWarn: '#ffff00',
-  zoneAlarm: '#ff0000',
-  zoneAlert: '#ff00ff',
-  zoneEmergency: '#0000ff'
-};
+import type { Reading } from '../../core/widget/widget-reading';<% if (isNumber) { %>
+import { formatNumber } from '../../core/utils/number-format.util';<% } %><% if (zonesSupport) { %>
+import { States } from '../../core/interfaces/signalk-interfaces';<% } %>
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 
 /** The config as the host gives it to the widget. */
 function configWith(path: string | null, overrides: Partial<WidgetConfig> = {}): WidgetConfig {
@@ -34,32 +24,22 @@ function configWith(path: string | null, overrides: Partial<WidgetConfig> = {}):
 
 describe('<%= className %>', () => {
   let fixture: ComponentFixture<<%= className %>>;
-  let options: ReturnType<typeof signal<WidgetConfig>>;
-  let observedKeys: string[];
-  let send: (value: unknown, state?: TState) => void;
+  let data: FakeWidgetData;
 
   function render(config: WidgetConfig): HTMLElement {
-    options = signal(config);
+    data = new FakeWidgetData({});<% if (isNumber) { %>
+    data.setReading('signalKPath', { received: false, unit: 'kn' });<% } %>
     TestBed.configureTestingModule({
       imports: [<%= className %>],
       providers: [
-        { provide: WidgetRuntimeDirective, useValue: { options } },<% if (isNumber) { %>
-        { provide: UnitsService, useValue: { getSymbol: () => 'kn' } },<% } %>
-        {
-          provide: WidgetDataDirective,
-          useValue: {
-            observe: (key: string, cb: (update: IPathUpdate) => void) => {
-              observedKeys.push(key);
-              send = (value, state = 'normal' as TState) => cb({ data: { value, timestamp: new Date() }, state } as IPathUpdate);
-            }
-          }
-        }
+        { provide: WidgetRuntimeDirective, useValue: { options: signal(config) } },
+        { provide: WidgetDataDirective, useValue: data }
       ]
     });
     fixture = TestBed.createComponent(<%= className %>);
     fixture.componentRef.setInput('id', 'test-id');
     fixture.componentRef.setInput('type', '<%= selector %>');
-    fixture.componentRef.setInput('theme', THEME);
+    fixture.componentRef.setInput('theme', {});
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -68,9 +48,10 @@ describe('<%= className %>', () => {
     return el.querySelector('widget-fit-text .value') as HTMLElement;
   }
 
-  beforeEach(() => {
-    observedKeys = [];
-  });
+  function send(value: Partial<Reading<unknown>>): void {
+    data.setReading('signalKPath', { <% if (isNumber) { %>unit: 'kn', <% } %>...value });
+    fixture.detectChanges();
+  }
 
   it('shows the title and a placeholder until data arrives', () => {
     const el = render(configWith('self.test.path'));
@@ -78,31 +59,24 @@ describe('<%= className %>', () => {
     expect(reading(el).textContent?.trim()).toBe(<%= isNumber ? "'--kn'" : "'--'" %>);
   });
 
-  it('does not observe the stream while no path is set', () => {
-    render(configWith(null));
-    expect(observedKeys).toEqual([]);
-  });
-
   it('shows the latest path value', () => {
     const el = render(configWith('self.test.path'));
-    expect(observedKeys).toEqual(['signalKPath']);
-    send(<%= sampleValue %>);
-    fixture.detectChanges();
-    expect(reading(el).textContent?.trim()).toBe(<%= sq(isNumber ? sampleText + 'kn' : sampleText) %>);<% if (isNumber) { %>
+    send({ value: <%= sampleValue %> });
+    expect(reading(el).textContent?.trim()).toBe(<%= isNumber ? '`${formatNumber(' + sampleValue + ', 1)}kn`' : sq(sampleText) %>);<% if (isNumber) { %>
     expect(reading(el).querySelector('.kip-unit')?.textContent).toBe('kn');<% } %>
-  });<% if (zonesSupport) { %>
-
-  it('colours the reading with the zone colour of an alarm state', () => {
-    const el = render(configWith('self.test.path'));
-    send(<%= sampleValue %>, 'alarm' as TState);
-    fixture.detectChanges();
-    expect(reading(el).style.color).toBe('rgb(255, 0, 0)');
   });
 
-  it('keeps the widget colour when zones are ignored', () => {
-    const el = render(configWith('self.test.path', { ignoreZones: true }));
-    send(<%= sampleValue %>, 'alarm' as TState);
-    fixture.detectChanges();
+  it('keeps the last value under the stale mask', () => {
+    const el = render(configWith('self.test.path'));
+    send({ value: <%= sampleValue %>, staleness: { stale: true, since: null, lastValue: <%= sampleValue %> } });
+    expect(el.querySelector('.kip-stale-mask')?.textContent).not.toContain('--');
+  });<% if (zonesSupport) { %>
+
+  it('takes the colour of an alarm zone, else the one of the widget', () => {
+    const el = render(configWith('self.test.path'));
+    send({ value: <%= sampleValue %>, state: States.Alarm });
+    expect(reading(el).style.color).toBe('var(--kip-zone-alarm-color)');
+    send({ value: <%= sampleValue %>, state: States.Normal });
     expect(reading(el).style.color).toBe('var(--kip-contrast-color)');
   });<% } %>
 });

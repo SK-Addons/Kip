@@ -23,8 +23,8 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 | A reading as text: value, unit, zone colour, stale mask | `<widget-value>`, with a `reading()` |
 | A linear gauge | `<bar-gauge>`, with a `reading()` |
 | An arc that a reading fills, with text in its centre | `<arc-gauge>`, in a card (AC Power, Alternator) |
-| A round gauge | `<svg-dial-gauge>` |
-| A compass | `<svg-compass-dial>` |
+| A round gauge | `<svg-dial-gauge>`, with a `reading()` |
+| A compass | `<svg-compass-dial>`, with a `reading()` |
 | A small history chart under a reading | `<minichart>` |
 | A fill that fades under a chart's line | `gradientFill()` in `charts/gradient-fill.ts` |
 | A dot on the current value of a streaming chart | `currentPoint()` in `charts/current-point.ts` gives its place |
@@ -61,7 +61,7 @@ These are in `src/app/widget-kit/`, except the paths that start with `core/`. Wh
 
 - The user picks one widget colour. It has three tones: `color` for the value, `dim` for titles and secondary text (a container's title uses `color`: it stands on its own surface), `dimmer` for backgrounds and fills.
 - In SCSS, the same tones are `--kip-<name>-color`, `--kip-<name>-dim-color` and `--kip-<name>-dimmer-color`. `contrast` is the neutral one: white on dark themes, black on light. `paletteColorVar(color, shade)` gives the variable for a colour name; `getColors(color, theme)` gives the values, for a canvas or a D3 drawing.
-- Zone states: `<widget-value>` and `<bar-gauge>` take the colour from their `reading()`. In a drawing of the widget's own, `zoneColorVar(reading().state)`; for a canvas, or without a reading, `resolveZoneAwareColor()`, which also handles `ignoreZones`. Zones colour the value; titles and unit symbols keep the widget colour.
+- Zone states: `<widget-value>` and the gauges take the colour from their `reading()`. In a drawing of the widget's own, `zoneColorVar(reading().state)`. Zones colour the value; titles and unit symbols keep the widget colour.
 - Tile background: `--kip-widget-card-background-color`. Group background: `--kip-group-background-color`. Unfilled part of a bar or ring: `--kip-widget-track-color`.
 
 ## Icon
@@ -81,7 +81,7 @@ The unit after a main reading has one style, in `src/styles.scss`: `.kip-degree`
 - Put the symbol inside the value's element: its size follows the value's.
 - It takes the dim shade of the widget's colour. Zones colour the value, never the symbol. A widget, or a part of one, with its own colour sets `--kip-unit-color`.
 - A symbol in its own SVG `<text>`: `SvgValueLayout`. The width of a symbol, in a calculation: `unitWidthEm()`.
-- Numbers are written as the language of the browser does (`1,234.5`, `1 234,5`): `<widget-value>` and `<bar-gauge>` do it, and `formatNumber()` (`core/utils/number-format.util.ts`) elsewhere. A power of an electrical widget goes to kW from 1000 W up (`power` on `<widget-value>`), but stays in watts beside the maximum it is compared to.
+- Numbers are written as the language of the browser does (`1,234.5`, `1 234,5`): `<widget-value>` and the gauges do it, and `formatNumber()` (`core/utils/number-format.util.ts`) elsewhere. A power of an electrical widget goes to kW from 1000 W up (`power` on `<widget-value>`), but stays in watts beside the maximum it is compared to.
 - Units inside small detail lines ("12.3 A · 160 W") stay plain text: `<widget-details>` does it, and `plainUnit` on `<widget-value>`.
 
 ## Spacing and text size

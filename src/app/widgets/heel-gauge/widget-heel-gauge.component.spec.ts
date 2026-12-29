@@ -2,14 +2,18 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { WidgetHeelGaugeComponent } from './widget-heel-gauge.component';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { formatNumber } from '../../core/utils/number-format.util';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 
 describe('WidgetHeelGaugeComponent', () => {
   let fixture: ComponentFixture<WidgetHeelGaugeComponent>;
   let component: WidgetHeelGaugeComponent;
-  let send: (value: unknown) => void;
+  let data: FakeWidgetData;
+  const send = (value: number | null) => data.setReading('angle', { value });
 
   beforeEach(async () => {
+    data = new FakeWidgetData({});
     await TestBed.configureTestingModule({
       imports: [WidgetHeelGaugeComponent],
       providers: [
@@ -33,11 +37,7 @@ describe('WidgetHeelGaugeComponent', () => {
         },
         {
           provide: WidgetDataDirective,
-          useValue: {
-            observe: (_key: string, cb: (pkt: { data: { value: unknown } }) => void) => {
-              send = value => cb({ data: { value } });
-            },
-          },
+          useValue: data,
         },
       ],
     }).compileComponents();
@@ -99,7 +99,7 @@ describe('WidgetHeelGaugeComponent', () => {
       expect(turn).toBeCloseTo(180, 6);
       expect(cx).toBe(200);
     }
-    expect(el.querySelector('.value')?.textContent).toBe('0.0');
+    expect(el.querySelector('.value')?.textContent).toBe(formatNumber(0, 1));
     expect(el.querySelector('.value-unit')?.textContent).toBe('°Level');
     // Degree sign raised, side label back on the baseline.
     const raise = Number(el.querySelector('.value-unit')?.getAttribute('dy'));
@@ -107,19 +107,17 @@ describe('WidgetHeelGaugeComponent', () => {
     expect(Number(el.querySelector('.value-unit tspan')?.getAttribute('dy'))).toBe(-raise);
   });
 
-  it('should hide the needles and show dashes for a missing or non-numeric reading', () => {
+  it('should hide the needles and show dashes for a missing reading', () => {
     fixture.detectChanges();
     send(3);
     fixture.detectChanges();
     TestBed.tick();
-    for (const bad of [null, Number.NaN]) {
-      send(bad);
-      fixture.detectChanges();
-      TestBed.tick();
-      const el: HTMLElement = fixture.nativeElement;
-      expect(Array.from(el.querySelectorAll('.needle')).map(p => p.getAttribute('visibility'))).toEqual(['hidden', 'hidden']);
-      expect(el.querySelector('.value')?.textContent).toBe('--');
-    }
+    send(null);
+    fixture.detectChanges();
+    TestBed.tick();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(Array.from(el.querySelectorAll('.needle')).map(p => p.getAttribute('visibility'))).toEqual(['hidden', 'hidden']);
+    expect(el.querySelector('.value')?.textContent).toBe('--');
   });
 
   it('should stop the needles at the scale ends', () => {

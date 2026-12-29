@@ -3,6 +3,9 @@ import { DIAL_CX, DIAL_CY, R_BEZEL, R_FACE, R_TICK, polar, range, taper, ticks }
 import { interpolateAngle, normalizeAngle } from '../../../core/utils/angle.util';
 import { stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
 import { SvgValueLayout, fitSvgText } from '../../../core/utils/widget-text.util';
+import { zoneColorVar } from '../../../core/theme/theme-colors.util';
+import { type Reading, readingText } from '../../../core/widget/widget-reading';
+import { StaleReadingDirective } from '../../stale/stale-reading.directive';
 
 /** 'card' rotates the card under a fixed needle at the top, pointing down; 'needle' keeps the card fixed and swings the needle. */
 export type CompassDialMode = 'card' | 'needle';
@@ -31,31 +34,32 @@ const TWEEN = 'heading';
  * labels, and a needle: fixed at the top and pointing down over a rotating
  * card, or turning over a fixed card. Card labels stay upright as the card turns.
  *
+ * It takes the angle, unit, zone colour of the value and stale mask from its `reading`.
+ *
  * The card rotation, label rotations and needle are animated with
  * widget-tween (d3-transition) and are not bound in the template.
+ *
+ * @example
+ * <svg-compass-dial label="Heading" [reading]="heading()" mode="card" />
  */
 @Component({
   selector: 'svg-compass-dial',
   templateUrl: './svg-compass-dial.component.svg',
   styleUrl: './svg-compass-dial.component.scss',
+  hostDirectives: [{ directive: StaleReadingDirective, inputs: ['kipStale: reading'] }],
 })
 export class SvgCompassDialComponent implements OnDestroy {
   public readonly label = input<string>('');
-  /** Heading / angle in degrees, 0-360. */
-  /** Heading in degrees; `null` (no reading) hides the needle. */
-  public readonly value = input<number | null>(0);
-  public readonly valueText = input<string>('--');
-  /** Unit symbol shown after the value. */
-  public readonly unit = input<string>('°');
+  /** The heading or angle to show, 0-360 degrees; with no number in it, the needle is hidden. */
+  public readonly reading = input.required<Reading<unknown>>();
   public readonly mode = input<CompassDialMode>('card');
   /** Label every 30° with degrees instead of every 45° with compass points. */
   public readonly useNumbers = input<boolean>(false);
   public readonly showValue = input<boolean>(true);
-  /** Needle colour. */
+  /** Colour of the needle, and of the value while its zone has none. */
   public readonly color = input<string>('var(--kip-contrast-color)');
   /** Card ring and compass point letters (dim shade of the widget colour, like KIP's canvas compass). */
   public readonly scaleColor = input<string>('var(--kip-contrast-dim-color)');
-  public readonly valueColor = input<string>('var(--kip-contrast-color)');
   public readonly animationMs = input<number>(0);
 
   protected readonly cx = DIAL_CX;
@@ -73,6 +77,14 @@ export class SvgCompassDialComponent implements OnDestroy {
 
   /** Angle currently drawn. */
   private shown: number | null = null;
+
+  /** The angle to draw; null when there is none. */
+  private readonly angle = computed(() => {
+    const { value } = this.reading();
+    return typeof value === 'number' ? value : null;
+  });
+  protected readonly shownText = computed(() => readingText(this.reading().value, 0));
+  protected readonly valueColor = computed(() => zoneColorVar(this.reading().state) ?? this.color());
 
   private readonly labelStep = computed(() => this.useNumbers() ? 30 : 45);
 
@@ -95,11 +107,11 @@ export class SvgCompassDialComponent implements OnDestroy {
 
   /** 8-point compass direction of the current value, e.g. 'SW'. */
   protected readonly direction = computed(() => {
-    const value = this.value();
-    return value == null ? '' : POINTS_8[Math.round(normalizeAngle(value) / 45) % 8];
+    const value = this.angle();
+    return value === null ? '' : POINTS_8[Math.round(normalizeAngle(value) / 45) % 8];
   });
 
-  protected readonly ariaLabel = computed(() => `${this.label()} ${this.valueText()}${this.unit()} ${this.direction()}`.trim());
+  protected readonly ariaLabel = computed(() => `${this.label()} ${this.shownText()}${this.reading().unit} ${this.direction()}`.trim());
 
   constructor() {
     afterRenderEffect(() => fitSvgText(this.labelEl().nativeElement, this.label(), LABEL_MAX_WIDTH, LABEL_MAX_SIZE, LABEL_MIN_SIZE));
@@ -114,13 +126,13 @@ export class SvgCompassDialComponent implements OnDestroy {
       const value = this.valueEl()?.nativeElement;
       const unit = this.unitEl()?.nativeElement;
       if (!value || !unit) return;
-      layout.place(value, unit, this.valueText(), this.unit(), VALUE_SIZE);
+      layout.place(value, unit, this.shownText(), this.reading().unit, VALUE_SIZE);
     });
   }
 
   private animate(): void {
     afterRenderEffect(() => {
-      const value = this.value();
+      const value = this.angle();
       const duration = this.animationMs();
       // Labels and mode change what is drawn: draw the fixed parts, then place the moving ones.
       this.labels();

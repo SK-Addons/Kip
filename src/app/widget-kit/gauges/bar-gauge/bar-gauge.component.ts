@@ -1,10 +1,9 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, input, untracked, viewChild } from '@angular/core';
-import { IDataHighlight } from '../../../core/interfaces/widgets-interface';
 import { formatTicks } from '../../../core/utils/data-scales.util';
 import { interpolateValue, stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
 import { fontsVersion, unitWidthEm } from '../../../core/utils/widget-text.util';
 import { zoneColorVar } from '../../../core/theme/theme-colors.util';
-import { zoneHighlights } from '../../../core/utils/zones-highlight.util';
+import { valueOnScale, zoneHighlights } from '../../../core/utils/zones-highlight.util';
 import { type Reading, readingText } from '../../../core/widget/widget-reading';
 import { StaleReadingDirective } from '../../stale/stale-reading.directive';
 
@@ -24,9 +23,8 @@ const TWEEN = 'value';
  * Presentational bar gauge: large value and unit (the widget shows its title with
  * widget-layout), then a rounded bar with a thin zone strip and optional scale labels. Horizontal or vertical.
  *
- * Give it a `reading`: the gauge takes the value, unit, zones, zone colour and stale mask from it, and
- * keeps the value, its number included, within `min` and `max`. The zone colour is the one of the true
- * value. Without a `reading`, the widget works these out itself (`valueText`, `unit`, `value`, `highlights`).
+ * It takes the value, unit, zones, zone colour and stale mask from its `reading`, and keeps the value, its
+ * number included, within `min` and `max`. The zone colour is the one of the true value.
  *
  * Positions are percentages of the scale, so the bar scales with the tile;
  * text sizes use container query units.
@@ -44,26 +42,22 @@ const TWEEN = 'value';
   hostDirectives: [{ directive: StaleReadingDirective, inputs: ['kipStale: reading'] }],
 })
 export class BarGaugeComponent implements OnDestroy {
-  /** What to show (`WidgetDataDirective.reading()`), in place of `valueText`, `value` and `highlights`. */
-  public readonly reading = input<Reading<unknown> | null>(null);
-  /** With a `reading`: decimals of the number, and its fewest integer digits, filled with zeros. */
+  /** What to show (`WidgetDataDirective.reading()`); with no number in it, the bar is empty and the marker hidden. */
+  public readonly reading = input.required<Reading<unknown>>();
+  /** Decimals of the number, and its fewest integer digits, filled with zeros. */
   public readonly decimals = input<number>(1);
   public readonly integers = input<number>(1);
-  public readonly valueText = input<string>('--');
-  /** The unit symbol; with a `reading`, only to show another one than its own. */
+  /** The unit symbol, only to show another one than the reading's. */
   public readonly unit = input<string>();
-  /** Value to draw; `null` (no reading) leaves the bar empty and hides the marker. */
-  public readonly value = input<number | null>(0);
   public readonly min = input<number>(0);
   public readonly max = input<number>(100);
   /** Tick values from adjustLinearScaleAndMajorTicks: marks, half-length marks and printed numbers. */
   public readonly majorTicks = input<number[]>([]);
   public readonly minorTicks = input<number[]>([]);
   public readonly labelTicks = input<number[]>([]);
-  public readonly highlights = input<IDataHighlight[]>([]);
   /** Zone strip thickness (the gauge zoneWidth setting). */
   public readonly zoneWidth = input<number>(5);
-  /** Fill, marker and value colour; with a `reading`, only while its zone has none. */
+  /** Fill, marker and value colour, while the zone of the reading has none. */
   public readonly color = input<string>('var(--kip-contrast-color)');
   public readonly orientation = input<BarGaugeOrientation>('horizontal');
   public readonly showTicks = input<boolean>(false);
@@ -79,28 +73,17 @@ export class BarGaugeComponent implements OnDestroy {
   private shown: number | null = null;
 
   /** The value within the scale; `null` when there is none to draw: no reading, or one that is a text. */
-  protected readonly shownValue = computed(() => {
-    const reading = this.reading();
-    if (!reading) return this.value();
-    return typeof reading.value === 'number' ? Math.min(Math.max(reading.value, this.min()), this.max()) : null;
-  });
-  protected readonly shownText = computed(() => {
-    const reading = this.reading();
-    return reading ? readingText(this.shownValue() ?? reading.value, this.decimals(), { integers: this.integers() }) : this.valueText();
-  });
-  protected readonly shownUnit = computed(() => this.unit() ?? this.reading()?.unit ?? '');
-  protected readonly shownColor = computed(() => zoneColorVar(this.reading()?.state) ?? this.color());
+  protected readonly shownValue = computed(() => valueOnScale(this.reading().value, this.min(), this.max()));
+  protected readonly shownText = computed(() =>
+    readingText(this.shownValue() ?? this.reading().value, this.decimals(), { integers: this.integers() }));
+  protected readonly shownUnit = computed(() => this.unit() ?? this.reading().unit);
+  protected readonly shownColor = computed(() => zoneColorVar(this.reading().state) ?? this.color());
   /** The zones apart from the value: they stay the same array from one value to the next. */
-  private readonly readingZones = computed(() => this.reading()?.zones);
-  private readonly shownHighlights = computed<IDataHighlight[]>(() => {
-    const zones = this.readingZones();
-    if (!zones) return this.highlights();
-    return zoneHighlights(zones, this.min(), this.max());
-  });
+  private readonly readingZones = computed(() => this.reading().zones);
 
   protected readonly isVertical = computed(() => this.orientation() === 'vertical');
 
-  protected readonly zones = computed<IBarSegment[]>(() => this.shownHighlights()
+  protected readonly zones = computed<IBarSegment[]>(() => zoneHighlights(this.readingZones(), this.min(), this.max())
     .filter(h => h.to > h.from)
     .map(h => {
       const start = this.toPercent(h.from);

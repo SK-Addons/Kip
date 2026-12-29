@@ -1,65 +1,38 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';<% if (zonesSupport) { %>
+import { States } from '../../core/interfaces/signalk-interfaces';
+import { paletteColorVar, zoneColorVar } from '../../core/theme/theme-colors.util';<% } %>
+import { ITheme } from '../../core/theme/theme.service';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { IPathUpdate } from '../../core/data/data.service';
-import { ITheme } from '../../core/theme/theme.service';<% if (zonesSupport) { %>
-import { paletteColorVar, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
-import { States, TState } from '../../core/interfaces/signalk-interfaces';<% } %><% if (isNumber) { %>
-import { UnitsService } from '../../core/data/units.service';
-import { formatFixed } from '../../core/utils/number-format.util';<% } %>
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { readingText } from '../../core/widget/widget-reading';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { DEFAULT_CONFIG } from './<%= selector %>.config';
 
 @Component({
   selector: '<%= selector %>',
   templateUrl: './<%= selector %>.component.html',
   styleUrl: './<%= selector %>.component.scss',
-  imports: [WidgetLayoutComponent, WidgetFitTextComponent]
+  imports: [StaleReadingDirective, WidgetLayoutComponent, WidgetFitTextComponent]
 })
 export class <%= className %> {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private readonly streams = inject(WidgetDataDirective);<% if (isNumber) { %>
-  private readonly units = inject(UnitsService);<% } %>
   private readonly config = widgetConfig(DEFAULT_CONFIG);
-  private readonly pathConfig = computed(() => this.config().paths.signalKPath);
-  private readonly value = signal<<%= valueType %> | null>(null);<% if (zonesSupport) { %>
-  private readonly state = signal<TState | null>(null);<% } %>
-  private streamRegistered = false;
+  /** The path's value, unit, zone state and staleness. */
+  protected readonly reading = inject(WidgetDataDirective).reading<<%= valueType %>>('signalKPath');
 
   protected readonly title = computed(() => this.config().title);
   /** Name of the widget's colour: widget-layout gives it to the title and the content. */
   protected readonly colorRole = computed(() => this.config().color);<% if (zonesSupport) { %>
   /** Zone colour for alert states; nominal keeps the widget colour. */
   protected readonly valueColor = computed(() => {
-    const state = this.state();
-    return resolveZoneAwareColor(state === States.Nominal ? null : state, paletteColorVar(this.colorRole()), this.theme(), this.config().ignoreZones);
-  });<% } %>
-  protected readonly valueText = computed(() => {
-    const value = this.value();
-    if (value === null) return '--';<% if (isNumber) { %>
-    return formatFixed(value, 1, this.config().numDecimal);<% } else { %>
-    return String(value);<% } %>
-  });<% if (isNumber) { %>
-  protected readonly unit = computed(() => this.units.getSymbol(this.pathConfig().convertUnitTo));<% } %>
-
-  constructor() {
-    effect(() => {
-      const pathCfg = this.pathConfig();
-      untracked(() => {
-        // The data directive follows later path changes itself: observe once.
-        if (this.streamRegistered || !pathCfg.path) return;
-        this.streams.observe('signalKPath', (update: IPathUpdate) => {<% if (todoBlock) { %>
-          // TODO: Process the value as the widget needs.<% if (isNumber) { %> It arrives converted to convertUnitTo.<% } %><% } %>
-          const value = update.data.value as <%= valueType %> | null;
-          this.value.set(value ?? null);<% if (zonesSupport) { %>
-          this.state.set(update.state ?? null);<% } %>
-        });
-        this.streamRegistered = true;
-      });
-    });
-  }
+    const { state } = this.reading();
+    return (state === States.Nominal ? null : zoneColorVar(state)) ?? paletteColorVar(this.colorRole());
+  });<% } %><% if (todoBlock) { %>
+  // TODO: Work out what the widget shows from its reading.<% if (isNumber) { %> The value is in the unit of the path.<% } %><% } %>
+  protected readonly valueText = computed(() => readingText(this.reading().value, <%= isNumber ? 'this.config().numDecimal' : '0' %>));
 }

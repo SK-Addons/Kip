@@ -9,7 +9,7 @@
     @if (showBar()) {
       <path class="track" [attr.d]="trackPath()" />
       <!-- Shape set by the tween -->
-      <path #bar class="bar" [attr.fill]="color()" />
+      <path #bar class="bar" [attr.fill]="shownColor()" />
     }
   </g>
 
@@ -27,16 +27,16 @@
   <text #labelEl class="label" [attr.x]="cx" [attr.y]="isCapacity() ? cy - 40 : cy - 36"></text>
 
   <!-- Text and size set by SvgValueLayout -->
-  <text #valueEl class="value" [attr.x]="cx" [attr.y]="valueY()" [attr.fill]="valueColor()"></text>
+  <text #valueEl class="value" [attr.x]="cx" [attr.y]="valueY()" [attr.fill]="shownColor()"></text>
   <!-- Style, size and place set by SvgValueLayout -->
-  <text #unitEl class="value-unit" [attr.x]="cx" [attr.y]="valueY()">{{ unit() }}</text>
+  <text #unitEl class="value-unit" [attr.x]="cx" [attr.y]="valueY()">{{ reading().unit }}</text>
 
   <!-- Drawn last so the needle stays on top of everything. Position set by the tween. -->
   @if (showNeedle()) {
     @if (needleStyle() === 'cursor') {
-      <line #needleLine class="needle" [attr.stroke]="color()" />
+      <line #needleLine class="needle" [attr.stroke]="shownColor()" />
     } @else {
-      <polygon #needleShape class="needle-shape" [attr.fill]="color()" />
+      <polygon #needleShape class="needle-shape" [attr.fill]="shownColor()" />
     }
   }
 </svg>
