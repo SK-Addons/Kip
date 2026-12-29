@@ -6,7 +6,7 @@ import { type ElectricalBand, positiveOrNull, titleCase } from './electrical-for
 import type { PathMetaLookup } from './path-meta-store';
 
 /**
- * Signal K metadata for the electrical widgets: display ranges (ratings and limits), display names
+ * Signal K metadata for the electrical widgets: ratings, display names
  * and zone bands. Reads the metadata the widget received with its path updates, in place (no copy);
  * Signal K replaces a path's metadata object when it changes, so the zone bands are cached until
  * the zones, the scale, the theme or the zone setting change.
@@ -19,19 +19,6 @@ export class ElectricalMeta {
   /** Upper end of the display range set in Signal K on a path; null when none is set. */
   public scaleUpper(path: string | null | undefined): number | null {
     return path ? positiveOrNull(this.metaOf(path)?.displayScale?.upper) : null;
-  }
-
-  /**
-   * The display range set in Signal K on a path (`displayScale` lower / upper, SI), converted to
-   * `unit` (a KIP unit key: 'bar', 'celsius', 'rpm', 'V'...); the lower end defaults to 0. Null when
-   * no upper end is set, a value does not convert, or the range is empty.
-   */
-  public scaleRange(path: string | null | undefined, unit: string): { min: number; max: number } | null {
-    const scale = path ? this.metaOf(path)?.displayScale : null;
-    if (!scale || scale.upper == null) return null;
-    const max = this.units.convertToUnit(unit, scale.upper);
-    const min = scale.lower == null ? 0 : this.units.convertToUnit(unit, scale.lower);
-    return max != null && min != null && max > min ? { min, max } : null;
   }
 
   /** The display name set in Signal K on a path, trimmed; empty when none is set. */

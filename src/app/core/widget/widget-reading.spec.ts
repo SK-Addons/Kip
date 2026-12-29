@@ -98,6 +98,20 @@ describe('WidgetDataDirective reading()', () => {
     expect(data.staleness().level).toBe('none');
   });
 
+  it('gives the name and scale of Signal K, the scale in the unit of the path', () => {
+    const meta = (more: Partial<ISkMetadata>) => ({ meta: more as ISkMetadata });
+    service.path('self.a').next(update(2, meta({ displayName: ' Log ', displayScale: { lower: 1, upper: 5, type: 'linear' } })));
+    data.applyDataConfigDiff(config('self.a'));
+    const speed = data.reading('speed');
+    expect(speed()).toMatchObject({ displayName: 'Log', range: { min: 10, max: 50 } });
+    push('self.a', update(3, meta({ displayScale: { upper: 5, type: 'linear' } })));
+    expect(speed()).toMatchObject({ displayName: '', range: { min: 0, max: 50 } });
+    push('self.a', update(3, meta({ displayScale: { lower: 5, upper: 5, type: 'linear' } })));
+    expect(speed().range).toBeNull();
+    push('self.a', update(3));
+    expect(speed()).toMatchObject({ displayName: '', range: null });
+  });
+
   it('tells a path with no value from one that delivered nothing', () => {
     data.applyDataConfigDiff(config(null));
     const speed = data.reading('speed');

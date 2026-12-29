@@ -1,7 +1,7 @@
 import type { ISkZone, TState } from "../interfaces/signalk-interfaces";
 import { IDataHighlight } from "../interfaces/widgets-interface";
 import { ITheme } from "../theme/theme.service";
-import { resolveZoneAwareColor } from '../theme/theme-colors.util';
+import { resolveZoneAwareColor, zoneColorVar } from '../theme/theme-colors.util';
 import { UnitsService } from "../data/units.service";
 
 /**
@@ -73,4 +73,18 @@ export function zonesOnScale(zones: readonly ISkZone[], lowerScale: number, uppe
     if (upper > upperScale) break;
   }
   return parts;
+}
+
+/**
+ * The zones of a reading as the coloured parts of a gauge's scale.
+ *
+ * @param zones Zones in the unit of the scale, as `reading().zones` gives them.
+ * @param lowerScale The start of the scale.
+ * @param upperScale The end of the scale.
+ * @returns A new list, in the order of the scale; a zone without a colour is transparent.
+ * @example zoneHighlights(reading().zones, 0, 15)
+ */
+export function zoneHighlights(zones: readonly ISkZone[], lowerScale: number, upperScale: number): IDataHighlight[] {
+  return zonesOnScale(zones, lowerScale, upperScale)
+    .map(({ from, to, state }) => ({ from, to, color: zoneColorVar(state) ?? 'transparent' }));
 }
