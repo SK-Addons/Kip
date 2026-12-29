@@ -1,3 +1,4 @@
+import { formatNumber } from '../../core/utils/number-format.util';
 import { Chart, type Plugin } from 'chart.js';
 import { currentPoint } from '../../widget-kit/charts/current-point';
 
@@ -86,7 +87,7 @@ function drawExtreme(chart: Chart<'line'>, marks: IChartMarks, point: IPoint, ve
 
   // The number is on the outer side of the curve, or on the other one when it would leave the chart.
   const size = 18 * scale;
-  const text = (vertical ? point.x : point.y).toFixed(marks.decimals);
+  const text = formatNumber(vertical ? point.x : point.y, marks.decimals);
   ctx.font = `600 ${size}px ${Chart.defaults.font.family}`;
   const textWidth = ctx.measureText(text).width;
   const reversed = !!scales[vertical ? 'x' : 'y'].options.reverse;

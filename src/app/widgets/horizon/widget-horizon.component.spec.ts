@@ -9,7 +9,9 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
 import type { WidgetConfig } from '../../core/widget/widget-config';
 import { resolvedConfig } from '../../core/widget/widget-paths';
-import type { IPathUpdate } from '../../core/data/data.service';
+import { Subject } from 'rxjs';
+import type { IPathUpdateWithPath } from '../../core/data/data.service';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 
 const THEME = {
   contrast: '#ffffff',
@@ -42,21 +44,15 @@ function configWith(overrides: Partial<WidgetConfig> = {}, paths: Partial<Record
 
 describe('WidgetHorizonComponent', () => {
   let fixture: ComponentFixture<WidgetHorizonComponent>;
-  let senders: Record<string, (value: unknown) => void>;
+  let data: FakeWidgetData;
+  let live: Record<PathKey, Subject<IPathUpdateWithPath>>;
 
   function render(config: WidgetConfig): HTMLElement {
     TestBed.configureTestingModule({
       imports: [WidgetHorizonComponent],
       providers: [
         { provide: WidgetRuntimeDirective, useValue: { options: signal(config) } },
-        {
-          provide: WidgetDataDirective,
-          useValue: {
-            observe: (key: string, cb: (update: IPathUpdate) => void) => {
-              senders[key] = value => cb({ data: { value, timestamp: new Date() }, state: 'normal' } as IPathUpdate);
-            }
-          }
-        }
+        { provide: WidgetDataDirective, useValue: data }
       ]
     });
     fixture = TestBed.createComponent(WidgetHorizonComponent);
@@ -69,18 +65,30 @@ describe('WidgetHorizonComponent', () => {
   }
 
   function send(key: PathKey, value: unknown): void {
-    senders[key](value);
+    data.setReading(key, { value });
+    live[key].next(FakeWidgetData.pathUpdate(key, value));
     fixture.detectChanges();
     TestBed.tick();
+  }
+
+  /** Signal K declares the path stale after its last value. */
+  function expire(key: PathKey, lastValue: number): void {
+    data.setReading(key, { value: lastValue, staleness: { stale: true, since: null, lastValue } });
+    live[key].next(FakeWidgetData.staleUpdate(key, lastValue));
+    fixture.detectChanges();
+    TestBed.tick();
+  }
+
+  function newData(): void {
+    live = { gaugePitchPath: new Subject(), gaugeRollPath: new Subject() };
+    data = new FakeWidgetData({ gaugePitchPath: { live$: live.gaugePitchPath }, gaugeRollPath: { live$: live.gaugeRollPath } });
   }
 
   const readout = (el: HTMLElement, axis: 'pitch' | 'roll') => el.querySelector(`.readout.${axis} .value`)?.textContent?.trim();
   const needles = (el: HTMLElement) => Array.from(el.querySelectorAll('.needle'));
   const turns = (el: HTMLElement) => needles(el).map(n => n.getAttribute('transform'));
 
-  beforeEach(() => {
-    senders = {};
-  });
+  beforeEach(() => newData());
 
   it('keeps the attitude paths of the Horizon widget, fixed, and its options', () => {
     const cfg = DEFAULT_CONFIG;
@@ -112,7 +120,7 @@ describe('WidgetHorizonComponent', () => {
 
   it('only observes the paths that are set', () => {
     render(configWith({}, { gaugeRollPath: null }));
-    expect(Object.keys(senders)).toEqual(['gaugePitchPath']);
+    expect(data.observed).toEqual(['gaugePitchPath']);
   });
 
   it('turns the needles and the boats with the readings', () => {
@@ -166,9 +174,41 @@ describe('WidgetHorizonComponent', () => {
     expect(needles(el).map(n => n.getAttribute('visibility'))).toEqual(['hidden', 'hidden', 'hidden']);
   });
 
+  it('keeps a stale axis in place, under one mask on its reading and one on the drawing', () => {
+    const el = render(configWith());
+    const masked = (selector: string) => el.querySelector(selector)?.classList.contains('kip-stale-mask');
+    send('gaugeRollPath', 10);
+    send('gaugePitchPath', 5);
+    expect(el.querySelector('.kip-stale-mask')).toBeNull();
+
+    expire('gaugeRollPath', 10);
+    expect(readout(el, 'roll')).toBe('10°Stbd');
+    expect(turns(el)[0]).toBe('rotate(10 150 150)');
+    expect(needles(el).map(n => n.getAttribute('visibility'))).toEqual([null, null, null]);
+    expect(masked('.readout.roll')).toBe(true);
+    expect(masked('.drawing')).toBe(true);
+    expect(masked('.readout.pitch')).toBe(false);
+
+    send('gaugeRollPath', 12);
+    expect(el.querySelector('.kip-stale-mask')).toBeNull();
+  });
+
+  it('counts the staleness of the axes shown only', () => {
+    const el = render(configWith({ gauge: { type: 'horizon', showPitch: true, showRoll: false } }));
+    expect(data.usedReadings()).toEqual(['gaugePitchPath']);
+    expire('gaugeRollPath', 10);
+    expect(el.querySelector('.kip-stale-mask')).toBeNull();
+  });
+
+  it('leaves it to the readings to count as stale, not to the samples of the range', () => {
+    render(configWith());
+    send('gaugeRollPath', 10);
+    expect(data.used.get('gaugeRollPath')).toBe(false);
+  });
+
   it('hides the roll arc, boat and reading with the roll option', () => {
     const el = render(configWith({ gauge: { type: 'horizon', showPitch: true, showRoll: false, invertPitch: false, invertRoll: false } }));
-    expect(Object.keys(senders)).toEqual(['gaugePitchPath']);
+    expect(data.observed).toEqual(['gaugePitchPath']);
     expect(el.querySelector('.readout.roll')).toBeNull();
     expect(el.querySelector('.stern-boat')?.getAttribute('visibility')).toBe('hidden');
     expect(el.querySelector('.side-boat')?.getAttribute('visibility')).toBeNull();
@@ -183,7 +223,7 @@ describe('WidgetHorizonComponent', () => {
 
   it('hides the pitch arcs, boat and reading with the pitch option', () => {
     const el = render(configWith({ gauge: { type: 'horizon', showPitch: false, showRoll: true, invertPitch: false, invertRoll: false } }));
-    expect(Object.keys(senders)).toEqual(['gaugeRollPath']);
+    expect(data.observed).toEqual(['gaugeRollPath']);
     expect(el.querySelector('.readout.pitch')).toBeNull();
     expect(el.querySelector('.side-boat')?.getAttribute('visibility')).toBe('hidden');
     expect(el.querySelector('.stern-boat')?.getAttribute('visibility')).toBeNull();
@@ -197,7 +237,7 @@ describe('WidgetHorizonComponent', () => {
     expect(position(render(configWith()))).toBe('bottom');
     for (const readoutPosition of ['left', 'right'] as const) {
       TestBed.resetTestingModule();
-      senders = {};
+      newData();
       const el = render(configWith({ gauge: { type: 'horizon', readoutPosition } }));
       expect(position(el)).toBe(readoutPosition);
       expect(el.querySelectorAll('.readouts .readout').length).toBe(2);
@@ -252,7 +292,7 @@ describe('WidgetHorizonComponent', () => {
     };
     const el = render(resolvedConfig(horizon, saved as unknown as WidgetConfig));
     expect(el.querySelector('widget-title')?.textContent).toContain('Horizon');
-    expect(Object.keys(senders)).toEqual(['gaugePitchPath', 'gaugeRollPath']);
+    expect(data.observed).toEqual(['gaugePitchPath', 'gaugeRollPath']);
     send('gaugePitchPath', 4);
     // Its reverse pitch option still applies.
     expect(readout(el, 'pitch')).toBe('4°Down');

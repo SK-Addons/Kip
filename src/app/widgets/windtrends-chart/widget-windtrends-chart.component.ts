@@ -2,6 +2,7 @@ import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, in
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/history/dataset-stream.service';
 import { Subscription } from 'rxjs';
+import { formatNumber } from '../../core/utils/number-format.util';
 import { UnitsService } from '../../core/data/units.service';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { ITheme } from '../../core/theme/theme.service';
@@ -28,6 +29,12 @@ interface IDataSetRow {
 /** Direction bars over the time window, fewer on a small chart: numbers that share its 120 readings equally. */
 const BAR_COUNTS = [20, 15, 12, 10, 8];
 const FEWEST_BARS = 6;
+
+/** A number with one decimal, or none when it is whole: `2.5`, `3`. */
+function shortNumber(value: number): string {
+  const rounded = Math.round(value * 10) / 10;
+  return formatNumber(rounded, Number.isInteger(rounded) ? 0 : 1);
+}
 
 @Component({
   selector: 'widget-windtrends-chart',
@@ -107,7 +114,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
 
   /** Direction as shown: a true compass bearing. */
   private formatDir(degrees: number): string {
-    return `${normalizeAngle(degrees).toFixed(0)}°`;
+    return `${formatNumber(normalizeAngle(degrees), 0)}°`;
   }
   /** The recent direction (its short moving average) against the average: how far, and to which side. Null before there is data. */
   protected readonly deviation = signal<number | null>(null);
@@ -144,11 +151,11 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
         this.drawAcquisition(chart);
         return;
       }
-      const span = `${+((x.max - x.min) / 2).toFixed(1)}°`;
+      const span = `${shortNumber((x.max - x.min) / 2)}°`;
       this.drawAxisLabel(chart, x.left, 'left', `−${span}`);
       this.drawAxisLabel(chart, x.getPixelForValue(directionCenter), 'center', this.formatDir(directionCenter));
       this.drawAxisLabel(chart, x.right, 'right', `+${span}`);
-      this.drawAxisLabel(chart, xSpeed.getPixelForValue(speedCenter), 'center', speedCenter.toFixed(1));
+      this.drawAxisLabel(chart, xSpeed.getPixelForValue(speedCenter), 'center', formatNumber(speedCenter, 1));
       if (this.config().directionStyle === 'wave') {
         this.drawNewestDot(chart, 1);
         this.drawNewestDot(chart, 6);
@@ -542,8 +549,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     };
     const speed = last(5); // first speed dataset (see dataset order)
     const dir = last(0); // first direction dataset
-    this.speedText.set(speed !== undefined ? speed.toFixed(1) : '--');
-    this.dirText.set(dir !== undefined ? normalizeAngle(dir).toFixed(0) : '--');
+    this.speedText.set(speed !== undefined ? formatNumber(speed, 1) : '--');
+    this.dirText.set(dir !== undefined ? formatNumber(normalizeAngle(dir), 0) : '--');
     // From the curve, not the latest reading: steadier, and always on the same side as the curve's newest point.
     const recent = last(1);
     const average = last(2);
@@ -783,7 +790,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   private timeLabels(): string[] {
     const windowMs = this.getWindowMs(this.datasetConfig?.timeScaleFormat);
     return [0, 0.5, 1].map(part => windowMs >= 5 * 60_000
-      ? `${+(part * windowMs / 60_000).toFixed(1)}'`
+      ? `${shortNumber(part * windowMs / 60_000)}'`
       : `${Math.round(part * windowMs / 1000)}"`);
   }
 

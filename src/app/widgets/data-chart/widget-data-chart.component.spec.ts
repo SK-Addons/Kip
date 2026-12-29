@@ -1,3 +1,4 @@
+import { formatNumber } from '../../core/utils/number-format.util';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
@@ -242,7 +243,7 @@ describe('WidgetDataChartComponent', () => {
     it('gives the reading its new decimals at once', () => {
       change({ numDecimal: 3 });
 
-      expect(reading()).toBe('4.000');
+      expect(reading()).toBe(formatNumber(4, 3));
     });
 
     it('keeps the average line as chosen when the next point arrives', () => {
@@ -252,7 +253,7 @@ describe('WidgetDataChartComponent', () => {
 
       change({ showDatasetAverageValueLine: true });
       expect(annotation('averageLine')).toMatchObject({ display: true, value: 6 });
-      expect(annotation('averageLine').label.content()).toBe('6.0');
+      expect(annotation('averageLine').label.content()).toBe(formatNumber(6, 1));
     });
 
     it('draws three lines across the chart when the scale shows no number, else one at each number', () => {

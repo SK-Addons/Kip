@@ -74,7 +74,7 @@ const PARTIALLY_STALE: IWidgetStaleness = Object.freeze({ level: 'partial', last
  *   A wildcard delivers every path found under the prefix, sampled per path by its `sampleTime`
  *   (no unit conversion: the paths differ)
  * - Each update carries the path's value, zone state, staleness and Signal K metadata;
- *   `metaOf(pathKey)` gives an exact path's metadata as a signal (zones, possible values, supportsPut)
+ *   `metaOf(pathKey)` gives an exact path's metadata as a signal (possible values, supportsPut)
  * - Fast first emission (take(1)) merged with sampled stream for immediate render
  * - Automatic unit conversion for numeric paths via UnitsService
  * - Staleness: a `staleness` signal (none / partial / all) from the paths the widget uses
@@ -202,15 +202,15 @@ export class WidgetDataDirective implements OnDestroy {
   }
 
   /**
-   * The Signal K metadata of an exact path key (zones, possible values, display scale…), as its
-   * updates deliver it: a signal for `computed()` and templates. `null` until the first update, or
+   * The Signal K metadata of an exact path key that its reading does not carry (possible values,
+   * `supportsPut`), as its updates deliver it: a signal for `computed()` and templates. `null` until the first update, or
    * when the path has none. A wildcard key's metadata comes with each update (`update.meta`).
    *
    * @param pathKey Path key in the widget config (`config.paths[pathKey]`).
    * @returns A read-only signal of the path's metadata.
    *
    * @example
-   * zones = computed(() => this.streams.metaOf('gaugePath')()?.zones ?? []);
+   * choices = computed(() => this.streams.metaOf('controlPath')()?.possibleValues ?? []);
    */
   public metaOf(pathKey: string): Signal<Readonly<ISkMetadata> | null> {
     return this.metaSignal(pathKey).asReadonly();

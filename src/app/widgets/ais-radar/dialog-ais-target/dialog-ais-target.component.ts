@@ -1,12 +1,13 @@
 import { Component, NgZone, OnDestroy, OnInit, inject, input, signal } from '@angular/core';
 import { MatDividerModule } from '@angular/material/divider';
-import { DecimalPipe, TitleCasePipe } from '@angular/common';
+import { TitleCasePipe } from '@angular/common';
 import type { AisAton, AisBasestation, AisSar, AisTrack, AisVessel } from '../../../core/data/ais-processing.service';
+import { formatNumber } from '../../../core/utils/number-format.util';
 import { UnitsService } from '../../../core/data/units.service';
 
 @Component({
   selector: 'dialog-ais-target',
-  imports: [MatDividerModule, TitleCasePipe, DecimalPipe],
+  imports: [MatDividerModule, TitleCasePipe],
   templateUrl: './dialog-ais-target.component.html',
   styleUrls: ['./dialog-ais-target.component.scss'],
 })
@@ -24,18 +25,26 @@ export class DialogAisTargetComponent implements OnInit, OnDestroy {
   }
 
   protected formatDirection(value: number | null | undefined): string {
-    if (value === null || value === undefined || !Number.isFinite(value)) return '--';
-    return this.units.convertToUnit('deg', value)?.toFixed(0) ?? '--';
+    return this.format(value, 'deg', 0);
+  }
+
+  protected formatSpeed(value: number | null | undefined): string {
+    return this.format(value, 'knots', 1);
   }
 
   protected formatNauticalMilesWithUnit(value: number | null | undefined): string {
-    if (value === null || value === undefined || !Number.isFinite(value)) return '--';
-    return `${this.units.convertToUnit('nm', value)?.toFixed(1)} nm`;
+    return this.format(value, 'nm', 1, ' nm');
   }
 
   protected formatAngleWithUnit(value: number | null | undefined): string {
     if (value === null || value === undefined || !Number.isFinite(value)) return '--';
-    return `${value.toFixed(0)}°`;
+    return `${formatNumber(value, 0)}°`;
+  }
+
+  /** A Signal K value in a unit, as the browser's language writes it; `--` without one. */
+  private format(value: number | null | undefined, unit: string, decimals: number, suffix = ''): string {
+    const converted = value === null || value === undefined ? null : this.units.convertToUnit(unit, value);
+    return converted === null || !Number.isFinite(converted) ? '--' : `${formatNumber(converted, decimals)}${suffix}`;
   }
 
   protected formatRemainingTime(value: number | null | undefined): string {
@@ -63,7 +72,7 @@ export class DialogAisTargetComponent implements OnInit, OnDestroy {
   protected formatRateOfTurn(value: number | null | undefined): string {
     if (value === null || value === undefined || !Number.isFinite(value)) return '--';
     const direction = value >= 0 ? 'Stb' : 'Port';
-    return `${direction} ${this.units.convertToUnit('deg/min', Math.abs(value))?.toFixed(0)}°/min`;
+    return `${direction} ${this.format(Math.abs(value), 'deg/min', 0, '°/min')}`;
   }
 
   protected formatLatLon(value: number | null | undefined, d : "latitudeMin" | "longitudeMin"): string {

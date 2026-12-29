@@ -1,14 +1,16 @@
-import { Component, ElementRef, OnDestroy, WritableSignal, afterRenderEffect, computed, effect, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
+import { Component, ElementRef, OnDestroy, Signal, WritableSignal, afterRenderEffect, computed, effect, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import type { Reading } from '../../core/widget/widget-reading';
 import { IPathUpdate } from '../../core/data/data.service';
 import { ITheme } from '../../core/theme/theme.service';
-import { formatFixed } from '../../core/utils/number-format.util';
+import { formatNumber } from '../../core/utils/number-format.util';
 import { paletteColorVar } from '../../core/theme/theme-colors.util';
 import { gaugeTweenMs, interpolateValue, stopTween, tweenTo } from '../../core/utils/widget-tween.util';
 import { DIAL_CX, DIAL_CY, range, ringArc, rotate } from '../../widget-kit/gauges/dial-geometry';
 import { ARC_SCALE, IArcScale, buildArcScale } from '../../widget-kit/gauges/arc-scale';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { DEFAULT_CONFIG, PATHS } from './widget-horizon.config';
 
 type Axis = 'pitch' | 'roll';
@@ -116,7 +118,7 @@ const PATH_KEYS = { pitch: 'gaugePitchPath', roll: 'gaugeRollPath' } as const;
 interface ISample { time: number; value: number; }
 
 /** One reading as shown: its label, value and side word. */
-interface IReadout { axis: Axis; label: string; value: number | null; text: string; side: string; }
+interface IReadout { axis: Axis; label: string; value: number | null; text: string; side: string; reading: Reading<number>; }
 
 /**
  * Pitch & Heel: arc scales around a small sailboat, after the OpenBridge pitch-roll instrument.
@@ -128,7 +130,7 @@ interface IReadout { axis: Axis; label: string; value: number | null; text: stri
   selector: 'widget-horizon',
   templateUrl: './widget-horizon.component.html',
   styleUrl: './widget-horizon.component.scss',
-  imports: [WidgetLayoutComponent],
+  imports: [WidgetLayoutComponent, StaleReadingDirective],
   host: {
     '[style.--pitch-roll-dim]': 'dimColor()',
     '[style.--pitch-roll-dimmer]': 'dimmerColor()',
@@ -154,8 +156,11 @@ export class WidgetHorizonComponent implements OnDestroy {
   private readonly sideBoat = viewChild<ElementRef<SVGGElement>>('sideBoat');
   private readonly sternBoat = viewChild<ElementRef<SVGGElement>>('sternBoat');
 
-  /** Readings as received, converted to degrees; null until one arrives or while the path sends none. */
-  private readonly raw: Record<Axis, WritableSignal<number | null>> = { pitch: signal(null), roll: signal(null) };
+  /** The data of each axis, in degrees: the last value while it is stale. An axis that is off does not count. */
+  private readonly readings: Record<Axis, Signal<Reading<number>>> = {
+    pitch: this.streams.reading<number>(PATH_KEYS.pitch, () => this.showPitch()),
+    roll: this.streams.reading<number>(PATH_KEYS.roll, () => this.showRoll()),
+  };
   /** Readings of the last minute, for the range of motion band. */
   private readonly samples: Record<Axis, WritableSignal<readonly ISample[]>> = { pitch: signal([]), roll: signal([]) };
   /** Angles currently drawn, for the tweens. */
@@ -177,10 +182,10 @@ export class WidgetHorizonComponent implements OnDestroy {
   protected readonly dimColor = computed(() => paletteColorVar(this.colorRole(), 'dim'));
   protected readonly dimmerColor = computed(() => paletteColorVar(this.colorRole(), 'dimmer'));
 
-  /** Readings with the reverse options applied: + is bow up for pitch, starboard down for roll. */
-  private readonly reading: Record<Axis, () => number | null> = {
-    pitch: computed(() => this.signed(this.raw.pitch(), this.config().gauge?.invertPitch)),
-    roll: computed(() => this.signed(this.raw.roll(), this.config().gauge?.invertRoll)),
+  /** Values with the reverse options applied: + is bow up for pitch, starboard down for roll. Null without one. */
+  private readonly values: Record<Axis, Signal<number | null>> = {
+    pitch: computed(() => signed(this.readings.pitch().value, this.config().gauge?.invertPitch)),
+    roll: computed(() => signed(this.readings.roll().value, this.config().gauge?.invertRoll)),
   };
 
   /**
@@ -194,6 +199,9 @@ export class WidgetHorizonComponent implements OnDestroy {
     return out;
   });
 
+  /** The drawing mixes both axes: one mask covers it as soon as one of those shown is stale. */
+  protected readonly drawingStale = computed(() => this.readouts().some(r => r.reading.staleness.stale));
+
   /** Range of motion band of each scale, in scale order; empty while there is no range to show. */
   protected readonly rangeArcs = computed(() => SCALES.map(s => {
     const range = this.rangeOf(s.axis);
@@ -206,12 +214,12 @@ export class WidgetHorizonComponent implements OnDestroy {
   protected readonly scaleVisible = computed(() => SCALES.map(s => (s.axis === 'pitch' ? this.showPitch() : this.showRoll())));
 
   /** Needles of each scale show only with a reading (inside a hidden scale, they stay hidden). */
-  protected readonly needleVisible = computed(() => SCALES.map(s => this.reading[s.axis]() != null));
+  protected readonly needleVisible = computed(() => SCALES.map(s => this.values[s.axis]() != null));
 
   /** One update handler per axis, the same each time, so observing again is a no-op for the streams. */
-  private readonly onUpdate: Record<Axis, (update: IPathUpdate) => void> = {
-    pitch: update => this.receive('pitch', update),
-    roll: update => this.receive('roll', update),
+  private readonly onUpdate: Record<Axis, (update: IPathUpdate) => false> = {
+    pitch: update => this.sample('pitch', update),
+    roll: update => this.sample('roll', update),
   };
 
   constructor() {
@@ -226,7 +234,7 @@ export class WidgetHorizonComponent implements OnDestroy {
     stopTween(this.host.nativeElement, 'roll');
   }
 
-  /** Observes an axis's path once it is set and the axis shown; the data directive follows later path changes itself. */
+  /** Samples an axis's path, for its range of motion, once it is set and the axis shown; the data directive follows later path changes itself. */
   private observe(axis: Axis, shown: () => boolean): void {
     effect(() => {
       const path = this.paths()[PATH_KEYS[axis]]?.path;
@@ -235,21 +243,20 @@ export class WidgetHorizonComponent implements OnDestroy {
     });
   }
 
-  private receive(axis: Axis, update: IPathUpdate): void {
-    const value = update?.data?.value;
-    if (typeof value !== 'number' || !Number.isFinite(value)) {
-      this.raw[axis].set(null);
-      return;
+  /** Keeps each value sent. It answers false: whether the path counts as stale is up to its reading. */
+  private sample(axis: Axis, update: IPathUpdate): false {
+    const value = update.data.value;
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      const now = Date.now();
+      this.samples[axis].update(list => [...list.filter(s => s.time > now - RANGE_WINDOW_MS), { time: now, value }]);
     }
-    this.raw[axis].set(value);
-    const now = Date.now();
-    this.samples[axis].update(list => [...list.filter(s => s.time > now - RANGE_WINDOW_MS), { time: now, value }]);
+    return false;
   }
 
   /** Moves the needles of one axis and its boat to the reading; nothing moves without one. */
   private animate(axis: Axis): void {
     afterRenderEffect(() => {
-      const target = this.reading[axis]();
+      const target = this.values[axis]();
       const duration = gaugeTweenMs(this.paths()[PATH_KEYS[axis]]?.sampleTime);
       if (target == null) return;
       untracked(() => tweenTo(this.host.nativeElement, axis, this.shown[axis], target, duration, interpolateValue, v => this.render(axis, v)));
@@ -270,18 +277,13 @@ export class WidgetHorizonComponent implements OnDestroy {
   }
 
   private readout(axis: Axis, label: string, positive: string, negative: string): IReadout {
-    const value = this.reading[axis]();
-    const text = value == null ? '--' : formatFixed(Math.abs(value));
+    const value = this.values[axis]();
+    const text = value == null ? '--' : formatNumber(Math.abs(value), 0);
     let side = '';
     if (value != null && this.config().gauge?.sideLabel !== false) {
-      side = Number(text) === 0 ? 'Level' : value > 0 ? positive : negative;
+      side = Math.round(Math.abs(value)) === 0 ? 'Level' : value > 0 ? positive : negative;
     }
-    return { axis, label, value, text, side };
-  }
-
-  private signed(value: number | null, invert: boolean | undefined): number | null {
-    if (value == null) return null;
-    return invert ? -value : value;
+    return { axis, label, value, text, side, reading: this.readings[axis]() };
   }
 
   /** Lowest and highest reading of the last minute, reverse option applied; null without a range. */
@@ -299,4 +301,9 @@ export class WidgetHorizonComponent implements OnDestroy {
 
 function clamp(value: number, limit: number): number {
   return Math.min(Math.max(value, -limit), limit);
+}
+
+function signed(value: number | null, invert: boolean | undefined): number | null {
+  if (value === null || !Number.isFinite(value)) return null;
+  return invert ? -value : value;
 }
