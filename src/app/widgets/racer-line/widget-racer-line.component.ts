@@ -2,18 +2,20 @@ import {
   Component,
   DestroyRef,
   computed,
-  effect,
   inject,
   input,
-  signal,
-  untracked
+  linkedSignal,
+  signal
 } from '@angular/core';
 import { widgetConfig } from '../../core/widget/widget-config';
 import {WidgetDataDirective} from '../../core/widget/widget-data.directive';
+import { combine, liveValue, readingText, type Reading } from '../../core/widget/widget-reading';
 import {SignalkRequestsService} from '../../core/signalk/signalk-requests.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {ITheme} from '../../core/theme/theme.service';
 import { readingWidthEm, textWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
+import { formatNumber } from '../../core/utils/number-format.util';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatClock, RACER_ERROR_LABEL } from '../../widget-kit/racing/racing';
 import { SoundService } from '../../core/platform/sound.service';
@@ -21,11 +23,24 @@ import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/wid
 import { UnitsService } from '../../core/data/units.service';
 import { DEFAULT_CONFIG, PATHS } from './widget-racer-line.config';
 
+/** The line without a name. */
+const DEFAULT_LINE = 'Default';
+
+/** The names in the plugin's list of lines. */
+function lineNames(list: unknown): string[] {
+  if (!Array.isArray(list)) return [];
+  return list.map((line: { startLineName?: string } | null) => line?.startLineName).filter(name => !!name) as string[];
+}
+
+function sameNames(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((name, i) => name === b[i]);
+}
+
 @Component({
   selector: 'widget-racer-line',
   templateUrl: './widget-racer-line.component.html',
   styleUrls: ['./widget-racer-line.component.scss'],
-  imports: [WidgetLayoutComponent]
+  imports: [WidgetLayoutComponent, StaleReadingDirective]
 })
 export class WidgetRacerLineComponent {
   // Functional inputs (Host2 contract)
@@ -39,20 +54,25 @@ export class WidgetRacerLineComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly units = inject(UnitsService);
 
-  // State
-  private readonly dts = signal<number | null>(null);
-  private readonly lengthValue = signal<number | null>(null);
-  private readonly biasValue = signal<number | null>(null);
-  private readonly ttl = signal<number | null>(null);
-  private readonly ttb = signal<number | null>(null);
-  private readonly displayLineIndex = signal(0);
-  private readonly lines = signal<string[]>([]);
-  /** Named line in use (none for the default line), shown beside the title. */
-  protected readonly startLineName = signal<string | null>(null);
+  /** What the last row shows: 0 the line's bias and length, then the keys. */
   protected mode = signal<number>(0);
 
+  private readonly dts = this.streams.reading<number>('dtsPath');
+  protected readonly ttl = this.streams.reading<number>('ttlPath');
+  protected readonly ttb = this.streams.reading<number>('ttbPath');
+  protected readonly bias = this.streams.reading<number>('lineBiasPath', () => this.mode() === 0);
+  // Settings of the line: the plugin sends them when they change only, so that says nothing of how old they are.
+  private readonly length = this.streams.reading<number>('lineLengthPath', () => false);
+  private readonly lineName = this.streams.reading<string>('startLineNamePath', () => false);
+  private readonly lineList = this.streams.reading<unknown>('linesPath', () => false);
+
+  /** Named line in use (none for the default line), shown beside the title. */
+  protected readonly startLineName = computed(() => this.lineName().value);
+  private readonly lines = computed(() => [DEFAULT_LINE, ...lineNames(this.lineList().value)], { equal: sameNames });
+  /** The line the Line key is at: the one in use, until the user looks at another. */
+  private readonly displayLineIndex = linkedSignal(() => Math.max(0, this.lines().indexOf(this.startLineName() || DEFAULT_LINE)));
+
   private readonly cfg = widgetConfig(DEFAULT_CONFIG, PATHS);
-  private readonly paths = computed(() => this.cfg().paths);
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.cfg().color ?? 'contrast');
   private readonly palette = computed(() => controlColors(this.colorRole(), this.theme()));
@@ -60,7 +80,7 @@ export class WidgetRacerLineComponent {
   protected readonly dtsColor = computed(() => {
     const theme = this.theme();
     const color = this.palette().color;
-    const dts = this.dts();
+    const dts = liveValue(this.dts()); // in metres, whatever the unit shown
     if (!theme || !this.cfg().ignoreZones || !dts) return color;
     if (dts < 0) return theme.zoneAlarm;
     if (dts < 10) return theme.zoneWarn;
@@ -69,123 +89,27 @@ export class WidgetRacerLineComponent {
   });
 
   protected readonly title = computed(() => this.cfg().title || 'DTS');
-  protected readonly dtsText = computed(() => {
-    const value = this.dts();
-    return value === null ? '--' : value.toFixed(this.cfg().numDecimal ?? 0);
-  });
-  protected readonly dtsUnit = computed(() => this.units.getSymbol(this.paths().dtsPath?.convertUnitTo || 'm'));
+  /** The distance to the line, in the unit the user chose. */
+  protected readonly distance = computed(() => this.inUnit(this.dts()));
+  protected readonly dtsText = computed(() => readingText(this.distance().value, this.decimals()));
   /** Distance and unit width in em (digits measured as 8), for the fit-to-width size. */
-  protected readonly readingEm = computed(() => readingWidthEm(this.dtsText(), 'bold') + unitWidthEm(this.dtsUnit()));
-  protected readonly ttlText = computed(() => formatClock(this.ttl()));
-  protected readonly ttbText = computed(() => formatClock(this.ttb()));
+  protected readonly readingEm = computed(() => readingWidthEm(this.dtsText(), 'bold') + unitWidthEm(this.distance().unit));
+  protected readonly ttlText = computed(() => formatClock(this.ttl().value));
+  protected readonly ttbText = computed(() => formatClock(this.ttb().value));
   /** Widest time line (caption at 0.6 em, a 0.4 em gap, the time; digits as 8) in em, for the fit-to-width size. */
   protected readonly timesEm = computed(() => 0.6 * textWidthEm('TTL') + 0.4 +
     Math.max(readingWidthEm(this.ttlText(), 'bold'), readingWidthEm(this.ttbText(), 'bold')));
-  /** Over the start line: distance to the line is negative. */
-  protected readonly overLine = computed(() => (this.dts() ?? 0) < 0);
+  /** Over the start line: distance to the line is negative. Not with an old distance: the boat may be back. */
+  protected readonly overLine = computed(() => (liveValue(this.dts()) ?? 0) < 0);
 
-  /** Line length with its unit, as configured (decimals, unit). */
-  protected readonly lineLengthValue = computed(() => {
-    const pathCfg = this.paths().lineLengthPath;
-    const length = this.lengthValue();
-    if (!pathCfg?.path || length == null) return '';
-    return `${this.applyDecorations(length.toFixed(this.cfg().numDecimal ?? 0))}${this.lengthSymbol(pathCfg.convertUnitTo)}`;
-  });
-  /** Line bias at each end: what each end gains (+) or loses (-), with its unit. */
-  private readonly biasTexts = computed(() => {
-    const pathCfg = this.paths().lineBiasPath;
-    const bias = this.biasValue();
-    if (!pathCfg?.path || bias == null) return { port: '', stbd: '' };
-    const decimals = this.cfg().numDecimal ?? 0;
-    const unit = this.lengthSymbol(pathCfg.convertUnitTo);
-    return bias < 0
-      ? { port: '+' + (-bias).toFixed(decimals) + unit, stbd: bias.toFixed(decimals) + unit }
-      : { port: (-bias).toFixed(decimals) + unit, stbd: '+' + bias.toFixed(decimals) + unit };
-  });
-  protected readonly portBiasValue = computed(() => this.biasTexts().port);
-  protected readonly stbBiasValue = computed(() => this.biasTexts().stbd);
+  /** Line length with its unit; empty without one. */
+  protected readonly lineLengthValue = computed(() => this.lengthText(this.length()));
+  /** Line bias at each end: what each end gains (+) or loses (-), with its unit; empty without one. */
+  protected readonly portBiasValue = computed(() => this.lengthText(combine([this.bias()], (bias: number) => -bias), true));
+  protected readonly stbBiasValue = computed(() => this.lengthText(this.bias(), true));
+  private readonly decimals = computed(() => this.cfg().numDecimal ?? 0);
 
   constructor() {
-    // Observe dtsPath
-    effect(() => {
-      const pathCfg = this.paths().dtsPath;
-      if (!pathCfg?.path) return;
-      untracked(() => this.streams.observe('dtsPath', pkt => {
-        this.dts.set(pkt?.data?.value ?? null);
-      }));
-    });
-
-    // Observe lineLengthPath
-    effect(() => {
-      const pathCfg = this.paths().lineLengthPath;
-      if (!pathCfg?.path) return;
-      untracked(() => this.streams.observe('lineLengthPath', pkt => {
-        this.lengthValue.set(pkt?.data?.value ?? null);
-      }));
-    });
-
-    // Observe lineBiasPath
-    effect(() => {
-      const pathCfg = this.paths().lineBiasPath;
-      if (!pathCfg?.path) return;
-      untracked(() => this.streams.observe('lineBiasPath', pkt => {
-        this.biasValue.set(pkt?.data?.value ?? null);
-      }));
-    });
-
-    // Observe Start Line Name
-    effect(() => {
-      const pathCfg = this.paths().startLineNamePath;
-      if (!pathCfg?.path) return;
-      untracked(() => this.streams.observe('startLineNamePath', pkt => {
-        this.startLineName.set(pkt?.data?.value ?? null);
-        const index = this.lines().indexOf(this.startLineName() ?? '');
-        this.displayLineIndex.set(index >= 0 ? index : 0);
-      }));
-    });
-
-    // Observe lines
-    effect(() => {
-      const pathCfg = this.paths().linesPath;
-      if (!pathCfg?.path) return;
-      untracked(() => this.streams.observe('linesPath', pkt => {
-        const lines = ['Default'];
-        let index = 0;
-        if (pkt?.data?.value && Array.isArray(pkt.data.value)) {
-          for (const line of pkt.data.value) {
-            if (line.startLineName) {
-              if (line.startLineName === this.startLineName()) index = lines.length;
-              lines.push(line.startLineName);
-            }
-          }
-        }
-        this.lines.set(lines);
-        this.displayLineIndex.set(index);
-      }));
-    });
-
-    // Stream: TTL
-    effect(() => {
-      const path = this.paths().ttlPath?.path;
-      if (!path) {
-        return;
-      }
-      untracked(() => this.streams.observe('ttlPath', pkt => {
-        this.ttl.set(pkt?.data?.value ?? null);
-      }));
-    });
-
-    // Stream: TTB
-    effect(() => {
-      const path = this.paths().ttbPath?.path;
-      if (!path) {
-        return;
-      }
-      untracked(() => this.streams.observe('ttbPath', pkt => {
-        this.ttb.set(pkt?.data?.value ?? null);
-      }));
-    });
-
     // Request feedback beep
     this.signalk.subscribeRequest().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
       if (result.widgetUUID === this.id()) {
@@ -212,15 +136,15 @@ export class WidgetRacerLineComponent {
   }
 
   public getDisplayLineName(): string {
-    return this.lines()[this.displayLineIndex()] || 'Default';
+    return this.lines()[this.displayLineIndex()] || DEFAULT_LINE;
   }
 
   public isDisplayLineCurrent(): boolean {
-    return this.getDisplayLineName() === (this.startLineName() || 'Default');
+    return this.getDisplayLineName() === (this.startLineName() || DEFAULT_LINE);
   }
 
   public setStartLine(name: string) {
-    const startLineName = (name === 'Default' || !name) ? null : name;
+    const startLineName = (name === DEFAULT_LINE || !name) ? null : name;
     this.signalk.putRequest(
       'navigation.racing.setStartLineName',
       { startLineName },
@@ -233,19 +157,18 @@ export class WidgetRacerLineComponent {
   public toRadians(deg: number): number {
     return deg * (Math.PI / 180);
   }
-  /** Length unit symbol; feet as the prime sign (′), as KIP showed it. */
-  private lengthSymbol(unit: string | undefined): string {
-    return unit === 'feet' ? '′' : this.units.getSymbol(unit);
+
+  /** A reading in metres, in the unit the user chose. */
+  private inUnit(metres: Reading<number>): Reading<number> {
+    const unit = this.cfg().convertUnitTo || 'm';
+    return combine([metres], (value: number) => this.units.convertToUnit(unit, value) as number, this.units.getSymbol(unit));
   }
 
-  private applyDecorations(txt: string): string {
-    switch (this.paths().dtsPath?.convertUnitTo) {
-      case 'percent':
-      case 'percentraw':
-        return txt + '%';
-      default:
-        return txt;
-    }
+  /** A length with its unit; feet as the prime sign (′), as KIP showed it. */
+  private lengthText(metres: Reading<number>, signed = false): string {
+    const { value, unit } = this.inUnit(metres);
+    if (value === null) return '';
+    return formatNumber(value, this.decimals(), { signed }) + (this.cfg().convertUnitTo === 'feet' ? '′' : unit);
   }
 
   private beep(frequency = 440, duration = 100) {
