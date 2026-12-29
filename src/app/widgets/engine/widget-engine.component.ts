@@ -16,7 +16,8 @@ import { adjustLinearScaleAndMajorTicks } from '../../core/utils/data-scales.uti
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { SvgDialGaugeComponent, DialNeedleStyle } from '../../widget-kit/gauges/svg-dial-gauge/svg-dial-gauge.component';
 import { controlColors } from '../../widget-kit/controls/control-colors';
-import { type ElectricalBand, clamp01, formatNumber } from '../../widget-kit/devices/electrical-format';
+import { formatNumber } from '../../core/utils/number-format.util';
+import { type ElectricalBand, clamp01 } from '../../widget-kit/devices/electrical-format';
 import { ElectricalMeta } from '../../widget-kit/devices/electrical-meta';
 import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
 import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';

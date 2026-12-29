@@ -1,5 +1,6 @@
 import { booleanAttribute, Component, computed, input } from '@angular/core';
 import { zoneColorVar } from '../../../core/theme/theme-colors.util';
+import { formatPower } from '../../../core/utils/number-format.util';
 import { type Reading, readingText } from '../../../core/widget/widget-reading';
 import { StaleReadingDirective } from '../../stale/stale-reading.directive';
 
@@ -10,7 +11,7 @@ import { StaleReadingDirective } from '../../stale/stale-reading.directive';
  *
  * @example
  * <widget-value class="big" [reading]="voltage()" [decimals]="1" />
- * <widget-value class="details" plainUnit [reading]="power()" [decimals]="0" />
+ * <widget-value class="details" plainUnit power [reading]="power()" />
  */
 @Component({
   selector: 'widget-value',
@@ -26,10 +27,20 @@ export class WidgetValueComponent {
   public readonly decimals = input(1);
   /** Fewest integer digits of a number, filled with zeros. */
   public readonly integers = input(1);
+  /** A plus sign before a number above zero, for a value that goes both ways (a battery current). */
+  public readonly signed = input(false, { transform: booleanAttribute });
+  /** The reading is a power in watts: in kW from 1000 W up, with the decimals of its unit. */
+  public readonly power = input(false, { transform: booleanAttribute });
   /** The unit as the rest of the text, for a small detail; without it, smaller and in the dim colour. */
   public readonly plainUnit = input(false, { transform: booleanAttribute });
 
-  protected readonly text = computed(() => readingText(this.reading().value, this.decimals(), this.integers()));
+  /** The text of the value, and its unit. */
+  protected readonly shown = computed(() => {
+    const { value, unit } = this.reading();
+    const [text, shownUnit] = this.power() && typeof value === 'number' ? formatPower(value)
+      : [readingText(value, this.decimals(), { integers: this.integers(), signed: this.signed() }), unit];
+    return { text, unit: shownUnit };
+  });
   protected readonly unitClass = computed(() => {
     if (this.plainUnit()) return 'plain-unit';
     return this.reading().unit === '°' ? 'kip-degree' : 'kip-unit';

@@ -9,6 +9,7 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { UnitsService } from '../../core/data/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
+import { formatNumber } from '../../core/utils/number-format.util';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
 
 const makeUpdate = (
@@ -128,8 +129,8 @@ describe('WidgetChargerComponent', () => {
       makeUpdate('self.electrical.chargers.c1.power', 141),
       makeUpdate('self.electrical.chargers.c1.temperature', 31.2, States.Warn)
     ]);
-    expect(texts('.big')).toEqual(['28.2V']);
-    expect(texts('.amps')).toEqual(['5.0A']);
+    expect(texts('.big')).toEqual([`${formatNumber(28.2, 1)}V`]);
+    expect(texts('.amps')).toEqual([`${formatNumber(5, 1)}A`]);
     expect(texts('.muted')).toEqual(['141W · 31°C']);
     const colors = [...host().querySelectorAll<HTMLElement>('widget-value')].map(value => value.style.color);
     expect(colors).toEqual(['', 'var(--kip-zone-alarm-color)', '', 'var(--kip-zone-warn-color)']);
@@ -172,7 +173,7 @@ describe('WidgetChargerComponent', () => {
 
   it('shows the cards layout, with the same readings', async () => {
     await setup([makeUpdate('self.electrical.chargers.c1.voltage', 28)], { chargerLayout: 'cards' });
-    expect(texts('.ecard .big')).toEqual(['28.0V']);
+    expect(texts('.ecard .big')).toEqual([`${formatNumber(28, 1)}V`]);
     expect(texts('.ecard > div.side-strong')).toEqual(['--']);
     expect(host().querySelector('.erow')).toBeNull();
   });
@@ -195,13 +196,13 @@ describe('WidgetChargerComponent', () => {
         .map(([key, value]) => FakeWidgetData.staleUpdate(`self.electrical.chargers.c1.${key}`, value)));
       expect(host().querySelectorAll('.kip-stale-mask')).toHaveLength(1);
       expect(host().querySelector(container)?.classList.contains('kip-stale-mask')).toBe(true);
-      expect(texts('.big')).toEqual(['28.0V']);
+      expect(texts('.big')).toEqual([`${formatNumber(28, 1)}V`]);
     });
 
     it('masks a power worked out from a stale voltage', async () => {
       await setup([makeUpdate('self.electrical.chargers.c1.voltage', 28), makeUpdate('self.electrical.chargers.c1.current', 5)]);
       push(FakeWidgetData.staleUpdate('self.electrical.chargers.c1.voltage', 28));
-      expect(masked()).toEqual(['28.0V', '140W']);
+      expect(masked()).toEqual([`${formatNumber(28, 1)}V`, '140W']);
     });
 
     it('shows a live power or stage in place of the stale one it can replace', async () => {

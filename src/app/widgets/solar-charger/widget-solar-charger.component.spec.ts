@@ -1,396 +1,188 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
-import { WidgetSolarChargerComponent } from './widget-solar-charger.component';
-import { PATHS } from './widget-solar-charger.config';
-import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import type { IPathUpdateWithPath } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
-import { States } from '../../core/interfaces/signalk-interfaces';
-import type { ITheme } from '../../core/theme/theme.service';
+import { States, type TState } from '../../core/interfaces/signalk-interfaces';
+import { formatNumber } from '../../core/utils/number-format.util';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetSolarChargerComponent } from './widget-solar-charger.component';
+
+const ROOT = 'self.electrical.solar';
+const update = (path: string, value: unknown, state?: TState) => FakeWidgetData.pathUpdate(`${ROOT}.${path}`, value, state);
+const stale = (path: string, lastValue: unknown) => FakeWidgetData.staleUpdate(`${ROOT}.${path}`, lastValue);
+const units = {
+  convertToUnit: (_unit: string, value: number) => value,
+  getDefaults: () => ({ Temperature: 'celsius' }),
+  getSymbol: (unit: string | null) => (unit === 'celsius' ? '°C' : unit ?? '')
+};
 
 describe('WidgetSolarChargerComponent', () => {
   let fixture: ComponentFixture<WidgetSolarChargerComponent>;
-  let component: WidgetSolarChargerComponent;
-  let liveSubject: Subject<IPathUpdateWithPath>;
+  let live: Subject<IPathUpdateWithPath>;
   let streams: FakeWidgetData;
+  const options = signal<Record<string, unknown>>({});
 
-  let runtimeOptions: {
-    color?: string;
-    ignoreZones?: boolean;
-    solarCharger?: {
-      trackedDevices?: { id: string }[];
-      optionsById?: Record<string, { arrayRatedPowerW?: number | null }>;
-    };
-  };
+  const host = () => fixture.nativeElement as HTMLElement;
+  /** The text of each element, without the spaces around it. */
+  const texts = (selector: string) => [...host().querySelectorAll(selector)].map(element => element.textContent?.replace(/\s+/g, ' ').trim());
+  const one = (value: number) => formatNumber(value, 1);
+  /** Its separator as `texts()` gives it: a space of some kind in many languages. */
+  const whole = (value: number) => formatNumber(value, 0).replace(/\s/g, ' ');
 
-  const runtimeMock = {
-    options: () => runtimeOptions
-  };
+  beforeEach(() => options.set({}));
 
-  const unitsMock = {
-    convertToUnit: (_unit: string, value: unknown) => value,
-    getDefaults: () => ({ Temperature: 'celsius' }),
-    getSymbol: (measure: string) => (measure === 'celsius' ? '°C' : measure)
-  };
-
-  const themeMock = {
-    contrast: '#fff',
-    dim: '#ccc',
-    dimmer: '#999',
-    color: '#fff',
-    zoneNominal: '#00ff00',
-    zoneWarn: '#ffaa00',
-    zoneAlarm: '#ff0000',
-    zoneAlert: '#ff00ff'
-  } as unknown as ITheme;
-
-  const makeUpdate = (
-    path: string,
-    value: string | number | boolean | null,
-    state = States.Normal
-  ): IPathUpdateWithPath => ({
-    path,
-    update: {
-      data: { value, timestamp: new Date('2026-01-01T00:00:00.000Z') },
-      state,
-      staleness: FRESH_STALENESS, meta: null
-    }
-  });
-
-  beforeEach(async () => {
-    liveSubject = new Subject<IPathUpdateWithPath>();
-    runtimeOptions = {
-      solarCharger: {
-        trackedDevices: [],
-        optionsById: {}
-      }
-    };
-
-    streams = new FakeWidgetData({ devices: {
-      initial: [
-        makeUpdate('self.electrical.solar.sc1.voltage', 14.2),
-        makeUpdate('self.electrical.solar.sc2.voltage', 14.4)
-      ],
-      live$: liveSubject.asObservable()
-    } });
-
-    await TestBed.configureTestingModule({
-      imports: [WidgetSolarChargerComponent],
+  const setup = (initial: IPathUpdateWithPath[]) => {
+    live = new Subject();
+    streams = new FakeWidgetData({ devices: { initial, live$: live } });
+    TestBed.configureTestingModule({
       providers: [
-        { provide: WidgetRuntimeDirective, useValue: runtimeMock },
-        { provide: UnitsService, useValue: unitsMock }
+        { provide: WidgetDataDirective, useValue: streams },
+        { provide: WidgetRuntimeDirective, useValue: { options } },
+        { provide: UnitsService, useValue: units }
       ]
-    })
-      // Each created component gets the streams set just before its creation.
-      .overrideComponent(WidgetSolarChargerComponent, {
-        add: { providers: [{ provide: WidgetDataDirective, useFactory: () => streams }] }
-      })
-      .compileComponents();
-
+    });
     fixture = TestBed.createComponent(WidgetSolarChargerComponent);
-    component = fixture.componentInstance;
     fixture.componentRef.setInput('id', 'w-solar-1');
     fixture.componentRef.setInput('type', 'widget-solar-charger');
-    fixture.componentRef.setInput('theme', themeMock);
+    fixture.componentRef.setInput('theme', {});
+    fixture.detectChanges();
+  };
+  const push = (...updates: IPathUpdateWithPath[]) => {
+    updates.forEach(item => live.next(item));
+    fixture.detectChanges();
+  };
+
+  it('shows the panels, the power, the battery, the yields and the load', () => {
+    setup([
+      update('sc1.name', 'Bimini'), update('sc1.chargingMode', 'bulk'),
+      update('sc1.panelVoltage', 24.1), update('sc1.panelCurrent', 8.3), update('sc1.panelPower', 198),
+      update('sc1.voltage', 13.8), update('sc1.current', 12), update('sc1.temperature', 38.5),
+      update('sc1.yieldToday', 1.2), update('sc1.yieldYesterday', 2.4),
+      update('sc1.load', 'on'), update('sc1.loadCurrent', 1.5)
+    ]);
+    expect(texts('widget-title')).toEqual(['Bimini']);
+    expect(texts('.chip')).toEqual(['Bulk']);
+    expect(texts('.node .side-strong')).toEqual([`${one(24.1)}V`, `${one(12)}A`]);
+    expect(texts('.node .muted')).toEqual([`${one(8.3)}A · 198W`, `${one(13.8)}V · ${one(38.5)}°C`]);
+    expect(texts('.big')).toEqual(['198W']);
+    expect(texts('.yval')).toEqual([`${one(1.2)}kWh`, `${one(2.4)}kWh`]);
+    expect([...host().querySelectorAll<HTMLElement>('.ybar span')].map(bar => bar.style.width)).toEqual(['50%', '100%']);
+    expect(texts('.details')).toEqual([`Load On · ${one(1.5)}A`]);
   });
 
-  interface Item {
-    name: string; stateText: string; stateColor: string; powerColor: string; panelSubColor: string; batteryMainColor: string; powerText: string; ratedText: string;
-    panelMain: string; panelSub: string; batteryMain: string; batterySub: string; loadText: string;
-  }
-  const itemFor = (key: string): Item | undefined =>
-    (component as unknown as { modernItems: () => (Item & { key: string })[] }).modernItems().find(i => i.key === key);
-
-  it('paints the initial cached paths at once, then applies each live update', () => {
-    fixture.detectChanges();
-
-    expect(PATHS).toMatchObject({ devices: { path: 'self.electrical.solar.*' } });
-    expect(streams.observed).toContain('devices');
-    const discovered = () => (component as unknown as { discoveredSolarIds: () => string[] }).discoveredSolarIds();
-    expect(discovered()).toEqual(['sc1', 'sc2']);
-
-    liveSubject.next(makeUpdate('self.electrical.solar.sc3.voltage', 14.5));
-    liveSubject.next(makeUpdate('self.electrical.solar.sc1.voltage', 13.1));
-
-    expect(discovered()).toEqual(['sc1', 'sc2', 'sc3']);
-    expect(itemFor('sc3')?.batterySub).toBe('14.5 V');
-    expect(itemFor('sc1')?.batterySub).toBe('13.1 V');
+  it('keeps zeros visible, and works out the power', () => {
+    setup(['voltage', 'current', 'temperature', 'panelVoltage', 'panelCurrent', 'load', 'loadCurrent'].map(key => update(`sc1.${key}`, 0)));
+    expect(texts('.big')).toEqual(['0W']);
+    expect(texts('.node .muted')).toEqual([`${one(0)}A · 0W`, `${one(0)}V · ${one(0)}°C`]);
+    expect(texts('.details')).toEqual([`Load Off · ${one(0)}A`]);
   });
 
-  it('shows all discovered chargers when no trackedDevices are configured', () => {
-    fixture.detectChanges();
-
-    const visible = (component as unknown as {
-      visibleSolarUnits: () => { id: string }[];
-    }).visibleSolarUnits();
-
-    expect(visible.map(item => item.id).sort()).toEqual(['sc1', 'sc2']);
+  it('shows the load in the word the unit sends when it is not on or off', () => {
+    setup([update('sc1.load.state', 'auto')]);
+    expect(texts('.details')).toEqual(['Load auto']);
   });
 
-  it('shows one card per charger id, from a KIP 4.8 selection with one entry per source', () => {
-    runtimeOptions.solarCharger = {
-      trackedDevices: [
-        { id: 'sc1', source: 'sourceA', key: 'sc1||sourceA' },
-        { id: 'sc1', source: 'sourceB', key: 'sc1||sourceB' }
-      ],
-      optionsById: {}
-    } as never;
-
-    fixture.detectChanges();
-
-    const visible = (component as unknown as {
-      visibleSolarUnits: () => { id: string }[];
-    }).visibleSolarUnits();
-
-    expect(visible.map(item => item.id)).toEqual(['sc1']);
-    expect(itemFor('sc1')).toBeDefined();
-
-    // A charger outside the selection, and a key the widget does not read, do not count as used.
-    liveSubject.next(makeUpdate('self.electrical.solar.sc1.voltage', 14.3));
-    liveSubject.next(makeUpdate('self.electrical.solar.sc2.voltage', 14.5));
-    liveSubject.next(makeUpdate('self.electrical.solar.sc1.unsupportedMetric', 1));
-    expect(streams.used.get('self.electrical.solar.sc1.voltage')).toBe(true);
-    expect(streams.used.get('self.electrical.solar.sc2.voltage')).toBe(false);
-    expect(streams.used.get('self.electrical.solar.sc1.unsupportedMetric')).toBe(false);
+  it('reads the paths of Renogy controllers', () => {
+    setup([
+      update('a.controller.panelVoltage', 24.1), update('a.controller.panelCurrent', 10), update('a.controller.current', 12),
+      update('b.solar.power', 512), update('b.charge.status', 'float')
+    ]);
+    expect(texts('.big')).toEqual(['241W', '512W']);
+    expect(texts('.node .side-strong')[1]).toBe(`${one(12)}A`);
+    expect(texts('.chip')).toEqual(['Float']);
   });
 
-  it('falls back to showing all discovered chargers when trackedDevices is cleared after being set', () => {
-    runtimeOptions.solarCharger = {
-      trackedDevices: [{ id: 'sc1' }],
-      optionsById: {}
-    };
+  it('shows the power to the battery for a unit that says nothing of its panels', () => {
+    setup([update('sc1.power', 120)]);
+    expect(texts('.big')).toEqual(['120W']);
+  });
 
+  it('goes to kW from 1000 W, but stays in watts beside the power of the array', () => {
+    setup([update('sc1.panelPower', 1240)]);
+    expect(texts('.big')).toEqual([`${formatNumber(1.24, 2)}kW`]);
+    options.set({ solarCharger: { optionsById: { sc1: { arrayRatedPowerW: 1500 } } } });
     fixture.detectChanges();
+    expect(texts('.big')).toEqual([`${whole(1240)}W`]);
+    expect(texts('.node-power .muted')).toEqual([`of ${whole(1500)} W`]);
+  });
 
-    let visible = (component as unknown as {
-      visibleSolarUnits: () => { id: string }[];
-    }).visibleSolarUnits();
-    expect(visible.map(item => item.id)).toEqual(['sc1']);
+  it('gives each reading the colour of its zone, and the stage the colour of the widget', () => {
+    options.set({ color: 'blue' });
+    setup([
+      update('sc1.controllerMode', 'bulk'), update('sc1.panelPower', 900, States.Alarm), update('sc1.panelCurrent', 18, States.Warn),
+      update('sc1.current', 30, States.Nominal), update('sc2.controllerMode', 'off')
+    ]);
+    const color = (selector: string) => host().querySelector<HTMLElement>(selector)?.style.color;
+    expect(host().querySelector<HTMLElement>('.elec')?.style.getPropertyValue('--value-color')).toBe('var(--kip-blue-color)');
+    expect(color('.big')).toBe('var(--kip-zone-alarm-color)');
+    expect(color('.node .muted widget-value')).toBe('var(--kip-zone-warn-color)');
+    expect([...host().querySelectorAll<HTMLElement>('.chip')].map(chip => chip.style.getPropertyValue('--chip-color')))
+      .toEqual(['var(--value-color)', 'var(--kip-contrast-dim-color)']);
+  });
 
-    runtimeOptions.solarCharger = {
-      trackedDevices: [],
-      optionsById: {}
-    };
+  it('fills the arc against the power of the array, else today\'s peak', () => {
+    options.set({ solarLayout: 'arc', solarCharger: { optionsById: { sc1: { arrayRatedPowerW: 400 } } } });
+    setup([update('sc1.panelPower', 300), update('sc2.panelPower', 120)]);
+    const fills = () => [...host().querySelectorAll('.arc-value')].map(arc => arc.getAttribute('stroke-dasharray'));
+    fixture.detectChanges();
+    expect(fills()).toEqual(['75 100', '100 100']);
+    push(update('sc2.panelPower', 60));
+    expect(fills()).toEqual(['75 100', '50 100']);
+    expect(texts('.arc-text .muted')).toEqual(['of 400 W', 'peak 120 W']);
+    expect(host().querySelector('.flow')).toBeNull();
+  });
 
-    (component as unknown as { applyConfig: (cfg: unknown) => void }).applyConfig({
-      solarCharger: runtimeOptions.solarCharger
+  it('follows the selection, one entry per id, and counts only what it shows for the staleness', () => {
+    options.set({ solarCharger: { trackedDevices: [{ id: 'sc1', source: 'a', key: 'sc1||a' }, { id: 'sc1', source: 'b', key: 'sc1||b' }] } });
+    setup([update('sc1.voltage', 14), update('sc2.voltage', 14), update('sc1.name', 'Bimini'), update('sc1.unsupportedMetric', 1)]);
+    expect(texts('widget-title')).toEqual(['Bimini']);
+    const used = (path: string) => streams.used.get(`${ROOT}.${path}`);
+    expect([used('sc1.voltage'), used('sc2.voltage'), used('sc1.name'), used('sc1.unsupportedMetric')]).toEqual([true, false, false, false]);
+    options.set({});
+    fixture.detectChanges();
+    expect(texts('.name')).toEqual(['Bimini', 'Solar sc2']);
+  });
+
+  it('says so when there is no unit', () => {
+    setup([update('power', 1), update('power.generated.today', 42)]);
+    expect(host().querySelector('.elec-empty')).not.toBeNull();
+  });
+
+  describe('stale data', () => {
+    const masked = () => [...host().querySelectorAll('.kip-stale-mask')]
+      .map(element => ['erow', 'arc-dial', 'node', 'chip'].find(name => element.classList.contains(name)) ?? 'value');
+
+    it('masks a stale reading, then its box, then the unit', () => {
+      setup([
+        update('sc1.panelVoltage', 24), update('sc1.panelCurrent', 8), update('sc1.panelPower', 190),
+        update('sc1.current', 12), update('sc1.voltage', 13.8)
+      ]);
+      push(stale('sc1.voltage', 13.8));
+      expect(texts('.kip-stale-mask')).toEqual([`${one(13.8)}V`]);
+      push(stale('sc1.current', 12));
+      expect(masked()).toEqual(['node']);
+      push(stale('sc1.panelVoltage', 24), stale('sc1.panelCurrent', 8), stale('sc1.panelPower', 190));
+      expect(masked()).toEqual(['erow']);
+      expect(texts('.big')).toEqual(['190W']);
     });
 
-    visible = (component as unknown as {
-      visibleSolarUnits: () => { id: string }[];
-    }).visibleSolarUnits();
-    expect(visible.map(item => item.id).sort()).toEqual(['sc1', 'sc2']);
-  });
-
-  it('uses runtime-provided colorRole and ignoreZones values', () => {
-    runtimeOptions.color = 'contrast';
-    runtimeOptions.ignoreZones = false;
-    fixture.detectChanges();
-
-    const colorRole = (component as unknown as { colorRole: () => string }).colorRole();
-    const ignoreZones = (component as unknown as { ignoreZones: () => boolean }).ignoreZones();
-
-    expect(colorRole).toBe('contrast');
-    expect(ignoreZones).toBe(false);
-  });
-
-  it('keeps zero numeric values visible, including the load line', () => {
-    streams = new FakeWidgetData({ devices: {
-      initial: [
-        makeUpdate('self.electrical.solar.sc1.controllerMode', 'bulk'),
-        makeUpdate('self.electrical.solar.sc1.current', 0),
-        makeUpdate('self.electrical.solar.sc1.voltage', 0),
-        makeUpdate('self.electrical.solar.sc1.temperature', 0),
-        makeUpdate('self.electrical.solar.sc1.panelVoltage', 0),
-        makeUpdate('self.electrical.solar.sc1.panelCurrent', 0),
-        makeUpdate('self.electrical.solar.sc1.panelTemperature', 0),
-        makeUpdate('self.electrical.solar.sc1.load', false),
-        makeUpdate('self.electrical.solar.sc1.loadCurrent', 0)
-      ],
-      live$: liveSubject.asObservable()
-    } });
-
-    fixture = TestBed.createComponent(WidgetSolarChargerComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('id', 'w-solar-2');
-    fixture.componentRef.setInput('type', 'widget-solar-charger');
-    fixture.componentRef.setInput('theme', themeMock);
-
-    fixture.detectChanges();
-
-    expect(itemFor('sc1')).toMatchObject({
-      stateText: 'Bulk',
-      panelMain: '0.0 V',
-      panelSub: '0.0 A · 0 W',
-      batteryMain: '0.0 A',
-      batterySub: '0.0 V · 0.0 °C',
-      loadText: 'Load Off · 0.0 A'
+    it('masks the arc and its number together, not the stage', () => {
+      options.set({ solarLayout: 'arc' });
+      setup([update('sc1.panelPower', 190), update('sc1.chargingMode', 'bulk'), update('sc1.panelVoltage', 24)]);
+      push(stale('sc1.panelPower', 190));
+      // And the power in the box of the panels.
+      expect(masked()).toEqual(['arc-dial', 'value']);
     });
-  });
 
-  it('shows the state in the widget colour and the panel power alarm as a zone cue', () => {
-    runtimeOptions.color = 'contrast';
-    runtimeOptions.ignoreZones = false;
-
-    streams = new FakeWidgetData({ devices: {
-      initial: [
-        makeUpdate('self.electrical.solar.sc1.controllerMode', 'bulk'),
-        makeUpdate('self.electrical.solar.sc1.panelPower', 1200, States.Alarm),
-        makeUpdate('self.electrical.solar.sc1.panelCurrent', 18, States.Warn),
-        makeUpdate('self.electrical.solar.sc1.current', 30, States.Nominal)
-      ],
-      live$: liveSubject.asObservable()
-    } });
-
-    fixture = TestBed.createComponent(WidgetSolarChargerComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('id', 'w-solar-4');
-    fixture.componentRef.setInput('type', 'widget-solar-charger');
-    fixture.componentRef.setInput('theme', themeMock);
-
-    fixture.detectChanges();
-
-    expect(itemFor('sc1')).toMatchObject({
-      stateText: 'Bulk', stateColor: '#fff', powerColor: themeMock.zoneAlarm, panelSubColor: themeMock.zoneWarn, batteryMainColor: themeMock.zoneNominal
+    it('keeps the stale power of the panels rather than show the one to the battery', () => {
+      setup([update('sc1.panelPower', 190), update('sc1.power', 150)]);
+      push(stale('sc1.panelPower', 190));
+      expect(texts('.big')).toEqual(['190W']);
+      expect(host().querySelector('.big')?.closest('.kip-stale-mask')).not.toBeNull();
     });
-    expect((fixture.nativeElement as HTMLElement).querySelector('.pill, .zone-cue')).toBeNull();
-    expect(itemFor('sc1')?.powerText).toBe('1200');
-  });
-
-  it('rejects root-only solar id paths in runtime parsing', () => {
-    streams = new FakeWidgetData({ devices: {
-      initial: [
-        makeUpdate('self.electrical.solar.power', 1)
-      ],
-      live$: liveSubject.asObservable()
-    } });
-
-    fixture = TestBed.createComponent(WidgetSolarChargerComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('id', 'w-solar-root-only');
-    fixture.componentRef.setInput('type', 'widget-solar-charger');
-    fixture.componentRef.setInput('theme', themeMock);
-
-    fixture.detectChanges();
-
-    expect((component as unknown as { discoveredSolarIds: () => string[] }).discoveredSolarIds()).toEqual([]);
-    expect((component as unknown as { visibleSolarUnits: () => unknown[] }).visibleSolarUnits()).toEqual([]);
-  });
-
-  it('accepts positional ids with metric suffix and safely ignores unsupported metric keys', () => {
-    streams = new FakeWidgetData({ devices: {
-      initial: [
-        makeUpdate('self.electrical.solar.power.generated.today', 42)
-      ],
-      live$: liveSubject.asObservable()
-    } });
-
-    fixture = TestBed.createComponent(WidgetSolarChargerComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('id', 'w-solar-positional');
-    fixture.componentRef.setInput('type', 'widget-solar-charger');
-    fixture.componentRef.setInput('theme', themeMock);
-
-    fixture.detectChanges();
-
-    expect((component as unknown as { discoveredSolarIds: () => string[] }).discoveredSolarIds()).toEqual(['power']);
-    expect((component as unknown as { visibleSolarUnits: () => unknown[] }).visibleSolarUnits()).toEqual([]);
-  });
-
-  it('uses the flow layout with yield bars by default', () => {
-    runtimeOptions.solarCharger = { trackedDevices: [], optionsById: { sc1: { arrayRatedPowerW: 400 } } };
-    fixture.detectChanges();
-
-    expect(itemFor('sc1')?.ratedText).toBe('of 400 W');
-    expect(itemFor('sc2')?.ratedText).toBe('');
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelectorAll('.flow')).toHaveLength(2);
-    expect(host.querySelectorAll('.yield')).toHaveLength(2);
-    expect(host.querySelector('.arc')).toBeNull();
-  });
-
-  it('fills the arc against the array rating, else today\'s peak', () => {
-    streams = new FakeWidgetData({ devices: {
-      initial: [
-        makeUpdate('self.electrical.solar.sc1.panelPower', 300),
-        makeUpdate('self.electrical.solar.sc2.panelPower', 120)
-      ],
-      live$: liveSubject.asObservable()
-    } });
-    runtimeOptions.solarCharger = { trackedDevices: [], optionsById: { sc1: { arrayRatedPowerW: 400 } } };
-    (runtimeOptions as Record<string, unknown>)['solarLayout'] = 'arc';
-    fixture = TestBed.createComponent(WidgetSolarChargerComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('id', 'w-solar-arc');
-    fixture.componentRef.setInput('type', 'widget-solar-charger');
-    fixture.componentRef.setInput('theme', themeMock);
-    fixture.detectChanges();
-
-    const arcItem = (key: string) => (component as unknown as { modernItems: () => { key: string; arcPct: number; scaleText: string }[] })
-      .modernItems().find(i => i.key === key);
-    expect(arcItem('sc1')).toMatchObject({ arcPct: 75, scaleText: 'of 400 W' });
-    // No rating: the peak so far is the current reading.
-    expect(arcItem('sc2')).toMatchObject({ arcPct: 100, scaleText: 'peak 120 W' });
-
-    liveSubject.next(makeUpdate('self.electrical.solar.sc2.panelPower', 60));
-    fixture.detectChanges();
-    expect(arcItem('sc2')).toMatchObject({ arcPct: 50, scaleText: 'peak 120 W' });
-
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelectorAll('.arc')).toHaveLength(2);
-    expect(host.querySelector('.flow')).toBeNull();
-  });
-
-  it('normalizes controller.* sub-path prefix so nested Signal K paths apply metric values correctly', () => {
-    streams = new FakeWidgetData({ devices: {
-      initial: [
-        makeUpdate('self.electrical.solar.bimini.controller.temperature', 38.5),
-        makeUpdate('self.electrical.solar.bimini.controller.panelVoltage', 24.1),
-        makeUpdate('self.electrical.solar.bimini.controller.panelCurrent', 8.3),
-        makeUpdate('self.electrical.solar.bimini.controller.voltage', 13.8),
-        makeUpdate('self.electrical.solar.bimini.controller.current', 12.0)
-      ],
-      live$: liveSubject.asObservable()
-    } });
-
-    fixture = TestBed.createComponent(WidgetSolarChargerComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('id', 'w-solar-bimini');
-    fixture.componentRef.setInput('type', 'widget-solar-charger');
-    fixture.componentRef.setInput('theme', themeMock);
-
-    fixture.detectChanges();
-
-    expect((component as unknown as { discoveredSolarIds: () => string[] }).discoveredSolarIds()).toEqual(['bimini']);
-
-    expect(itemFor('bimini')).toMatchObject({
-      panelMain: '24.1 V',
-      panelSub: '8.3 A · 200 W',
-      batteryMain: '12.0 A',
-      batterySub: '13.8 V · 38.5 °C'
-    });
-  });
-
-  it('maps solar.power nested paths to panel power when available', () => {
-    streams = new FakeWidgetData({ devices: {
-      initial: [
-        makeUpdate('self.electrical.solar.bimini.solar.power', 512, States.Warn)
-      ],
-      live$: liveSubject.asObservable()
-    } });
-
-    fixture = TestBed.createComponent(WidgetSolarChargerComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('id', 'w-solar-power');
-    fixture.componentRef.setInput('type', 'widget-solar-charger');
-    fixture.componentRef.setInput('theme', themeMock);
-
-    fixture.detectChanges();
-
-    expect(itemFor('bimini')?.powerText).toBe('512');
-    expect(itemFor('bimini')).toMatchObject({ powerColor: themeMock.zoneWarn });
   });
 });

@@ -64,6 +64,11 @@ describe('deviceReadings', () => {
     expect(pumps()[1].flow).toMatchObject({ value: 20, unit: 'l', state: States.Normal });
   });
 
+  it('sorts numbered ids as numbers', () => {
+    push(...['10', '2', '1'].map(id => pathUpdate(`self.pumps.${id}.flow`, 1)));
+    expect(pumps().map(pump => pump.id)).toEqual(['1', '2', '10']);
+  });
+
   it('ignores a path it does not show, another root, and a device without a metric', () => {
     push(pathUpdate('self.pumps.a.serial', 1), pathUpdate('self.pumps.a', {}), pathUpdate('self.tanks.a.flow', 1));
     expect(pumps()).toEqual([]);

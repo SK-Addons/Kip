@@ -15,8 +15,8 @@ export interface StaleMember {
  * widget host. While the group shows the mask, its members show none.
  */
 export abstract class StaleGroup {
-  /** True while this group shows the stale mask. */
-  public abstract readonly marked: Signal<boolean>;
+  /** True while a stale mask covers this group, its own or the one of a group around it. */
+  public abstract readonly covered: Signal<boolean>;
 
   /**
    * Adds a member (a reading or a nested group).
@@ -65,11 +65,11 @@ export class StaleMembers {
  */
 export class OuterStaleGroup extends StaleGroup {
   private readonly members = new StaleMembers();
-  public readonly marked: Signal<boolean>;
+  public readonly covered: Signal<boolean>;
 
   constructor(allStale: Signal<boolean>) {
     super();
-    this.marked = computed(() => allStale() && !this.members.anyLive());
+    this.covered = computed(() => allStale() && !this.members.anyLive());
   }
 
   public register(member: StaleMember): () => void {

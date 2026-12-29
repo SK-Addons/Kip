@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { formatNumber } from '../../../core/utils/number-format.util';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { States } from '../../../core/interfaces/signalk-interfaces';
 import { NO_READING, type Reading } from '../../../core/widget/widget-reading';
@@ -90,7 +91,7 @@ describe('BarGaugeComponent', () => {
 
     it('shows its value, unit and zones, in the given colour', () => {
       setInputs({ reading: reading({ value: 7.5, zones: [{ state: States.Warn, lower: 10 }] }), min: 0, max: 15, decimals: 2, integers: 2, color: 'blue' });
-      expect(query('.value')?.textContent).toBe('07.50');
+      expect(query('.value')?.textContent).toBe(formatNumber(7.5, 2, { integers: 2 }));
       expect(query('.value')?.style.color).toBe('blue');
       expect(query('.kip-unit')?.textContent).toBe('V');
       expect(query('.fill')?.style.transform).toBe('translateX(-50%)');

@@ -71,6 +71,15 @@ describe('kipStale and kipStaleGroup', () => {
     expect(state('.volts').mask).toBe(false);
   });
 
+  it('shows one mask, on the outer group, when all in its groups is stale', async () => {
+    host.volts.set(STALE);
+    host.amps.set(STALE);
+    host.temp.set(STALE);
+    await render();
+    expect(state('.card').mask).toBe(true);
+    expect(['.row', '.volts', '.amps', '.temp'].map(selector => state(selector).mask)).toEqual([false, false, false, false]);
+  });
+
   it('does not count a reading that received nothing', async () => {
     host.volts.set(NO_READING);
     host.amps.set(STALE);

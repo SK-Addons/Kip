@@ -16,25 +16,6 @@ export function formatTemperature(units: UnitsService, value: number | null | un
   return `${value.toFixed(decimals)} ${units.getSymbol(units.getDefaults().Temperature)}`;
 }
 
-/** One number formatter per number of decimals, in the user's locale. */
-const numberFormats = new Map<number, Intl.NumberFormat>();
-
-/** A number in the user's locale with exactly `decimals` decimals: '1,234.5'. */
-export function formatNumber(value: number, decimals: number): string {
-  let format = numberFormats.get(decimals);
-  if (!format) {
-    format = new Intl.NumberFormat(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-    numberFormats.set(decimals, format);
-  }
-  return format.format(value);
-}
-
-/** Power as [text, unit]: "3.24" kW from 1 kW up, whole watts below; '--' and `nullUnit` without a reading. */
-export function formatPower(watts: number | null, nullUnit: 'W' | 'kW' = 'W'): [string, string] {
-  if (watts == null) return ['--', nullUnit];
-  return Math.abs(watts) >= 1000 ? [formatNumber(watts / 1000, 2), 'kW'] : [formatNumber(watts, 0), 'W'];
-}
-
 /** An id or mode as a label: 'shorePower' -> 'Shore Power', 'gen_set' -> 'Gen set'. */
 export function titleCase(text: string): string {
   return text.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/^./, c => c.toUpperCase());

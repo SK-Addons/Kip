@@ -31,7 +31,7 @@ export class StaleReadingDirective {
 
   private readonly stale = computed(() => isStale(this.kipStale()));
   private readonly empty = computed(() => isEmpty(this.kipStale()));
-  protected readonly marked = computed(() => this.stale() && !this.group?.marked());
+  protected readonly marked = computed(() => this.stale() && !this.group?.covered());
 
   constructor() {
     if (this.group) inject(DestroyRef).onDestroy(this.group.register({ stale: this.stale, empty: this.empty }));

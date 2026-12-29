@@ -1,564 +1,212 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
-import { mostSevereState } from '../../core/utils/zone-state.util';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { BmsBankConnectionMode } from '../../core/interfaces/widgets-interface';
-import { widgetConfig } from '../../core/widget/widget-config';
-import type { IPathUpdate } from '../../core/data/data.service';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { UnitsService } from '../../core/data/units.service';
-import { TState } from '../../core/interfaces/signalk-interfaces';
-import type { BmsBankSummary, BmsBatterySnapshot, BmsReadingStates } from './widget.bms.types';
-import { controlColors } from '../../widget-kit/controls/control-colors';
-import { formatTemperature } from '../../widget-kit/devices/electrical-format';
-import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, input } from '@angular/core';
 import type { ITheme } from '../../core/theme/theme.service';
-import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
-import { DEFAULT_CONFIG, type BmsConfig, type BmsBankConfig } from './widget-bms.config';
+import { paletteColorVar, zoneColorVar } from '../../core/theme/theme-colors.util';
+import { normalizeMemberIds, trackedDeviceIds } from '../../core/utils/tracked-devices.util';
+import { mostSevereState } from '../../core/utils/zone-state.util';
+import { widgetConfig } from '../../core/widget/widget-config';
+import { combine, firstLive, NO_READING, type Reading } from '../../core/widget/widget-reading';
+import { type Device, type DeviceMetrics, deviceReadings, powerFrom } from '../../widget-kit/devices/device-readings';
+import { clamp01 } from '../../widget-kit/devices/electrical-format';
+import { type WidgetDetail, WidgetDetailsComponent } from '../../widget-kit/layout/widget-details/widget-details.component';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { WidgetValueComponent } from '../../widget-kit/layout/widget-value/widget-value.component';
+import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
+import { type BmsBankConfig, type BmsConfig, DEFAULT_CONFIG, PATHS } from './widget-bms.config';
+
+/** What the widget shows of each battery. */
+const METRICS = {
+  name: { path: 'name', type: 'text', descriptive: true },
+  soc: { path: 'capacity.stateOfCharge', unit: 'percent' },
+  voltage: { path: 'voltage', unit: 'V' },
+  current: { path: 'current', unit: 'A' },
+  temperature: { path: 'temperature', userUnit: 'Temperature' },
+  /** In seconds. */
+  time: { path: 'capacity.timeRemaining' },
+  // Signal K sends capacities as a charge, in coulombs.
+  remaining: { path: 'capacity.remaining', unit: 'Ah' },
+  actual: { path: 'capacity.actual', unit: 'Ah', descriptive: true },
+  nominal: { path: 'capacity.nominal', unit: 'Ah', descriptive: true }
+} satisfies DeviceMetrics;
+
+type Battery = Device<typeof METRICS>;
+
+/** What a row or a ring shows, of a battery or of a bank. */
+type BatteryReadings = Pick<Battery, 'soc' | 'voltage' | 'current' | 'temperature' | 'time' | 'remaining'> & { power: Reading<number> };
+
+/** A battery or a bank as the rows and rings show it. */
+interface BatteryView extends BatteryReadings {
+  id: string;
+  name: string;
+  isBank: boolean;
+  /** The charge in whole percent, `--` for none, for screen readers. */
+  socText: string;
+  socColor: string;
+  /** Lit segments of the 10-segment charge bar, 0-10. */
+  litSegments: number;
+  ringDash: string;
+  /** Charging, Discharging or Idle, from the current; empty without one. */
+  stateText: string;
+  stateColor: string;
+  timeText: string;
+  details: WidgetDetail[];
+}
 
 @Component({
   selector: 'widget-bms',
   templateUrl: './widget-bms.component.html',
   styleUrl: './widget-bms.component.scss',
-  imports: [WidgetLayoutComponent]
+  imports: [NgTemplateOutlet, StaleGroupDirective, StaleReadingDirective, WidgetDetailsComponent, WidgetLayoutComponent, WidgetValueComponent]
 })
 export class WidgetBmsComponent {
-  /** Live battery readings applyBatteryValue reads: their staleness counts for the widget. */
-  private static readonly READING_KEYS: ReadonlySet<string> = new Set([
-    'voltage', 'current', 'temperature', 'capacity.remaining', 'capacity.stateOfCharge', 'capacity.timeRemaining'
-  ]);
-  /** Descriptive battery values applyBatteryValue reads, often sent once: applied, but their staleness does not count. */
-  private static readonly DESCRIPTIVE_KEYS: ReadonlySet<string> = new Set([
-    'name', 'location', 'associatedBus', 'chemistry', 'capacity.nominal', 'capacity.actual'
-  ]);
-
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
   private readonly config = widgetConfig(DEFAULT_CONFIG);
-  private readonly streams = inject(WidgetDataDirective);
-  private readonly units = inject(UnitsService);
-
-  protected readonly discoveredBatteryIds = signal<string[]>([]);
-  protected readonly trackedBatteryDeviceIds = signal<string[]>([]);
-  protected readonly banks = signal<BmsBankConfig[]>([]);
-  protected readonly batteries = signal<Record<string, BmsBatterySnapshot>>({});
-
-  protected readonly visibleBatteryIds = computed(() => {
-    const tracked = this.trackedBatteryDeviceIds();
-    if (tracked.length) return tracked;
-    return this.discoveredBatteryIds();
+  private readonly tracked = computed(() => trackedDeviceIds(this.config().bms?.trackedDevices));
+  private readonly banks = computed(() => banksOf(this.config().bms));
+  /** The batteries of the selection, and those of the banks. */
+  protected readonly batteries = deviceReadings(PATHS, METRICS, () => {
+    const tracked = this.tracked();
+    return tracked.length ? [...new Set([...tracked, ...this.banks().flatMap(bank => bank.batteryIds)])] : [];
   });
-
-  protected readonly visibleBatteries = computed<BmsBatterySnapshot[]>(() => {
-    const ids = this.visibleBatteryIds();
-    const map = this.batteries();
-    return ids.map(id => map[id]).filter((item): item is BmsBatterySnapshot => !!item);
-  });
-
-  protected readonly bankSummaries = computed<BmsBankSummary[]>(() => {
-    const banks = this.banks();
-    const map = this.batteries();
-    return banks.map(bank => this.buildBankSummary(bank, map));
-  });
-
-  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
-  protected readonly ignoreZones = computed(() => this.config().ignoreZones ?? false);
-  protected readonly displayLabel = computed(() => {
-    const banks = this.bankSummaries();
-    if (banks.length === 1) {
-      return banks[0].name || 'Bank';
-    }
-    if (banks.length > 1) {
-      return 'Batteries';
-    }
-
-    const batteries = this.visibleBatteries();
-    if (batteries.length !== 1) {
-      return 'Batteries';
-    }
-
-    return this.resolveBatteryTitleText(batteries[0]);
-  });
-  /** One battery or bank: the widget title names it, so its card / row doesn't repeat the name. */
-  protected readonly single = computed(() => this.modernItems().length === 1);
-  /** Widget colour (charge, readings) and its dim tone, from the KIP palette. */
-  protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
-
-  protected readonly hasBatteries = computed(() => this.visibleBatteries().length > 0);
-  /** Steps of the 10-segment charge bar; a segment is lit while its step is below the item's litSegments. */
-  protected readonly segmentSteps = SEGMENT_STEPS;
 
   protected readonly layout = computed(() => this.config().bmsLayout === 'rings' ? 'rings' : 'rows');
-
-  /** One entry per bank, then per battery not in a bank. */
-  protected readonly modernItems = computed<ModernBatteryItem[]>(() => {
-    const items: ModernBatteryItem[] = [];
-    const banked = new Set<string>();
-
-    for (const bank of this.bankSummaries()) {
-      bank.batteryIds.forEach(id => banked.add(id));
-      items.push(this.toModernItem({
-        id: `bank:${bank.id}`, name: bank.name || `Bank ${bank.id}`, isBank: true,
-        soc: bank.avgSoc, current: bank.totalCurrent, voltage: bank.voltage, power: bank.totalPower,
-        temperature: bank.temperature, timeRemaining: bank.timeRemaining, states: bank.states,
-        remainingCapacity: bank.remainingCapacity,
-      }));
-    }
-    for (const b of this.visibleBatteries()) {
-      if (banked.has(b.id)) continue;
-      items.push(this.toModernItem({
-        id: b.id, name: this.resolveBatteryTitleText(b), isBank: false,
-        soc: b.stateOfCharge ?? null, current: b.current ?? null, voltage: b.voltage ?? null, power: b.power ?? null,
-        temperature: b.temperature ?? null, timeRemaining: b.timeRemaining ?? null,
-        states: { soc: b.stateOfChargeState, volts: b.voltageState, amps: b.currentState, temperature: b.temperatureState },
-        remainingCapacity: b.capacityActual ? b.capacityRemaining ?? null : null,
-      }));
-    }
-    return items;
+  protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
+  /** Colour of the readings and of the charge. */
+  protected readonly color = computed(() => paletteColorVar(this.colorRole()));
+  /** One per bank, then one per battery of the selection that is not in a bank. */
+  protected readonly views = computed(() => {
+    const batteries = this.batteries();
+    const banks = this.banks();
+    const tracked = this.tracked();
+    const banked = new Set(banks.flatMap(bank => bank.batteryIds));
+    return [
+      ...banks.map(bank => batteryView(`bank:${bank.id}`, bank.name, true, bankReadings(bank, batteries))),
+      ...batteries.filter(({ id }) => !banked.has(id) && (!tracked.length || tracked.includes(id)))
+        .map(battery => batteryView(battery.id, battery.name.value || `Battery ${battery.id}`, false, batteryReadings(battery)))
+    ];
   });
+  /** One battery or bank: the widget title names it, so its ring or row does not repeat the name. */
+  protected readonly single = computed(() => this.views().length === 1);
+  protected readonly title = computed(() => {
+    const banks = this.banks();
+    if (banks.length === 1) return banks[0].name;
+    const views = this.views();
+    return views.length === 1 ? views[0].name : 'Batteries';
+  });
+  /** Steps of the charge bar: a segment is lit while its step is below the view's `litSegments`. */
+  protected readonly segmentSteps = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+}
 
-  constructor() {
-    effect(() => {
-      const cfg = this.config();
-      untracked(() => {
-        this.applyConfig(cfg);
-        this.observeBatteries();
-      });
-    });
-  }
-
-  private applyConfig(cfg: BmsConfig): void {
-    this.trackedBatteryDeviceIds.set(trackedDeviceIds(cfg.bms.trackedDevices));
-    const groupBanks = this.normalizeBanksFromGroups(cfg.bms.groups);
-    this.banks.set(groupBanks.length > 0 ? groupBanks : this.normalizeBanksFromLegacy(cfg.bms.banks));
-  }
-
-  private normalizeStringList(value: unknown): string[] {
-    if (!Array.isArray(value)) {
-      return [];
-    }
-
-    const ids = new Set<string>();
-    value.forEach(item => {
-      if (typeof item !== 'string') {
-        return;
-      }
-
-      const normalized = item.trim();
-      if (normalized.length > 0) {
-        ids.add(normalized);
-      }
-    });
-
-    return [...ids].sort((left, right) => left.localeCompare(right));
-  }
-
-  private normalizeBanksFromGroups(groups: unknown): BmsBankConfig[] {
-    if (!Array.isArray(groups)) {
-      return [];
-    }
-
-    return groups
-      .map(group => {
-        const id = this.normalizeOptionalString((group as { id?: unknown })?.id) ?? `bank-${Date.now()}`;
-        const name = this.normalizeOptionalString((group as { name?: unknown })?.name) ?? id;
-        const memberIds = this.normalizeStringList((group as { memberIds?: unknown })?.memberIds);
-        return {
-          id,
-          name,
-          batteryIds: memberIds,
-          connectionMode: this.normalizeConnectionMode((group as { connectionMode?: unknown })?.connectionMode)
-        };
-      })
-      .filter(bank => bank.id.length > 0);
-  }
-
-  private normalizeBanksFromLegacy(banks: unknown): BmsBankConfig[] {
-    if (!Array.isArray(banks)) {
-      return [];
-    }
-
-    return banks
-      .map(bank => {
-        const id = this.normalizeOptionalString((bank as { id?: unknown })?.id) ?? `bank-${Date.now()}`;
-        const name = this.normalizeOptionalString((bank as { name?: unknown })?.name) ?? id;
-        const batteryIds = this.normalizeStringList((bank as { batteryIds?: unknown })?.batteryIds);
-        return {
-          id,
-          name,
-          batteryIds,
-          connectionMode: this.normalizeConnectionMode((bank as { connectionMode?: unknown })?.connectionMode)
-        };
-      })
-      .filter(bank => bank.id.length > 0);
-  }
-
-  private normalizeOptionalString(value: unknown): string | null {
-    if (typeof value !== 'string') {
-      return null;
-    }
-
-    const normalized = value.trim();
-    return normalized.length > 0 ? normalized : null;
-  }
-
-  private normalizeConnectionMode(mode: unknown): BmsBankConnectionMode {
-    return mode === 'series' ? 'series' : 'parallel';
-  }
-
-  /**
-   * Observes the battery paths. The directive delivers the known ones at once, then each path's
-   * latest update once per sample. Observing again (config change) keeps the subscription.
-   */
-  private observeBatteries(): void {
-    this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
-  }
-
-  /**
-   * One battery path update: discovers the battery and applies the value. Returns whether the widget
-   * uses the path: a reading, of a battery it shows.
-   */
-  private onPathUpdate(path: string, update: IPathUpdate): boolean {
-    if (!path) return false;
-    const match = this.parseBatteryPath(path);
-    if (!match) return false;
-
-    const { id, key } = match;
-    this.trackDiscoveredBattery(id);
-    const reading = WidgetBmsComponent.READING_KEYS.has(key);
-    if (!reading && !WidgetBmsComponent.DESCRIPTIVE_KEYS.has(key)) return false;
-
-    this.batteries.update(current => {
-      const next = { ...(current[id] ?? { id }) } as BmsBatterySnapshot;
-      const valueChanged = this.applyBatteryValue(next, key, update.data.value ?? null, update.state ?? null);
-
-      let powerChanged = false;
-      // Power once both readings were received; no power while either has no reading.
-      if (next.voltage !== undefined && next.current !== undefined) {
-        const power = next.voltage != null && next.current != null && Number.isFinite(next.voltage) && Number.isFinite(next.current)
-          ? next.voltage * next.current
-          : null;
-        if (!Object.is(next.power, power)) {
-          next.power = power;
-          powerChanged = true;
-        }
-      }
-
-      if (!valueChanged && !powerChanged) return current;
-      return { ...current, [id]: next };
-    });
-    return reading && this.isBatteryShown(id);
-  }
-
-  /** A battery shows when the selection is empty (all batteries), names it, or a bank holds it. */
-  private isBatteryShown(id: string): boolean {
-    return isDeviceShown(this.trackedBatteryDeviceIds(), id) || this.banks().some(bank => bank.batteryIds.includes(id));
-  }
-
-  private parseBatteryPath(path: string): { id: string; key: string } | null {
-    const match = path.match(/self\.electrical\.batteries\.([^.]+)\.(.+)$/);
-    if (!match) return null;
-    return { id: match[1], key: match[2] };
-  }
-
-  private trackDiscoveredBattery(id: string): void {
-    const ids = this.discoveredBatteryIds();
-    if (ids.includes(id)) return;
-    const next = [...ids, id].sort();
-    this.discoveredBatteryIds.set(next);
-  }
-
-  private applyBatteryValue(battery: BmsBatterySnapshot, key: string, value: unknown, state: TState | null): boolean {
-    switch (key) {
-      case 'name': {
-        const nextValue = value as string;
-        if (battery.name === nextValue) return false;
-        battery.name = nextValue;
-        return true;
-      }
-      case 'location': {
-        const nextValue = value as string;
-        if (battery.location === nextValue) return false;
-        battery.location = nextValue;
-        return true;
-      }
-      case 'associatedBus': {
-        const nextValue = value as string;
-        if (battery.associatedBus === nextValue) return false;
-        battery.associatedBus = nextValue;
-        return true;
-      }
-      case 'chemistry': {
-        const nextValue = value as string;
-        if (battery.chemistry === nextValue) return false;
-        battery.chemistry = nextValue;
-        return true;
-      }
-      case 'voltage': {
-        const nextValue = this.toNumber(value);
-        if (Object.is(battery.voltage, nextValue) && Object.is(battery.voltageState ?? null, state ?? null)) return false;
-        battery.voltage = nextValue;
-        battery.voltageState = state;
-        return true;
-      }
-      case 'current': {
-        const nextValue = this.toNumber(value);
-        const stateChanged = !Object.is(battery.currentState ?? null, state ?? null);
-        if (Object.is(battery.current, nextValue) && !stateChanged) return false;
-        battery.current = nextValue;
-        battery.currentState = state;
-        return true;
-      }
-      case 'temperature': {
-        const nextValue = this.toNumber(value);
-        if (Object.is(battery.temperature, nextValue) && Object.is(battery.temperatureState ?? null, state ?? null)) return false;
-        battery.temperature = nextValue;
-        battery.temperatureState = state;
-        return true;
-      }
-      case 'capacity.nominal': {
-        const nextValue = this.toNumber(value);
-        if (Object.is(battery.capacityNominal, nextValue)) return false;
-        battery.capacityNominal = nextValue;
-        return true;
-      }
-      case 'capacity.actual': {
-        const nextValue = this.toNumber(value);
-        if (Object.is(battery.capacityActual, nextValue)) return false;
-        battery.capacityActual = nextValue;
-        return true;
-      }
-      case 'capacity.remaining': {
-        const nextValue = this.toNumber(value);
-        if (Object.is(battery.capacityRemaining, nextValue)) return false;
-        battery.capacityRemaining = nextValue;
-        return true;
-      }
-      case 'capacity.stateOfCharge': {
-        const nextValue = this.toNumber(value);
-        const stateChanged = !Object.is(battery.stateOfChargeState ?? null, state ?? null);
-        if (Object.is(battery.stateOfCharge, nextValue) && !stateChanged) return false;
-        battery.stateOfCharge = nextValue;
-        battery.stateOfChargeState = state;
-        return true;
-      }
-      case 'capacity.timeRemaining': {
-        const nextValue = this.toNumber(value);
-        if (Object.is(battery.timeRemaining, nextValue)) return false;
-        battery.timeRemaining = nextValue;
-        return true;
-      }
-      default:
-        return false;
-    }
-  }
-
-  private buildBankSummary(bank: BmsBankConfig, map: Record<string, BmsBatterySnapshot>): BmsBankSummary {
-    const items = bank.batteryIds.map(id => map[id]).filter((item): item is BmsBatterySnapshot => !!item);
-    const connectionMode = this.normalizeConnectionMode(bank.connectionMode);
-    const totalCurrent = this.calculateBankCurrent(items, connectionMode);
-    const totalPower = this.sumNumbers(items.map(item => item.power));
-    const remainingCapacity = this.sumNumbers(items.map(item => item.capacityRemaining));
-    const avgSoc = this.calculateBankSoc(items);
-    const timeRemaining = this.calculateBankTimeRemaining(items, connectionMode);
-
-    // A bank's reading takes the most severe state of its member batteries' same reading.
-    const worst = (pick: (b: BmsBatterySnapshot) => TState | null | undefined) => mostSevereState(items.map(pick));
-    // A member's voltage or temperature alarm must still show on its bank's row: the temperature is
-    // the member with the most severe state (else the first with a value); a voltage is only shown
-    // while a member is in a zone, since series banks have no single member voltage.
-    const pickMember = (value: (b: BmsBatterySnapshot) => unknown, state: (b: BmsBatterySnapshot) => TState | null | undefined) => {
-      const withValue = items.filter(b => value(b) != null);
-      const worstState = mostSevereState(withValue.map(state));
-      return { member: withValue.find(b => state(b) === worstState) ?? withValue[0], inZone: worstState != null };
-    };
-    const volts = pickMember(b => b.voltage, b => b.voltageState);
-    const tempMember = pickMember(b => b.temperature, b => b.temperatureState).member;
-
+/** The banks of the config: its groups, else the banks saved before there were groups. */
+function banksOf(config: Partial<BmsConfig['bms']> | undefined): BmsBankConfig[] {
+  const bankOf = (bank: { id?: string; name?: string; connectionMode?: string }, index: number, members: unknown): BmsBankConfig => {
+    const id = bank?.id?.trim() || `bank-${index}`;
     return {
-      id: bank.id,
-      name: bank.name,
-      batteryIds: bank.batteryIds,
-      totalCurrent,
-      totalPower,
-      remainingCapacity,
-      avgSoc,
-      timeRemaining,
-      voltage: volts.inZone ? volts.member?.voltage ?? null : null,
-      temperature: tempMember?.temperature ?? null,
-      states: {
-        soc: worst(b => b.stateOfChargeState),
-        volts: worst(b => b.voltageState),
-        amps: worst(b => b.currentState),
-        temperature: worst(b => b.temperatureState)
-      }
+      id,
+      name: bank?.name?.trim() || id,
+      batteryIds: normalizeMemberIds(members).sort((a, b) => a.localeCompare(b)),
+      connectionMode: bank?.connectionMode === 'series' ? 'series' : 'parallel'
     };
-  }
-
-  private calculateBankSoc(items: BmsBatterySnapshot[]): number | null {
-    const remainingTotal = this.sumNumbers(items.map(item => item.capacityRemaining));
-    const actualTotal = this.sumNumbers(items.map(item => item.capacityActual));
-    if (remainingTotal != null && actualTotal != null && actualTotal > 0) {
-      return Math.max(0, Math.min(1, remainingTotal / actualTotal));
-    }
-
-    const nominalTotal = this.sumNumbers(items.map(item => item.capacityNominal));
-    if (remainingTotal != null && nominalTotal != null && nominalTotal > 0) {
-      return Math.max(0, Math.min(1, remainingTotal / nominalTotal));
-    }
-
-    return this.averageNumbers(items.map(item => item.stateOfCharge));
-  }
-
-  private calculateBankCurrent(items: BmsBatterySnapshot[], mode: BmsBankConnectionMode): number | null {
-    const values = items.map(item => item.current);
-    if (mode === 'series') {
-      return this.averageNumbers(values);
-    }
-    return this.sumNumbers(values);
-  }
-
-  private calculateBankTimeRemaining(items: BmsBatterySnapshot[], mode: BmsBankConnectionMode): number | null {
-    const values = items.map(item => item.timeRemaining);
-    if (mode === 'series') {
-      return this.minNumber(values);
-    }
-    return this.averageNumbers(values);
-  }
-
-  private toModernItem(reading: BatteryReading): ModernBatteryItem {
-    const { id, name, isBank, soc, current, voltage, power, temperature, timeRemaining, states, remainingCapacity } = reading;
-    const theme = this.theme();
-    const ignoreZones = this.ignoreZones();
-    const colors = this.colors();
-    const widgetColor = colors.color;
-    // Each reading (and the SoC bar / ring) takes its zone colour while in a zone, as in KIP.
-    const zoneColor = (state: TState | null | undefined, base: string) => resolveZoneAwareColor(state, base, theme, ignoreZones);
-    const socColor = zoneColor(states.soc, widgetColor);
-    const voltsColor = zoneColor(states.volts, widgetColor);
-    const ampsColor = zoneColor(states.amps, widgetColor);
-    const charging = current != null && current > 0.2;
-    const discharging = current != null && current < -0.2;
-    const stateText = current == null ? '' : charging ? 'Charging' : discharging ? 'Discharging' : 'Idle';
-    // Status in the widget colour (dim when not charging).
-    const stateColor = charging ? widgetColor : 'var(--kip-contrast-dim-color)';
-    // Volts and amps are shown large on their own line; the rest goes in the small details line.
-    const voltsText = voltage != null ? voltage.toFixed(1) : '';
-    const ampsText = current != null ? `${current > 0 ? '+' : ''}${current.toFixed(1)}` : '';
-    const details = [
-      power != null ? `${power.toFixed(0)} W` : '',
-      formatTemperature(this.units, temperature == null ? null : this.units.convertToUnit(this.units.getDefaults().Temperature, temperature), 1),
-      this.formatCharge(remainingCapacity),
-    ].filter(Boolean).join(' · ');
-    const pct = soc == null ? null : Math.round(soc * 100);
-    return {
-      id, name, isBank, stateText, stateColor, socColor, voltsText, ampsText, details,
-      voltsColor,
-      ampsColor,
-      detailsColor: zoneColor(states.temperature, 'var(--kip-contrast-dim-color)'),
-      socValue: pct == null ? '--' : `${pct}`,
-      // Segment i is lit from (i + 1) * 10 - 5 %: 75-84 % lights 8 of 10.
-      litSegments: pct == null ? 0 : Math.max(0, Math.min(10, Math.floor((pct + 5) / 10))),
-      ringDash: pct == null ? '0 1000' : `${(pct / 100) * 2 * Math.PI * 42} 1000`,
-      timeText: formatHoursMinutes(timeRemaining, charging),
-    };
-  }
-
-  private resolveBatteryTitleText(battery: Pick<BmsBatterySnapshot, 'id' | 'name'>): string {
-    return battery.name || `Battery ${battery.id}`;
-  }
-
-  /** Remaining capacity in Ah: Signal K sends battery capacities as charge, in coulombs (server 2.38+). */
-  private formatCharge(value: number | null): string {
-    if (value == null || !Number.isFinite(value) || value <= 0) return '';
-    const ah = this.units.convertToUnit('Ah', value);
-    if (ah == null) return '';
-    return `${ah.toFixed(ah < 100 ? 1 : 0)} Ah`;
-  }
-
-  /**
-   * The members' values for a bank total: those received (a member that never sent the reading is
-   * left out), or null when a member has no reading now (null), since a total without it is wrong.
-   */
-  private memberNumbers(values: (number | null | undefined)[]): number[] | null {
-    if (values.some(value => value === null)) return null;
-    const filtered = values.filter((value): value is number => typeof value === 'number');
-    return filtered.length ? filtered : null;
-  }
-
-  private sumNumbers(values: (number | null | undefined)[]): number | null {
-    const known = this.memberNumbers(values);
-    return known ? known.reduce((acc, value) => acc + value, 0) : null;
-  }
-
-  private averageNumbers(values: (number | null | undefined)[]): number | null {
-    const known = this.memberNumbers(values);
-    return known ? known.reduce((acc, value) => acc + value, 0) / known.length : null;
-  }
-
-  private minNumber(values: (number | null | undefined)[]): number | null {
-    const known = this.memberNumbers(values);
-    return known ? Math.min(...known) : null;
-  }
-
-  private toNumber(value: unknown): number | null {
-    if (value == null) return null;
-    if (typeof value !== 'number') return null;
-    return value;
-  }
-
+  };
+  const groups = config?.groups ?? [];
+  return groups.length ? groups.map((group, index) => bankOf(group, index, group?.memberIds))
+    : (config?.banks ?? []).map((bank, index) => bankOf(bank, index, bank?.batteryIds));
 }
 
-/** Readings of one battery or bank, as toModernItem turns them into a row / ring. */
-interface BatteryReading {
-  id: string;
-  name: string;
-  isBank: boolean;
-  soc: number | null;
-  current: number | null;
-  voltage: number | null;
-  power: number | null;
-  /** In kelvin, as Signal K sends it. */
-  temperature: number | null;
-  timeRemaining: number | null;
-  states: BmsReadingStates;
-  remainingCapacity: number | null;
+function batteryReadings(battery: Battery): BatteryReadings {
+  // Without its full capacity, the remaining charge says little.
+  return { ...battery, power: powerOf(battery), remaining: battery.actual.value ? battery.remaining : NO_READING };
 }
 
-/** View model for the rows / rings layouts. */
-interface ModernBatteryItem {
-  id: string;
-  name: string;
-  isBank: boolean;
-  socValue: string;
-  socColor: string;
-  /** Lit segments of the 10-segment charge bar, 0-10. */
-  litSegments: number;
-  ringDash: string;
-  stateText: string;
-  stateColor: string;
-  /** Voltage and signed current, without units ('' when not reported), in their zone-aware colours. */
-  voltsText: string;
-  voltsColor: string;
-  ampsText: string;
-  ampsColor: string;
-  /** Power and temperature; in the temperature's zone colour while it is in a zone. */
-  details: string;
-  detailsColor: string;
-  timeText: string;
+/** The power of a battery; nothing for one that does not send both its voltage and current. */
+function powerOf({ voltage, current }: Battery): Reading<number> {
+  return voltage.received && current.received ? powerFrom(voltage, current) : NO_READING;
 }
 
-/** Steps of the 10-segment charge bar. */
-const SEGMENT_STEPS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
+const average = (values: number[]): number => sum(values) / values.length;
+
+/**
+ * A reading of a bank, from the one of its batteries. A battery that never sent it is left out; there is no
+ * value while one has none, since a total without it is wrong.
+ */
+function total(readings: readonly Reading<number>[], compute: (values: number[]) => number, unit = ''): Reading<number> {
+  const sent = readings.filter(reading => reading.received);
+  return sent.length ? combine<number[], number>(sent, (...values) => compute(values), unit) : NO_READING;
+}
+
+/** What a bank shows, from its batteries. */
+function bankReadings({ batteryIds, connectionMode }: BmsBankConfig, batteries: readonly Battery[]): BatteryReadings {
+  const members = batteries.filter(({ id }) => batteryIds.includes(id));
+  const series = connectionMode === 'series';
+  const remaining = total(members.map(member => member.remaining), sum, 'Ah');
+  // Batteries in series have no common voltage: it shows only to say which one is in a zone.
+  const voltage = mostSevere(members.map(member => member.voltage));
+  return {
+    soc: bankCharge(members, remaining),
+    current: total(members.map(member => member.current), series ? average : sum, 'A'),
+    power: total(members.map(powerOf), sum, 'W'),
+    voltage: mostSevereState([voltage.state]) ? voltage : NO_READING,
+    temperature: mostSevere(members.map(member => member.temperature)),
+    time: total(members.map(member => member.time), series ? values => Math.min(...values) : average),
+    remaining
+  };
+}
+
+/** The charge of a bank in percent: from its capacities, else the average of its batteries. */
+function bankCharge(members: readonly Battery[], remaining: Reading<number>): Reading<number> {
+  const capacity = total(members.map(member => member.actual), sum).value || total(members.map(member => member.nominal), sum).value;
+  const charge = total(members.map(member => member.soc), average, '%');
+  const worked: Reading<number> = remaining.value !== null && capacity
+    ? { ...remaining, value: clamp01(remaining.value / capacity) * 100, unit: '%' } : NO_READING;
+  return { ...firstLive(worked, charge), state: charge.state };
+}
+
+/** The reading in the most severe zone, stale or not, else any with a value; of equal ones, a live one first. */
+function mostSevere(readings: readonly Reading<number>[]): Reading<number> {
+  const withValue = readings.filter(reading => reading.value !== null);
+  const worst = mostSevereState(withValue.map(reading => reading.state));
+  return firstLive(NO_READING, ...withValue.filter(reading => !worst || reading.state === worst));
+}
+
+const RING_LENGTH = 2 * Math.PI * 42;
+
+function batteryView(id: string, name: string, isBank: boolean, readings: BatteryReadings): BatteryView {
+  const { soc, current, power, temperature, time, remaining } = readings;
+  const percent = soc.value === null ? null : Math.round(soc.value);
+  const amps = current.value;
+  const charging = amps !== null && amps > 0.2;
+  const timeText = hoursMinutes(time.value, charging);
+  return {
+    ...readings,
+    id, name, isBank,
+    socText: percent === null ? '--' : `${percent}`,
+    socColor: zoneColorVar(soc.state) ?? 'var(--value-color)',
+    // Segment i is lit from (i + 1) * 10 - 5 %: 75-84 % lights 8 of 10.
+    litSegments: percent === null ? 0 : Math.max(0, Math.min(10, Math.floor((percent + 5) / 10))),
+    ringDash: `${(percent ?? 0) / 100 * RING_LENGTH} 1000`,
+    stateText: amps === null ? '' : charging ? 'Charging' : amps < -0.2 ? 'Discharging' : 'Idle',
+    // In the widget colour while charging.
+    stateColor: charging ? 'var(--value-color)' : 'var(--kip-contrast-dim-color)',
+    timeText,
+    // Nothing to mask without a time to show.
+    time: timeText ? time : NO_READING,
+    details: [
+      { reading: power, decimals: 0 },
+      { reading: temperature, decimals: 1 },
+      { reading: remaining.value ? remaining : NO_READING, decimals: (remaining.value ?? 0) < 100 ? 1 : 0 }
+    ]
+  };
+}
 
 /** '5 h 12 m left' / '1 h 05 m to full' from seconds; empty when unknown. */
-function formatHoursMinutes(seconds: number | null, charging: boolean): string {
-  if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) return '';
+function hoursMinutes(seconds: number | null, charging: boolean): string {
+  if (seconds === null || seconds <= 0) return '';
   // Round the total minutes first, so 59.98 min reads 1 h 00 m, never 0 h 60 m.
-  const total = Math.round(seconds / 60);
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  return `${h} h ${String(m).padStart(2, '0')} m ${charging ? 'to full' : 'left'}`;
+  const minutes = Math.round(seconds / 60);
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} m ${charging ? 'to full' : 'left'}`;
 }

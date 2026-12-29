@@ -12,7 +12,7 @@
               <ng-container *ngTemplateOutlet="stages; context: { $implicit: c }; injector: group.injector" />
               <widget-value class="big" [reading]="c.voltage" />
               <widget-value class="side-strong amps" plainUnit [reading]="c.current" />
-              <div class="details"><ng-container *ngTemplateOutlet="details; context: { $implicit: c }; injector: group.injector" /></div>
+              <widget-details class="details" [details]="c.details" />
             </div>
           }
         </div>
@@ -30,7 +30,7 @@
                 <widget-value class="big" [reading]="c.voltage" />
                 <span class="side">
                   <widget-value class="side-strong amps" plainUnit [reading]="c.current" /><br />
-                  <span class="muted"><ng-container *ngTemplateOutlet="details; context: { $implicit: c }; injector: group.injector" /></span>
+                  <widget-details class="muted" [details]="c.details" />
                 </span>
               </div>
               <ng-container *ngTemplateOutlet="stages; context: { $implicit: c }; injector: group.injector" />
@@ -46,12 +46,6 @@
     </div>
   }
 </widget-layout>
-
-<ng-template #details let-c>
-  @for (reading of c.details; track reading.unit) {
-    @if (!$first) { · }<widget-value plainUnit [reading]="reading" [decimals]="0" />
-  }
-</ng-template>
 
 <ng-template #stages let-c>
   @if (c.stageIndex >= 0) {

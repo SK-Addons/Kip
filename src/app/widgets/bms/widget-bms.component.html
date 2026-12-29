@@ -1,70 +1,60 @@
-<widget-layout [titleText]="displayLabel()" [color]="colorRole()">
-  @if (hasBatteries()) {
-    <div class="elec" [style.--items]="modernItems().length || 1">
-      <!-- One battery: the title already names it, so its card / row drops the name. -->
+<widget-layout [titleText]="title()" [color]="colorRole()">
+  @if (batteries().length) {
+    <div class="elec" [style.--items]="views().length || 1" [style.--value-color]="color()">
       @if (layout() === 'rings') {
         <div class="elec-cards" role="list">
-          @for (item of modernItems(); track item.id) {
-            <div class="ecard" role="listitem" [attr.aria-label]="item.name + ' ' + item.socValue + ' percent'">
-              <div class="ring" [style.--seg-color]="item.socColor">
-                <svg viewBox="0 0 100 100" aria-hidden="true">
-                  <circle class="ring-track" cx="50" cy="50" r="42" />
-                  <circle class="ring-value" cx="50" cy="50" r="42" [attr.stroke-dasharray]="item.ringDash" />
-                </svg>
-                <div class="ring-text">
-                  <span class="big" [style.color]="item.socColor">{{ item.socValue }}<span class="kip-unit">%</span></span>
-                  @if (item.stateText) {
-                    <span class="chip" [style.--chip-color]="item.stateColor">{{ item.stateText }}</span>
-                  }
+          @for (item of views(); track item.id) {
+            <div class="ecard" role="listitem" kipStaleGroup #group="kipStaleGroup" [attr.aria-label]="item.name + ' ' + item.socText + ' percent'">
+              <div class="ring" [class.with-chip]="item.stateText" [style.--seg-color]="item.socColor">
+                <!-- The charge: one mask over the ring and its number -->
+                <div class="ring-dial" kipStaleGroup>
+                  <svg viewBox="0 0 100 100" aria-hidden="true">
+                    <circle class="ring-track" cx="50" cy="50" r="42" />
+                    <circle class="ring-value" cx="50" cy="50" r="42" [attr.stroke-dasharray]="item.ringDash" />
+                  </svg>
+                  <widget-value class="big" [reading]="item.soc" [decimals]="0" />
                 </div>
+                @if (item.stateText) {
+                  <span class="chip" [style.--chip-color]="item.stateColor" [kipStale]="item.current">{{ item.stateText }}</span>
+                }
               </div>
               @if (!single()) {
                 <div class="name center">{{ item.name }}@if (item.isBank) {<span class="tag">Bank</span>}</div>
               }
-              @if (item.voltsText || item.ampsText) {
-                <div class="va center">
-                  @if (item.voltsText) {<span [style.color]="item.voltsColor">{{ item.voltsText }}<span class="kip-unit">V</span></span>}
-                  @if (item.ampsText) {<span [style.color]="item.ampsColor">{{ item.ampsText }}<span class="kip-unit">A</span></span>}
-                </div>
+              @if (item.voltage.value !== null || item.current.value !== null) {
+                <div class="va center"><ng-container *ngTemplateOutlet="voltsAmps; context: { $implicit: item }; injector: group.injector" /></div>
               }
-              @if (item.details) {
-                <div class="details center" [style.color]="item.detailsColor">{{ item.details }}</div>
-              }
+              <widget-details class="details center" [details]="item.details" />
               <!-- Always present so rings in neighbouring cards stay the same size -->
-              <div class="muted center ecard-time">{{ item.timeText || ' ' }}</div>
+              <div class="muted center ecard-time" [kipStale]="item.time">{{ item.timeText || ' ' }}</div>
             </div>
           }
         </div>
       } @else {
         <div class="elec-rows" role="list">
-          @for (item of modernItems(); track item.id) {
-            <div class="erow" role="listitem" [class.single]="single()">
+          @for (item of views(); track item.id) {
+            <div class="erow" role="listitem" [class.single]="single()" kipStaleGroup #group="kipStaleGroup">
               @if (!single() || item.stateText) {
                 <div class="erow-head">
                   @if (!single()) {
                     <span class="name">{{ item.name }}@if (item.isBank) {<span class="tag">Bank</span>}</span>
                   }
                   @if (item.stateText) {
-                    <span class="chip" [style.--chip-color]="item.stateColor">{{ item.stateText }}</span>
+                    <span class="chip" [style.--chip-color]="item.stateColor" [kipStale]="item.current">{{ item.stateText }}</span>
                   }
                 </div>
               }
               <div class="erow-main">
                 <div class="meta">
-                  <span class="muted">{{ item.timeText || 'State of charge' }}</span>
-                  @if (item.voltsText || item.ampsText) {
-                    <span class="va">
-                      @if (item.voltsText) {<span [style.color]="item.voltsColor">{{ item.voltsText }}<span class="kip-unit">V</span></span>}
-                      @if (item.ampsText) {<span [style.color]="item.ampsColor">{{ item.ampsText }}<span class="kip-unit">A</span></span>}
-                    </span>
+                  <span class="muted" [kipStale]="item.time">{{ item.timeText || 'State of charge' }}</span>
+                  @if (item.voltage.value !== null || item.current.value !== null) {
+                    <span class="va"><ng-container *ngTemplateOutlet="voltsAmps; context: { $implicit: item }; injector: group.injector" /></span>
                   }
-                  @if (item.details) {
-                    <span class="details" [style.color]="item.detailsColor">{{ item.details }}</span>
-                  }
+                  <widget-details class="details" [details]="item.details" />
                 </div>
-                <span class="big" [style.color]="item.socColor">{{ item.socValue }}<span class="kip-unit">%</span></span>
+                <widget-value class="big" [reading]="item.soc" [decimals]="0" />
               </div>
-              <div class="seg" [style.--seg-color]="item.socColor" aria-hidden="true">
+              <div class="seg" [style.--seg-color]="item.socColor" [kipStale]="item.soc" aria-hidden="true">
                 @for (i of segmentSteps; track i) {
                   <span [class.lit]="i < item.litSegments"></span>
                 }
@@ -81,3 +71,12 @@
     </div>
   }
 </widget-layout>
+
+<ng-template #voltsAmps let-item>
+  @if (item.voltage.value !== null) {
+    <widget-value [reading]="item.voltage" />
+  }
+  @if (item.current.value !== null) {
+    <widget-value signed [reading]="item.current" />
+  }
+</ng-template>

@@ -17,9 +17,3 @@
 .ecard > .side-strong {
   align-self: flex-start;
 }
-
-// Its text is clipped: leave room for the stale masks of its readings.
-.details {
-  margin-inline-start: calc(-1 * var(--kip-stale-mask-spill));
-  padding-inline-start: var(--kip-stale-mask-spill);
-}

@@ -81,13 +81,6 @@
   text-overflow: ellipsis;
 }
 
-.tag {
-  margin-left: 0.4em;
-  font-size: 0.7em;
-  font-weight: 500;
-  color: var(--kip-contrast-dim-color);
-}
-
 // Informative status text (Charging, charger stage, ...): a tinted chip in the status colour.
 // Zone states are not shown here: they colour the readings themselves.
 .chip {
@@ -99,12 +92,6 @@
   white-space: nowrap;
   color: var(--chip-color, var(--kip-contrast-dim-color));
   background: color-mix(in srgb, var(--chip-color, var(--kip-contrast-dim-color)) 18%, transparent);
-}
-
-.chips {
-  flex: none;
-  display: flex;
-  gap: 0.35em;
 }
 
 .erow-main {
@@ -121,14 +108,6 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-// Small text stacked beside a big reading.
-.meta {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15em;
 }
 
 .side {
@@ -150,6 +129,19 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  // They clip: room for the stale masks of the readings in them.
+  margin-inline-start: calc(-1 * var(--kip-stale-mask-spill));
+  padding-inline-start: var(--kip-stale-mask-spill);
+
+  // One reading by itself: its mask spills around it.
+  &.kip-stale-target {
+    margin-inline-start: 0;
+    padding-inline-start: 0;
+  }
+
+  &.kip-stale-mask {
+    overflow: visible;
+  }
 }
 
 // Horizontal bar (AC current, inverter load): zone bands sit on the track under the fill, like the
@@ -185,23 +177,6 @@
 
   .name {
     color: var(--kip-contrast-dim-color);
-  }
-}
-
-// 10-segment level bar (state of charge).
-.seg {
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 0.25em;
-  height: 0.6em;
-
-  span {
-    border-radius: 0.2em;
-    background: var(--elec-track);
-
-    &.lit {
-      background: var(--seg-color, var(--kip-contrast-color));
-    }
   }
 }
 
@@ -278,61 +253,6 @@
   .muted {
     white-space: normal;
     text-wrap: balance;
-  }
-}
-
-.ring {
-  position: relative;
-  // Fill the height the text lines leave, keeping it square and within the card.
-  flex: 1 1 0;
-  min-height: 0;
-  max-height: 12em;
-  max-width: 100%;
-  aspect-ratio: 1;
-  margin: 0 auto;
-  container-type: size;
-
-  svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    transform: rotate(-90deg);
-  }
-
-  circle {
-    fill: none;
-    stroke-width: 9;
-  }
-
-  .ring-track {
-    stroke: var(--elec-track);
-  }
-
-  .ring-value {
-    stroke: var(--seg-color, var(--kip-contrast-color));
-    stroke-linecap: round;
-    transition: stroke-dasharray 600ms ease-out;
-  }
-}
-
-.ring-text {
-  position: absolute;
-  inset: 0;
-  font-size: min(10cqw, 20px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.15em;
-
-  // The percentage is the reading that matters: as large as fits inside the ring with
-  // the chip below it ("100%" over "Discharging" keeps ~4 units clear of the ring).
-  .big {
-    // From the ring's own width only, so a large ring gets a large reading.
-    font-size: 30cqw;
-    // Hug the digits, so the space is real space inside the ring.
-    line-height: 0.8;
   }
 }
 

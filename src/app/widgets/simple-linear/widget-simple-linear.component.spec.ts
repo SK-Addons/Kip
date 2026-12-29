@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { formatNumber } from '../../core/utils/number-format.util';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { States } from '../../core/interfaces/signalk-interfaces';
@@ -45,14 +46,14 @@ describe('WidgetSimpleLinearComponent', () => {
   it('shows the value as the options say, in the widget colour', () => {
     options.set(resolvedConfig(config, { color: 'blue', numInt: 3, numDecimal: 1, displayScale: { lower: 10, upper: 20, type: 'linear' } }));
     show({ value: 12.5 });
-    expect(query('.value')?.textContent).toBe('012.5');
+    expect(query('.value')?.textContent).toBe(formatNumber(12.5, 1, { integers: 3 }));
     expect(query('.value')?.style.color).toBe('var(--kip-blue-color)');
     expect(query('.fill')?.style.transform).toBe('translateX(-75%)');
   });
 
   it('blocks at the end of the scale, in the zone colour, over the zones', () => {
     show({ value: 16, state: States.Alarm, zones: [{ state: States.Alarm, lower: 14 }] });
-    expect(query('.value')?.textContent).toBe('15.00');
+    expect(query('.value')?.textContent).toBe(formatNumber(15, 2));
     expect(query('.value')?.style.color).toBe('var(--kip-zone-alarm-color)');
     expect(query('.zone')?.style.background).toBe('var(--kip-zone-alarm-color)');
   });
