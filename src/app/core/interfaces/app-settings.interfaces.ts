@@ -70,12 +70,7 @@ export interface IThemeConfig {
 
 export interface INotificationConfig {
   disableNotifications: boolean;
-  menuGrouping: boolean;
-  security: {
-    disableSecurity: boolean;
-  },
   devices: {
-    disableDevices: boolean;
     showNormalState: boolean;
     showNominalState: boolean;
   },

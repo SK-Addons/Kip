@@ -39,12 +39,7 @@ export const DemoAppConfig: IAppConfig = {
   },
   "notificationConfig": {
     "disableNotifications": false,
-    "menuGrouping": true,
-    "security": {
-      "disableSecurity": true
-    },
     "devices": {
-      "disableDevices": false,
       "showNormalState": false,
       "showNominalState": false
     },

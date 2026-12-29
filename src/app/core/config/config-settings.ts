@@ -53,18 +53,31 @@ export const MIN_NIGHT_MODE_BRIGHTNESS = 0.05;
 type TRule<T> = (value: unknown) => T | undefined;
 const bool: TRule<boolean> = value => typeof value === 'boolean' ? value : undefined;
 const text: TRule<string> = value => typeof value === 'string' ? value : undefined;
-const object = <T>(): TRule<T> => value => value && typeof value === 'object' && !Array.isArray(value) ? value as T : undefined;
+const isObject = (value: unknown): value is object => !!value && typeof value === 'object' && !Array.isArray(value);
+/** An object setting: each of its fields that is missing, or not of the default's type, has the default. */
+const objectLike = <T extends object>(defaults: T): TRule<T> => value => isObject(value) ? completed(value, defaults) : undefined;
 const between = (min: number, max: number): TRule<number> =>
   value => typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : undefined;
 const oneOf = <T>(...choices: readonly T[]): TRule<T> => value => choices.find(choice => choice === value);
+
+/** An object with what it lacks of the defaults, at every level. Its fields that the defaults do not have stay. */
+function completed<T extends object>(value: object, defaults: T): T {
+  const result = { ...defaults, ...value } as Record<string, unknown>;
+  for (const [key, fallback] of Object.entries(defaults) as [string, unknown][]) {
+    const given = result[key];
+    if (isObject(fallback)) result[key] = isObject(given) ? completed(given, fallback) : fallback;
+    else if (typeof given !== typeof fallback) result[key] = fallback;
+  }
+  return result as T;
+}
 
 /** Each setting's check, and its fix for a value out of bounds. A value that fails the check keeps the default. */
 const RULES: { [K in TSettingKey]: TRule<IKipSettings[K]> } = {
   autoNightMode: bool,
   redNightMode: bool,
   nightModeBrightness: between(MIN_NIGHT_MODE_BRIGHTNESS, 1),
-  unitDefaults: object<IUnitDefaults>(),
-  notificationConfig: object<INotificationConfig>(),
+  unitDefaults: objectLike(DEFAULT_SETTINGS.unitDefaults),
+  notificationConfig: objectLike(DEFAULT_SETTINGS.notificationConfig),
   splitShellEnabled: bool,
   splitShellSide: oneOf('left', 'right'),
   splitShellSwipeDisabled: bool,
@@ -77,7 +90,8 @@ const RULES: { [K in TSettingKey]: TRule<IKipSettings[K]> } = {
 };
 
 /**
- * Settings to use, from what was read or asked: each valid value, else the base's.
+ * Settings to use, from what was read or asked: each valid value, else the base's. An incomplete object
+ * (`notificationConfig`, `unitDefaults`) is completed with the defaults.
  *
  * @param values Values read from a configuration, or changes asked by the app. Unknown keys are ignored.
  * @param base Values used where `values` has none, or an invalid one.
