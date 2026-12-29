@@ -1,6 +1,6 @@
 import { DestroyRef, Directive, computed, inject, input } from '@angular/core';
 import { StaleGroup } from './stale-group';
-import { isStale, type StaleInput } from './stale-reading';
+import { isEmpty, isStale, type StaleInput } from './stale-reading';
 
 /**
  * Marks a reading as stale: put it on the element that shows one path's reading (a value, or a
@@ -30,9 +30,10 @@ export class StaleReadingDirective {
   private readonly group = inject(StaleGroup, { optional: true });
 
   private readonly stale = computed(() => isStale(this.kipStale()));
+  private readonly empty = computed(() => isEmpty(this.kipStale()));
   protected readonly marked = computed(() => this.stale() && !this.group?.marked());
 
   constructor() {
-    if (this.group) inject(DestroyRef).onDestroy(this.group.register({ stale: this.stale }));
+    if (this.group) inject(DestroyRef).onDestroy(this.group.register({ stale: this.stale, empty: this.empty }));
   }
 }

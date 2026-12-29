@@ -5,7 +5,7 @@ import { isWildcardPath } from '../utils/wildcard-path.util';
 import { DataService, emptyPathUpdate, IPathUpdate } from '../data/data.service';
 import { UnitsService } from '../data/units.service';
 import type { WidgetConfig } from './widget-config';
-import { NO_READING, NO_ZONES, type Reading, sameReading, zonesInUnit } from './widget-reading';
+import { type Reading, readingOf } from './widget-reading';
 import { ISkMetadata } from '../interfaces/signalk-interfaces';
 import { Observable, Observer, filter, map, sampleTime, take, merge, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -157,28 +157,7 @@ export class WidgetDataDirective implements OnDestroy {
       const path = this.dataConfig()?.paths?.[pathKey];
       return path?.pathType === 'number' ? path.convertUnitTo || null : null;
     });
-    const symbol = computed(() => this.unitsService.getSymbol(unit()));
-    const skZones = computed(() => latest()?.meta?.zones);
-    // Apart from the value, so that they stay the same array from one value to the next.
-    const zones = computed(() => {
-      const list = ignoreZones() ? null : skZones();
-      if (!list?.length) return NO_ZONES;
-      const to = unit();
-      return to ? zonesInUnit(list, bound => this.unitsService.convertToUnit(to, bound)) : list;
-    });
-    const reading = computed<Reading<unknown>>(() => {
-      const update = latest();
-      if (!update) return NO_READING;
-      const { data, staleness, state } = update;
-      return {
-        value: (staleness.stale ? staleness.lastValue : data.value) ?? null,
-        received: true,
-        unit: symbol(),
-        state: ignoreZones() ? null : state,
-        zones: zones(),
-        staleness
-      };
-    }, { equal: sameReading });
+    const reading = readingOf({ latest, unit, ignoreZones }, this.unitsService);
     return { latest, reading };
   }
 

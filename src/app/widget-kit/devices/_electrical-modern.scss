@@ -265,6 +265,13 @@
   // Tracks inside a grey box use the card colour, so they stay visible.
   --elec-track: var(--kip-widget-card-background-color);
   overflow: hidden;
+  --kip-stale-surface-color: var(--kip-widget-track-color);
+
+  // The mask of the whole card: at its edges, since it clips what spills.
+  &.kip-stale-mask::after {
+    inset: 0;
+    border-radius: inherit;
+  }
 
   // Narrow cards: let detail lines wrap rather than truncate.
   .details,

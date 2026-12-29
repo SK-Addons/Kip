@@ -1,8 +1,8 @@
-import type { IPathStaleness, IPathUpdate } from '../../core/data/data.service';
+import type { IPathStaleness } from '../../core/data/data.service';
 import type { Reading } from '../../core/widget/widget-reading';
 
 /** What `[kipStale]` and the helpers accept: a reading, an update's staleness, or a plain flag. */
-export type StaleInput = Pick<Reading<unknown>, 'staleness'> | IPathStaleness | boolean | null | undefined;
+export type StaleInput = Pick<Reading<unknown>, 'staleness' | 'received'> | IPathStaleness | boolean | null | undefined;
 
 /** Staleness per reading key, holding only the stale ones: `undefined` when all are fresh. */
 export type StaleByKey = Readonly<Partial<Record<string, IPathStaleness>>>;
@@ -20,15 +20,14 @@ export function isStale(input: StaleInput): boolean {
 }
 
 /**
- * The value to show for an update: the last good value while Signal K declares the path stale
- * (to show under the mask of `[kipStale]`), else the current value, `null` when the sensor has no reading.
+ * Whether a reading's path sent nothing yet: it says nothing of the age of the data around it.
  *
- * @param update The path update.
- * @returns The value, unchanged and in the update's unit.
- * @example const value = shownValue(update); // with [kipStale]="update.staleness" on its element
+ * @param input A reading, an update's staleness, a flag, or nothing.
+ * @returns True for a reading not received; false for the rest, which do not say.
+ * @example isEmpty(NO_READING) // true
  */
-export function shownValue(update: IPathUpdate): unknown {
-  return update.staleness.stale ? update.staleness.lastValue : update.data.value;
+export function isEmpty(input: StaleInput): boolean {
+  return !!input && typeof input === 'object' && 'received' in input && !input.received;
 }
 
 /**

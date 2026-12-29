@@ -1,5 +1,8 @@
-import { FRESH_STALENESS, type IPathStaleness } from '../data/data.service';
+import { computed, type Signal } from '@angular/core';
+import { FRESH_STALENESS, type IPathStaleness, type IPathUpdate } from '../data/data.service';
+import type { UnitsService } from '../data/units.service';
 import type { ISkZone, TState } from '../interfaces/signalk-interfaces';
+import { mostSevereState } from '../utils/zone-state.util';
 import { formatFixed } from '../utils/number-format.util';
 
 /**
@@ -11,7 +14,7 @@ import { formatFixed } from '../utils/number-format.util';
 export interface Reading<T = number | string> {
   /** The value, in the path's display unit; the last good one while stale; `null` when there is none. */
   readonly value: T | null;
-  /** False until the path delivers for the first time, with or without a value. */
+  /** False until the path sends something, be it an empty value; its metadata alone does not count. */
   readonly received: boolean;
   /** The symbol of the display unit (`kn`, `°C`); empty for a value that is not converted. */
   readonly unit: string;
@@ -36,6 +39,69 @@ export function sameReading(a: Reading<unknown>, b: Reading<unknown>): boolean {
   return Object.is(a.value, b.value) && a.received === b.received && a.unit === b.unit
     && a.state === b.state && a.zones === b.zones
     && a.staleness.stale === b.staleness.stale && a.staleness.since?.getTime() === b.staleness.since?.getTime();
+}
+
+/**
+ * The value to show for an update: the last good value while Signal K declares the path stale
+ * (to show under the mask of `[kipStale]`), else the current value, `null` when the sensor has no reading.
+ *
+ * @param update The path update.
+ * @returns The value, unchanged and in the update's unit.
+ * @example const value = shownValue(update); // with [kipStale]="update.staleness" on its element
+ */
+export function shownValue(update: IPathUpdate): unknown {
+  return update.staleness.stale ? update.staleness.lastValue : update.data.value;
+}
+
+/** Whether the path of an update sent something: false while Signal K only has its metadata. */
+export function hasSent({ data, staleness }: IPathUpdate): boolean {
+  return data.value !== undefined || staleness.stale;
+}
+
+/** What a reading is made of. */
+export interface ReadingSource {
+  /** The latest update of the path; null before the first. */
+  latest: Signal<IPathUpdate | null>;
+  /** The KIP unit key of the value, null for none. */
+  unit: Signal<string | null>;
+  /** Whether the widget ignores zones. */
+  ignoreZones: Signal<boolean>;
+  /** Makes the value to show from the one of the update (the last good one while stale), when it is not ready. */
+  toValue?: (value: unknown) => unknown;
+}
+
+/**
+ * The reading of a path, from its updates. For the services that give readings: a widget calls
+ * `WidgetDataDirective.reading()` or `deviceReadings()`.
+ *
+ * @param source What it is made of.
+ * @param units Gives the symbol of the unit, and converts the zones.
+ * @returns A signal that changes only when the reading does.
+ */
+export function readingOf({ latest, unit, ignoreZones, toValue }: ReadingSource, units: UnitsService): Signal<Reading<unknown>> {
+  const symbol = computed(() => units.getSymbol(unit()));
+  const skZones = computed(() => latest()?.meta?.zones);
+  // Apart from the value, so that they stay the same array from one value to the next.
+  const zones = computed(() => {
+    const list = ignoreZones() ? null : skZones();
+    const to = unit();
+    if (!list?.length) return NO_ZONES;
+    return to ? zonesInUnit(list, bound => units.convertToUnit(to, bound)) : list;
+  });
+  return computed<Reading<unknown>>(() => {
+    const update = latest();
+    if (!update) return { ...NO_READING, unit: symbol() };
+    const { staleness, state } = update;
+    const value = shownValue(update);
+    return {
+      value: (toValue ? toValue(value) : value) ?? null,
+      received: hasSent(update),
+      unit: symbol(),
+      state: ignoreZones() ? null : state,
+      zones: zones(),
+      staleness
+    };
+  }, { equal: sameReading });
 }
 
 /**
@@ -68,4 +134,29 @@ export function zonesInUnit(zones: readonly ISkZone[], convert: (bound: number) 
 export function readingText(value: unknown, decimals: number, integers = 1): string {
   if (value == null) return '--';
   return typeof value === 'number' ? formatFixed(value, integers, decimals) : String(value);
+}
+
+/**
+ * A reading worked out from others: a power from a voltage and a current. It is as stale and as severe as the
+ * worst of them, and has no value while one of them has none.
+ *
+ * @param readings The readings it comes from.
+ * @param compute Gives the value from theirs, in the same order.
+ * @param unit The symbol of its unit.
+ * @returns A new reading, without zones.
+ * @example combine([c.voltage, c.current], (volts, amps) => volts * amps, 'W')
+ */
+export function combine<V extends readonly unknown[], T>(
+  readings: readonly [...{ [K in keyof V]: Reading<V[K]> }], compute: (...values: V) => T, unit = ''
+): Reading<T> {
+  const all = readings as readonly Reading<unknown>[];
+  const values = all.map(reading => reading.value);
+  return {
+    value: values.some(value => value === null) ? null : compute(...(values as unknown as V)),
+    received: all.some(reading => reading.received),
+    unit,
+    state: mostSevereState(all.map(reading => reading.state)),
+    zones: NO_ZONES,
+    staleness: all.find(reading => reading.staleness.stale)?.staleness ?? FRESH_STALENESS
+  };
 }

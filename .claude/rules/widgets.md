@@ -20,7 +20,7 @@ To create a widget: skill `kip-widget-creation`. To add a piece to the kit: skil
   - All of a widget's data stale: the host shows it on the card. A widget with one path has nothing to do.
   - Some readings stale: `<widget-value>` and `<bar-gauge>` mask themselves. Elsewhere, put `[kipStale]="reading()"` on the element that shows the reading; with `observe()`, show the last good value (`shownValue(update)`) and give it `update.staleness`. Put `kipStaleGroup` on each container of several readings (a device row, an engine column), so one mask shows when they are all stale. Readings join their group through DI: a reading in an `ng-template` rendered by `ngTemplateOutlet` outside its group joins it only when the outlet gets the group's `injector`. Where no group can reach (the cells of a Material table are templates), compute "all stale" in the model: then only the outer element gets `[kipStale]`, not its readings.
   - A widget the user acts through (buttons, switches) says `hasControls: true` in its definition, so its card's mask leaves them readable. A group that shows an active alarm sets `[kipStaleGroupLive]`: an alarm is never masked.
-  - A value worked out from others (a total, a volume from a level) is as stale as its sources.
+  - A value worked out from others (a total, a volume from a level) is as stale as its sources: `combine()` does it.
   - Return `false` from an `observe()` callback for a path the widget does not use (a device it does not show) or a value that never changes (a name, a rating), so its staleness does not count.
   - The mask does the whole look: no stale colour, marker or room for one in the widget.
   - A lost connection is shown once, on the dashboard.

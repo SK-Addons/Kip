@@ -6,6 +6,8 @@ export interface StaleMember {
   readonly stale: Signal<boolean>;
   /** True while it also shows something that is not a reading and still holds (an active alarm lamp). */
   readonly live?: Signal<boolean>;
+  /** True while its path sent nothing yet: it does not count for the group. */
+  readonly empty?: Signal<boolean>;
 }
 
 /**
@@ -35,10 +37,16 @@ export class StaleMembers {
     return () => this.members.update(members => members.filter(m => m !== member));
   }
 
-  /** Whether there are members and all of them are stale. */
+  /** Whether some members are stale and all the others are empty. */
   public allStale(): boolean {
-    const members = this.members();
+    const members = this.members().filter(member => !member.empty?.());
     return members.length > 0 && members.every(member => member.stale());
+  }
+
+  /** Whether there are members and none of their paths sent anything. */
+  public allEmpty(): boolean {
+    const members = this.members();
+    return members.length > 0 && members.every(member => !!member.empty?.());
   }
 
   /** Whether a member shows something that must stay visible. */

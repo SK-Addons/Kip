@@ -1,0 +1,130 @@
+import { computed, type Signal, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
+import type { IPathUpdateWithPath } from '../../core/data/data.service';
+import { UnitsService } from '../../core/data/units.service';
+import { States } from '../../core/interfaces/signalk-interfaces';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from './device-discovery';
+import { type Device, type DeviceMetrics, deviceReadings } from './device-readings';
+
+const PATHS = { [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.pumps.*', 'Pumps') };
+const METRICS = {
+  name: { path: 'name', type: 'text', descriptive: true },
+  flow: { path: ['output.flow', 'flow'], unit: 'l' },
+  heat: { path: 'heat', userUnit: 'Temperature' },
+  on: { path: 'on', type: 'flag' }
+} satisfies DeviceMetrics;
+
+const { pathUpdate, staleUpdate } = FakeWidgetData;
+
+describe('deviceReadings', () => {
+  let live: Subject<IPathUpdateWithPath>;
+  let streams: FakeWidgetData;
+  let pumps: Signal<readonly Device<typeof METRICS>[]>;
+  const selected = signal<string[]>([]);
+  const ignoreZones = signal(false);
+  const temperature = signal('c');
+
+  beforeEach(() => {
+    selected.set([]);
+    ignoreZones.set(false);
+    temperature.set('c');
+    live = new Subject();
+    streams = new FakeWidgetData({ [DEVICE_PATHS_KEY]: { live$: live } });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: WidgetDataDirective, useValue: streams },
+        { provide: WidgetRuntimeDirective, useValue: { options: computed(() => ({ ignoreZones: ignoreZones() })) } },
+        {
+          provide: UnitsService, useValue: {
+            convertToUnit: (unit: string, value: number) => value * ({ l: 10, c: 1, f: 2 }[unit] ?? NaN),
+            getSymbol: (unit: string | null) => unit ?? '',
+            getDefaults: () => ({ Temperature: temperature() })
+          }
+        }
+      ]
+    });
+    pumps = TestBed.runInInjectionContext(() => deviceReadings(PATHS, METRICS, selected));
+    TestBed.tick();
+  });
+
+  const push = (...updates: IPathUpdateWithPath[]) => updates.forEach(update => live.next(update));
+
+  it('finds the devices, sorted by id, with each metric in its unit', () => {
+    push(pathUpdate('self.pumps.b.flow', 2), pathUpdate('self.pumps.a.name', 'Bilge'), pathUpdate('self.pumps.a.on', 'ON'));
+    expect(pumps().map(pump => pump.id)).toEqual(['a', 'b']);
+    expect(pumps()[0].name.value).toBe('Bilge');
+    expect(pumps()[0].on.value).toBe(true);
+    // Nothing received: no value, but its unit.
+    expect(pumps()[0].flow).toMatchObject({ value: null, received: false, unit: 'l' });
+    expect(pumps()[1].flow).toMatchObject({ value: 20, unit: 'l', state: States.Normal });
+  });
+
+  it('ignores a path it does not show, another root, and a device without a metric', () => {
+    push(pathUpdate('self.pumps.a.serial', 1), pathUpdate('self.pumps.a', {}), pathUpdate('self.tanks.a.flow', 1));
+    expect(pumps()).toEqual([]);
+  });
+
+  it('gives no value to a metric of another type', () => {
+    push(pathUpdate('self.pumps.a.name', 5), pathUpdate('self.pumps.a.flow', 'n/a'), pathUpdate('self.pumps.a.on', 7));
+    const [pump] = pumps();
+    expect([pump.name.value, pump.flow.value, pump.on.value]).toEqual([null, null, null]);
+  });
+
+  it('takes the first path that has a value now, then the first stale one', () => {
+    push(pathUpdate('self.pumps.a.flow', 1));
+    expect(pumps()[0].flow.value).toBe(10);
+    push(pathUpdate('self.pumps.a.output.flow', 2));
+    expect(pumps()[0].flow.value).toBe(20);
+    push(staleUpdate('self.pumps.a.output.flow', 2));
+    expect(pumps()[0].flow).toMatchObject({ value: 10, staleness: { stale: false } });
+    push(staleUpdate('self.pumps.a.flow', 1));
+    expect(pumps()[0].flow).toMatchObject({ value: 20, staleness: { stale: true } });
+  });
+
+  it('takes a path with metadata only as not received, and does not count its staleness', () => {
+    push(pathUpdate('self.pumps.a.flow', 1), pathUpdate('self.pumps.a.heat', undefined));
+    expect(pumps()[0].heat).toMatchObject({ value: null, received: false, unit: 'c' });
+    expect(streams.used.get('self.pumps.a.heat')).toBe(false);
+    push(pathUpdate('self.pumps.a.heat', null));
+    expect(pumps()[0].heat.received).toBe(true);
+    expect(streams.used.get('self.pumps.a.heat')).toBe(true);
+  });
+
+  it('skips a path whose value is of another type', () => {
+    push(pathUpdate('self.pumps.a.output.flow', 'n/a'), pathUpdate('self.pumps.a.flow', 1));
+    expect(pumps()[0].flow.value).toBe(10);
+  });
+
+  it('follows the selection, and counts the staleness of the devices shown only', () => {
+    push(pathUpdate('self.pumps.a.flow', 1), pathUpdate('self.pumps.b.flow', 1), pathUpdate('self.pumps.b.name', 'Deck'));
+    expect(streams.used.get('self.pumps.a.flow')).toBe(true);
+    selected.set(['b']);
+    TestBed.tick();
+    push(pathUpdate('self.pumps.a.flow', 2), pathUpdate('self.pumps.b.flow', 2));
+    expect(pumps().map(pump => pump.id)).toEqual(['b']);
+    expect(streams.used.get('self.pumps.a.flow')).toBe(false);
+    expect(streams.used.get('self.pumps.b.flow')).toBe(true);
+    expect(streams.used.get('self.pumps.b.name')).toBe(false);
+  });
+
+  it('keeps the same object for a device none of whose readings changed', () => {
+    push(pathUpdate('self.pumps.a.flow', 1), pathUpdate('self.pumps.b.flow', 1));
+    const [a, b] = pumps();
+    push(pathUpdate('self.pumps.b.flow', 2), pathUpdate('self.pumps.a.flow', 1));
+    expect(pumps()[0]).toBe(a);
+    expect(pumps()[1]).not.toBe(b);
+  });
+
+  it('follows the unit the user chose, and ignoreZones', () => {
+    push(pathUpdate('self.pumps.a.heat', 20, States.Alarm));
+    expect(pumps()[0].heat).toMatchObject({ value: 20, unit: 'c', state: States.Alarm });
+    temperature.set('f');
+    ignoreZones.set(true);
+    expect(pumps()[0].heat).toMatchObject({ value: 40, unit: 'f', state: null });
+  });
+});

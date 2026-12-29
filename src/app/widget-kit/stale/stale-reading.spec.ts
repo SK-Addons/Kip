@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FRESH_STALENESS, type IPathStaleness, type IPathUpdate } from '../../core/data/data.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { isStale, shownValue, withStaleness } from './stale-reading';
+import { shownValue } from '../../core/widget/widget-reading';
+import { isStale, withStaleness } from './stale-reading';
 
 const stale = (lastValue: unknown, since = new Date('2026-01-01T10:02:00Z')): IPathStaleness => ({ stale: true, since, lastValue });
 const update = (value: unknown, staleness: IPathStaleness = FRESH_STALENESS): IPathUpdate =>

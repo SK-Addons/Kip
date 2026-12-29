@@ -1,7 +1,25 @@
 @use '../../widget-kit/devices/electrical-modern';
 
+// The readings take the colour of the widget; the rest of a device stays neutral.
+.big,
+.amps {
+  color: var(--value-color);
+}
+
 // Charge current: the reading people watch while charging, a step up from the other side text.
 .side-strong.amps {
   font-size: 1.5em;
   line-height: 1.1;
+}
+
+// As wide as their text, and so is their stale mask.
+.ecard > .big,
+.ecard > .side-strong {
+  align-self: flex-start;
+}
+
+// Its text is clipped: leave room for the stale masks of its readings.
+.details {
+  margin-inline-start: calc(-1 * var(--kip-stale-mask-spill));
+  padding-inline-start: var(--kip-stale-mask-spill);
 }

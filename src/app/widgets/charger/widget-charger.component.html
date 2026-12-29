@@ -1,39 +1,39 @@
-<widget-layout [titleText]="displayLabel()" [color]="colorRole()">
-  @if (hasChargers()) {
-    <div class="elec" [style.--items]="modernItems().length || 1">
+<widget-layout [titleText]="title()" [color]="colorRole()">
+  @if (views().length) {
+    <div class="elec" [style.--items]="views().length" [style.--value-color]="color()">
       @if (layout() === 'cards') {
         <div class="elec-cards" role="list">
-          @for (item of modernItems(); track item.key) {
-            <div class="ecard" role="listitem" [style.--stage-color]="item.stageColor">
+          @for (c of views(); track c.id) {
+            <div class="ecard" role="listitem" kipStaleGroup #group="kipStaleGroup" [style.--stage-color]="c.stageColor">
               <div class="erow-head">
-                <span class="name">{{ item.name }}</span>
+                <span class="name">{{ c.name }}</span>
               </div>
-              <div class="side-strong" [style.color]="item.stageColor">{{ item.stageText || '--' }}</div>
-              <ng-container *ngTemplateOutlet="stages; context: { $implicit: item }" />
-              <div class="big" [style.color]="item.voltageColor">{{ item.voltageText }}<span class="kip-unit">V</span></div>
-              <div class="side-strong amps" [style.color]="item.currentColor">{{ item.currentText }}</div>
-              <div class="details" [style.color]="item.extraColor">{{ item.extraText }}</div>
+              <div class="side-strong" [style.color]="c.stageColor" [kipStale]="c.stageStale">{{ c.stageText || '--' }}</div>
+              <ng-container *ngTemplateOutlet="stages; context: { $implicit: c }; injector: group.injector" />
+              <widget-value class="big" [reading]="c.voltage" />
+              <widget-value class="side-strong amps" plainUnit [reading]="c.current" />
+              <div class="details"><ng-container *ngTemplateOutlet="details; context: { $implicit: c }; injector: group.injector" /></div>
             </div>
           }
         </div>
       } @else {
         <div class="elec-rows" role="list">
-          @for (item of modernItems(); track item.key) {
-            <div class="erow" role="listitem" [style.--stage-color]="item.stageColor">
+          @for (c of views(); track c.id) {
+            <div class="erow" role="listitem" kipStaleGroup #group="kipStaleGroup" [style.--stage-color]="c.stageColor">
               <div class="erow-head">
-                <span class="name">{{ item.name }}</span>
-                @if (item.stageText) {
-                  <span class="chip" [style.--chip-color]="item.stageColor">{{ item.stageText }}</span>
+                <span class="name">{{ c.name }}</span>
+                @if (c.stageText) {
+                  <span class="chip" [style.--chip-color]="c.stageColor" [kipStale]="c.stageStale">{{ c.stageText }}</span>
                 }
               </div>
               <div class="erow-main">
-                <span class="big" [style.color]="item.voltageColor">{{ item.voltageText }}<span class="kip-unit">V</span></span>
+                <widget-value class="big" [reading]="c.voltage" />
                 <span class="side">
-                  <span class="side-strong amps" [style.color]="item.currentColor">{{ item.currentText }}</span><br />
-                  <span class="muted" [style.color]="item.extraColor">{{ item.extraText }}</span>
+                  <widget-value class="side-strong amps" plainUnit [reading]="c.current" /><br />
+                  <span class="muted"><ng-container *ngTemplateOutlet="details; context: { $implicit: c }; injector: group.injector" /></span>
                 </span>
               </div>
-              <ng-container *ngTemplateOutlet="stages; context: { $implicit: item }" />
+              <ng-container *ngTemplateOutlet="stages; context: { $implicit: c }; injector: group.injector" />
             </div>
           }
         </div>
@@ -47,11 +47,17 @@
   }
 </widget-layout>
 
-<ng-template #stages let-item>
-  @if (item.stageIndex >= 0) {
-    <div class="stages" aria-hidden="true">
+<ng-template #details let-c>
+  @for (reading of c.details; track reading.unit) {
+    @if (!$first) { · }<widget-value plainUnit [reading]="reading" [decimals]="0" />
+  }
+</ng-template>
+
+<ng-template #stages let-c>
+  @if (c.stageIndex >= 0) {
+    <div class="stages" aria-hidden="true" [kipStale]="c.stageStale">
       @for (s of stageNames; track s; let i = $index) {
-        <span [class.active]="i === item.stageIndex" [class.done]="i < item.stageIndex">{{ s }}</span>
+        <span [class.active]="i === c.stageIndex" [class.done]="i < c.stageIndex">{{ s }}</span>
       }
     </div>
   }

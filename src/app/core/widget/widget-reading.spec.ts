@@ -6,6 +6,7 @@ import { UnitsService } from '../data/units.service';
 import { ISkMetadata, States } from '../interfaces/signalk-interfaces';
 import type { WidgetConfig } from './widget-config';
 import { WidgetDataDirective } from './widget-data.directive';
+import { combine, NO_READING, type Reading } from './widget-reading';
 
 /** As DataService: a path delivers its current value at once. */
 class FakeDataService {
@@ -201,5 +202,23 @@ describe('WidgetDataDirective reading()', () => {
     push('self.a', update(9));
     expect(speed().received).toBe(false);
     expect(service.released).toEqual(['self.a']);
+  });
+});
+
+describe('combine', () => {
+  const reading = (value: number | null, more: Partial<Reading<number>> = {}): Reading<number> => ({ ...NO_READING, received: true, value, state: States.Normal, ...more });
+  const power = (volts: Reading<number>, amps: Reading<number>) => combine([volts, amps], (v, a) => v * a, 'W');
+
+  it('works out a value in its own unit, and none while a reading has none', () => {
+    expect(power(reading(12), reading(3))).toMatchObject({ value: 36, unit: 'W', received: true, state: null });
+    expect(power(reading(12), reading(null)).value).toBeNull();
+    expect(power(NO_READING, NO_READING).received).toBe(false);
+  });
+
+  it('is as severe and as stale as the worst of its readings', () => {
+    const staleness = { stale: true, since: new Date(), lastValue: 3 };
+    const result = power(reading(12, { state: States.Warn }), reading(3, { state: States.Alarm, staleness }));
+    expect(result.state).toBe(States.Alarm);
+    expect(result.staleness).toBe(staleness);
   });
 });
