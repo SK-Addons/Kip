@@ -7,7 +7,7 @@ import { mostSevereState } from '../../core/utils/zone-state.util';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { combine, firstLive, NO_READING, type Reading } from '../../core/widget/widget-reading';
 import { type Device, type DeviceMetrics, deviceReadings, powerFrom } from '../../widget-kit/devices/device-readings';
-import { clamp01 } from '../../widget-kit/devices/electrical-format';
+import { clamp01, sum } from '../../widget-kit/devices/electrical-format';
 import { type WidgetDetail, WidgetDetailsComponent } from '../../widget-kit/layout/widget-details/widget-details.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetValueComponent } from '../../widget-kit/layout/widget-value/widget-value.component';
@@ -127,7 +127,6 @@ function powerOf({ voltage, current }: Battery): Reading<number> {
   return voltage.received && current.received ? powerFrom(voltage, current) : NO_READING;
 }
 
-const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
 const average = (values: number[]): number => sum(values) / values.length;
 
 /**

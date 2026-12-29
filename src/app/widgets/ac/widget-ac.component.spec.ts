@@ -125,6 +125,16 @@ describe('WidgetAcComponent', () => {
     expect(row('Shore').fills).toEqual([10]);
   });
 
+  it('gives the lines without a limit one scale, so that the busiest is the one with the most current', async () => {
+    const currents = [['A', 6], ['B', 12], ['C', 3]].map(([phase, amps]) => update(`${GEN}.phase.${phase}.current`, amps));
+    await create(currents);
+    expect(row('Generator').fills).toEqual([40, 80, 20]);
+    TestBed.resetTestingModule();
+    options.acLayout = 'compact';
+    await create(currents);
+    expect(host().querySelector<HTMLElement>('.strip-row .bar i')!.style.width).toBe('80%');
+  });
+
   it('draws the zones of the current on its bar, and colours the power with the most severe zone of the source', async () => {
     meta[`${SHORE}.phase.A.current`] = {
       displayScale: { lower: 0, upper: 16 }, zones: [{ lower: 12, upper: 14, state: 'warn' }, { lower: 14, state: 'alarm' }]
