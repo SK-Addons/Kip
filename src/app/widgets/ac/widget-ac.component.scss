@@ -30,7 +30,7 @@
   gap: 0.25em 0.6em;
   font-size: 0.85em;
 
-  .bar {
+  level-bar {
     height: 0.45em;
   }
 }
@@ -125,7 +125,7 @@ arc-gauge .big {
 // Very short rows (a wide, low tile with several sources) keep the name, power and current, and
 // drop the bar, phase lines and details rather than overlap. The compact strip suits such tiles.
 @container erow (height < 52px) {
-  .bar,
+  level-bar,
   .phases,
   .details {
     display: none;

@@ -1,10 +1,10 @@
 <div class="tile">
   <div class="head">
-    <div class="readout">
+    <div class="readout" [kipStale]="speedStaleness()">
       <widget-title text="TWS" [color]="colorRole()" />
       <span class="reading" [style.color]="speedColor()">{{ speedText() }}<span class="kip-unit">{{ speedUnit() }}</span></span>
     </div>
-    <div class="readout readout-right">
+    <div class="readout readout-right" [kipStale]="dirStaleness()">
       <widget-title text="TWD" color="contrast" />
       <span class="reading direction">
         @if (deviationText(); as text) {

@@ -81,7 +81,7 @@ export class WidgetRacerLineComponent {
     const theme = this.theme();
     const color = this.palette().color;
     const dts = liveValue(this.dts()); // in metres, whatever the unit shown
-    if (!theme || !this.cfg().ignoreZones || !dts) return color;
+    if (!theme || !this.cfg().ignoreZones || dts === null) return color;
     if (dts < 0) return theme.zoneAlarm;
     if (dts < 10) return theme.zoneWarn;
     if (dts < 20) return theme.zoneAlert;

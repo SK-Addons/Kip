@@ -3,8 +3,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { DEFAULT_CONFIG } from './widget-windtrends-chart.config';
-import { DataService } from '../../core/data/data.service';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { DataService, FRESH_STALENESS, type IPathStaleness } from '../../core/data/data.service';
+import { Subscription } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetWindTrendsChartComponent } from './widget-windtrends-chart.component';
 import { DatasetStreamService } from '../../core/history/dataset-stream.service';
 import { UnitsService } from '../../core/data/units.service';
@@ -48,6 +49,37 @@ describe('WidgetWindTrendsChartComponent', () => {
 
   it('should be created', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('masks the reading that is stale, not the other', () => {
+    fixture.componentRef.setInput('id', 'wind-1');
+    fixture.componentRef.setInput('type', 'widget-windtrends-chart');
+    fixture.componentRef.setInput('theme', { contrast: '#fff', contrastDim: '#ccc', contrastDimmer: '#999' });
+    fixture.detectChanges();
+    const masked = () => {
+      fixture.detectChanges();
+      return [...fixture.nativeElement.querySelectorAll('.readout')].map(part => part.classList.contains('kip-stale-mask'));
+    };
+    const setStale = new Map<string, (staleness: IPathStaleness) => void>();
+    vi.spyOn(component['streams'], 'observeDataset').mockImplementation((uuid, _next, onStaleness) => {
+      setStale.set(uuid, onStaleness!);
+      return new Subscription();
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const internals = component as any;
+    internals.chart = { destroy: () => undefined };
+    internals.dataSourceInfo = {};
+    internals.startStreaming();
+
+    const stale = { stale: true, since: null, lastValue: 90 };
+    setStale.get('wind-1-twd')!(stale);
+    expect(masked()).toEqual([false, true]);
+    setStale.get('wind-1-twd')!(FRESH_STALENESS);
+    setStale.get('wind-1-tws')!(stale);
+    expect(masked()).toEqual([true, false]);
+
+    internals.startStreaming();
+    expect(masked()).toEqual([false, false]);
   });
 
   it('streams over the chosen time, one reading behind, without a legend', () => {

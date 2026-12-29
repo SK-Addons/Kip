@@ -26,7 +26,7 @@
                 <span class="flow-arrow" aria-hidden="true" [class.idle]="v.off && !v.charging" [class.reverse]="v.charging"></span>
                 <div class="node node-power">
                   <widget-value class="big" power [reading]="v.power" />
-                  @if (v.feedingIn) { <span class="muted">Feeding in</span> }
+                  @if (v.feedingIn) { <span class="muted" [kipStale]="v.outputFlow">Feeding in</span> }
                 </div>
                 <span class="flow-arrow" aria-hidden="true" [class.idle]="v.off && !v.feedingIn" [class.reverse]="v.feedingIn"></span>
                 <div class="node" kipStaleGroup><span class="node-label">AC out</span><widget-value class="side-strong" plainUnit [reading]="v.voltage" [decimals]="0" />
@@ -40,16 +40,13 @@
               <div class="bars">
                 @for (bar of v.bars; track bar.label) {
                   <span class="bar-label">{{ bar.label }}</span>
-                  <div class="bar" [class.idle]="bar.idle" [kipStale]="bar.reading">
-                    @for (b of bar.bands; track $index) { <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b> }
-                    <i [style.width.%]="bar.pct" [style.background]="bar.color"></i>
-                  </div>
+                  <level-bar [class.idle]="bar.idle" [reading]="bar.reading" [pct]="bar.pct" [color]="bar.color" [bands]="bar.bands" />
                   <span class="load-text" [class.dim]="bar.idle" [kipStale]="bar.reading">{{ bar.text }}</span>
                 }
               </div>
             }
             @if (layout() === 'rows') {
-              <span class="details">@if (v.feedingIn) { Feeding in · }<widget-value plainUnit [reading]="v.voltage" [decimals]="0" />@if (v.frequency.value !== null) { · <widget-value plainUnit [reading]="v.frequency" />}@if (v.temperature.value !== null) { · <widget-value plainUnit [reading]="v.temperature" [decimals]="0" />}</span>
+              <span class="details">@if (v.feedingIn) { <span [kipStale]="v.outputFlow">Feeding in</span> · }<widget-value plainUnit [reading]="v.voltage" [decimals]="0" />@if (v.frequency.value !== null) { · <widget-value plainUnit [reading]="v.frequency" />}@if (v.temperature.value !== null) { · <widget-value plainUnit [reading]="v.temperature" [decimals]="0" />}</span>
             } @else if (v.temperature.value !== null) {
               <span class="details"><widget-value plainUnit [reading]="v.temperature" [decimals]="0" /></span>
             }

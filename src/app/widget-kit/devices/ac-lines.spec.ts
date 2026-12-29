@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NO_READING, type Reading } from '../../core/widget/widget-reading';
-import { type AcLine, areLinesOff, averageVoltage, busiestLine, linePower, totalOf } from './ac-lines';
+import { type AcLine, areLinesOff, averageVoltage, busiestLine, totalOf } from './ac-lines';
 
 describe('AC lines', () => {
   const reading = (value: number | null): Reading<number> => ({ ...NO_READING, value, received: true });
@@ -26,14 +26,6 @@ describe('AC lines', () => {
     expect(areLinesOff([line({ voltage: reading(0) }), line({ voltage: reading(3) })])).toBe(true);
     expect(areLinesOff([line({ voltage: reading(0) }), line({ voltage: reading(230) })])).toBe(false);
     expect(areLinesOff([line({})])).toBe(false);
-  });
-
-  it('gives the power a line sends, else the one worked out', () => {
-    expect(linePower(line({ voltage: reading(230), current: reading(2), power: reading(400) })).value).toBe(400);
-    expect(linePower(line({ voltage: reading(230), current: reading(2) }))).toMatchObject({ value: 460, received: true });
-    // Its voltage alone gives no power: the line is left out of a total.
-    expect(linePower(line({ voltage: reading(230) })).received).toBe(false);
-    expect(linePower(line({ voltage: reading(230), current: reading(null) }))).toMatchObject({ value: null, received: true });
   });
 
   it('takes the fullest line, stale when the current of any line is', () => {

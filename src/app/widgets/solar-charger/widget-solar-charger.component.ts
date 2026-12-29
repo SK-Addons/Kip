@@ -5,9 +5,9 @@ import { paletteColorVar, zoneColorVar } from '../../core/theme/theme-colors.uti
 import { formatNumber } from '../../core/utils/number-format.util';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { widgetConfig } from '../../core/widget/widget-config';
-import { firstLive, type Reading } from '../../core/widget/widget-reading';
+import { liveValue, type Reading } from '../../core/widget/widget-reading';
 import { chargeStageLabel, chargeStageStep } from '../../widget-kit/devices/charge-stage';
-import { type Device, type DeviceMetrics, deviceReadings, powerFrom } from '../../widget-kit/devices/device-readings';
+import { type Device, type DeviceMetrics, deviceReadings, powerOf } from '../../widget-kit/devices/device-readings';
 import { clamp01, positiveOrNull } from '../../widget-kit/devices/electrical-format';
 import { type WidgetDetail, WidgetDetailsComponent } from '../../widget-kit/layout/widget-details/widget-details.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
@@ -102,8 +102,8 @@ export class WidgetSolarChargerComponent {
   }
 
   private keepPeak(unit: SolarUnit): void {
-    const { value: watts, staleness } = powerOf(unit);
-    if (watts === null || staleness.stale) return;
+    const watts = liveValue(mainPowerOf(unit));
+    if (watts === null) return;
     const day = today();
     const peak = this.peaks()[unit.id];
     if (peak?.day !== day || watts > peak.watts) this.peaks.update(peaks => ({ ...peaks, [unit.id]: { day, watts } }));
@@ -114,17 +114,17 @@ const today = (): string => new Date().toDateString();
 
 /** The power of the panels: the one sent, else the one worked out. */
 function panelPowerOf({ panelPower, panelVoltage, panelCurrent }: SolarUnit): Reading<number> {
-  return firstLive(panelPower, powerFrom(panelVoltage, panelCurrent));
+  return powerOf({ voltage: panelVoltage, current: panelCurrent, power: panelPower });
 }
 
 /** The power a unit shows first: of its panels, else to its battery. Not the same thing, so a stale one does not give way. */
-function powerOf(unit: SolarUnit, panel = panelPowerOf(unit)): Reading<number> {
-  return panel.value !== null ? panel : firstLive(unit.power, powerFrom(unit.voltage, unit.current));
+function mainPowerOf(unit: SolarUnit, panel = panelPowerOf(unit)): Reading<number> {
+  return panel.value !== null ? panel : powerOf(unit);
 }
 
 function solarView(unit: SolarUnit, rated: number | null, peak: number): SolarView {
   const panelPower = panelPowerOf(unit);
-  const power = powerOf(unit, panelPower);
+  const power = mainPowerOf(unit, panelPower);
   const scale = rated ?? peak;
   const yieldMax = Math.max(unit.today.value ?? 0, unit.yesterday.value ?? 0) || 1;
   const ratedText = rated ? `of ${formatNumber(rated, 0)} W` : '';

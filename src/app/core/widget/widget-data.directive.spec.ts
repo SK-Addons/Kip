@@ -1023,15 +1023,18 @@ describe('WidgetDataDirective observeDataset', () => {
         });
         const directive = TestBed.inject(WidgetDataDirective);
         const received: unknown[] = [];
+        const ages: boolean[] = [];
 
         expect(directive.observeDataset('unknown', () => undefined)).toBeNull();
-        const sub = directive.observeDataset('ds-1', point => received.push(point))!;
+        const sub = directive.observeDataset('ds-1', point => received.push(point), staleness => ages.push(staleness.stale))!;
+        expect(ages).toEqual([false]);
         points$.next([]);
         expect(received).toEqual([[]]);
         expect(directive.staleness().level).toBe('none');
 
         source$.next(staleUpdate());
         expect(directive.staleness()).toEqual({ level: 'all', lastUpdate: new Date('2026-01-01T10:00:00Z') });
+        expect(ages).toEqual([false, true]);
 
         sub.unsubscribe();
         expect(directive.staleness().level).toBe('none');

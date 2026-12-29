@@ -1,5 +1,4 @@
-import { combine, firstLive, NO_READING, type Reading } from '../../core/widget/widget-reading';
-import { powerFrom } from './device-readings';
+import { combine, NO_READING, type Reading } from '../../core/widget/widget-reading';
 import { sum } from './electrical-format';
 
 /** Below this, in volts, a line has no AC. */
@@ -44,16 +43,6 @@ export function totalOf(readings: readonly Reading<number>[], unit: string): Rea
 export function averageVoltage(lines: readonly Pick<AcLine, 'voltage'>[]): Reading<number> {
   const volts = withValue(lines.map(line => line.voltage));
   return volts.length ? combine<number[], number>(volts, (...values) => sum(values) / values.length, 'V') : lines[0].voltage;
-}
-
-/**
- * The power of a line: the one it sends, else the one its voltage and current give.
- *
- * @param line The line.
- * @returns A reading in watts, received once the line sends what gives its power.
- */
-export function linePower({ voltage, current, power }: AcLine): Reading<number> {
-  return { ...firstLive(power, powerFrom(voltage, current)), received: power.received || (voltage.received && current.received) };
 }
 
 /**

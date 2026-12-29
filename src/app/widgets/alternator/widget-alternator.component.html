@@ -31,10 +31,7 @@
                 <span><widget-value class="big" [reading]="v.current" />@if (v.limitText) { <span class="limit">{{ v.limitText }}</span> }</span>
                 @if (v.temperature.received) { <widget-value class="temperature" plainUnit [reading]="v.temperature" [decimals]="0" /> }
               </div>
-              <div class="bar" [kipStale]="v.current">
-                @for (b of v.bands; track $index) { <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b> }
-                <i [style.width.%]="v.pct" [style.background]="v.color"></i>
-              </div>
+              <level-bar [reading]="v.current" [pct]="v.pct" [color]="v.color" [bands]="v.bands" />
               <ng-container *ngTemplateOutlet="readings; context: { $implicit: v }; injector: group.injector" />
             </div>
           }

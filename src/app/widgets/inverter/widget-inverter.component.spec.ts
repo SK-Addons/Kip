@@ -93,7 +93,7 @@ describe('WidgetInverterComponent', () => {
     fixture.detectChanges();
   };
   const masked = (element: Element = host()) => [...element.querySelectorAll('.kip-stale-mask')]
-    .map(part => part.className.split(' ').find(name => !name.startsWith('kip-')));
+    .map(part => part.className.split(' ').find(name => !name.startsWith('kip-')) ?? part.localName);
   /** The inverters as shown. */
   const rows = () => [...host().querySelectorAll('.erow')].map(row => {
     const [batteryArrow, outputArrow] = row.querySelectorAll('.flow-arrow');
@@ -248,7 +248,7 @@ describe('WidgetInverterComponent', () => {
       push(...n2k.filter(({ path }) => path.includes('phase.B')).map(({ path, update: { data } }) => staleUpdate(path, data.value)));
       expect(first()).toMatchObject({ power: `${n(3, 2)}kW`, off: false });
       // The AC out node has only the voltage: it is masked as a whole.
-      expect(masked()).toEqual(['big', 'node', 'bar', 'load-text']);
+      expect(masked()).toEqual(['big', 'node', 'level-bar', 'load-text']);
     });
   });
 
@@ -365,7 +365,7 @@ describe('WidgetInverterComponent', () => {
       await create([...boat, ...lines]);
       push(staleUpdate(`${MULTI}.acin.current`, 4));
       expect(first().bars['Shore'].text).toBe(`${n(15, 1)} A`);
-      expect(masked()).toEqual(['bar', 'load-text']);
+      expect(masked()).toEqual(['level-bar', 'load-text']);
     });
   });
 
@@ -443,6 +443,26 @@ describe('WidgetInverterComponent', () => {
     expect(first()).toMatchObject({ feedingIn, power: `${n(watts, 0)}W`, bars: { Output: { text: `0 / ${n(4000, 0)} W`, pct: 0 } } });
   });
 
+  it('masks what a stale power says of the feed-in, and says nothing of it while off', async () => {
+    // Without a current, which would give a live power.
+    await create([update(`${MULTI}.dc.voltage`, 12.8), update(`${MULTI}.acout.power`, -150)]);
+    push(staleUpdate(`${MULTI}.acout.power`, -150));
+    const feedIn = () => [...host().querySelectorAll('span')].find(span => text(span) === 'Feeding in');
+    expect(feedIn()?.classList.contains('kip-stale-mask')).toBe(true);
+
+    push(update(`${MULTI}.inverterMode`, 'off'));
+    expect(first()).toMatchObject({ off: true, power: '0W', feedingIn: false });
+    expect(feedIn()).toBeUndefined();
+  });
+
+  it('masks a feed-in that only a stale current says', async () => {
+    await create([update(`${MULTI}.dc.voltage`, 12.8), update(`${MULTI}.acout.current`, -5)]);
+    expect(first().feedingIn).toBe(true);
+    push(staleUpdate(`${MULTI}.acout.current`, -5));
+    const feedIn = [...host().querySelectorAll('span')].find(span => text(span) === 'Feeding in');
+    expect(feedIn?.classList.contains('kip-stale-mask')).toBe(true);
+  });
+
   describe('charger half', () => {
     const CHARGER = 'self.electrical.chargers.276';
     const charger = [
@@ -498,7 +518,7 @@ describe('WidgetInverterComponent', () => {
       expect(first().batteryDetails).toBe(`${n(-50, 1)}A · 640W`);
       expect([...host().querySelectorAll('.kip-stale-mask')].map(text)).toEqual([`${n(-50, 1)}A`, '640W']);
       push(staleUpdate(`${MULTI}.dc.voltage`, 12.8), staleUpdate(`${MULTI}.acout.current`, 3), staleUpdate(`${MULTI}.inverterMode`, 'inverting'));
-      expect(masked()).toEqual(['chip', 'node', 'bar', 'load-text']);
+      expect(masked()).toEqual(['chip', 'node', 'level-bar', 'load-text']);
     });
 
     it.each(['flow', 'rows'])('shows one mask on an inverter whose readings are all stale (%s)', async layout => {

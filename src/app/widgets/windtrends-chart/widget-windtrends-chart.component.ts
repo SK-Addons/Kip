@@ -3,6 +3,8 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/history/dataset-stream.service';
 import { Subscription } from 'rxjs';
 import { formatNumber } from '../../core/utils/number-format.util';
+import { FRESH_STALENESS, type IPathStaleness } from '../../core/data/data.service';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { UnitsService } from '../../core/data/units.service';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { ITheme } from '../../core/theme/theme.service';
@@ -40,7 +42,7 @@ function shortNumber(value: number): string {
   selector: 'widget-windtrends-chart',
   templateUrl: './widget-windtrends-chart.component.html',
   styleUrl: './widget-windtrends-chart.component.scss',
-  imports: [WidgetTitleComponent]
+  imports: [WidgetTitleComponent, StaleReadingDirective]
 })
 export class WidgetWindTrendsChartComponent implements OnDestroy {
   // Host2 functional inputs
@@ -109,6 +111,9 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   // Header: current true wind speed and direction (HTML, so it scales with the tile).
   protected readonly speedText = signal('--');
   protected readonly dirText = signal('--');
+  /** Whether each one is stale. The chart has no mask: its curves are of the past, and stop. */
+  protected readonly speedStaleness = signal<IPathStaleness>(FRESH_STALENESS);
+  protected readonly dirStaleness = signal<IPathStaleness>(FRESH_STALENESS);
   /** Speed unit symbol (the datasets are in knots). */
   protected readonly speedUnit = computed(() => this.unitsService.getSymbol('knots'));
 
@@ -417,13 +422,17 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   private startStreaming(): void {
     this._dsDirectionSub?.unsubscribe();
     this._dsSpeedSub?.unsubscribe();
+    this.dirStaleness.set(FRESH_STALENESS);
+    this.speedStaleness.set(FRESH_STALENESS);
     if (!this.chart || !this.dataSourceInfo) {
       return;
     }
 
     // Through the data directive: the datasets' staleness reaches the widget's stale indicator.
-    this._dsDirectionSub = this.streams.observeDataset(`${this.id()}-twd`, points => this.onSeriesPoints(points, 0, 'deg', true));
-    this._dsSpeedSub = this.streams.observeDataset(`${this.id()}-tws`, points => this.onSeriesPoints(points, 5, 'knots', false));
+    this._dsDirectionSub = this.streams.observeDataset(`${this.id()}-twd`, points => this.onSeriesPoints(points, 0, 'deg', true),
+      staleness => this.dirStaleness.set(staleness));
+    this._dsSpeedSub = this.streams.observeDataset(`${this.id()}-tws`, points => this.onSeriesPoints(points, 5, 'knots', false),
+      staleness => this.speedStaleness.set(staleness));
     if (!this._dsDirectionSub || !this._dsSpeedSub) {
       this._dsDirectionSub?.unsubscribe();
       this._dsSpeedSub?.unsubscribe();

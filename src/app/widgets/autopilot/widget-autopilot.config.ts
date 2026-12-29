@@ -30,8 +30,7 @@ export const DEFAULT_CONFIG = {
   paths: {
     headingMag: { path: 'self.navigation.headingMagnetic', source: 'default', sampleTime: 500 },
     headingTrue: { path: 'self.navigation.headingTrue', source: 'default', sampleTime: 500 },
-    windAngleApparent: { path: 'self.environment.wind.angleApparent', source: 'default', sampleTime: 500 },
-    windAngleTrueWater: { path: 'self.environment.wind.angleTrueWater', source: 'default', sampleTime: 500 }
+    windAngleApparent: { path: 'self.environment.wind.angleApparent', source: 'default', sampleTime: 500 }
   },
   autopilot: { // Will be set during API detection in widget Options
     invertRudder: true,
@@ -124,13 +123,6 @@ export const PATHS = {
   },
   windAngleApparent: {
     description: 'Apparent Wind Angle',
-    pathType: 'number',
-    convertUnitTo: 'deg',
-    pathRequired: false,
-    pathSkUnitsFilter: 'rad'
-  },
-  windAngleTrueWater: {
-    description: 'Wind Angle True Water',
     pathType: 'number',
     convertUnitTo: 'deg',
     pathRequired: false,

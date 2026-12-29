@@ -145,7 +145,7 @@
 }
 
 // Shore not connected, or AC PV not producing: an empty, greyed track.
-.bar.idle {
+level-bar.idle {
   opacity: 0.4;
 }
 

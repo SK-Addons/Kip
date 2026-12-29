@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { NO_READING } from '../../core/widget/widget-reading';
-import { ratingOf, zoneBands } from './electrical-format';
+import { barFill, ratingOf, zoneBands } from './electrical-format';
 
 describe('ratingOf', () => {
   it('takes the range of Signal K before the option, and nothing else than a number above zero', () => {
@@ -18,5 +18,18 @@ describe('zoneBands', () => {
     expect(zoneBands({ ...NO_READING, zones }, 16)).toEqual([
       { left: 75, width: 12.5, color: 'var(--kip-zone-warn-color)' }, { left: 87.5, width: 12.5, color: 'var(--kip-zone-alarm-color)' }
     ]);
+  });
+});
+
+describe('barFill', () => {
+  const reading = { ...NO_READING, value: 8, received: true };
+
+  it('fills the bar up to the reading, never past its ends', () => {
+    expect(barFill(reading, 16)).toEqual({ pct: 50, color: 'var(--value-color)', bands: [] });
+    expect([20, -3, null].map(value => barFill({ ...reading, value }, 16).pct)).toEqual([100, 0, 0]);
+  });
+
+  it('takes the colour of the zone', () => {
+    expect(barFill({ ...reading, state: States.Alarm }, 16).color).toBe('var(--kip-zone-alarm-color)');
   });
 });

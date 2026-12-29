@@ -1,8 +1,9 @@
-import { afterNextRender, ChangeDetectorRef, Component, ElementRef, input, viewChild, signal, effect, untracked, OnDestroy, afterRenderEffect, computed, inject } from '@angular/core';
+import { afterNextRender, ChangeDetectorRef, Component, ElementRef, input, viewChild, signal, effect, untracked, OnDestroy, afterRenderEffect, computed, inject, Signal } from '@angular/core';
 import { SvgValueLayout, widgetCardPadding } from '../../../core/utils/widget-text.util';
 import { angleTurn, interpolateAngle, normalizeAngle } from '../../../core/utils/angle.util';
 import { stopTween, tweenTo, tweenValue } from '../../../core/utils/widget-tween.util';
-import { ringArc, rotate } from '../../../widget-kit/gauges/dial-geometry';
+import { ringArc } from '../../../widget-kit/gauges/dial-geometry';
+import { TurningElement } from '../../../widget-kit/gauges/turning-element';
 import { CORNER_HEIGHT_EM, cornerWidthEm, digitMask, largestFit } from '../../../widget-kit/gauges/corner-readout';
 import { NO_READING, readingText, type Reading } from '../../../core/widget/widget-reading';
 import { StaleReadingDirective } from '../../../widget-kit/stale/stale-reading.directive';
@@ -10,10 +11,7 @@ import { StaleReadingDirective } from '../../../widget-kit/stale/stale-reading.d
 /** Wind sector edges and middle, in degrees. */
 interface ISectorAngles { min: number; mid: number; max: number; }
 
-/** Elements turned about the dial centre. */
-type TurningElement = 'dial' | 'cog' | 'wpt' | 'awa' | 'twa' | 'set';
-
-/** Tween name, the same for every animated element. */
+/** Tween name of the laylines and sectors. */
 const TWEEN = 'windsteer';
 
 /** Corner readout font sizes (px) by corner. */
@@ -123,8 +121,6 @@ export class SvgWindsteerComponent implements OnDestroy {
   protected readonly trueWindVisible = computed(() => this.twaEnabled() && this.trueWindAngle() !== null);
   protected readonly text = readingText;
 
-  /** Angle each element is drawn at now; null while it is not shown, so it is then drawn at once, not swept in. */
-  private readonly shown: Record<TurningElement, number | null> = { dial: null, cog: null, wpt: null, awa: null, twa: null, set: null };
   /**
    * Heading the dial is turned to: 0 when compass mode is off, or without heading data. Only the dial turns: a
    * marker set to a compass direction (course, waypoint, current) is drawn at its angle to this heading, so it
@@ -149,22 +145,16 @@ export class SvgWindsteerComponent implements OnDestroy {
   /** Heading digits centred on the dial, the degree sign after them; measured only when the digit pattern changes. */
   private readonly headingLayout = new SvgValueLayout({ centerX: this.CENTER, maxWidth: 2 * this.CENTER, minSize: 132, gap: 8 });
 
-  /** Turns an element about the dial centre to `angle`, animated from where it is drawn (shortest way round). */
-  private turn(key: TurningElement, element: Element, angle: number): void {
-    tweenTo(element, TWEEN, this.shown[key], normalizeAngle(angle), this.ANIMATION_DURATION, interpolateAngle, a => {
-      this.shown[key] = a;
-      rotate(element, a, this.CENTER, this.CENTER);
-    });
-  }
+  // What turns about the centre of the dial: its card, and the markers.
+  private readonly dial = this.turning(this.rotatingDial);
+  private readonly course = this.turning(this.cogIndicator);
+  private readonly waypoint = this.turning(this.wptIndicator);
+  private readonly apparentWind = this.turning(this.awaIndicator);
+  private readonly trueWind = this.turning(this.twaIndicator);
+  private readonly current = this.turning(this.setIndicator);
 
-  /** Turns a marker to its angle while it is shown. Hidden or without an angle (NaN), it is stopped: the next angle is drawn at once. */
-  private placeMarker(key: TurningElement, marker: ElementRef<SVGGElement>, isShown: boolean, angle: number): void {
-    if (isShown && Number.isFinite(angle)) {
-      this.turn(key, marker.nativeElement, Math.round(angle));
-      return;
-    }
-    stopTween(marker.nativeElement, TWEEN);
-    this.shown[key] = null;
+  private turning(element: Signal<ElementRef<SVGGElement>>): TurningElement {
+    return new TurningElement(() => element().nativeElement, [this.CENTER, this.CENTER], this.ANIMATION_DURATION);
   }
 
   constructor() {
@@ -192,14 +182,8 @@ export class SvgWindsteerComponent implements OnDestroy {
       // the markers are: they always turn together.
       const isTurning = this.compassMarkersVisible();
       untracked(() => {
-        const dial = this.rotatingDial().nativeElement;
-        if (isTurning) {
-          this.turn('dial', dial, -dialHeading);
-          return;
-        }
-        stopTween(dial, TWEEN);
-        rotate(dial, 0, this.CENTER, this.CENTER);
-        this.shown.dial = null;
+        if (isTurning) this.dial.turnTo(-dialHeading);
+        else this.dial.reset();
       });
     });
 
@@ -208,7 +192,7 @@ export class SvgWindsteerComponent implements OnDestroy {
       const course = this.courseOverGroundAngle();
       const dialHeading = this.dialHeading();
 
-      untracked(() => this.placeMarker('cog', this.cogIndicator(), isShown, (course ?? NaN) - dialHeading));
+      untracked(() => this.course.turnTo(isShown && course !== null ? course - dialHeading : null));
     });
 
     effect(() => {
@@ -216,15 +200,15 @@ export class SvgWindsteerComponent implements OnDestroy {
       const bearing = this.waypointAngle();
       const dialHeading = this.dialHeading();
 
-      untracked(() => this.placeMarker('wpt', this.wptIndicator(), isShown, (bearing ?? NaN) - dialHeading));
+      untracked(() => this.waypoint.turnTo(isShown && bearing !== null ? bearing - dialHeading : null));
     });
 
     effect(() => {
       const appWindAngle = this.appWindAngle();
 
       untracked(() => {
-        const first = this.shown.awa == null;
-        this.placeMarker('awa', this.awaIndicator(), true, appWindAngle ?? NaN);
+        const first = !this.apparentWind.isPlaced;
+        this.apparentWind.turnTo(appWindAngle);
         if (appWindAngle === null) return;
         this.awaAngle = Math.round(appWindAngle);
         // Laylines align to apparent wind; recompute on AWA
@@ -238,7 +222,7 @@ export class SvgWindsteerComponent implements OnDestroy {
       const isShown = this.trueWindVisible();
       const trueWindAngle = this.trueWindAngle();
 
-      untracked(() => this.placeMarker('twa', this.twaIndicator(), isShown, trueWindAngle ?? NaN));
+      untracked(() => this.trueWind.turnTo(isShown ? trueWindAngle : null));
     });
 
     // Compass mode changes what laylines and sectors are drawn from: both at once, to stay together.
@@ -271,7 +255,7 @@ export class SvgWindsteerComponent implements OnDestroy {
       const driftSet = this.driftSet();
       const dialHeading = this.dialHeading();
 
-      untracked(() => this.placeMarker('set', this.setIndicator(), isShown, (driftSet ?? NaN) - dialHeading));
+      untracked(() => this.current.turnTo(isShown && driftSet !== null ? driftSet - dialHeading : null));
     });
 
     // Ensure wind sectors update on min/mid/max or layline changes, and clear when disabled or without wind history
@@ -380,8 +364,8 @@ export class SvgWindsteerComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.resizeObserver?.disconnect();
-    for (const ref of [this.rotatingDial(), this.awaIndicator(), this.twaIndicator(), this.wptIndicator(), this.setIndicator(),
-      this.cogIndicator(), this.portLayline(), this.stbdLayline(), this.portSector()]) {
+    for (const turning of [this.dial, this.course, this.waypoint, this.apparentWind, this.trueWind, this.current]) turning.stop();
+    for (const ref of [this.portLayline(), this.stbdLayline(), this.portSector()]) {
       stopTween(ref.nativeElement, TWEEN);
     }
   }

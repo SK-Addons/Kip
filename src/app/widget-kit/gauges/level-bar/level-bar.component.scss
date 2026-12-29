@@ -1,0 +1,32 @@
+// A thin bar: the zones sit on the track, under the fill. The track takes the --elec-track of the surface it is
+// on (a grey card, or the widget's card).
+:host {
+  display: block;
+  position: relative;
+  flex: none;
+  height: 0.55em;
+  min-width: 2em;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--elec-track, var(--kip-widget-track-color));
+}
+
+// Its mask spills around it.
+:host(.kip-stale-mask) {
+  overflow: visible;
+}
+
+b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  opacity: 0.55;
+}
+
+i {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 600ms ease-out;
+}

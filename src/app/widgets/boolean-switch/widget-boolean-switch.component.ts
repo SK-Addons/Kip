@@ -23,7 +23,7 @@ export class WidgetBooleanSwitchComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private readonly streams = inject(WidgetDataDirective, { optional: true });
+  private readonly streams = inject(WidgetDataDirective);
 
   // Services / directives
   private readonly signalkRequestsService = inject(SignalkRequestsService);
@@ -49,7 +49,8 @@ export class WidgetBooleanSwitchComponent {
   }
 
   private follow({ id, numeric }: SwitchControl): void {
-    this.streams?.observe(id, update => {
+    // Not a reading: the user makes the paths, and a value that says nothing leaves the last one.
+    this.streams.observe(id, update => {
       const shown = shownValue(update);
       const last = this.readings().get(id);
       // A numeric path that holds neither 1 nor 0 says nothing: the last value stays.

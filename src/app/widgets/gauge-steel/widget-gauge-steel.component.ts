@@ -22,7 +22,6 @@ export class WidgetSteelGaugeComponent {
   protected readonly reading = inject(WidgetDataDirective).reading('gaugePath');
 
   protected readonly title = computed(() => this.cfg().title || 'Classic');
-  protected readonly units = computed(() => this.cfg().paths?.gaugePath?.convertUnitTo ?? '');
   /** The same array from one value to the next: another one draws the whole gauge again. */
   protected readonly zones = computed(() => this.reading().zones);
   /** The gauge cannot hide its needle: with no value, it is at the start of the scale. */

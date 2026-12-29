@@ -4,9 +4,9 @@ import { paletteColorVar } from '../../core/theme/theme-colors.util';
 import type { ITheme } from '../../core/theme/theme.service';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { widgetConfig } from '../../core/widget/widget-config';
-import { firstLive, NO_READING, type Reading } from '../../core/widget/widget-reading';
+import { NO_READING, type Reading } from '../../core/widget/widget-reading';
 import { CHARGE_STAGES, chargeStageLabel, chargeStageStep } from '../../widget-kit/devices/charge-stage';
-import { type Device, type DeviceMetrics, deviceReadings, powerFrom } from '../../widget-kit/devices/device-readings';
+import { type Device, type DeviceMetrics, deviceReadings, powerOf } from '../../widget-kit/devices/device-readings';
 import { type WidgetDetail, WidgetDetailsComponent } from '../../widget-kit/layout/widget-details/widget-details.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetValueComponent } from '../../widget-kit/layout/widget-value/widget-value.component';
@@ -91,7 +91,6 @@ export class WidgetChargerComponent {
 
 function chargerView(charger: Charger): ChargerView {
   const { voltage, current } = charger;
-  const power = firstLive(charger.power, powerFrom(voltage, current));
   const { text: stageText, stale: stageStale } = stageOf(charger);
   const stageIndex = chargeStageStep(stageText);
   const fault = FAULT_LEDS.some(led => charger[led].value === true && !charger[led].staleness.stale);
@@ -106,7 +105,7 @@ function chargerView(charger: Charger): ChargerView {
     stageStale: fault ? false : stageStale,
     voltage,
     current,
-    details: [{ reading: power, decimals: 0 }, { reading: charger.temperature, decimals: 0 }]
+    details: [{ reading: powerOf(charger), decimals: 0 }, { reading: charger.temperature, decimals: 0 }]
   };
 }
 

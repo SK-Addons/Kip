@@ -92,8 +92,5 @@
 
 <!-- Current of a line: zone bands on the track, the fill on top -->
 <ng-template #bar let-line>
-  <div class="bar" [kipStale]="line.current">
-    @for (b of line.bands; track $index) { <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b> }
-    <i [style.width.%]="line.pct" [style.background]="line.color"></i>
-  </div>
+  <level-bar [reading]="line.current" [pct]="line.pct" [color]="line.color" [bands]="line.bands" />
 </ng-template>

@@ -40,7 +40,19 @@ describe('SvgAutopilotComponent', () => {
     expect(angle()).toBe(160);
   });
 
+  it('shows north as 0, not 360', () => {
+    set({ compassHeading: 359.6, autopilotTarget: 359.7 });
+    expect(fixture.componentInstance['compassAngle']()).toBe(0);
+    expect(fixture.componentInstance['lockedHdg']()).toBe(0);
+  });
+
+  it('keeps the side of a wind target', () => {
+    set({ apMode: 'wind', autopilotTarget: -40.2 });
+    expect(fixture.componentInstance['lockedHdg']()).toBe(-40);
+  });
+
   it('writes the cross-track error in metres, then in nautical miles', () => {
+    set({ apMode: 'route' });
     expect(readout()).toMatchObject({ value: formatNumber(12, 0), unit: 'm', direction: ' Stbd' });
 
     set({ courseXte: -1852 * 1234.5 });

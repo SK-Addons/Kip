@@ -112,7 +112,7 @@ arc-gauge {
 
 // Very short rows keep the name, current and temperature, and drop the rest rather than overlap.
 @container erow (height < 60px) {
-  .bar,
+  level-bar,
   .readings {
     display: none;
   }

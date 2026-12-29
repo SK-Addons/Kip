@@ -1,3 +1,4 @@
+import { zoneColorVar } from '../../core/theme/theme-colors.util';
 import { zoneHighlights } from '../../core/utils/zones-highlight.util';
 import type { Reading } from '../../core/widget/widget-reading';
 
@@ -57,4 +58,29 @@ export function ratingOf({ range }: Reading, widgetOption?: unknown): number | n
 export function zoneBands({ zones }: Reading, max: number): ElectricalBand[] {
   return zoneHighlights(zones, 0, max)
     .map(({ from, to, color }) => ({ left: from / max * 100, width: (to - from) / max * 100, color }));
+}
+
+/** How `<level-bar>` and `<arc-gauge>` draw a reading. */
+export interface BarFill {
+  /** How full it is, from 0 to 100. */
+  pct: number;
+  /** The colour of its zone, else the widget's. */
+  color: string;
+  bands: ElectricalBand[];
+}
+
+/**
+ * A reading on a bar or arc from 0 to `max`.
+ *
+ * @param reading The reading; without a value, the bar is empty.
+ * @param max The end of the bar, in the reading's unit.
+ * @returns The inputs of `<level-bar>` and `<arc-gauge>`.
+ * @example barFill(current, ratingOf(current) ?? autoScale(highest, 5))
+ */
+export function barFill(reading: Reading<number>, max: number): BarFill {
+  return {
+    pct: clamp01((reading.value ?? 0) / max) * 100,
+    color: zoneColorVar(reading.state) ?? 'var(--value-color)',
+    bands: zoneBands(reading, max)
+  };
 }
