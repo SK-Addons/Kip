@@ -14,7 +14,7 @@ KIP relies on Signal K for this. Signal K server watches every path of your boat
 
 A widget that shows several readings (an engine, a battery bank) only fades as a whole when all its readings are stale. When only some are, the others stay live and the stale ones show `--`. In the Engine, Tanks, Battery Monitor, Charger, Solar Charger, Inverter, AC Power and Alternator widgets, a stale reading keeps its last value instead, faded, with a red line beside it; when all the readings of one engine, tank, battery or other device are stale, it fades as a whole. The Numeric, Simple Linear, Text, Date & Time, Position, Compass, Linear, Radial, Classic Steel and Heel gauge widgets keep their last value too; Position fades as soon as its latitude or its longitude is stale. A faded value is hard to read on purpose: do not rely on it.
 
-On the Windsteer and Racesteer widgets, a stale marker or number leaves the dial, so you never steer by an old direction among live ones. The readouts around the dial keep their last value, faded.
+On the Windsteer, Racesteer and Autopilot widgets, a stale marker or number leaves the dial, so you never steer by an old direction among live ones. The readouts around the dial of Windsteer and Racesteer keep their last value, faded.
 
 The Racer Start Line widget keeps its last distance, times and line bias, faded, and hides OCS: an old distance does not say that you are still over the line. The Racer Start Timer widget fades only when a running countdown stops coming.
 

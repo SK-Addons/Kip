@@ -8,6 +8,7 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
 import { UnitsService } from '../../core/data/units.service';
 import { DataService } from '../../core/data/data.service';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 
 describe('WidgetAutopilotComponent', () => {
   let component: WidgetAutopilotComponent;
@@ -30,8 +31,11 @@ describe('WidgetAutopilotComponent', () => {
 
   type TObserver = (update: { data: { value: unknown } }) => void;
   const observers = new Map<string, TObserver>();
+  let data: FakeWidgetData;
+  // The state of the pilot is observed; what the screen shows is read.
   const streamsMock = {
-    observe: vi.fn((key: string, observer: TObserver) => { observers.set(key, observer); })
+    observe: vi.fn((key: string, observer: TObserver) => { observers.set(key, observer); }),
+    reading: (key: string, usedWhen?: () => boolean) => data.reading(key, usedWhen)
   };
   const push = (key: string, value: unknown) => observers.get(key)?.({ data: { value } });
 
@@ -64,8 +68,11 @@ describe('WidgetAutopilotComponent', () => {
   beforeEach(async () => {
     runtimeOptions.autopilot.apiVersion = 'v2';
     runtimeOptions.autopilot.headingDirectionTrue = false;
+    runtimeOptions.autopilot.instanceId = 'test-autopilot';
+    runtimeOptions.autopilot.invertRudder = true;
     streamsMock.observe.mockClear();
     observers.clear();
+    data = new FakeWidgetData({});
     Object.values(autopilotMock).forEach(mock => mock.mockClear());
 
     TestBed.configureTestingModule({
@@ -118,24 +125,64 @@ describe('WidgetAutopilotComponent', () => {
     expect(observers.has('autopilotMode')).toBe(false);
   });
 
-  it.each([[false, 'headingMag'], [true, 'headingTrue']])('has no reading, not 0, when a value is missing or stale (true heading: %s)', (headingTrue, headingKey) => {
+  it.each([[false, 'headingMag'], [true, 'headingTrue']])('has no value, not 0 nor the old one, when a value is missing or stale (true heading: %s)', (headingTrue, headingKey) => {
     runtimeOptions.autopilot.apiVersion = 'v1';
     runtimeOptions.autopilot.headingDirectionTrue = headingTrue;
     const internals = component as unknown as Record<string, () => unknown>;
-    internals['startWidget']();
-    const readings = {
-      [headingKey]: 'heading',
-      windAngleApparent: 'windAngleApparent',
-      courseXte: 'crossTrackError',
-      autopilotTargetHeading: 'autopilotTargetHeading',
-      autopilotTargetWindHeading: 'autopilotTargetWindHeading'
-    };
-    for (const [key, reading] of Object.entries(readings)) {
-      push(key, 0);
-      expect(internals[reading](), key).toBe(0);
-      push(key, null);
-      expect(internals[reading](), key).toBeNull();
+    const readings = { [headingKey]: 'heading', windAngleApparent: 'windAngleApparent', courseXte: 'crossTrackError', autopilotTargetHeading: 'autopilotTarget' };
+    for (const [key, shown] of Object.entries(readings)) {
+      data.setReading(key, { value: 0 });
+      expect(internals[shown](), key).toBe(0);
+      data.setReading(key, { value: null });
+      expect(internals[shown](), key).toBeNull();
+      data.setReading(key, { value: 5, staleness: { stale: true, since: null, lastValue: 5 } });
+      expect(internals[shown](), key).toBeNull();
     }
+  });
+
+  it('takes the V1 target of the steering in use', () => {
+    runtimeOptions.autopilot.apiVersion = 'v1';
+    const internals = component as unknown as { startWidget(): void; autopilotTarget(): number | null };
+    internals.startWidget();
+    data.setReading('autopilotTargetHeading', { value: 90 });
+    data.setReading('autopilotTargetWindHeading', { value: -40 });
+
+    push('autopilotState', 'auto');
+    expect(internals.autopilotTarget()).toBe(90);
+    push('autopilotState', 'wind');
+    expect(internals.autopilotTarget()).toBe(-40);
+  });
+
+  it('turns the rudder angle over when the options say so', () => {
+    const rudder = () => (component as unknown as { rudder(): number | null }).rudder();
+    expect(rudder()).toBeNull();
+    data.setReading('rudderAngle', { value: 12 });
+    expect(rudder()).toBe(-12);
+  });
+
+  it('keeps the rudder angle as it is without that option', () => {
+    runtimeOptions.autopilot.invertRudder = false;
+    data.setReading('rudderAngle', { value: 12 });
+    expect((component as unknown as { rudder(): number | null }).rudder()).toBe(12);
+  });
+
+  it('counts the staleness of what the mode shows only', () => {
+    runtimeOptions.autopilot.apiVersion = 'v1';
+    (component as unknown as { startWidget(): void }).startWidget();
+
+    push('autopilotState', 'auto');
+    expect(data.usedReadings().sort()).toEqual(['autopilotTargetHeading', 'courseXte', 'headingMag', 'rudderAngle']);
+    push('autopilotState', 'wind');
+    expect(data.usedReadings().sort()).toEqual(['autopilotTargetWindHeading', 'headingMag', 'rudderAngle', 'windAngleApparent']);
+  });
+
+  it('counts the V2 target with V2', () => {
+    expect(data.usedReadings().sort()).toEqual(['autopilotV2Target', 'headingMag', 'rudderAngle']);
+  });
+
+  it('counts no staleness without a pilot set up, so its error stays readable', () => {
+    runtimeOptions.autopilot.instanceId = '';
+    expect(data.usedReadings()).toEqual([]);
   });
 
   describe('V2 commands', () => {
@@ -176,7 +223,7 @@ describe('WidgetAutopilotComponent', () => {
     });
 
     it('keeps the V2 target when the steering changes', () => {
-      push('autopilotV2Target', 1.2);
+      data.setReading('autopilotV2Target', { value: 1.2 });
       push('autopilotState', 'auto');
       push('autopilotState', 'wind');
       expect(internals().autopilotTarget()).toBe(1.2);
