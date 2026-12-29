@@ -10,7 +10,7 @@ import { ToastService } from '../ui/toast.service';
 import type { Dashboard } from '../dashboard/dashboard.service';
 import { LATEST_CONFIG_VERSION, READ_ONLY_SAVE_MESSAGE, whyRefused } from './config-file';
 import type { TConfigStorage } from './config-access';
-import { checked, keptBrowserConfig, loadFromBrowser, loadFromServer, loadReadOnly, readDefaultTemplate, TConfigLoad } from './config-loader';
+import { checked, keptBrowserConfig, loadFromBrowser, loadFromServer, loadProfile, loadReadOnly, readDefaultTemplate, TConfigLoad } from './config-loader';
 import { IEntryLocation, IEntryRef, named, newEntryId, PROFILES_KEY, shownAt, templateAt, TEMPLATES_KEY } from './config-entries';
 import { editableTemplate } from './config-collection';
 import { copiedConfig, DEFAULT_PROFILE_NAME, demoConfig, freshProfiles, profileName, readsDefaultTemplate, startingConfig } from './config-rules';
@@ -24,7 +24,9 @@ import {
   withStartingDashboard
 } from './config-dashboards';
 
-const CONFLICT_MESSAGE = 'Your configuration changed on another device: KIP now shows it as it is there.';
+/** Told when the profile shown was read again, after another device changed it. */
+const conflictMessage = (name: string): string =>
+  `The profile "${name}" was changed on another device. KIP loaded the latest version. Your recent changes were not saved.`;
 /** Told when the changes of a profile not open were refused: it changed on another device. */
 const otherProfileConflict = (name: string | undefined): string =>
   `${name ? `The profile "${name}"` : 'A profile'} was changed on another device. Your recent changes to it were not saved.`;
@@ -242,6 +244,23 @@ export const ConfigService = signalStore(
       return { kind: 'loaded', document, profile };
     };
 
+    /** What the session's configuration is, read where its access says; nothing is shown yet. */
+    const readForSession = async (): Promise<TConfigLoad> => {
+      const storage = store.access().storage;
+      const found = checked(await loaders[storage]());
+      if (storage === 'browser') return startBrowser(found);
+      // Read-only, it cannot save: no first start, the starting configuration for the visit (C3, C7).
+      if (storage === 'server-read-only' && found.kind === 'missing') return { kind: 'loaded', document: withStartingDashboard(await starting(true)) };
+      return found;
+    };
+
+    /** A profile read again after a conflict; when it is gone, the one the session opens now (CF-G4). */
+    const readAgain = async (id: string): Promise<TConfigLoad> => {
+      if (store.access().storage !== 'browser' && !await store._writer.waitUntilReady()) return { kind: 'error', status: undefined };
+      const found = checked(await loadProfile(store._writer.readers().profiles, id));
+      return found.kind === 'error' && found.status === 404 ? readForSession() : found;
+    };
+
     return {
       load,
       _show: show,
@@ -265,13 +284,30 @@ export const ConfigService = signalStore(
       async loadForSession(): Promise<TConfigLoad> {
         patchState(store, { status: 'loading' });
         store._writer.setActive(false);
-        const storage = store.access().storage;
-        let found = checked(await loaders[storage]());
-        if (storage === 'browser') found = await startBrowser(found);
-        // Read-only, it cannot save: no first start, the starting configuration for the visit (C3, C7).
-        if (storage === 'server-read-only' && found.kind === 'missing') found = { kind: 'loaded', document: withStartingDashboard(await starting(true)) };
-        if (found.kind !== 'loaded') return found;
-        load(found.document, found.profile ?? null);
+        const found = await readForSession();
+        if (found.kind === 'loaded') load(found.document, found.profile ?? null);
+        return found;
+      },
+
+      /**
+       * Reads the profile shown again, which changed elsewhere (CF-P1), and takes it: that profile, not the one another
+       * device opened since. Nothing is taken when KIP shows something else once the answer is there.
+       *
+       * @param id The profile.
+       * @returns What was found; null when KIP shows something else by then.
+       */
+      async _reloadProfile(id: string): Promise<TConfigLoad | null> {
+        // Each configuration taken is a new document: the same one means that nothing was opened meanwhile.
+        const shown = store.document();
+        const before = store.status();
+        patchState(store, { status: 'loading' });
+        store._writer.setActive(false);
+        const found = await readAgain(id);
+        if (store.document() !== shown) return null;
+        if (found.kind === 'loaded') load(found.document, found.profile ?? null);
+        else patchState(store, { status: before });
+        // Not read: KIP saves again. One it cannot use: nothing more is written into it (R4).
+        if (found.kind !== 'loaded' && found.kind !== 'unusable') store._writer.setActive(before === 'ready');
         return found;
       },
 
@@ -472,9 +508,7 @@ export const ConfigService = signalStore(
           const isShown = ({ collection, id }: IEntryLocation): boolean => !!shown && collection === shown.collection && id === shown.id;
           const others = conflicted.filter(entry => entry.collection === PROFILES_KEY && !isShown(entry));
           if (others.length > 0) {
-            const name = store.profiles()?.find(({ id }) => id === others[0].id)?.name;
-            store._toast.show(otherProfileConflict(name), 0, false, 'issue');
-            void store.refreshProfiles();
+            tellOtherProfile(store.profiles()?.find(({ id }) => id === others[0].id)?.name);
           }
           if (conflicted.some(entry => entry.collection === TEMPLATES_KEY)) void store.refreshTemplates();
           if (!conflicted.some(isShown)) return;
@@ -482,25 +516,32 @@ export const ConfigService = signalStore(
             void reloadTemplate(editing);
             return;
           }
-          const before = store.status();
-          void store.loadForSession().then(found => {
-            if (found.kind === 'loaded') {
-              store._toast.show(CONFLICT_MESSAGE, 0, false, 'issue');
-              return;
-            }
-            if (found.kind === 'unusable') {
-              // Nothing more is written into it (R4): the start of the next session asks what to do.
-              patchState(store, { status: before });
-              store._toast.show(`${found.why} It changed on another device: your changes here are no longer saved. Reload KIP.`, 0, false, 'problem');
-              return;
-            }
-            // Not read: KIP keeps what it shows and saves again; the next change meets the conflict again if it lasts.
-            patchState(store, { status: before });
-            store._writer.setActive(before === 'ready');
-            store._toast.show(CONFLICT_NOT_READ_MESSAGE, 0, false, 'problem');
-          });
+          const profile = store.profile();
+          if (profile) void reloadProfile(profile);
         });
       });
+
+      /** The changes of a profile that KIP does not show were refused: they are lost, and the user is told. */
+      const tellOtherProfile = (name: string | undefined): void => {
+        store._toast.show(otherProfileConflict(name), 0, false, 'issue');
+        void store.refreshProfiles();
+      };
+
+      /** The open profile changed elsewhere: KIP shows it as it is now, unless the user opened something else meanwhile. */
+      const reloadProfile = async (profile: IEntryRef): Promise<void> => {
+        const found = await store._reloadProfile(profile.id);
+        if (!found) {
+          tellOtherProfile(profileName(profile.name));
+        } else if (found.kind === 'loaded') {
+          store._toast.show(conflictMessage(profileName(profile.name)), 0, false, 'issue');
+        } else if (found.kind === 'unusable') {
+          // The start of the next session asks what to do.
+          store._toast.show(`${found.why} It changed on another device: your changes here are no longer saved. Reload KIP.`, 0, false, 'problem');
+        } else {
+          // The next change meets the conflict again if it lasts.
+          store._toast.show(CONFLICT_NOT_READ_MESSAGE, 0, false, 'problem');
+        }
+      };
 
       /** The template being edited changed elsewhere: KIP shows it as it is now, or gives the profile back. */
       const reloadTemplate = async (editing: IEntryRef): Promise<void> => {

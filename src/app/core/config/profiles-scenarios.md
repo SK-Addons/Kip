@@ -28,7 +28,9 @@ names.
 - **CF-P1 Each KIP works alone.** Signal K does not tell KIP that a configuration changed elsewhere: KIP finds out
   when it saves, and the configuration engine's rules apply (a setting: the last write wins; a dashboard: its id is
   tested first, and on a conflict KIP drops what waits to be saved for that profile or template, reads it again when
-  it is the open one and says so; the changes of the others go on).
+  it is the open one and says so; the changes of the others go on). It reads that profile, even when another device
+  opened another one. When the user opened a profile or a template before the answer, KIP stays on it, and says that
+  the changes of the profile left were not saved.
 - **CF-P2 A reload keeps what was saved.** Every operation is saved when it is done, in one write that succeeds or
   changes nothing. A reload of the browser loses only a dashboard edit not yet validated and the template mode.
 - **CF-P3 A change of session ends the session's work.** A write prepared for one identity is never sent for

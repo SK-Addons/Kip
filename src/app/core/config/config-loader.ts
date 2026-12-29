@@ -61,6 +61,19 @@ function loadedProfile(id: string, entry: INamedConfig): TConfigLoad {
 }
 
 /**
+ * Reads one profile, whichever the file says is open.
+ *
+ * @param profiles The session's profiles.
+ * @param id The profile.
+ * @returns What was found; an `error` with the status 404 when the profile is gone.
+ * @example const found = await loadProfile(readers.profiles, 'p-1');
+ */
+export async function loadProfile(profiles: Pick<IConfigReaders['profiles'], 'read'>, id: string): Promise<TConfigLoad> {
+  const entry = await profiles.read(id);
+  return entry.ok ? loadedProfile(id, entry.data) : failed(entry.error);
+}
+
+/**
  * The open profile of a user, a device or this browser: the one the file says is open, else its first one, when the
  * open one was deleted elsewhere (CF-G4). Null when there is no profile yet.
  */
@@ -68,16 +81,13 @@ async function loadOpenProfile(profiles: IConfigReaders['profiles']): Promise<TC
   const openId = await profiles.readOpenId();
   if (!openId.ok) return failed(openId.error);
   if (openId.data) {
-    const entry = await profiles.read(openId.data);
-    if (entry.ok) return loadedProfile(openId.data, entry.data);
-    if (entry.error.statusCode !== 404) return failed(entry.error);
+    const open = await loadProfile(profiles, openId.data);
+    if (open.kind !== 'error' || open.status !== 404) return open;
   }
   const listed = await profiles.list();
   if (!listed.ok) return failed(listed.error);
   const first = listed.data[0];
-  if (!first) return null;
-  const entry = await profiles.read(first.id);
-  return entry.ok ? loadedProfile(first.id, entry.data) : failed(entry.error);
+  return first ? loadProfile(profiles, first.id) : null;
 }
 
 /**

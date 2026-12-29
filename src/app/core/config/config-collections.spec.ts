@@ -99,6 +99,84 @@ describe('ConfigService profiles and templates', () => {
     await config.refreshProfiles();
   });
 
+  describe('a conflict of the open profile (CF-P1)', () => {
+    const shown = () => config.dashboards().map(({ id }) => id);
+    const LOST = 'The profile "Mine" was changed on another device. Your recent changes to it were not saved.';
+
+    /** The open profile meets a conflict; its next read waits until the test answers it. */
+    const conflictReadSlowly = async (): Promise<() => Promise<void>> => {
+      profiles.entries.set('p-1', { ...entry('Elsewhere'), name: 'Mine' });
+      let release!: () => void;
+      const held = new Promise<void>(resolve => { release = resolve; });
+      profiles.read.mockImplementationOnce(async id => { await held; return { ok: true, statusCode: 200, data: profiles.entries.get(id)! }; });
+      conflictedEntries.set([{ collection: 'profiles', id: 'p-1' }]);
+      conflicts.set(1);
+      TestBed.tick();
+      await vi.waitFor(() => expect(profiles.read).toHaveBeenCalledWith('p-1'));
+      return async () => {
+        release();
+        await vi.waitFor(() => expect(toastShow).toHaveBeenCalled());
+      };
+    };
+
+    it('stays on the profile opened before the answer, and says the changes of the other are not saved', async () => {
+      const answer = await conflictReadSlowly();
+      await config.openProfile('p-2');
+
+      await answer();
+
+      expect(config.profile()?.id).toBe('p-2');
+      expect(shown()).toEqual(['d-Race']);
+      expect(config.status()).toBe('ready');
+      expect(toastShow).toHaveBeenCalledExactlyOnceWith(LOST, 0, false, 'issue');
+    });
+
+    it('stays on the template edited before the answer', async () => {
+      templates.entries.set('t-1', entry('Club'));
+      const answer = await conflictReadSlowly();
+      await config.editTemplate('t-1');
+
+      await answer();
+
+      expect(config.editing()?.id).toBe('t-1');
+      expect(shown()).toEqual(['d-Club']);
+      expect(toastShow).toHaveBeenCalledExactlyOnceWith(LOST, 0, false, 'issue');
+    });
+
+    it('keeps the profile as it was opened again before the answer', async () => {
+      const answer = await conflictReadSlowly();
+      await config.openProfile('p-2');
+      await config.openProfile('p-1');
+      const document = config.document();
+
+      await answer();
+
+      expect(config.document()).toBe(document);
+    });
+
+    it('CF-G4 reads the profile shown, not the one another device opened', async () => {
+      profiles.openId = 'p-2';
+      const answer = await conflictReadSlowly();
+
+      await answer();
+
+      expect(config.profile()?.id).toBe('p-1');
+      expect(shown()).toEqual(['d-Elsewhere']);
+      expect(toastShow).toHaveBeenCalledExactlyOnceWith('The profile "Mine" was changed on another device. KIP loaded the latest version. Your recent changes were not saved.', 0, false, 'issue');
+    });
+
+    it('CF-G4 opens the profile the session has now when the one shown was deleted', async () => {
+      profiles.entries.delete('p-1');
+      profiles.openId = 'p-2';
+      conflictedEntries.set([{ collection: 'profiles', id: 'p-1' }]);
+      conflicts.set(1);
+      TestBed.tick();
+
+      await vi.waitFor(() => expect(config.profile()?.id).toBe('p-2'));
+      expect(shown()).toEqual(['d-Race']);
+    });
+  });
+
   describe('profiles', () => {
     it('CF-B1 lists the profiles, one without a name as "My profile"', async () => {
       profiles.entries.set('p-3', { ...entry(''), name: null as unknown as string });
