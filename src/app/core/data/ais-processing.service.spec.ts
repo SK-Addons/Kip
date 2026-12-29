@@ -8,7 +8,7 @@ import {
   AisAton,
   AisTrack
 } from './ais-processing.service';
-import { DataService, IPathUpdateWithPath } from './data.service';
+import { DataService, FRESH_STALENESS, IPathUpdateWithPath } from './data.service';
 
 /**
  * These tests lock in the `applyAisUpdate` path-dispatch behavior after it was
@@ -313,8 +313,8 @@ describe('AisProcessingService own-ship throttling', () => {
   let stream$: Subject<IPathUpdateWithPath>;
   let service: AisProcessingService;
 
-  function push(fullPath: string, value: unknown): void {
-    stream$.next({ path: fullPath, update: { data: { value, timestamp: new Date('2026-06-24T00:00:00Z') }, state: 'normal' } } as IPathUpdateWithPath);
+  function push(fullPath: string, value: unknown, staleness = FRESH_STALENESS): void {
+    stream$.next({ path: fullPath, update: { data: { value, timestamp: new Date('2026-06-24T00:00:00Z') }, state: 'normal', staleness } } as IPathUpdateWithPath);
     vi.advanceTimersByTime(300); // > 250ms throttle, so the throttled flush fires
   }
 
@@ -356,5 +356,51 @@ describe('AisProcessingService own-ship throttling', () => {
 
     expect(service.ownShip()).toMatchObject({ position: { latitude: 45.5, longitude: -73.5 } });
     expect(service.ownShip().headingTrue).toBeUndefined();
+  });
+
+  describe('data Signal K times out', () => {
+    const POSITION = 'self.navigation.position';
+    const COURSE = 'self.navigation.courseOverGroundTrue';
+    const HEADING = 'self.navigation.headingTrue';
+    const timeOut = (path: string, lastValue: unknown) => push(path, null, { stale: true, since: new Date('2026-06-24T00:01:00Z'), lastValue });
+
+    it('keeps the position and says it is stale, until all of it is back', () => {
+      push(`${POSITION}.latitude`, 45.5);
+      push(`${POSITION}.longitude`, -73.5);
+      expect(service.ownShip().positionStale).toBe(false);
+
+      timeOut(`${POSITION}.latitude`, 45.5);
+      timeOut(`${POSITION}.longitude`, -73.5);
+      expect(service.ownShip()).toMatchObject({ position: { latitude: 45.5, longitude: -73.5 }, positionStale: true });
+
+      push(`${POSITION}.latitude`, null);
+      push(`${POSITION}.longitude`, -73.6);
+      expect(service.ownShip().positionStale).toBe(true);
+      push(`${POSITION}.latitude`, 45.6);
+      expect(service.ownShip()).toMatchObject({ position: { latitude: 45.6, longitude: -73.6 }, positionStale: false });
+    });
+
+    it('takes the last position from Signal K when it was stale before KIP started', () => {
+      timeOut(`${POSITION}.latitude`, 45.5);
+      timeOut(`${POSITION}.longitude`, -73.5);
+      expect(service.ownShip()).toMatchObject({ position: { latitude: 45.5, longitude: -73.5 }, positionStale: true });
+    });
+
+    it('has a stale orientation once neither the course nor the heading is live, and keeps the last one', () => {
+      push(COURSE, 1);
+      push(HEADING, 1.2);
+      timeOut(COURSE, 1);
+      expect(service.ownShip()).toMatchObject({ orientationStale: false, lastOrientation: 1.2 });
+      timeOut(HEADING, 1.2);
+      expect(service.ownShip()).toMatchObject({ orientationStale: true, lastOrientation: 1.2 });
+      expect(service.ownShip().courseOverGroundTrue).toBeUndefined();
+      push(COURSE, 2);
+      expect(service.ownShip()).toMatchObject({ orientationStale: false, lastOrientation: 2 });
+    });
+
+    it('has no stale orientation on a boat that never sent one', () => {
+      push(`${POSITION}.latitude`, 45.5);
+      expect(service.ownShip().orientationStale).toBe(false);
+    });
   });
 });

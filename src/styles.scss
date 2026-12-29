@@ -655,7 +655,14 @@ widget-ais-radar {
     position: relative;
   }
 
+  .ais-radar-plot {
+    width: 100%;
+    height: 100%;
+    --kip-stale-surface-color: var(--kip-card-background-color);
+  }
+
   .ais-radar {
+    display: block;
     width: 100%;
     height: 100%;
     border-radius: 12px;

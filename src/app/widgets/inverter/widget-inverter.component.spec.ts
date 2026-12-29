@@ -406,6 +406,15 @@ describe('WidgetInverterComponent', () => {
       expect(first().bars['AC PV'].text).toBe('500 W');
     });
 
+    it('takes the colour of its zone, the most severe of its lines', async () => {
+      await create(boat);
+      expect(first().bars['AC PV'].color).toBe('var(--value-color)');
+      push(update(`${PV}.l1.power`, 900, States.Warn));
+      expect(first().bars['AC PV'].color).toBe('var(--kip-zone-warn-color)');
+      push(update(`${PV}.l2.power`, 950, States.Alarm));
+      expect(first().bars['AC PV'].color).toBe('var(--kip-zone-alarm-color)');
+    });
+
     it('keeps the rating of a line without a value now', async () => {
       [1, 2].forEach(line => { meta[`${PV}.l${line}.power`] = { displayScale: { lower: 0, upper: 400 } }; });
       pvInitial = [update(`${PV}.l1.power`, 200), update(`${PV}.l2.power`, null)];

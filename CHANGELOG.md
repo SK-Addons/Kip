@@ -34,6 +34,7 @@
 * Wind Trends widget: when only the wind speed or only its direction is stale, that number fades and the other stays live.
 * Heel gauge widget: the side reads Level when the number shown is 0.
 * Classic Steel widget: it shows the short unit, as the other gauges do (`kn`, not `knots`).
+* AIS Radar widget: the radar fades when your own position is stale, as the targets are placed around it. In course-up, it also fades when both your course and your heading are stale, and keeps the way it was turned. Its buttons stay readable.
 * AIS Radar widget: the details of a target show its speed in knots. Before, they showed metres per second under the name of knots.
 * Engine widget: a number past the end of the scale set in Signal K, or of the maximum RPM, stops at that end, like the needle or bar. On a dial with KIP's own scale, the number stays the true one.
 * Windsteer and Racesteer widgets: when data is stale, its marker or number leaves the dial, so an old direction is never shown among live ones. The readouts around the dial keep their last value, faded and hard to read on purpose.
@@ -45,6 +46,7 @@
 * Switch Panel, Slider and Multi-State Switch widgets: a stale control keeps its last known state, faded with a red line beside it in a Switch Panel, and its label stays readable. A tap on a stale switch asks for the opposite of that state.
 * Classic Steel gauge: it shows zones that have only a lower or an upper limit, and its needle is right as soon as it shows, even when the value does not change.
 * Inverter widget: shows the output voltage and power of inverters that use the names of the Signal K specification: on VE.Direct, and on NMEA 2000 once Signal K server includes n2k-signalk 5.
+* Inverter widget: the AC PV bar takes the colour of its zone, as the Output and Shore bars do.
 * Inverter widget: an inverter with two or three output lines (split-phase or three-phase) shows the power of all its lines, their average voltage, and in its output bar the current of the busiest line. Before, only the first line counted. With an inverter rating, set it for all the lines together. On a Victron unit with several shore lines, the shore bar also shows the busiest line.
 * AC Power widget: the lines of a source without a limit in Signal K share one scale, so their bars compare and the busiest line is the right one.
 * Alternator widget: a new look, like the other electrical widgets. It shows the current as a bar against the alternator's rating and the temperature in large, then the output voltage (under the name of its bus, when the alternator sends one), the power, the field drive and the speed; what an alternator does not send does not show. Options: a dial layout, and the rating in amps. It reads Off when the regulator says so or when the alternator does not turn. The regulator temperature is no longer shown.

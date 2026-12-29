@@ -62,7 +62,9 @@
       <mat-icon>security</mat-icon>
     </button>
   }
-  <svg #radarSvg class="ais-radar" role="img" aria-label="AIS radar display"></svg>
+  <div class="ais-radar-plot" [kipStale]="ownShipStale()">
+    <svg #radarSvg class="ais-radar" role="img" aria-label="AIS radar display"></svg>
+  </div>
   <button
     #menuAnchor
     #menuTrigger="matMenuTrigger"
