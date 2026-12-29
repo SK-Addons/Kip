@@ -4,7 +4,7 @@
     <span widgetHeaderEnd class="pill-ocs">OCS</span>
   }
   <div class="tile" [style.--accent]="valueStateColor()" [style.--reading-em]="readingEm()">
-    <div class="reading" role="timer" aria-live="off"><span class="fit">{{ valueText() }}</span></div>
+    <div class="reading" role="timer" aria-live="off"><span class="fit" [kipStale]="runningTts()">{{ valueText() }}</span></div>
 
     <div class="keys">
       <button type="button" class="key key-mode" title="Change controls" aria-label="Change controls" (click)="toggleMode()">

@@ -34,6 +34,7 @@
 * Windsteer and Racesteer widgets: when data is stale, its marker or number leaves the dial, so an old direction is never shown among live ones. The readouts around the dial keep their last value, faded and hard to read on purpose.
 * Windsteer and Racesteer widgets: data that an option hides no longer keeps the widget from showing "No data" when all it shows is stale.
 * Racer Start Line widget: a stale distance, time or line bias keeps its last value, faded; OCS shows only with a live distance. The line's length and name stay: the plugin sends them only when they change.
+* Racer Start Timer widget: with Enforce Data Timeouts on in Signal K, the countdown keeps its beeps, its start time and its keys after the first minute, and the time to start stays shown while the timer is stopped. A countdown that stops coming while it runs fades, without beeps.
 * Racer Start Line widget: Display Units now works, for the distance, the line's length and its bias. The Line key stays on the line you are looking at while the lines do not change.
 * Racesteer widget: without a target angle, the target laylines and the wind sectors are hidden: they are placed from it.
 * Switch Panel, Slider and Multi-State Switch widgets: a stale control keeps its last known state, faded with a red line beside it in a Switch Panel, and its label stays readable. A tap on a stale switch asks for the opposite of that state.
