@@ -11,7 +11,8 @@ description: "Change the history series KIP asks its plugin to record (reconcile
 | --- | --- |
 | Which series are recorded | `seriesForWidget()` (`widget-series.util.ts`); when they are sent, `DashboardHistorySeriesSyncService` |
 | How they are sent to the plugin | `KipSeriesApiClientService`; a change of the contract is made in the app and the plugin together |
-| Which series a widget's history shows, how a template or wildcard becomes one series per device, and how their values are read | `WidgetHistorySeriesService`; the metrics of each electrical family in `electrical-widget-family.contract.ts` |
+| Which series a widget's history shows, how a template or wildcard becomes one series per device, and how their values are read | `WidgetHistorySeriesService` |
+| Which metrics are recorded and shown for an electrical family | `ELECTRICAL_METRICS` (`kip-plugin/src/kip-series-contract.ts`), for the app and the plugin; the axis of a new one in `electrical-history-chart.contract.ts`, beside the dialog |
 | How history values become datapoints | `historyPoints()` (`history-points.util.ts`) |
 | How the history dialog draws them | the dialog; axes and metrics in `electrical-history-chart.contract.ts`, beside it |
 

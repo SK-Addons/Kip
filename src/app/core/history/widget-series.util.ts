@@ -1,5 +1,8 @@
 import { getElectricalWidgetFamilyDescriptor } from '../contracts/electrical-widget-family.contract';
-import type { IKipConcreteSeriesDefinition, IKipSeriesDefinition, IKipTemplateSeriesDefinition, TElectricalFamilyKey } from '../contracts/kip-series-contract';
+import {
+  CHART_SERIES, electricalRoot, type IKipConcreteSeriesDefinition, type IKipSeriesDefinition, type IKipTemplateSeriesDefinition,
+  type TElectricalFamilyKey
+} from '../contracts/kip-series-contract';
 import type { IWidget } from '../interfaces/widgets-interface';
 import type { WidgetConfig } from '../widget/widget-config';
 import type { WidgetDefinition } from '../widget/widget-definition';
@@ -19,12 +22,6 @@ const FAMILY_CONFIG_KEYS: Record<TElectricalFamilyKey, string> = {
   inverters: 'inverter',
   alternators: 'alternator',
   ac: 'ac',
-};
-
-/** The end of the series id of each dataset of the chart widgets. The plugin knows a series by its id: keep them. */
-const CHART_SERIES: Record<string, readonly string[]> = {
-  'widget-data-chart': ['datachart'],
-  'widget-windtrends-chart': ['wind-direction', 'wind-speed']
 };
 
 /**
@@ -87,7 +84,7 @@ function electricalSeries(uuid: string, type: string, cfg: WidgetConfig): IKipTe
     ownerWidgetSelector: family.selector,
     seriesId: id,
     datasetUuid: id,
-    path: `${family.selfRootPath}.*`,
+    path: `self.${electricalRoot(family.familyKey)}.*`,
     source: 'default',
     expansionMode: family.templateExpansionMode,
     familyKey: family.familyKey,

@@ -41,7 +41,7 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 
 ## History
 
-- The descriptor of an electrical family tells history its root, its expansion and its metrics. Engine and Tanks have none.
+- The descriptor of an electrical family tells history how to expand it; its metrics are in `ELECTRICAL_METRICS` (`kip-plugin/src/kip-series-contract.ts`), for the app and the plugin. Engine and Tanks have neither.
 
 ## Setup UI
 

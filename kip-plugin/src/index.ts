@@ -4,7 +4,7 @@ import * as openapi from './openApi.json';
 import { HistorySeriesService, IHistoryQueryParams, IHistoryValuesResponse, ISeriesDefinition, THistoryMethod, isKipConcreteSeriesDefinition, isKipElectricalTemplateSeriesDefinition, isKipSeriesEnabled, isKipTemplateSeriesDefinition } from './history-series.service';
 import { SqliteHistoryStorageService } from './sqlite-history-storage.service';
 import { HistoryApi, ValuesRequest, ValuesResponse, PathsRequest, PathsResponse, ContextsRequest, ContextsResponse } from '@signalk/server-api/history';
-import { historyPath, IElectricalTrackedDeviceRef, normalizeTrackedDeviceRefs, TElectricalFamilyKey } from './kip-series-contract';
+import { ELECTRICAL_METRICS, electricalRoot, historyPath, IElectricalTrackedDeviceRef, normalizeTrackedDeviceRefs, TElectricalFamilyKey } from './kip-series-contract';
 import { AisStatusService } from './ais-status.service';
 
 type TSqliteModule = { DatabaseSync?: unknown; Database?: unknown } | null;
@@ -197,34 +197,6 @@ const start = (server: ServerAPI): Plugin => {
     ac: 'ac'
   };
 
-  const ELECTRICAL_SELF_ROOT_BY_FAMILY: Record<TElectricalFamilyKey, string> = {
-    batteries: 'electrical.batteries',
-    solar: 'electrical.solar',
-    chargers: 'electrical.chargers',
-    inverters: 'electrical.inverters',
-    alternators: 'electrical.alternators',
-    ac: 'electrical.ac'
-  };
-
-  const ELECTRICAL_METRICS_BY_FAMILY: Record<TElectricalFamilyKey, readonly string[]> = {
-    batteries: ['capacity.stateOfCharge', 'current'],
-    solar: ['current', 'panelPower'],
-    chargers: ['voltage', 'current'],
-    inverters: ['voltage', 'current'],
-    alternators: ['voltage', 'current'],
-    ac: [
-      'line1.voltage',
-      'line1.current',
-      'line1.frequency',
-      'line2.voltage',
-      'line2.current',
-      'line2.frequency',
-      'line3.voltage',
-      'line3.current',
-      'line3.frequency'
-    ]
-  };
-
   function resolveFamilyKeyFromTemplateSeries(series: ISeriesDefinition): TElectricalFamilyKey | null {
     if (!isKipElectricalTemplateSeriesDefinition(series)) {
       return null;
@@ -299,7 +271,7 @@ const start = (server: ServerAPI): Plugin => {
   }
 
   function getExistingConcreteElectricalSeries(templateSeries: ISeriesDefinition, familyKey: TElectricalFamilyKey, existingSeries: ISeriesDefinition[]): ISeriesDefinition[] {
-    const rootPrefix = `${ELECTRICAL_SELF_ROOT_BY_FAMILY[familyKey]}.`;
+    const rootPrefix = `${electricalRoot(familyKey)}.`;
 
     return existingSeries
       .filter(series => series.ownerWidgetUuid === templateSeries.ownerWidgetUuid)
@@ -323,7 +295,7 @@ const start = (server: ServerAPI): Plugin => {
 
     const ensureDiscoveredIds = (familyKey: TElectricalFamilyKey): string[] => {
       if (!discoveredIdsByFamily.has(familyKey)) {
-        const discovered = resolveElectricalIdsFromSelfPath(ELECTRICAL_SELF_ROOT_BY_FAMILY[familyKey]);
+        const discovered = resolveElectricalIdsFromSelfPath(electricalRoot(familyKey));
         discoveredIdsByFamily.set(familyKey, discovered);
       }
 
@@ -343,8 +315,8 @@ const start = (server: ServerAPI): Plugin => {
       }
 
       const seriesPrefix = ELECTRICAL_SERIES_PREFIX_BY_FAMILY[familyKey];
-      const metricList = ELECTRICAL_METRICS_BY_FAMILY[familyKey];
-      const selfRoot = `self.${ELECTRICAL_SELF_ROOT_BY_FAMILY[familyKey]}`;
+      const metricList = ELECTRICAL_METRICS[familyKey];
+      const selfRoot = `self.${electricalRoot(familyKey)}`;
       // By id only: a device's data comes from the series' source. A KIP 4.8 per-device source is ignored.
       const trackedDevices = normalizeTrackedDeviceRefs(series.trackedDevices);
 
@@ -1479,7 +1451,7 @@ const start = (server: ServerAPI): Plugin => {
                 return [];
               }
 
-              const isDiscoveryUnavailable = resolveElectricalIdsFromSelfPath(ELECTRICAL_SELF_ROOT_BY_FAMILY[familyKey]).length === 0;
+              const isDiscoveryUnavailable = resolveElectricalIdsFromSelfPath(electricalRoot(familyKey)).length === 0;
               if (isDiscoveryUnavailable) {
                 return getExistingConcreteElectricalSeries(series, familyKey, currentSeries);
               }

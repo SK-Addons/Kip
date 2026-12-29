@@ -77,7 +77,7 @@ export const ELECTRICAL_DUAL_AXIS_WIDGET_META: Readonly<Record<TDualAxisWidgetTy
       {
         metric: 'soc',
         axisId: 'ySoc',
-        regex: /^electrical\.batteries\.([^.]+)\.(?:capacity\.)?stateOfCharge$/i
+        regex: /^electrical\.batteries\.([^.]+)\.capacity\.stateOfCharge$/i
       },
       {
         metric: 'current',

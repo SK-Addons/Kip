@@ -10,7 +10,7 @@ import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { UnitsService } from '../../core/data/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { formatNumber } from '../../widget-kit/text/number-format.util';
-import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
+import { electricalRoot } from '../../core/contracts/kip-series-contract';
 
 const makeUpdate = (
   path: string,
@@ -68,8 +68,7 @@ describe('WidgetChargerComponent', () => {
 
   it('observes the charger tree', async () => {
     await setup();
-    const descriptor = getElectricalWidgetFamilyDescriptor('widget-charger');
-    expect(PATHS).toMatchObject({ devices: { path: `${descriptor?.selfRootPath}.*` } });
+    expect(PATHS).toMatchObject({ devices: { path: `self.${electricalRoot('chargers')}.*` } });
     expect(streams.observed).toEqual(['devices']);
   });
 
