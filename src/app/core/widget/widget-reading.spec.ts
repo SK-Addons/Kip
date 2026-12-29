@@ -6,7 +6,7 @@ import { UnitsService } from '../data/units.service';
 import { ISkMetadata, States } from '../interfaces/signalk-interfaces';
 import type { WidgetConfig } from './widget-config';
 import { WidgetDataDirective } from './widget-data.directive';
-import { combine, firstLive, NO_READING, type Reading } from './widget-reading';
+import { combine, firstLive, liveValue, NO_READING, type Reading } from './widget-reading';
 
 /** As DataService: a path delivers its current value at once. */
 class FakeDataService {
@@ -242,6 +242,16 @@ describe('combine', () => {
     const result = power(reading(12, { state: States.Warn }), reading(3, { state: States.Alarm, staleness }));
     expect(result.state).toBe(States.Alarm);
     expect(result.staleness).toBe(staleness);
+  });
+});
+
+describe('liveValue', () => {
+  it('is the value while live, null once stale', () => {
+    const live: Reading<number> = { ...NO_READING, received: true, value: 0 };
+
+    expect(liveValue(live)).toBe(0);
+    expect(liveValue({ ...live, staleness: { stale: true, since: new Date(), lastValue: 0 } })).toBeNull();
+    expect(liveValue(NO_READING)).toBeNull();
   });
 });
 

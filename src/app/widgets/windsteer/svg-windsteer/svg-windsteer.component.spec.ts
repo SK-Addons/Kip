@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NO_READING, type Reading } from '../../../core/widget/widget-reading';
 import { SvgWindsteerComponent } from './svg-windsteer.component';
+
+const speedOf = (value: number): Reading<number> => ({ ...NO_READING, received: true, value, unit: 'kn' });
 
 describe('SvgWindsteerComponent', () => {
     let fixture: ComponentFixture<SvgWindsteerComponent>;
@@ -14,17 +17,16 @@ describe('SvgWindsteerComponent', () => {
             trueWindAngle: 20,
             twsEnabled: true,
             twaEnabled: true,
-            trueWindSpeed: 12,
-            trueWindSpeedUnit: 'knots',
+            trueWindSpeed: speedOf(12),
             appWindAngle: 18,
             awsEnabled: true,
-            appWindSpeed: 10,
-            appWindSpeedUnit: 'knots',
+            appWindSpeed: speedOf(10),
             closeHauledLineEnabled: false,
             windSectorEnabled: false,
             driftEnabled: true,
             waypointEnabled: true,
             driftSet: 7,
+            driftFlow: 0.5,
             waypointAngle: 30,
             courseOverGroundAngle: 16
         };
@@ -128,15 +130,15 @@ describe('SvgWindsteerComponent', () => {
 
     it('has no compass labels without heading data, and bow angles with compass mode off', () => {
         const labels = () => [...fixture.nativeElement.querySelectorAll('[id^="dialLabels"]')].map((group: Element) => group.id);
-        setRequiredInputs({ headingEnabled: false });
+        setRequiredInputs({ compassHeading: null });
         fixture.detectChanges();
         expect(labels()).toEqual([]);
 
-        fixture.componentRef.setInput('headingEnabled', true);
+        fixture.componentRef.setInput('compassHeading', 15);
         fixture.detectChanges();
         expect(labels()).toEqual(['dialLabelsCompass']);
 
-        setRequiredInputs({ headingEnabled: false, compassModeEnabled: false });
+        setRequiredInputs({ compassHeading: null, compassModeEnabled: false });
         fixture.detectChanges();
         expect(labels()).toEqual(['dialLabelsPortStbd']);
     });
@@ -151,23 +153,21 @@ describe('SvgWindsteerComponent', () => {
     it('draws the dial and the markers at once when their data arrives, then animates them', () => {
         // The browser draws no frame: an animated element stays where it is.
         vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 1);
-        const noData = { headingEnabled: false, awaEnabled: false, twaEnabled: false, courseOverGroundEnabled: false, driftEnabled: false, waypointEnabled: false };
-        const hasData = { headingEnabled: true, awaEnabled: true, twaEnabled: true, courseOverGroundEnabled: true, driftEnabled: true, waypointEnabled: true };
-        const zero = { compassHeading: 0, appWindAngle: 0, trueWindAngle: 0, courseOverGroundAngle: 0, driftSet: 0, waypointAngle: 0 };
+        const noData = { compassHeading: null, appWindAngle: null, trueWindAngle: null, courseOverGroundAngle: null, driftSet: null, waypointAngle: null };
         const values = { compassHeading: 170, appWindAngle: 120, trueWindAngle: 130, courseOverGroundAngle: 180, driftSet: 200, waypointAngle: 210 };
         const angles = () => (['rotatingDial', 'awaIndicator', 'twaIndicator', 'cogIndicator', 'setIndicator', 'wptIndicator'] as const)
             .map(name => Number(/rotate\(([\d.]+)/.exec(component[name]().nativeElement.getAttribute('transform') ?? '')?.[1]));
 
-        setRequiredInputs({ ...zero, ...noData });
+        setRequiredInputs(noData);
         fixture.detectChanges();
-        setRequiredInputs({ ...values, ...hasData });
+        setRequiredInputs(values);
         fixture.detectChanges();
         expect(angles()).toEqual([190, 120, 130, 10, 30, 40]);
 
         // Data lost, then back elsewhere: at once again.
-        setRequiredInputs({ ...values, ...noData });
+        setRequiredInputs(noData);
         fixture.detectChanges();
-        setRequiredInputs({ ...values, ...hasData, compassHeading: 90, appWindAngle: 20 });
+        setRequiredInputs({ ...values, compassHeading: 90, appWindAngle: 20 });
         fixture.detectChanges();
         expect(angles()).toEqual([270, 20, 130, 90, 110, 120]);
 
@@ -190,11 +190,11 @@ describe('SvgWindsteerComponent', () => {
 
     it('measures the heading only once it is shown, for the place of the degree sign', () => {
         const place = vi.spyOn(component['headingLayout'], 'place');
-        setRequiredInputs({ headingEnabled: false, compassHeading: 0 });
+        setRequiredInputs({ compassHeading: null });
         fixture.detectChanges();
         expect(place).not.toHaveBeenCalled();
 
-        setRequiredInputs({ headingEnabled: true, compassHeading: 359.7 });
+        setRequiredInputs({ compassHeading: 359.7 });
         fixture.detectChanges();
         expect(place).toHaveBeenCalledTimes(1);
     });
@@ -204,12 +204,12 @@ describe('SvgWindsteerComponent', () => {
             const element = component[marker]().nativeElement;
             return (element.getAttribute('display') ?? element.style.display) !== 'none';
         };
-        setRequiredInputs({ headingEnabled: false });
+        setRequiredInputs({ compassHeading: null });
         fixture.detectChanges();
         expect([isShown('cogIndicator'), isShown('wptIndicator'), isShown('setIndicator')]).toEqual([false, false, false]);
         expect([isShown('awaIndicator'), isShown('twaIndicator')]).toEqual([true, true]);
 
-        fixture.componentRef.setInput('headingEnabled', true);
+        fixture.componentRef.setInput('compassHeading', 15);
         fixture.detectChanges();
         expect([isShown('cogIndicator'), isShown('wptIndicator'), isShown('setIndicator')]).toEqual([true, true, true]);
     });
@@ -255,9 +255,7 @@ describe('SvgWindsteerComponent', () => {
         setRequiredInputs({ waypointAngle: 0, waypointEnabled: true });
         fixture.detectChanges();
 
-        expect((component as unknown as {
-            waypointActive: () => boolean;
-        }).waypointActive()).toBe(true);
+        expect(component['waypointVisible']()).toBe(true);
         // Drawn relative to the heading (15° in these inputs) in the fixed indicator layer: -15, drawn as 345.
         const wptElement = component['wptIndicator']().nativeElement;
         expect(wptElement.getAttribute('transform')).toMatch(/rotate\(345 /);

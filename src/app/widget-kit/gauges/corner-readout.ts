@@ -1,3 +1,4 @@
+import { formatNumber } from '../../core/utils/number-format.util';
 import { textWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
 
 /**
@@ -14,7 +15,7 @@ export const CORNER_HEIGHT_EM = 0.42 + 1 + 0.07;
  * value, so it only reruns when the digit pattern changes, and the size doesn't jump with values.
  */
 export function digitMask(value: number | null, decimals: number): string {
-  return (value ?? 0).toFixed(decimals).replace(/\d/g, '8');
+  return formatNumber(value ?? 0, decimals).replace(/\d/g, '8');
 }
 
 /**

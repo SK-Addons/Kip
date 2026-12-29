@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { WidgetConfig } from '../../core/widget/widget-config';
+import { formatNumber } from '../../core/utils/number-format.util';
 import type { ITheme } from '../../core/theme/theme.service';
-import type { IPathUpdate } from '../../core/data/data.service';
-import { UnitsService } from '../../core/data/units.service';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { SvgWindsteerComponent } from './svg-windsteer/svg-windsteer.component';
 import { trueWindToBow, WidgetWindComponent } from './widget-windsteer.component';
 import { DEFAULT_CONFIG } from './widget-windsteer.config';
@@ -32,7 +32,7 @@ describe('trueWindToBow (#1066, #1063)', () => {
 describe('WidgetWindComponent', () => {
   /** The widget with a true wind path, the values sent to it, and what its dial is given. */
   const create = (trueWindPath: string, config: WidgetConfig) => {
-    const callbacks: Record<string, (update: IPathUpdate) => void> = {};
+    const data = new FakeWidgetData({});
     const { trueWindAngle, ...paths } = DEFAULT_CONFIG.paths;
     const options = signal<WidgetConfig>({
       ...DEFAULT_CONFIG, ...config, paths: { ...paths, trueWindAngle: { ...trueWindAngle, path: trueWindPath } }
@@ -41,8 +41,7 @@ describe('WidgetWindComponent', () => {
       imports: [WidgetWindComponent],
       providers: [
         { provide: WidgetRuntimeDirective, useValue: { options } },
-        { provide: WidgetDataDirective, useValue: { observe: (key: string, next: (update: IPathUpdate) => void) => { callbacks[key] = next; } } },
-        { provide: UnitsService, useValue: { getSymbol: () => '' } }
+        { provide: WidgetDataDirective, useValue: data }
       ]
     });
     const fixture = TestBed.createComponent(WidgetWindComponent);
@@ -50,10 +49,18 @@ describe('WidgetWindComponent', () => {
     fixture.componentRef.setInput('type', 'widget-wind-steer');
     fixture.componentRef.setInput('theme', {} as ITheme);
     fixture.detectChanges();
-    const dial = fixture.debugElement.query(By.directive(SvgWindsteerComponent)).componentInstance as unknown as Record<string, () => number | undefined>;
+    const dial = fixture.debugElement.query(By.directive(SvgWindsteerComponent)).componentInstance as unknown as Record<string, () => number | boolean | null | undefined>;
     return {
       options,
-      send: (key: string, value: number | null) => callbacks[key]({ data: { value, timestamp: null }, state: 'normal' } as IPathUpdate),
+      element: fixture.nativeElement as HTMLElement,
+      send: (key: string, value: number | null) => {
+        data.setReading(key, { value });
+        fixture.detectChanges();
+      },
+      goStale: (key: string, value: number) => {
+        data.setReading(key, { value, staleness: { stale: true, since: new Date('2026-01-01T10:00:00Z'), lastValue: value } });
+        fixture.detectChanges();
+      },
       dialInput: (name: string) => {
         fixture.detectChanges();
         return dial[name]();
@@ -81,14 +88,40 @@ describe('WidgetWindComponent', () => {
     'without heading data, shows the true wind marker only for an angle to the bow: $name', ({ path, shown }) => {
       const { send, dialInput } = create(path, { windSectorEnable: false });
       send('trueWindAngle', 45);
-      expect(dialInput('twaEnabled')).toBe(shown);
+      expect(dialInput('trueWindVisible')).toBe(shown);
 
       send('headingPath', 90);
-      expect(dialInput('twaEnabled')).toBe(true);
+      expect(dialInput('trueWindVisible')).toBe(true);
 
       send('headingPath', null);
-      expect(dialInput('twaEnabled')).toBe(shown);
+      expect(dialInput('trueWindVisible')).toBe(shown);
     });
+
+  it('takes a stale value off the dial, and keeps it in a corner, under its mask', () => {
+    const { send, goStale, dialInput, element } = create(ANGLE, { windSectorEnable: true });
+    const onDial = { headingPath: 'compassHeading', appWindAngle: 'appWindAngle', trueWindAngle: 'trueWindAngle', courseOverGround: 'courseOverGroundAngle',
+      nextWaypointBearing: 'waypointAngle', set: 'driftSet', drift: 'driftFlow' };
+    const corners = { appWindSpeed: '.aws', trueWindSpeed: '.tws', speedPath: '.speed', depthPath: '.depth' };
+    Object.keys({ ...onDial, ...corners }).forEach(key => send(key, 7));
+    expect(Object.values(onDial).map(dialInput)).toEqual([7, 7, 7, 7, 7, 7, 7]);
+    expect(element.querySelector('.kip-stale-mask')).toBeNull();
+
+    Object.keys({ ...onDial, ...corners }).forEach(key => goStale(key, 7));
+
+    expect(Object.values(onDial).map(dialInput)).toEqual([null, null, null, null, null, null, null]);
+    expect(dialInput('trueWindMinHistoric')).toBeUndefined();
+    for (const corner of Object.values(corners)) {
+      expect(element.querySelector(`${corner}.kip-stale-mask .c-value`)?.textContent).toBe(formatNumber(7, 1));
+    }
+  });
+
+  it('gives the dial angles to the degree, 0 to 359', () => {
+    const { send, dialInput } = create(ANGLE, {});
+    send('headingPath', 359.6);
+    send('appWindAngle', -30.2);
+
+    expect([dialInput('compassHeading'), dialInput('appWindAngle')]).toEqual([0, 330]);
+  });
 
   describe('the wind history of the sectors', () => {
     beforeEach(() => vi.useFakeTimers());

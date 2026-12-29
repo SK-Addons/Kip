@@ -197,6 +197,18 @@ export function combine<V extends readonly unknown[], T>(
 }
 
 /**
+ * The value of a reading while it is live. For what must not show an old value, not even under a mask: a marker
+ * among live ones on a steering dial.
+ *
+ * @param reading The reading.
+ * @returns Its value; `null` when it is stale or has none.
+ * @example const marker = computed(() => liveValue(this.bearing()));
+ */
+export function liveValue<T>(reading: Reading<T>): T | null {
+  return reading.staleness.stale ? null : reading.value;
+}
+
+/**
  * Of several readings of the same thing, the first that has a live value, else the first that has one. For a
  * value a device sends that can also be worked out: a stale one does not hide the live one.
  *

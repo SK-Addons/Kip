@@ -1,6 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NO_READING, type Reading } from '../../../core/widget/widget-reading';
+import { formatNumber } from '../../../core/utils/number-format.util';
 import { SvgRacesteerComponent } from './svg-racesteer.component';
+
+const readingOf = (value: number | null, unit = ''): Reading<number> => ({ ...NO_READING, received: true, value, unit });
+const stale = (value: number): Reading<number> =>
+    ({ ...readingOf(value), staleness: { stale: true, since: new Date('2026-01-01T10:00:00Z'), lastValue: value } });
 
 describe('SvgRacesteerComponent layout', () => {
     /** Top of the heading's digits in its line box, and their baseline, in ems (Roboto, line-height 1). */
@@ -24,9 +30,9 @@ describe('SvgRacesteerComponent layout', () => {
         fixture = TestBed.createComponent(SvgRacesteerComponent);
         component = fixture.componentInstance;
         Object.entries({
-            compassHeading: 47, tackTrue: 130, polarSpeedRatio: 0.8, boatSpeed: 6.3, boatSpeedUnit: 'kn',
-            trueWindAngle: 90, trueWindSpeed: 10.6, trueWindSpeedUnit: 'kn', targetAngle: 86, optimalWindAngle: 40,
-            targetVMG: 5.4, VMG: 4.8, driftEnabled: false, waypointEnabled: true, vmgToWaypoint: 4.8, vmgToWaypointUnit: 'kn',
+            heading: readingOf(47), tackTrue: readingOf(130), polarSpeedRatio: 0.8, boatSpeed: readingOf(6.3, 'kn'),
+            trueWindAngle: 90, trueWindSpeed: readingOf(10.6, 'kn'), targetAngle: 86, optimalWindAngle: 40,
+            targetVMG: 5.4, VMG: 4.8, driftEnabled: false, waypointEnabled: true, vmgToWaypoint: readingOf(4.8, 'kn'), waypointBearing: readingOf(110),
             gradianColor: { start: 'blue', stop: 'green' },
         }).forEach(([key, value]) => fixture.componentRef.setInput(key, value));
     };
@@ -87,8 +93,9 @@ describe('SvgRacesteerComponent markers', () => {
         return (element.getAttribute('display') ?? element.style.display) !== 'none';
     };
     const text = (selector: string) => fixture.nativeElement.querySelector(selector).textContent;
+    const isMasked = (selector: string) => fixture.nativeElement.querySelector(selector).classList.contains('kip-stale-mask');
     const DATA = {
-        headingEnabled: true, compassHeading: 90, trueWindAngle: 45, waypointBearing: 110, driftSet: 180, driftFlow: 0.5, targetAngle: 50
+        heading: readingOf(90), trueWindAngle: 45, waypointBearing: readingOf(110), driftSet: 180, driftFlow: 0.5, targetAngle: 50
     };
 
     beforeEach(async () => {
@@ -98,7 +105,7 @@ describe('SvgRacesteerComponent markers', () => {
         fixture = TestBed.createComponent(SvgRacesteerComponent);
         component = fixture.componentInstance;
         set({
-            ...DATA, tackTrue: 180, polarSpeedRatio: 0.8, optimalWindAngle: 40, targetVMG: 5.4, VMG: 4.8,
+            ...DATA, tackTrue: readingOf(180), boatSpeed: readingOf(6.3), trueWindSpeed: readingOf(10.6), vmgToWaypoint: readingOf(4.8), polarSpeedRatio: 0.8, optimalWindAngle: 40, targetVMG: 5.4, VMG: 4.8,
             driftEnabled: true, waypointEnabled: true, gradianColor: { start: 'blue', stop: 'green' }
         });
     });
@@ -113,10 +120,20 @@ describe('SvgRacesteerComponent markers', () => {
         expect(angleOf('tackIndicator')).toBe(50);
     });
 
+    it('starts no animation for a change smaller than a degree', () => {
+        const turn = vi.spyOn(component as unknown as { turn: () => void }, 'turn');
+
+        set({ heading: readingOf(90.2), waypointBearing: readingOf(110.3) });
+        expect(turn).not.toHaveBeenCalled();
+
+        set({ heading: readingOf(92), waypointBearing: readingOf(113) });
+        expect(turn).toHaveBeenCalled();
+    });
+
     it('turns the waypoint and the current with the heading alone, not the wind', () => {
         Object.assign(component, { ANIMATION_DURATION: 0 });
 
-        set({ compassHeading: 130 });
+        set({ heading: readingOf(130) });
 
         expect(angleOf('rotatingDial')).toBe(230);
         expect(angleOf('wptIndicator')).toBe(340);
@@ -124,11 +141,16 @@ describe('SvgRacesteerComponent markers', () => {
         expect(angleOf('twaIndicator')).toBe(45);
     });
 
-    it('without heading data, hides what is placed from it and shows no heading', () => {
-        set({ headingEnabled: false });
+    it.each([
+        { name: 'without heading data', heading: readingOf(null), digits: /^--/, tack: /^--/, masked: false },
+        { name: 'with a stale heading', heading: stale(90), digits: /^90/, tack: /^90/, masked: true }
+    ])('$name, hides what is placed from it on the dial', ({ heading, digits, tack, masked }) => {
+        set({ heading });
 
-        expect(text('.heading-digits')).toMatch(/^--/);
-        expect(text('.tack .c-value')).toMatch(/^--/);
+        expect(text('.heading-digits')).toMatch(digits);
+        expect(text('.tack .c-value')).toMatch(tack);
+        expect(isMasked('.heading-digits')).toBe(masked);
+        expect(isMasked('.tack')).toBe(masked);
         expect(fixture.nativeElement.querySelector('#barsAndText').classList).toContain('no-labels');
         expect(angleOf('rotatingDial')).toBe(0);
         expect(component['waypointActive']()).toBe(false);
@@ -146,12 +168,41 @@ describe('SvgRacesteerComponent markers', () => {
         expect(isShown('#LayerLayline')).toBe(false);
     });
 
+    it('without a target angle, hides the laylines and the wind sectors, which are placed from it', () => {
+        set({ trueWindMinHistoric: 120, trueWindMidHistoric: 125, trueWindMaxHistoric: 130 });
+        expect([isShown('#LayerLayline'), isShown('#LayerWindShift')]).toEqual([true, true]);
+
+        set({ targetAngle: null });
+        expect([isShown('#LayerLayline'), isShown('#LayerWindShift')]).toEqual([false, false]);
+
+        set({ targetAngle: 60 });
+        expect([isShown('#LayerLayline'), isShown('#LayerWindShift')]).toEqual([true, true]);
+    });
+
+    it('keeps the last value of a stale corner, under its mask', () => {
+        set({ boatSpeed: stale(6.3), trueWindSpeed: stale(10.6) });
+
+        expect(text('.speed .c-value')).toBe(formatNumber(6.3, 1));
+        expect(text('.tws .c-value')).toBe(formatNumber(10.6, 1));
+        expect([isMasked('.speed'), isMasked('.tws'), isMasked('.tack')]).toEqual([true, true, false]);
+    });
+
+    it('masks the part of the waypoint corner that is stale, or the corner once both are', () => {
+        set({ waypointBearing: stale(110) });
+        expect(text('.wpt .c-sub')).toMatch(/^BRG 110/);
+        expect(component['waypointActive']()).toBe(false);
+        expect([isMasked('.wpt'), isMasked('.wpt .c-sub'), isMasked('.wpt .c-reading')]).toEqual([false, true, false]);
+
+        set({ vmgToWaypoint: stale(4.8) });
+        expect([isMasked('.wpt'), isMasked('.wpt .c-sub'), isMasked('.wpt .c-reading')]).toEqual([true, false, false]);
+    });
+
     it('draws the dial, the markers and the laylines at once when their data comes back', () => {
         const laylines = () => ['#PortLayline', '#StbdLayline'].map(id => fixture.nativeElement.querySelector(id).getAttribute('d'));
         const before = laylines();
-        set({ headingEnabled: false, trueWindAngle: null, waypointBearing: null, driftSet: null });
+        set({ heading: readingOf(null), trueWindAngle: null, waypointBearing: readingOf(null), driftSet: null });
 
-        set({ ...DATA, compassHeading: 10, trueWindAngle: 100 });
+        set({ ...DATA, heading: readingOf(10), trueWindAngle: 100 });
 
         expect(angleOf('rotatingDial')).toBe(350);
         expect(angleOf('wptIndicator')).toBe(100);
@@ -171,7 +222,7 @@ describe('SvgRacesteerComponent markers', () => {
     });
 
     it.each([[359.4, '359'], [359.6, '0'], [0.4, '0'], [-10, '350']])('reads a heading of %s as %s', (compassHeading, shown) => {
-        set({ compassHeading });
+        set({ heading: readingOf(compassHeading) });
 
         expect(component['headingValue']()).toBe(shown);
     });

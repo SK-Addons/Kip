@@ -4,7 +4,8 @@ import { angleTurn, interpolateAngle, normalizeAngle } from '../../../core/utils
 import { stopTween, tweenTo, tweenValue } from '../../../core/utils/widget-tween.util';
 import { ringArc, rotate } from '../../../widget-kit/gauges/dial-geometry';
 import { CORNER_HEIGHT_EM, cornerWidthEm, digitMask, largestFit } from '../../../widget-kit/gauges/corner-readout';
-import { DecimalPipe } from '@angular/common';
+import { NO_READING, readingText, type Reading } from '../../../core/widget/widget-reading';
+import { StaleReadingDirective } from '../../../widget-kit/stale/stale-reading.directive';
 
 /** Wind sector edges and middle, in degrees. */
 interface ISectorAngles { min: number; mid: number; max: number; }
@@ -22,7 +23,7 @@ interface ICornerSizes { aws: number; tws: number; depth: number; speed: number;
   selector: 'svg-windsteer',
   templateUrl: './svg-windsteer.component.svg',
   styleUrl: './svg-windsteer.component.scss',
-  imports: [DecimalPipe],
+  imports: [StaleReadingDirective],
 })
 export class SvgWindsteerComponent implements OnDestroy {
   protected readonly rotatingDial = viewChild.required<ElementRef<SVGGElement>>('rotatingDial');
@@ -44,42 +45,37 @@ export class SvgWindsteerComponent implements OnDestroy {
   private readonly tileSize = signal({ width: 0, height: 0 });
   private resizeObserver: ResizeObserver | null = null;
 
-  protected readonly compassHeading = input.required<number>();
+  /** Null without live data: the heading readout, the compass labels and the markers set to a compass direction are then hidden. */
+  protected readonly compassHeading = input.required<number | null>();
   protected readonly compassModeEnabled = input.required<boolean>();
-  /** Heading has data; when false, the heading readout, the compass labels and the markers set to a compass direction are hidden. */
-  protected readonly headingEnabled = input<boolean>(true);
-  /** Apparent wind angle has data; when false its indicator and laylines are hidden. */
-  protected readonly awaEnabled = input<boolean>(true);
-  protected readonly courseOverGroundAngle = input<number | undefined>(undefined);
+  protected readonly courseOverGroundAngle = input<number | null>(null);
   protected readonly courseOverGroundEnabled = input.required<boolean>();
-  /** True wind, as an angle to the bow. */
-  protected readonly trueWindAngle = input.required<number>();
-  protected readonly twsEnabled = input.required<boolean>();
+  /** True wind, as an angle to the bow; null without live data. */
+  protected readonly trueWindAngle = input.required<number | null>();
   protected readonly twaEnabled = input.required<boolean>();
-  protected readonly trueWindSpeed = input.required<number>();
-  protected readonly trueWindSpeedUnit = input.required<string>();
-  protected readonly appWindAngle = input.required<number>();
+  /** Null without live data: its indicator and the laylines are then hidden. */
+  protected readonly appWindAngle = input.required<number | null>();
+  // Corner readouts: each shows when enabled and once its path sent a value.
+  protected readonly appWindSpeed = input.required<Reading<number>>();
   protected readonly awsEnabled = input.required<boolean>();
-  protected readonly appWindSpeed = input.required<number>();
-  protected readonly appWindSpeedUnit = input.required<string>();
-  /** Bottom-right depth readout; shown when enabled (path set and data arriving). */
-  protected readonly depth = input<number>(0);
-  protected readonly depthUnit = input<string>('');
+  protected readonly trueWindSpeed = input.required<Reading<number>>();
+  protected readonly twsEnabled = input.required<boolean>();
+  protected readonly depth = input<Reading<number>>(NO_READING);
   protected readonly depthEnabled = input<boolean>(false);
-  /** Bottom-left boat speed readout (STW or SOG). */
-  protected readonly speed = input<number>(0);
-  protected readonly speedUnit = input<string>('');
+  /** Boat speed (STW or SOG). */
+  protected readonly speed = input<Reading<number>>(NO_READING);
   protected readonly speedLabel = input<string>('STW');
   protected readonly speedEnabled = input<boolean>(false);
   protected readonly laylineAngle = input<number | undefined>(undefined);
   protected readonly closeHauledLineEnabled = input.required<boolean>();
   protected readonly windSectorEnabled = input.required<boolean>();
   protected readonly driftEnabled = input.required<boolean>();
-  protected readonly driftSet = input<number | undefined>(undefined);
-  protected readonly driftFlow = input<number | undefined>(undefined);
+  /** Compass direction the current sets to, and its speed; null without live data. */
+  protected readonly driftSet = input<number | null>(null);
+  protected readonly driftFlow = input<number | null>(null);
   /** Short unit symbol shown after the drift speed, e.g. 'kn'. */
   protected readonly driftUnit = input<string>('');
-  protected readonly waypointAngle = input<number | undefined>(undefined);
+  protected readonly waypointAngle = input<number | null>(null);
   protected readonly waypointEnabled = input.required<boolean>();
   protected readonly trueWindMinHistoric = input<number | undefined>(undefined);
   protected readonly trueWindMidHistoric = input<number | undefined>(undefined);
@@ -90,10 +86,10 @@ export class SvgWindsteerComponent implements OnDestroy {
 
   // Corner values with every digit as 8: the sizing below reads these, so it only reruns when a
   // value's digit pattern changes, not on every value.
-  private readonly awsMask = computed(() => digitMask(this.appWindSpeed(), 1));
-  private readonly twsMask = computed(() => digitMask(this.trueWindSpeed(), 1));
-  private readonly depthMask = computed(() => digitMask(this.depth(), 1));
-  private readonly speedMask = computed(() => digitMask(this.speed(), 1));
+  private readonly awsMask = computed(() => digitMask(this.appWindSpeed().value, 1));
+  private readonly twsMask = computed(() => digitMask(this.trueWindSpeed().value, 1));
+  private readonly depthMask = computed(() => digitMask(this.depth().value, 1));
+  private readonly speedMask = computed(() => digitMask(this.speed().value, 1));
 
   /**
    * Corner readout sizes: each as large as fits in its corner of the tile, without reaching the
@@ -105,18 +101,27 @@ export class SvgWindsteerComponent implements OnDestroy {
     const pad = this.cornerPad();
     const fit = (label: string, mask: string, unit: string) => this.fitCorner(width, height, pad, cornerWidthEm(label, mask, unit));
     return {
-      aws: fit('AWS', this.awsMask(), this.appWindSpeedUnit()),
-      tws: fit('TWS', this.twsMask(), this.trueWindSpeedUnit()),
-      depth: fit('DPT', this.depthMask(), this.depthUnit()),
-      speed: fit(this.speedLabel(), this.speedMask(), this.speedUnit()),
+      aws: fit('AWS', this.awsMask(), this.appWindSpeed().unit),
+      tws: fit('TWS', this.twsMask(), this.trueWindSpeed().unit),
+      depth: fit('DPT', this.depthMask(), this.depth().unit),
+      speed: fit(this.speedLabel(), this.speedMask(), this.speed().unit),
     };
   });
 
-  protected readonly headingValue = signal<string>('--');
-  protected readonly waypointActive = computed(() => this.waypointEnabled() && Number.isFinite(this.waypointAngle()));
+  protected readonly headingValue = computed(() => {
+    const heading = this.compassHeading();
+    return heading === null ? '--' : normalizeAngle(Math.round(heading)).toString();
+  });
   protected readonly sectorsVisible = signal(false);
   /** Without heading data, the dial labels and the markers set to a compass direction (course, waypoint, current) have no right place. */
-  protected readonly compassMarkersVisible = computed(() => this.compassModeEnabled() && this.headingEnabled());
+  protected readonly compassMarkersVisible = computed(() => this.compassModeEnabled() && this.compassHeading() !== null);
+  protected readonly courseVisible = computed(() => this.courseOverGroundEnabled() && this.compassMarkersVisible() && this.courseOverGroundAngle() !== null);
+  protected readonly waypointVisible = computed(() => this.waypointEnabled() && this.compassMarkersVisible() && this.waypointAngle() !== null);
+  /** The current shows whole: its speed without its direction, or the reverse, says too little. */
+  protected readonly driftVisible = computed(() => this.driftEnabled() && this.compassModeEnabled() && this.driftSet() !== null && this.driftFlow() !== null);
+  protected readonly driftArrowVisible = computed(() => this.driftVisible() && this.compassMarkersVisible());
+  protected readonly trueWindVisible = computed(() => this.twaEnabled() && this.trueWindAngle() !== null);
+  protected readonly text = readingText;
 
   /** Angle each element is drawn at now; null while it is not shown, so it is then drawn at once, not swept in. */
   private readonly shown: Record<TurningElement, number | null> = { dial: null, cog: null, wpt: null, awa: null, twa: null, set: null };
@@ -127,7 +132,7 @@ export class SvgWindsteerComponent implements OnDestroy {
    */
   private readonly dialHeading = computed(() => {
     const heading = this.compassHeading();
-    return this.compassMarkersVisible() && Number.isFinite(heading) ? Math.round(heading) : 0;
+    return this.compassMarkersVisible() && heading !== null ? Math.round(heading) : 0;
   });
   /** Latest apparent wind angle: laylines and sectors are drawn from it. */
   private awaAngle = 0;
@@ -177,13 +182,8 @@ export class SvgWindsteerComponent implements OnDestroy {
     // Heading: the digits stay centred; the degree sign goes right after them, as on the compass dial. Their
     // width can only be measured while they are shown.
     afterRenderEffect(() => {
-      if (!this.headingEnabled()) return;
+      if (this.compassHeading() === null) return;
       this.headingLayout.place(this.headingText().nativeElement, this.headingDegree().nativeElement, this.headingValue(), '°', 132);
-    });
-
-    effect(() => {
-      const heading = this.compassHeading();
-      if (Number.isFinite(heading)) this.headingValue.set((Math.round(heading) % 360).toString());
     });
 
     effect(() => {
@@ -204,7 +204,7 @@ export class SvgWindsteerComponent implements OnDestroy {
     });
 
     effect(() => {
-      const isShown = this.courseOverGroundEnabled() && this.compassMarkersVisible();
+      const isShown = this.courseVisible();
       const course = this.courseOverGroundAngle();
       const dialHeading = this.dialHeading();
 
@@ -212,8 +212,7 @@ export class SvgWindsteerComponent implements OnDestroy {
     });
 
     effect(() => {
-      // Tracked too, so the marker appears as soon as waypoint data starts (not on the next bearing change).
-      const isShown = this.waypointActive() && this.compassMarkersVisible();
+      const isShown = this.waypointVisible();
       const bearing = this.waypointAngle();
       const dialHeading = this.dialHeading();
 
@@ -221,13 +220,12 @@ export class SvgWindsteerComponent implements OnDestroy {
     });
 
     effect(() => {
-      const isShown = this.awaEnabled();
       const appWindAngle = this.appWindAngle();
 
       untracked(() => {
         const first = this.shown.awa == null;
-        this.placeMarker('awa', this.awaIndicator(), isShown, appWindAngle);
-        if (!Number.isFinite(appWindAngle)) return;
+        this.placeMarker('awa', this.awaIndicator(), true, appWindAngle ?? NaN);
+        if (appWindAngle === null) return;
         this.awaAngle = Math.round(appWindAngle);
         // Laylines align to apparent wind; recompute on AWA
         this.updateCloseHauledLines(!first);
@@ -237,10 +235,10 @@ export class SvgWindsteerComponent implements OnDestroy {
     });
 
     effect(() => {
-      const isShown = this.twaEnabled();
+      const isShown = this.trueWindVisible();
       const trueWindAngle = this.trueWindAngle();
 
-      untracked(() => this.placeMarker('twa', this.twaIndicator(), isShown, trueWindAngle));
+      untracked(() => this.placeMarker('twa', this.twaIndicator(), isShown, trueWindAngle ?? NaN));
     });
 
     // Compass mode changes what laylines and sectors are drawn from: both at once, to stay together.
@@ -269,7 +267,7 @@ export class SvgWindsteerComponent implements OnDestroy {
     });
 
     effect(() => {
-      const isShown = this.driftEnabled() && this.compassMarkersVisible();
+      const isShown = this.driftArrowVisible();
       const driftSet = this.driftSet();
       const dialHeading = this.dialHeading();
 
