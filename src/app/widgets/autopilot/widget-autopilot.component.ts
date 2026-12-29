@@ -34,6 +34,7 @@ import type { ISkHttpResult } from '../../core/interfaces/signalk-http.interface
 import { ITheme } from '../../core/theme/theme.service';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { liveValue } from '../../core/widget/widget-reading';
 import { WidgetEmbeddedComponent } from '../../widget-kit/layout/widget-embedded/widget-embedded.component';
 import { DEFAULT_CONFIG, PATHS } from './widget-autopilot.config';
 
@@ -134,9 +135,9 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   protected apEngaged = signal<boolean | null>(null);
   /** The mode as the provider names it (shown on the mode key and in the menu). */
   protected apMode = signal<string | null>(null);
-  /** The kind of steering, for keys, target and the SVG readout. */
   /** True when the shown mode is the provider's state (no `mode` published). */
   private readonly modeFromState = signal(false);
+  /** The kind of steering, for keys, target and the SVG readout. */
   protected readonly apKind = computed<TApMode>(() => {
     // A state name says little about engagement (`off`, `idle`…): when the mode comes from it, trust `engaged`.
     if (this.modeFromState() && this.apEngaged() === false) {
@@ -149,20 +150,34 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     return mode ? V2_MODE_LABELS[mode] ?? mode : '';
   });
   protected dodgeModeActive = signal<boolean>(false);
-  protected autopilotTargetHeading = signal<number | null>(null);
-  protected autopilotTargetWindHeading = signal<number | null>(null);
-  protected heading = signal<number | null>(null);
-  protected crossTrackError = signal<number | null>(null);
-  protected windAngleApparent = signal<number | null>(null);
-  protected rudder = signal<number | null>(null);
 
+  private readonly isV2 = computed(() => this.autopilotConfig().apiVersion === 'v2');
+  /** Whether a pilot is set up. Without one, the screen shows an error and no reading counts as stale. */
+  private readonly hasPilot = computed<boolean>(() => {
+    const { apiVersion, instanceId, pluginId } = this.autopilotConfig();
+    return apiVersion === 'v1' || (apiVersion === 'v2' && !!instanceId && !!pluginId);
+  });
+  // What the screen shows: live values only, as on the Windsteer dial. The user steers by it.
+  private readonly headingTrue = this.streams.reading<number>('headingTrue', () => this.hasPilot() && this.headingDirectionTrue());
+  private readonly headingMag = this.streams.reading<number>('headingMag', () => this.hasPilot() && !this.headingDirectionTrue());
+  private readonly appWind = this.streams.reading<number>('windAngleApparent', () => this.hasPilot() && this.apKind() === 'wind');
+  private readonly rudderAngle = this.streams.reading<number>('rudderAngle', () => this.hasPilot());
+  private readonly xteReading = this.streams.reading<number>('courseXte', () => this.hasPilot() && ['auto', 'route'].includes(this.apKind()));
   /** V2 publishes one target; V1 has one per steering kind. */
-  private readonly v2Target = signal<number | null>(null);
-  protected readonly autopilotTarget = computed<number | null>(() => {
-    if (this.autopilotConfig().apiVersion === 'v2') {
-      return this.v2Target();
-    }
-    return (this.apKind() === 'wind' ? this.autopilotTargetWindHeading() : this.autopilotTargetHeading()) ?? null;
+  private readonly v2Target = this.streams.reading<number>('autopilotV2Target', () => this.hasPilot() && this.isV2());
+  private readonly v1TargetHeading = this.streams.reading<number>('autopilotTargetHeading', () => this.hasPilot() && !this.isV2() && this.apKind() !== 'wind');
+  private readonly v1TargetWind = this.streams.reading<number>('autopilotTargetWindHeading', () => this.hasPilot() && !this.isV2() && this.apKind() === 'wind');
+
+  protected readonly heading = computed(() => liveValue(this.headingDirectionTrue() ? this.headingTrue() : this.headingMag()));
+  protected readonly windAngleApparent = computed(() => liveValue(this.appWind()));
+  protected readonly crossTrackError = computed(() => liveValue(this.xteReading()));
+  protected readonly rudder = computed(() => {
+    const angle = liveValue(this.rudderAngle());
+    return angle !== null && this.autopilotConfig().invertRudder ? -angle : angle;
+  });
+  protected readonly autopilotTarget = computed(() => {
+    if (this.isV2()) return liveValue(this.v2Target());
+    return liveValue(this.apKind() === 'wind' ? this.v1TargetWind() : this.v1TargetHeading());
   });
   protected readonly autopilotConfig = computed(() => this.config().autopilot);
   protected readonly autopilotApiVersion = computed(() => this.autopilotConfig().apiVersion);
@@ -430,16 +445,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
         console.warn('[Autopilot Widget] Autopilot engaged is null or not available');
       }
     });
-    this.streams.observe('autopilotV2Target', newValue => {
-      if (newValue.data?.value != null) {
-        this.v2Target.set(newValue.data.value);
-      } else {
-        this.v2Target.set(null);
-        console.warn('[Autopilot Widget] Autopilot V2 target is null or not available');
-      }
-    });
-
-    this.startDataSubscription();
   }
 
   /** `mode` is optional in the V2 API: providers without modes (Raymarine, B&G) steer by state, as V1 does. */
@@ -462,35 +467,11 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
         console.warn('[Autopilot Widget] Autopilot V1 mode state is null or not available');
       }
     });
-    this.streams.observe('autopilotTargetHeading', newValue => this.autopilotTargetHeading.set(newValue.data.value ?? null));
-    this.streams.observe('autopilotTargetWindHeading', newValue => this.autopilotTargetWindHeading.set(newValue.data.value ?? null));
-
-    this.startDataSubscription();
 
     // Subscribe to V1 autopilot PUT state changes
     this.subscribePutResponse();
     // Not used in V1, but needed for UI state management
     this.apState.set(null);
-  }
-
-  private startDataSubscription(): void {
-    this.streams.observe('courseXte', newValue => this.crossTrackError.set(newValue.data.value ?? null));
-    this.streams.observe('rudderAngle', newValue => {
-        if (newValue.data.value === null) {
-          this.rudder.set(null);
-        } else {
-          this.rudder.set(this.autopilotConfig().invertRudder ? -newValue.data.value : newValue.data.value);
-        }
-      }
-    );
-
-    if (this.headingDirectionTrue()) {
-      this.streams.observe('headingTrue', newValue => this.heading.set(newValue.data.value ?? null));
-    } else {
-      this.streams.observe('headingMag', newValue => this.heading.set(newValue.data.value ?? null));
-    }
-
-    this.streams.observe('windAngleApparent', newValue => this.windAngleApparent.set(newValue.data.value ?? null));
   }
 
   private subscribePutResponse(): void {

@@ -14,7 +14,7 @@
          style="display:inline;fill:none;stroke-width:39.6875;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:0;"
          d="M 660.62476,118.68725 A 469.63541,469.63541 0 0 1 906.71619,325.18247" />
     </g>
-    <g #rotatingDial style="display:inline">
+    <g #rotatingDial style="display:inline" [class.no-labels]="compassAngle() === null">
       <g transform="translate(0,59.999714)">
         <path
           class="contrast-text"

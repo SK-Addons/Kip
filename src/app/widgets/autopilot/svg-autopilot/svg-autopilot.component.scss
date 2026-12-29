@@ -31,6 +31,11 @@ svg {
   stroke: var(--kip-contrast-color);
 }
 
+// Without heading data, the dial keeps its ticks only: its letters and numbers would be wrong.
+.no-labels text {
+  visibility: hidden; // not display: the texts of the drawing set their own
+}
+
 .contrast-text-dim {
   fill: var(--kip-contrast-dim-color);
   stroke: var(--kip-contrast-dim-color);

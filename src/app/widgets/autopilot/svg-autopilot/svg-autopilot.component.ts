@@ -1,5 +1,6 @@
 import { Component, ElementRef, inject, input, viewChild, effect, computed, untracked, signal, OnDestroy } from '@angular/core';
 import { UnitsService } from '../../../core/data/units.service';
+import { formatNumber } from '../../../core/utils/number-format.util';
 import { interpolateAngle, normalizeAngle } from '../../../core/utils/angle.util';
 import { interpolateValue, stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
 import { rotate } from '../../../widget-kit/gauges/dial-geometry';
@@ -7,7 +8,6 @@ import { TApMode } from '../autopilot.interfaces';
 
 /** Tween name: one tween per animated element. */
 const TWEEN = 'autopilot';
-
 
 /** Corner readout with no reading. */
 const NO_READING = { value: '--', unit: '', side: '', direction: '' };
@@ -36,7 +36,7 @@ export class SvgAutopilotComponent implements OnDestroy {
 
   private readonly units = inject(UnitsService);
 
-  /** Heading readout: the latest rounded heading; null with no reading. The dial stays where it was. */
+  /** Heading readout: the latest rounded heading; null with no reading. The dial then has its ticks only. */
   protected readonly compassAngle = signal<number | null>(null);
   /** The AWA marker shows only with a reading. */
   protected readonly hasAwa = computed(() => Number.isFinite(this.appWindAngle()));
@@ -61,8 +61,8 @@ export class SvgAutopilotComponent implements OnDestroy {
         const direction = xteValue < 0 ? ' Port' : xteValue > 0 ? ' Stbd' : '';
         const xte = Math.abs(xteValue);
         return xte > 185
-          ? { value: this.units.convertToUnit('nm', xte)?.toFixed(1) ?? '', unit: 'nm', side: '', direction }
-          : { value: xte.toFixed(0), unit: 'm', side: '', direction };
+          ? { value: formatNumber(this.units.convertToUnit('nm', xte) ?? 0, 1), unit: 'nm', side: '', direction }
+          : { value: formatNumber(xte, 0), unit: 'm', side: '', direction };
       }
       case "wind": {
         const awaRaw = this.appWindAngle();
@@ -114,7 +114,14 @@ export class SvgAutopilotComponent implements OnDestroy {
     effect(() => {
       const heading = this.compassHeading();
       if (heading == null || !Number.isFinite(heading)) {
-        untracked(() => this.compassAngle.set(null));
+        // Without a heading, the dial has no labels: they would be wrong. The next heading is drawn at once.
+        untracked(() => {
+          const dial = this.rotatingDial().nativeElement;
+          this.compassAngle.set(null);
+          stopTween(dial, TWEEN);
+          rotate(dial, 0, this.ROT_CENTER[0], this.ROT_CENTER[1]);
+          this.dialShown = null;
+        });
         return;
       }
       const next = Math.round(heading);
