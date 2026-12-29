@@ -10,28 +10,15 @@
               <div class="ecard center" role="listitem" [class.off]="v.off" kipStaleGroup>
                 <span class="name">{{ v.name }}</span>
                 <!-- One mask over the arc and its text when both are stale -->
-                <div class="arc" kipStaleGroup>
-                  <div class="arc-dial" [kipStale]="v.busiest.current">
-                    <svg viewBox="0 0 100 92" aria-hidden="true">
-                      <path class="arc-track" pathLength="100" [attr.d]="arcPath" />
-                      @for (b of v.busiest.bands; track $index) {
-                        <path class="arc-band" pathLength="100" [attr.d]="arcPath" [attr.stroke]="b.color"
-                          [attr.stroke-dasharray]="'0 ' + b.left + ' ' + b.width + ' 100'" />
-                      }
-                      <path class="arc-value" pathLength="100" [attr.d]="arcPath" [attr.stroke]="v.busiest.color"
-                        [attr.stroke-dasharray]="v.busiest.pct + ' 100'" />
-                    </svg>
-                  </div>
-                  <div class="arc-text">
-                    @if (v.lines.length) {
-                      <widget-value class="big" power [reading]="v.power" />
-                      <span class="muted">{{ v.lines.length }} phase</span>
-                    } @else {
-                      <widget-value class="big" [reading]="v.busiest.current" />
-                      @if (v.limitText) { <span class="muted">of {{ v.limitText }}</span> }
-                    }
-                  </div>
-                </div>
+                <arc-gauge kipStaleGroup [reading]="v.busiest.current" [pct]="v.busiest.pct" [color]="v.busiest.color" [bands]="v.busiest.bands">
+                  @if (v.lines.length) {
+                    <widget-value class="big" power [reading]="v.power" />
+                    <span class="muted">{{ v.lines.length }} phase</span>
+                  } @else {
+                    <widget-value class="big" [reading]="v.busiest.current" />
+                    @if (v.limitText) { <span class="muted">of {{ v.limitText }}</span> }
+                  }
+                </arc-gauge>
                 @if (v.stateText) { <span class="chip" [kipStale]="v.state">{{ v.stateText }}</span> }
                 <widget-details class="details" [details]="v.cardDetails" />
               </div>

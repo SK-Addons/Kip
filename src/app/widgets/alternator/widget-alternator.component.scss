@@ -1,37 +1,119 @@
-:host {
-  display: block;
-  height: 100%;
-  width: 100%;
-  overflow: hidden;
+@use '../../widget-kit/devices/electrical-modern';
+
+// Alternators: the shared electrical rows and cards. The current and the temperature are large, the rest is one
+// quiet line of labelled readings.
+
+// Type scales so every row fits: the height left between the rows, divided by the ems a row needs, capped by the width.
+.elec-rows {
+  --row-gaps: calc((var(--items) - 1) * var(--kip-widget-card-gap));
+  font-size: min(calc((100cqh - var(--row-gaps)) / (var(--items) * 10.2)), 5.8cqw, 22px);
 }
 
-.alternator-svg {
-  display: block;
-  height: 100%;
-  width: 100%;
-  min-height: 0;
-  overflow: hidden;
+.erow {
+  justify-content: flex-start;
+  gap: 0.6em;
+
+  .big {
+    font-size: 3em;
+  }
+
+  .temperature {
+    font-size: 1.5em;
+  }
 }
 
-.alternator-empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  text-align: center;
-  color: var(--mat-sys-on-surface);
-  background: color-mix(in srgb, var(--kip-widget-card-background-color) 92%, transparent);
+.big {
+  color: var(--value-color);
 }
 
-.alternator-empty-title {
-  font-size: 18px;
+.off .big {
+  color: var(--kip-contrast-dim-color);
+}
+
+.temperature {
   font-weight: 600;
 }
 
-.alternator-empty-sub {
-  font-size: 14px;
-  opacity: 0.8;
+.limit {
+  margin-left: 0.35em;
+  white-space: nowrap;
+  color: var(--kip-contrast-dim-color);
+}
+
+.readings {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6em;
+
+  // One or two side by side at the start, not at both ends.
+  &:not(:has(> :nth-child(3))) {
+    justify-content: flex-start;
+    gap: 2.5em;
+  }
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1em;
+    min-width: 0;
+  }
+
+  // As wide as its text, and so is its stale mask.
+  widget-value {
+    align-self: flex-start;
+    font-size: 0.95em;
+    font-weight: 600;
+  }
+}
+
+.label {
+  font-size: 0.7em;
+  color: var(--kip-contrast-dim-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// ---- Dial ---------------------------------------------------------------------
+
+arc-gauge {
+  .big {
+    font-size: 21cqw;
+    line-height: 0.9;
+  }
+
+  .temperature {
+    font-size: 1.25em;
+  }
+}
+
+.ecard .readings {
+  font-size: 0.85em;
+}
+
+// One alternator has the widget to itself: no card in the card, and a larger dial.
+.elec-cards > .ecard:only-child {
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+  --elec-track: var(--kip-widget-track-color);
+  --kip-stale-surface-color: var(--kip-widget-card-background-color);
+
+  arc-gauge {
+    max-height: none;
+  }
+}
+
+// Side by side, the cards are narrow: the readings go two by two.
+.ecard:not(:only-child) .readings {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+}
+
+// Very short rows keep the name, current and temperature, and drop the rest rather than overlap.
+@container erow (height < 60px) {
+  .bar,
+  .readings {
+    display: none;
+  }
 }

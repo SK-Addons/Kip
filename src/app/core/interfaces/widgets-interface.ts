@@ -1,6 +1,5 @@
 import type { TValidSkUnits } from '../data/units.service';
 import type { WidgetConfig } from '../widget/widget-config';
-import type { IElectricalCardModeConfig } from '../contracts/electrical-topology-card.contract';
 
 /**
  * What the widgets and KIP share: a widget on a dashboard, its paths, its devices. The options of one widget are in its
@@ -42,11 +41,6 @@ export interface ElectricalGroupConfig {
   memberIds?: string[];
   batteryIds?: string[];
   connectionMode: BmsBankConnectionMode;
-}
-
-export interface ElectricalCardModeConfig {
-  displayMode?: IElectricalCardModeConfig['displayMode'];
-  metrics: IElectricalCardModeConfig['metrics'];
 }
 
 /**

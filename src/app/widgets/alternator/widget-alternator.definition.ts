@@ -5,7 +5,7 @@ import icon from './widget-alternator.icon.svg';
 export const alternatorWidget: WidgetDefinition = {
   selector: 'widget-alternator',
   name: 'Alternator',
-  description: 'Monitor alternator output and charging performance with voltage, current, power, revolutions and temperature metrics.',
+  description: 'Shows the current of your alternators against their rating, with their temperature, voltage, power, field drive and speed.',
   icon,
   minHeight: 2,
   defaultWidth: 6,

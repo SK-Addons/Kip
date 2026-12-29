@@ -22,6 +22,7 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 | One large reading that fills the tile | `<widget-fit-text>`, with its `unit` input for the symbol |
 | A reading as text: value, unit, zone colour, stale mask | `<widget-value>`, with a `reading()` |
 | A linear gauge | `<bar-gauge>`, with a `reading()` |
+| An arc that a reading fills, with text in its centre | `<arc-gauge>`, in a card (AC Power, Alternator) |
 | A round gauge | `<svg-dial-gauge>` |
 | A compass | `<svg-compass-dial>` |
 | A small history chart under a reading | `<minichart>` |
@@ -137,7 +138,7 @@ What a stale reading looks like is decided once, in `src/styles-common/_stale-da
 - Shrink a long label with `fitSvgText`.
 - Colour with CSS classes and theme variables, not colours pasted from a drawing tool.
 
-AIS Radar and Alternator create their elements with D3 selections. AIS Radar needs it because its targets come and go; do not take either as a model for a gauge.
+AIS Radar creates its elements with D3 selections, because its targets come and go; do not take it as a model for a gauge.
 
 ## Widgets to take as a model
 

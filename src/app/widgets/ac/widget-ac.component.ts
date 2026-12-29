@@ -11,6 +11,7 @@ import { areLinesOff, averageVoltage, busiestLine, totalOf } from '../../widget-
 import { type Device, type DeviceMetric, type DeviceMetrics, deviceReadings } from '../../widget-kit/devices/device-readings';
 import { autoScale, clamp01, type ElectricalBand, ratingOf, titleCase, zoneBands } from '../../widget-kit/devices/electrical-format';
 import { highestSeen } from '../../widget-kit/devices/highest-seen';
+import { ArcGaugeComponent } from '../../widget-kit/gauges/arc-gauge/arc-gauge.component';
 import { type WidgetDetail, WidgetDetailsComponent } from '../../widget-kit/layout/widget-details/widget-details.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetValueComponent } from '../../widget-kit/layout/widget-value/widget-value.component';
@@ -104,15 +105,12 @@ interface SourceView {
   selector: 'widget-ac',
   templateUrl: './widget-ac.component.html',
   styleUrl: './widget-ac.component.scss',
-  imports: [NgTemplateOutlet, StaleGroupDirective, StaleReadingDirective, WidgetDetailsComponent, WidgetLayoutComponent, WidgetValueComponent]
+  imports: [ArcGaugeComponent, NgTemplateOutlet, StaleGroupDirective, StaleReadingDirective, WidgetDetailsComponent, WidgetLayoutComponent, WidgetValueComponent]
 })
 export class WidgetAcComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
-
-  /** The cards' 270° arc (open at the bottom), measured as 100 so dash lengths are percentages. */
-  protected readonly arcPath = 'M 21.7 78.3 A 40 40 0 1 1 78.3 78.3';
 
   private readonly config = widgetConfig(DEFAULT_CONFIG);
   private readonly sources = deviceReadings(PATHS, METRICS, () => trackedDeviceIds(this.config().ac?.trackedDevices));

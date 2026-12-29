@@ -1,9 +1,62 @@
-<widget-layout [titleText]="displayLabel()" [color]="colorRole()">
-  <svg #alternatorSvg class="alternator-svg" aria-hidden="false"></svg>
-  @if (!hasAlternators()) {
-  <div class="alternator-empty">
-    <div class="alternator-empty-title">No alternators detected</div>
-    <div class="alternator-empty-sub">Check Signal K alternator paths or select alternators in widget settings.</div>
-  </div>
+<widget-layout titleText="Alternator" [color]="colorRole()">
+  @if (views().length) {
+    <div class="elec" [style.--items]="views().length" [style.--value-color]="color()">
+      @if (layout() === 'dial') {
+        <!-- A dial each: the current on the arc, the temperature under it -->
+        <div class="elec-cards" role="list">
+          @for (v of views(); track v.id) {
+            <div class="ecard" role="listitem" [class.off]="v.off" kipStaleGroup #group="kipStaleGroup">
+              <div class="erow-head">
+                <span class="name">{{ v.name }}</span>
+                @if (v.stateText) { <span class="chip" [style.--chip-color]="v.stateColor" [kipStale]="v.state">{{ v.stateText }}</span> }
+              </div>
+              <arc-gauge kipStaleGroup [reading]="v.current" [pct]="v.pct" [color]="v.color" [bands]="v.bands">
+                <widget-value class="big" [reading]="v.current" />
+                @if (v.temperature.received) { <widget-value class="temperature" plainUnit [reading]="v.temperature" [decimals]="0" /> }
+              </arc-gauge>
+              <ng-container *ngTemplateOutlet="readings; context: { $implicit: v }; injector: group.injector" />
+            </div>
+          }
+        </div>
+      } @else {
+        <!-- Rows: the current against its rating, the temperature beside it -->
+        <div class="elec-rows" role="list">
+          @for (v of views(); track v.id) {
+            <div class="erow" role="listitem" [class.off]="v.off" kipStaleGroup #group="kipStaleGroup">
+              <div class="erow-head">
+                <span class="name">{{ v.name }}</span>
+                @if (v.stateText) { <span class="chip" [style.--chip-color]="v.stateColor" [kipStale]="v.state">{{ v.stateText }}</span> }
+              </div>
+              <div class="erow-main">
+                <span><widget-value class="big" [reading]="v.current" />@if (v.limitText) { <span class="limit">{{ v.limitText }}</span> }</span>
+                @if (v.temperature.received) { <widget-value class="temperature" plainUnit [reading]="v.temperature" [decimals]="0" /> }
+              </div>
+              <div class="bar" [kipStale]="v.current">
+                @for (b of v.bands; track $index) { <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b> }
+                <i [style.width.%]="v.pct" [style.background]="v.color"></i>
+              </div>
+              <ng-container *ngTemplateOutlet="readings; context: { $implicit: v }; injector: group.injector" />
+            </div>
+          }
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="elec elec-empty">
+      <div class="elec-empty-title">No alternators detected</div>
+      <div class="elec-empty-sub">Alternators appear here when Signal K publishes electrical.alternators data, or choose alternators in the widget settings.</div>
+    </div>
   }
 </widget-layout>
+
+<!-- The rest of an alternator: small labelled readings on one line -->
+<ng-template #readings let-v>
+  <div class="readings">
+    @for (detail of v.details; track $index) {
+      <div>
+        <span class="label">{{ detail.label }}</span>
+        <widget-value plainUnit [power]="detail.power" [reading]="detail.reading" [decimals]="detail.decimals" />
+      </div>
+    }
+  </div>
+</ng-template>
