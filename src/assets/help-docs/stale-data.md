@@ -16,6 +16,8 @@ A widget that shows several readings (an engine, a battery bank) only fades as a
 
 On the Windsteer and Racesteer widgets, a stale marker or number leaves the dial, so you never steer by an old direction among live ones. The readouts around the dial keep their last value, faded.
 
+The Racer Start Line widget keeps its last distance, times and line bias, faded, and hides OCS: an old distance does not say that you are still over the line.
+
 A switch, slider or mode switch keeps its last known state, and still works: a tap on a stale switch asks for the opposite of that state.
 
 A widget with controls (autopilot, switches, slider, racing start line and timer) fades only a little, so you can still read its buttons. In the Engine widget, a lit alarm lamp always stays visible.

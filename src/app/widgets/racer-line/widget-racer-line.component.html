@@ -12,12 +12,12 @@
   }
   <div class="tile" [style.--accent]="dtsColor()" [style.--reading-em]="readingEm()" [style.--times-em]="timesEm()">
     <div class="reading">
-      <span class="fit"><span class="value">{{ dtsText() }}</span><span class="kip-unit">{{ dtsUnit() }}</span></span>
+      <span class="fit" [kipStale]="distance()"><span class="value">{{ dtsText() }}</span><span class="kip-unit">{{ distance().unit }}</span></span>
     </div>
 
     <div class="times">
-      <div class="time"><span class="caption">TTL</span><span class="time-value">{{ ttlText() }}</span></div>
-      <div class="time"><span class="caption">TTB</span><span class="time-value">{{ ttbText() }}</span></div>
+      <div class="time" [kipStale]="ttl()"><span class="caption">TTL</span><span class="time-value">{{ ttlText() }}</span></div>
+      <div class="time" [kipStale]="ttb()"><span class="caption">TTB</span><span class="time-value">{{ ttbText() }}</span></div>
     </div>
 
     <div class="keys">
@@ -28,7 +28,7 @@
         @case (0) {
           <!-- Line bias at each end, and the line length between them -->
           <div class="line-info">
-            <span class="bias port" title="Bias at the port (pin) end">{{ portBiasValue() }}</span>
+            <span class="bias port" [kipStale]="bias()" title="Bias at the port (pin) end">{{ portBiasValue() }}</span>
             <span class="length">
               <span class="flag port">⚑</span>
               <span class="length-line"></span>
@@ -36,7 +36,7 @@
               <span class="length-line"></span>
               <span class="flag stbd">⚑</span>
             </span>
-            <span class="bias stbd" title="Bias at the starboard (boat) end">{{ stbBiasValue() }}</span>
+            <span class="bias stbd" [kipStale]="bias()" title="Bias at the starboard (boat) end">{{ stbBiasValue() }}</span>
           </div>
         }
         @case (1) {
