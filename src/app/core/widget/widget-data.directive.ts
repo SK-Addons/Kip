@@ -157,6 +157,7 @@ export class WidgetDataDirective implements OnDestroy {
       const path = this.dataConfig()?.paths?.[pathKey];
       return path?.pathType === 'number' ? path.convertUnitTo || null : null;
     });
+    const symbol = computed(() => this.unitsService.getSymbol(unit()));
     const skZones = computed(() => latest()?.meta?.zones);
     // Apart from the value, so that they stay the same array from one value to the next.
     const zones = computed(() => {
@@ -172,7 +173,7 @@ export class WidgetDataDirective implements OnDestroy {
       return {
         value: (staleness.stale ? staleness.lastValue : data.value) ?? null,
         received: true,
-        unit: this.unitsService.getSymbol(unit()),
+        unit: symbol(),
         state: ignoreZones() ? null : state,
         zones: zones(),
         staleness

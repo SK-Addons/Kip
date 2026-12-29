@@ -1,11 +1,11 @@
 <div #tile class="tile" [class.vertical]="isVertical()" [class.with-ticks]="ticks().length > 0" [style.--reading-chars]="readingChars()" [style.--zone-size]="zoneSize()"
-  role="meter" [attr.aria-valuemin]="min()" [attr.aria-valuemax]="max()" [attr.aria-valuenow]="value()"
-  [attr.aria-valuetext]="valueText() + ' ' + unit()">
+  role="meter" [attr.aria-valuemin]="min()" [attr.aria-valuemax]="max()" [attr.aria-valuenow]="shownValue()"
+  [attr.aria-valuetext]="shownText() + ' ' + shownUnit()">
   <div class="info">
     <div class="reading">
-      <span class="value" [style.color]="color()">{{ valueText() }}</span>
-      @if (unit()) {
-        <span [class.kip-degree]="unit() === '°'" [class.kip-unit]="unit() !== '°'">{{ unit() }}</span>
+      <span class="value" [style.color]="shownColor()">{{ shownText() }}</span>
+      @if (shownUnit()) {
+        <span [class.kip-degree]="shownUnit() === '°'" [class.kip-unit]="shownUnit() !== '°'">{{ shownUnit() }}</span>
       }
     </div>
   </div>
@@ -15,13 +15,13 @@
       <div class="track">
         @if (!showNeedle()) {
           <!-- Position set by the tween -->
-          <div #fill class="fill" [style.background]="color()"></div>
+          <div #fill class="fill" [style.background]="shownColor()"></div>
         }
       </div>
       @if (showNeedle()) {
         <!-- Position set by the tween -->
         <div #markerLayer class="marker-layer">
-          <div class="marker" [style.background]="color()"></div>
+          <div class="marker" [style.background]="shownColor()"></div>
         </div>
       }
     </div>

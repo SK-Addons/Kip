@@ -1,5 +1,6 @@
 import { FRESH_STALENESS, type IPathStaleness } from '../data/data.service';
 import type { ISkZone, TState } from '../interfaces/signalk-interfaces';
+import { formatFixed } from '../utils/number-format.util';
 
 /**
  * The data of a path now, ready to show. Get one with `WidgetDataDirective.reading()`.
@@ -53,4 +54,18 @@ export function zonesInUnit(zones: readonly ISkZone[], convert: (bound: number) 
     ...(zone.upper != null && { upper: convert(zone.upper) as number })
   }));
   return converted.filter(({ lower, upper }) => [lower, upper].every(bound => bound == null || Number.isFinite(bound)));
+}
+
+/**
+ * The value of a reading as text.
+ *
+ * @param value The reading's value.
+ * @param decimals Decimals of a number.
+ * @param integers Fewest integer digits of a number, filled with zeros.
+ * @returns The number formatted, a text as it is, `--` with no value.
+ * @example readingText(12.34, 1) // '12.3'
+ */
+export function readingText(value: unknown, decimals: number, integers = 1): string {
+  if (value == null) return '--';
+  return typeof value === 'number' ? formatFixed(value, integers, decimals) : String(value);
 }

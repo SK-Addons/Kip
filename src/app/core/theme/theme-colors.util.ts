@@ -100,6 +100,20 @@ export function resolveZoneAwareColor(state: TState | null | undefined, defaultC
   }
 }
 
+/** The zone states that colour a value. */
+const COLORED_STATES: readonly TState[] = [States.Nominal, States.Alert, States.Warn, States.Alarm, States.Emergency];
+
+/**
+ * The CSS variable of a zone state's colour. Follows the theme by itself, without reading it in the component.
+ *
+ * @param state The Signal K state of the value.
+ * @returns A CSS variable reference, or null for a state with no colour of its own (normal, none).
+ * @example zoneColorVar(States.Alarm) // 'var(--kip-zone-alarm-color)'
+ */
+export function zoneColorVar(state: TState | null | undefined): string | null {
+  return state && COLORED_STATES.includes(state) ? `var(--kip-zone-${state}-color)` : null;
+}
+
 /**
  * The CSS variable of a widget colour. Follows the theme (light, dark, red night mode) by itself, without
  * reading it in the component.

@@ -24,7 +24,7 @@ import { isStale, type StaleInput } from './stale-reading';
   }
 })
 export class StaleReadingDirective {
-  /** The reading's staleness (`update.staleness`), or a flag. */
+  /** The reading (`reading()`), its staleness (`update.staleness`), or a flag. */
   public readonly kipStale = input<StaleInput>(null);
 
   private readonly group = inject(StaleGroup, { optional: true });

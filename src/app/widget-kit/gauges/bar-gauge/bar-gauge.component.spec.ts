@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { States } from '../../../core/interfaces/signalk-interfaces';
+import { NO_READING, type Reading } from '../../../core/widget/widget-reading';
 import { BarGaugeComponent } from './bar-gauge.component';
 
 describe('BarGaugeComponent', () => {
@@ -81,5 +83,49 @@ describe('BarGaugeComponent', () => {
 
     setInputs({ value: 40 });
     expect(query('.marker-layer')?.style.visibility).toBe('');
+  });
+
+  describe('with a reading', () => {
+    const reading = (more: Partial<Reading<unknown>>): Reading<unknown> => ({ ...NO_READING, received: true, unit: 'V', state: States.Normal, ...more });
+
+    it('shows its value, unit and zones, in the given colour', () => {
+      setInputs({ reading: reading({ value: 7.5, zones: [{ state: States.Warn, lower: 10 }] }), min: 0, max: 15, decimals: 2, integers: 2, color: 'blue' });
+      expect(query('.value')?.textContent).toBe('07.50');
+      expect(query('.value')?.style.color).toBe('blue');
+      expect(query('.kip-unit')?.textContent).toBe('V');
+      expect(query('.fill')?.style.transform).toBe('translateX(-50%)');
+      expect(queryAll('.zone')).toHaveLength(1);
+      expect(query('.zone')?.style.background).toBe('var(--kip-zone-warn-color)');
+      expect(parseFloat(cssVar(query('.zone'), '--start'))).toBeCloseTo(66.67, 1);
+    });
+
+    it('shows the given unit instead of the one of the reading', () => {
+      setInputs({ reading: reading({ value: 20, unit: '°C' }), unit: 'C' });
+      expect(query('.kip-unit')?.textContent).toBe('C');
+    });
+
+    it('blocks the number and the bar at the ends of the scale, in the zone colour of the true value', () => {
+      setInputs({ reading: reading({ value: 16, state: States.Alarm }), min: 0, max: 15, decimals: 0 });
+      expect(query('.value')?.textContent).toBe('15');
+      expect(query('.value')?.style.color).toBe('var(--kip-zone-alarm-color)');
+      expect(query('.fill')?.style.transform).toBe('translateX(0%)');
+      expect(query('.tile')?.getAttribute('aria-valuenow')).toBe('15');
+    });
+
+    it('shows -- over an empty bar with no value, and a text over an empty bar', () => {
+      setInputs({ reading: reading({ value: null }) });
+      expect(query('.value')?.textContent).toBe('--');
+      expect(query('.fill')?.style.transform).toBe('translateX(-100%)');
+      setInputs({ reading: reading({ value: '0:03', unit: '' }) });
+      expect(query('.value')?.textContent).toBe('0:03');
+      expect(query('.fill')?.style.transform).toBe('translateX(-100%)');
+    });
+
+    it('is under the stale mask while the reading is stale', () => {
+      setInputs({ reading: reading({ value: 7, staleness: { stale: true, since: new Date(), lastValue: 7 } }) });
+      expect(fixture.nativeElement.classList.contains('kip-stale-mask')).toBe(true);
+      setInputs({ reading: reading({ value: 8 }) });
+      expect(fixture.nativeElement.classList.contains('kip-stale-mask')).toBe(false);
+    });
   });
 });

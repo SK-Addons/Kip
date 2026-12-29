@@ -1,7 +1,8 @@
 import type { IPathStaleness, IPathUpdate } from '../../core/data/data.service';
+import type { Reading } from '../../core/widget/widget-reading';
 
-/** What `[kipStale]` and the helpers accept: an update's staleness, or a plain flag. */
-export type StaleInput = IPathStaleness | boolean | null | undefined;
+/** What `[kipStale]` and the helpers accept: a reading, an update's staleness, or a plain flag. */
+export type StaleInput = Pick<Reading<unknown>, 'staleness'> | IPathStaleness | boolean | null | undefined;
 
 /** Staleness per reading key, holding only the stale ones: `undefined` when all are fresh. */
 export type StaleByKey = Readonly<Partial<Record<string, IPathStaleness>>>;
@@ -9,12 +10,13 @@ export type StaleByKey = Readonly<Partial<Record<string, IPathStaleness>>>;
 /**
  * Whether a reading is stale.
  *
- * @param input An update's staleness, a flag, or nothing.
+ * @param input A reading, an update's staleness, a flag, or nothing.
  * @returns True when Signal K declared it stale.
  * @example isStale(update.staleness)
  */
 export function isStale(input: StaleInput): boolean {
-  return typeof input === 'boolean' ? input : !!input?.stale;
+  if (!input || typeof input === 'boolean') return !!input;
+  return 'staleness' in input ? input.staleness.stale : input.stale;
 }
 
 /**
