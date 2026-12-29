@@ -1,5 +1,5 @@
-import { formatNumber } from '../../core/utils/number-format.util';
-import { textWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
+import { formatNumber } from '../text/number-format.util';
+import { textWidthEm, unitWidthEm } from '../text/text.util';
 
 /**
  * Corner readouts of the steering dials (Wind Steer, Racesteer): a small label above a value and

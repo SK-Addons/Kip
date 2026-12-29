@@ -1,7 +1,7 @@
 // Import local Angular Google font and icon styles
 @use './styles-common/material-symbols.scss';
 @use './styles-common/roboto.scss';
-@use './app/widget-kit/layout/widget-title/title-tokens';
+@use './app/widget-kit/layout/title/title-tokens';
 
 @use './themes/_m3dark.scss' as dark;
 @use './themes/_m3light.scss' as light;
@@ -50,7 +50,7 @@
   --kip-page-gap: 16px;
 
   // Unit symbols after a value (.kip-unit, .kip-degree): sizes and gap in value font sizes.
-  // Same numbers as UNIT_SCALE, UNIT_GAP and DEGREE_SCALE in widget-text.util.ts.
+  // Same numbers as UNIT_SCALE, UNIT_GAP and DEGREE_SCALE in text.util.ts.
   --kip-unit-scale: 0.4;
   --kip-unit-gap: 0.12;
   --kip-degree-scale: 0.6;
@@ -658,7 +658,7 @@ widget-ais-radar {
   .ais-radar-plot {
     width: 100%;
     height: 100%;
-    --kip-stale-surface-color: var(--kip-card-background-color);
+    --kip-stale-surface-color: var(--kip-widget-card-background-color);
   }
 
   .ais-radar {
@@ -666,7 +666,7 @@ widget-ais-radar {
     width: 100%;
     height: 100%;
     border-radius: 12px;
-    background: var(--kip-card-background-color);
+    background: var(--kip-widget-card-background-color);
   }
 
   .radar-rings .ring {
@@ -758,7 +758,7 @@ widget-ais-radar {
   .ais-radar-filter-button.is-active {
     @include mat.fab-overrides((
       small-container-color: var(--kip-contrast-dim-color),
-      small-foreground-color: var(--kip-card-background-color),
+      small-foreground-color: var(--kip-widget-card-background-color),
     ));
   }
 
@@ -771,7 +771,7 @@ widget-ais-radar {
   .ais-radar-collision-button.is-active {
     @include mat.fab-overrides((
       small-container-color: var(--kip-contrast-dim-color),
-      small-foreground-color: var(--kip-card-background-color),
+      small-foreground-color: var(--kip-widget-card-background-color),
     ));
   }
 

@@ -1,12 +1,12 @@
 import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import type { WidgetConfig } from '../../core/widget/widget-config';
 import type { ITheme } from '../../core/theme/theme.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { formatNumber } from '../../core/utils/number-format.util';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { DatasetStreamService, IDatasetServiceDatasetConfig } from '../../core/history/dataset-stream.service';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { MinichartComponent } from '../../widget-kit/charts/minichart/minichart.component';

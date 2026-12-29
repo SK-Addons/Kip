@@ -1,10 +1,10 @@
 import { afterNextRender, Component, ElementRef, inject, input, OnInit } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-import { WidgetTitleComponent } from '../../../widget-kit/layout/widget-title/widget-title.component';
+import { WidgetTitleComponent } from '../../../widget-kit/layout/title/title.component';
 import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { GestureDirective, GesturePoint, WIDGET_EDIT_LONG_PRESS_MS } from "../../../core/input/gesture.directive";
 import { IWidget } from '../../../core/interfaces/widgets-interface';
-import { WidgetRuntimeDirective } from '../../../core/widget/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../../widget-kit/runtime/widget-runtime.directive';
 import { ToastService } from '../../../core/ui/toast.service';
 import { WidgetEditService } from '../../../core/dashboard/widget-edit.service';
 import { cloneDeep } from 'lodash-es';

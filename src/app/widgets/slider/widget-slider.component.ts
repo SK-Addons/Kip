@@ -3,13 +3,13 @@ import { Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime } from 'rxjs/operators';
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
-import { widgetConfig } from '../../core/widget/widget-config';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { shownValue } from '../../core/widget/widget-reading';
-import { formatNumber } from '../../core/utils/number-format.util';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
+import { shownValue } from '../../widget-kit/runtime/widget-reading';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { ITheme } from '../../core/theme/theme.service';
 import { controlColors } from '../../widget-kit/controls/control-colors';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
 import { DEFAULT_CONFIG } from './widget-slider.config';
 
 /** Keyboard step as a share of the range. */

@@ -1,17 +1,17 @@
 import { IDatasetServiceDatasetConfig } from '../../core/history/dataset-stream.service';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, input, untracked, computed, signal } from '@angular/core';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/history/dataset-stream.service';
 import { Subscription } from 'rxjs';
-import { formatNumber } from '../../core/utils/number-format.util';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { UnitsService } from '../../core/data/units.service';
-import { widgetConfig } from '../../core/widget/widget-config';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
 import { ITheme } from '../../core/theme/theme.service';
 
 import { Chart, ChartConfiguration, ChartData, ChartDataset, Scale, TimeUnit } from 'chart.js';
 import 'chartjs-adapter-date-fns';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { readingWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
+import { readingWidthEm, unitWidthEm } from '../../widget-kit/text/text.util';
 import { getColors } from '../../core/theme/theme-colors.util';
 import { gradientFill, withAlpha } from '../../widget-kit/charts/gradient-fill';
 import { chartMarks, drawingScale } from './chart-marks';

@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { describe, expect, it } from 'vitest';
-import { NO_READING, type Reading } from '../../core/widget/widget-reading';
+import { NO_READING, type Reading } from '../runtime/widget-reading';
 import { highestSeen, type NamedReadings } from './highest-seen';
 
 const amps = (value: number | null, unit = 'A'): Reading<number> => ({ ...NO_READING, received: true, value, unit });

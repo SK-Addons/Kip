@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import type { AisTrack } from '../../../core/data/ais-processing.service';
-import { formatNumber } from '../../../core/utils/number-format.util';
+import { formatNumber } from '../../../widget-kit/text/number-format.util';
 import { DialogAisTargetComponent } from './dialog-ais-target.component';
 
 describe('DialogAisTargetComponent', () => {

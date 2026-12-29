@@ -5,11 +5,11 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { paletteColorVar } from '../../core/theme/theme-colors.util';
 import type { ITheme } from '../../core/theme/theme.service';
-import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
-import { widgetConfig } from '../../core/widget/widget-config';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { gaugeTweenMs } from '../../widget-kit/gauges/tween.util';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { BarGaugeComponent } from '../../widget-kit/gauges/bar-gauge/bar-gauge.component';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
 import { DEFAULT_CONFIG } from './widget-simple-linear.config';
 
 @Component({

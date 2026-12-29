@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { States } from '../../../core/interfaces/signalk-interfaces';
-import { NO_READING, type Reading } from '../../../core/widget/widget-reading';
+import { NO_READING, type Reading } from '../../runtime/widget-reading';
 import { SvgCompassDialComponent } from './svg-compass-dial.component';
 
 describe('SvgCompassDialComponent', () => {

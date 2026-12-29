@@ -3,8 +3,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { isEqual } from 'lodash-es';
 import { type INotification, NotificationsService } from '../../core/notifications/notifications.service';
 import type { ITheme } from '../../core/theme/theme.service';
-import { widgetConfig } from '../../core/widget/widget-config';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
 import { type ZoneRow, ZoneStateRowComponent } from './zone-state-row/zone-state-row.component';
 import { DEFAULT_CONFIG } from './widget-zones-state-panel.config';
 

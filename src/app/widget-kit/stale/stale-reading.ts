@@ -1,5 +1,5 @@
 import type { IPathStaleness } from '../../core/data/data.service';
-import type { Reading } from '../../core/widget/widget-reading';
+import type { Reading } from '../runtime/widget-reading';
 
 /** What `[kipStale]` and the helpers accept: a reading, an update's staleness, or a plain flag. */
 export type StaleInput = Pick<Reading<unknown>, 'staleness' | 'received'> | IPathStaleness | boolean | null | undefined;

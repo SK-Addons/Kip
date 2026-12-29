@@ -33,7 +33,7 @@ import * as horizon from '../../../widgets/horizon/widget-horizon.config';
 import * as numeric from '../../../widgets/numeric/widget-numeric.config';
 import * as switchPanel from '../../../widgets/boolean-switch/widget-boolean-switch.config';
 import * as zonesPanel from '../../../widgets/zones-state-panel/widget-zones-state-panel.config';
-import * as radial from '../../../widgets/gauge-ng-radial/widget-gauge-ng-radial.config';
+import * as radial from '../../../widgets/radial/widget-radial.config';
 import * as steel from '../../../widgets/gauge-steel/widget-gauge-steel.config';
 import * as alternator from '../../../widgets/alternator/widget-alternator.config';
 import * as autopilot from '../../../widgets/autopilot/widget-autopilot.config';

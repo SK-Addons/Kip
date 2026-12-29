@@ -1,10 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { WidgetHeelGaugeComponent } from './widget-heel-gauge.component';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import { formatNumber } from '../../core/utils/number-format.util';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 
 describe('WidgetHeelGaugeComponent', () => {
   let fixture: ComponentFixture<WidgetHeelGaugeComponent>;

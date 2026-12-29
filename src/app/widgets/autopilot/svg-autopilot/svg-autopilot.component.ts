@@ -1,8 +1,8 @@
 import { Component, ElementRef, inject, input, viewChild, effect, computed, untracked, signal, OnDestroy } from '@angular/core';
 import { UnitsService } from '../../../core/data/units.service';
-import { formatNumber } from '../../../core/utils/number-format.util';
+import { formatNumber } from '../../../widget-kit/text/number-format.util';
 import { normalizeAngle } from '../../../core/utils/angle.util';
-import { interpolateValue, stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
+import { interpolateValue, stopTween, tweenTo } from '../../../widget-kit/gauges/tween.util';
 import { TurningElement } from '../../../widget-kit/gauges/turning-element';
 import { TApMode } from '../autopilot.interfaces';
 

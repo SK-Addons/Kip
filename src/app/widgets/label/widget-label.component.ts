@@ -1,9 +1,9 @@
 import { Component, computed, input } from '@angular/core';
-import { widgetConfig } from '../../core/widget/widget-config';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
 import { ITheme } from '../../core/theme/theme.service';
 import { getColors } from '../../core/theme/theme-colors.util';
-import { wrapCandidates } from '../../core/utils/widget-text.util';
-import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
+import { wrapCandidates } from '../../widget-kit/text/text.util';
+import { WidgetFitTextComponent } from '../../widget-kit/layout/fit-text/fit-text.component';
 import { DEFAULT_CONFIG } from './widget-label.config';
 
 @Component({

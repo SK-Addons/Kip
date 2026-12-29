@@ -5,12 +5,12 @@ import { Subject, filter } from 'rxjs';
 import { WidgetInverterComponent } from './widget-inverter.component';
 import { PATHS } from './widget-inverter.config';
 import type { IPathUpdateWithPath } from '../../core/data/data.service';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { UnitsService } from '../../core/data/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { formatNumber } from '../../core/utils/number-format.util';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
 
 describe('WidgetInverterComponent', () => {
   let fixture: ComponentFixture<WidgetInverterComponent>;

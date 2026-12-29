@@ -4,7 +4,7 @@ import { BehaviorSubject } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 import { type INotification, NotificationsService } from '../../core/notifications/notifications.service';
 import type { ITheme } from '../../core/theme/theme.service';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
 import { WidgetZonesStatePanelComponent } from './widget-zones-state-panel.component';
 import { DEFAULT_CONFIG, type ZonesStatePanelConfig } from './widget-zones-state-panel.config';
 

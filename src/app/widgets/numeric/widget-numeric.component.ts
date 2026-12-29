@@ -3,14 +3,14 @@ import { DatasetStreamService } from '../../core/history/dataset-stream.service'
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { paletteColorVar, zoneColorVar } from '../../core/theme/theme-colors.util';
 import { ITheme } from '../../core/theme/theme.service';
-import { fontsVersion, readingPattern, textWidthEm } from '../../core/utils/widget-text.util';
-import { widgetConfig } from '../../core/widget/widget-config';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { liveValue, readingText } from '../../core/widget/widget-reading';
+import { fontsVersion, readingPattern, textWidthEm } from '../../widget-kit/text/text.util';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
+import { liveValue, readingText } from '../../widget-kit/runtime/widget-reading';
 import { MinichartComponent } from '../../widget-kit/charts/minichart/minichart.component';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
-import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { WidgetFitTextComponent } from '../../widget-kit/layout/fit-text/fit-text.component';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
 import { DEFAULT_CONFIG } from './widget-numeric.config';
 
 /** The lowest and highest value seen, and the path and unit they are of. */

@@ -1,6 +1,6 @@
 import { zoneColorVar } from '../../core/theme/theme-colors.util';
-import { zoneHighlights } from '../../core/utils/zones-highlight.util';
-import type { Reading } from '../../core/widget/widget-reading';
+import { zoneHighlights } from '../gauges/zones-highlight.util';
+import type { Reading } from '../runtime/widget-reading';
 
 /** A zone band on a bar or arc, in percent of its length. */
 export interface ElectricalBand {

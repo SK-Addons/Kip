@@ -1,15 +1,15 @@
 import { Component, ElementRef, OnDestroy, Signal, WritableSignal, afterRenderEffect, computed, effect, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
-import { widgetConfig } from '../../core/widget/widget-config';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import type { Reading } from '../../core/widget/widget-reading';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
+import type { Reading } from '../../widget-kit/runtime/widget-reading';
 import { IPathUpdate } from '../../core/data/data.service';
 import { ITheme } from '../../core/theme/theme.service';
-import { formatNumber } from '../../core/utils/number-format.util';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { paletteColorVar } from '../../core/theme/theme-colors.util';
-import { gaugeTweenMs, interpolateValue, stopTween, tweenTo } from '../../core/utils/widget-tween.util';
+import { gaugeTweenMs, interpolateValue, stopTween, tweenTo } from '../../widget-kit/gauges/tween.util';
 import { DIAL_CX, DIAL_CY, range, ringArc, rotate } from '../../widget-kit/gauges/dial-geometry';
 import { ARC_SCALE, IArcScale, buildArcScale } from '../../widget-kit/gauges/arc-scale';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { DEFAULT_CONFIG, PATHS } from './widget-horizon.config';
 

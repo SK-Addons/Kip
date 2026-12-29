@@ -1,9 +1,9 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { resolvedConfig } from '../../core/widget/widget-paths';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { WidgetDatetimeComponent } from './widget-datetime.component';
 import * as config from './widget-datetime.config';

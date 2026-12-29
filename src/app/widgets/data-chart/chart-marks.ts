@@ -1,4 +1,4 @@
-import { formatNumber } from '../../core/utils/number-format.util';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { Chart, type Plugin } from 'chart.js';
 import { currentPoint } from '../../widget-kit/charts/current-point';
 

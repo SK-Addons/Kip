@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { NO_READING } from '../../core/widget/widget-reading';
+import { NO_READING } from '../runtime/widget-reading';
 import { barFill, ratingOf, zoneBands } from './electrical-format';
 
 describe('ratingOf', () => {

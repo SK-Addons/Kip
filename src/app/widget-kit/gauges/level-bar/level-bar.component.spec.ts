@@ -1,6 +1,6 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { NO_READING, type Reading } from '../../../core/widget/widget-reading';
+import { NO_READING, type Reading } from '../../runtime/widget-reading';
 import { LevelBarComponent } from './level-bar.component';
 
 describe('LevelBarComponent', () => {

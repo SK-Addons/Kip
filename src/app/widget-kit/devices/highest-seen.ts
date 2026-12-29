@@ -1,5 +1,5 @@
 import { linkedSignal } from '@angular/core';
-import type { Reading } from '../../core/widget/widget-reading';
+import type { Reading } from '../runtime/widget-reading';
 
 /** The readings to follow, each with a name of its own. */
 export type NamedReadings = readonly (readonly [name: string, reading: Reading<number>])[];

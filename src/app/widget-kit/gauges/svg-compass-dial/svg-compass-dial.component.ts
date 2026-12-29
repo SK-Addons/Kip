@@ -1,10 +1,10 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, input, untracked, viewChild } from '@angular/core';
 import { DIAL_CX, DIAL_CY, R_BEZEL, R_FACE, R_TICK, polar, range, taper, ticks } from '../dial-geometry';
 import { interpolateAngle, normalizeAngle } from '../../../core/utils/angle.util';
-import { stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
-import { SvgValueLayout, fitSvgText } from '../../../core/utils/widget-text.util';
+import { stopTween, tweenTo } from '../tween.util';
+import { SvgValueLayout, fitSvgText } from '../../text/text.util';
 import { zoneColorVar } from '../../../core/theme/theme-colors.util';
-import { type Reading, readingText } from '../../../core/widget/widget-reading';
+import { type Reading, readingText } from '../../runtime/widget-reading';
 import { StaleReadingDirective } from '../../stale/stale-reading.directive';
 
 /** 'card' rotates the card under a fixed needle at the top, pointing down; 'needle' keeps the card fixed and swings the needle. */
@@ -37,7 +37,7 @@ const TWEEN = 'heading';
  * It takes the angle, unit, zone colour of the value and stale mask from its `reading`.
  *
  * The card rotation, label rotations and needle are animated with
- * widget-tween (d3-transition) and are not bound in the template.
+ * tween.util (d3-transition) and are not bound in the template.
  *
  * @example
  * <svg-compass-dial label="Heading" [reading]="heading()" mode="card" />

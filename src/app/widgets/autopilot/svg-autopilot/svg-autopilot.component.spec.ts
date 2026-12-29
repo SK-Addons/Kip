@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatNumber } from '../../../core/utils/number-format.util';
+import { formatNumber } from '../../../widget-kit/text/number-format.util';
 import { SvgAutopilotComponent } from './svg-autopilot.component';
 
 describe('SvgAutopilotComponent', () => {

@@ -2,7 +2,7 @@ import { Component, NgZone, OnDestroy, OnInit, inject, input, signal } from '@an
 import { MatDividerModule } from '@angular/material/divider';
 import { TitleCasePipe } from '@angular/common';
 import type { AisAton, AisBasestation, AisSar, AisTrack, AisVessel } from '../../../core/data/ais-processing.service';
-import { formatNumber } from '../../../core/utils/number-format.util';
+import { formatNumber } from '../../../widget-kit/text/number-format.util';
 import { UnitsService } from '../../../core/data/units.service';
 
 @Component({

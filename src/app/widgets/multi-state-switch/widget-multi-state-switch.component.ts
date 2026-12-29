@@ -2,12 +2,12 @@ import { Component, computed, inject, input } from '@angular/core';
 import { ITheme } from '../../core/theme/theme.service';
 import { ISkPossibleValue } from '../../core/interfaces/signalk-interfaces';
 import { controlColors } from '../../widget-kit/controls/control-colors';
-import { widgetConfig } from '../../core/widget/widget-config';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
 import { MatIconModule } from '@angular/material/icon';
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
-import { createSwipeGuard } from '../../core/input/pointer-swipe-guard.util';
+import { createSwipeGuard } from '../../widget-kit/controls/pointer-swipe-guard.util';
 import { DEFAULT_CONFIG, type MultiStateSwitchConfig } from './widget-multi-state-switch.config';
 
 interface NumComparable {

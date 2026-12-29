@@ -1,11 +1,11 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { formatNumber } from '../../core/utils/number-format.util';
-import type { Reading } from '../../core/widget/widget-reading';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
+import type { Reading } from '../../widget-kit/runtime/widget-reading';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { resolvedConfig } from '../../core/widget/widget-paths';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { WidgetPositionComponent } from './widget-position.component';
 import * as config from './widget-position.config';

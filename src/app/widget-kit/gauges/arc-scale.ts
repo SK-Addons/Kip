@@ -1,4 +1,4 @@
-import { formatTicks } from '../../core/utils/data-scales.util';
+import { formatTicks } from './data-scales.util';
 import { polar, ringArc, rotate, ticks } from './dial-geometry';
 
 /**

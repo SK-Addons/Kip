@@ -567,7 +567,7 @@
     </g>
       <!-- Not on the turning dial: close-hauled lines and sectors keep their angles to the bow during a turn -->
       <g id="LayerLayline" [style.display]="closeHauledLineEnabled() && appWindAngle() !== null ? 'inline' : 'none'">
-        <!-- Path data written by the layline tween (widget-tween) -->
+        <!-- Path data written by the layline tween (tween.util) -->
         <path id="PortLayline" #stbdLayline
           style="fill:none;stroke-width:5;stroke-dasharray:40, 20;stroke-dashoffset:0;stroke-opacity:0.6"
           class="laylines" />

@@ -1,11 +1,11 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
 import { ITheme } from '../../core/theme/theme.service';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
 import { type BooleanControl, BooleanControlComponent } from '../../widget-kit/controls/boolean-control/boolean-control.component';
-import { widgetConfig } from '../../core/widget/widget-config';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { shownValue } from '../../core/widget/widget-reading';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
+import { shownValue } from '../../widget-kit/runtime/widget-reading';
 import { DEFAULT_CONFIG, type SwitchControl } from './widget-boolean-switch.config';
 
 /** On or off (the last known while stale), or null for no value. */

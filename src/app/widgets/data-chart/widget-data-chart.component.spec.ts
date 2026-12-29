@@ -1,7 +1,7 @@
-import { formatNumber } from '../../core/utils/number-format.util';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { DataService } from '../../core/data/data.service';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { concat, of, Subject } from 'rxjs';
@@ -49,7 +49,7 @@ import type { WidgetDataChartComponent as WidgetDataChartComponentType } from '.
 import { DEFAULT_CONFIG } from './widget-data-chart.config';
 import { DatasetStreamService, type IDatasetServiceDatapoint } from '../../core/history/dataset-stream.service';
 import { UnitsService } from '../../core/data/units.service';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
 
 const point = (timestamp: number, value: number): IDatasetServiceDatapoint =>
   ({ timestamp, data: { value, sma: value + 0.5, lastAverage: value, lastMinimum: value, lastMaximum: value } });

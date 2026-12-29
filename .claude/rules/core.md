@@ -18,14 +18,14 @@ The services of `core/` are in one folder per subject, with their directives, gu
 | `config/` | KIP's configuration and its files on the server. `upgrade/` converts the configurations saved by earlier versions |
 | `data/` | The values received: paths, units, AIS targets; and the timers |
 | `dashboard/` | Dashboards, widget editing, remote control of dashboards |
-| `widget/` | What a widget declares (`WidgetDefinition`), the service that lists and loads the widgets, what the host gives each one: its options, its data, how stale it is |
+| `widget/` | What KIP must know of a widget: what it declares (`WidgetDefinition`, options, paths), the type of its config, the service that lists and loads the widgets. What gives a widget its config and data is in `widget-kit/runtime/` |
 | `history/` | History API, series reconciliation, datasets |
 | `notifications/` | Signal K notifications and the alarm badge |
 | `plugin/` | Configuration of the server's plugins, and what KIP needs from one of them (Derived Data) |
 | `input/` | What the user does: gestures, keyboard shortcuts, the browser's own swipes |
 | `ui/` | What opens or drives KIP's interface: dialogs, toasts, side bars |
 
-No folder is named after a kind of Angular file (`directives/`, `pipes/`, `guards/`). `utils/` keeps only what has no subject.
+No folder is named after a kind of Angular file (`directives/`, `pipes/`, `guards/`). `utils/` keeps only what has no subject and serves more than the widgets: a helper that only widgets use goes in `widget-kit/`.
 
 A new service goes in the folder of its subject, and so does the client of an API that serves one subject. The folder says nothing of a service's lifetime: `SESSION_SERVICES` lists those that belong to the session.
 

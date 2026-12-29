@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
 import { DEFAULT_CONFIG } from './widget-windtrends-chart.config';
 import { DataService, FRESH_STALENESS, type IPathStaleness } from '../../core/data/data.service';
 import { Subscription } from 'rxjs';

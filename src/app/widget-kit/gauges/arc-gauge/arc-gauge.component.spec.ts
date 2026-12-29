@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { NO_READING, type Reading } from '../../../core/widget/widget-reading';
+import { NO_READING, type Reading } from '../../runtime/widget-reading';
 import type { ElectricalBand } from '../../devices/electrical-format';
 import { StaleGroupDirective } from '../../stale/stale-group.directive';
 import { StaleReadingDirective } from '../../stale/stale-reading.directive';

@@ -1,4 +1,4 @@
-<widget-layout [titleText]="cfg().title">
+<widget-layout [titleText]="cfg().title" [color]="cfg().color">
   @if (reading().received) {
     <bar-gauge
       [reading]="reading()"

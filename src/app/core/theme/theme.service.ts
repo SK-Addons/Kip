@@ -113,7 +113,7 @@ export class ThemeService {
       });
     });
 
-    // Size of the widget titles: a class that sets it for all of them (widget-title/_title-tokens.scss).
+    // Size of the widget titles: a class that sets it for all of them (title/_title-tokens.scss).
     effect(() => {
       const chosen = this._settings.widgetTitleSize() ?? DEFAULT_WIDGET_TITLE_SIZE;
       for (const size of WIDGET_TITLE_SIZES) {

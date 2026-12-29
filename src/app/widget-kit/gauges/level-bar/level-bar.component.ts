@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import type { Reading } from '../../../core/widget/widget-reading';
+import type { Reading } from '../../runtime/widget-reading';
 import type { ElectricalBand } from '../../devices/electrical-format';
 import { StaleReadingDirective } from '../../stale/stale-reading.directive';
 

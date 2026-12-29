@@ -1,6 +1,6 @@
 import { Component, effect, inject, signal, input } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { widgetConfig } from '../../core/widget/widget-config';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
 import { ITheme } from '../../core/theme/theme.service';
 import { EmbeddedPageDirective } from '../../widget-kit/embedded-page/embedded-page.directive';
 import { DEFAULT_CONFIG } from './widget-iframe.config';

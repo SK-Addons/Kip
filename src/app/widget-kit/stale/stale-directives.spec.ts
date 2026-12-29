@@ -6,7 +6,7 @@ import { StaleGroupDirective } from './stale-group.directive';
 import { StaleReadingDirective } from './stale-reading.directive';
 import { OuterStaleGroup, StaleGroup } from './stale-group';
 import type { StaleInput } from './stale-reading';
-import { NO_READING } from '../../core/widget/widget-reading';
+import { NO_READING } from '../runtime/widget-reading';
 
 const STALE: IPathStaleness = { stale: true, since: new Date(2026, 0, 1, 10, 2), lastValue: 12.5 };
 
