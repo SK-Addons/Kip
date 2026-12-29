@@ -1,11 +1,6 @@
 export const DefaultNotificationConfig = {
   "disableNotifications": false,
-  "menuGrouping": true,
-  "security": {
-    "disableSecurity": true,
-  },
   "devices": {
-    "disableDevices": false,
     "showNormalState": false,
     "showNominalState": false,
   },
@@ -14,7 +9,7 @@ export const DefaultNotificationConfig = {
     "muteApp": false,
     "muteNormal": true,
     "muteNominal": true,
-    "muteWarn": true,
+    "muteWarn": false,
     "muteAlert": false,
     "muteAlarm": false,
     "muteEmergency": false,
