@@ -117,6 +117,32 @@ describe('deviceReadings', () => {
     expect(streams.used.get('self.pumps.b.name')).toBe(false);
   });
 
+  it('sorts the selected devices too', () => {
+    selected.set(['10', '2']);
+    TestBed.tick();
+    push(pathUpdate('self.pumps.10.flow', 1), pathUpdate('self.pumps.2.flow', 1));
+    expect(pumps().map(pump => pump.id)).toEqual(['2', '10']);
+  });
+
+  it('works out a unit from the units of the user', () => {
+    const boilers = TestBed.runInInjectionContext(() => deviceReadings(PATHS, {
+      heat: { path: 'heat', unit: user => user['Temperature'] === 'f' ? 'f' : 'c' }
+    }, () => []));
+    TestBed.tick();
+    push(pathUpdate('self.pumps.a.heat', 20));
+    temperature.set('k');
+    expect(boilers()[0].heat).toMatchObject({ value: 20, unit: 'c' });
+    temperature.set('f');
+    expect(boilers()[0].heat).toMatchObject({ value: 40, unit: 'f' });
+  });
+
+  it('takes a device id of several path segments', () => {
+    const parts = TestBed.runInInjectionContext(() => deviceReadings(PATHS, METRICS, () => [], { idParts: 2 }));
+    TestBed.tick();
+    push(pathUpdate('self.pumps.bilge.0.output.flow', 1), pathUpdate('self.pumps.bilge.flow', 1));
+    expect(parts().map(pump => [pump.id, pump.flow.value])).toEqual([['bilge.0', 10]]);
+  });
+
   it('keeps the same object for a device none of whose readings changed', () => {
     push(pathUpdate('self.pumps.a.flow', 1), pathUpdate('self.pumps.b.flow', 1));
     const [a, b] = pumps();

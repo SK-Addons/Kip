@@ -1,6 +1,6 @@
-<widget-layout [titleText]="displayLabel()" [color]="colorRole()">
-  @if (hasEngines()) {
-    <div [class]="'elec engine layout-' + layout()" [style.--items]="views().length || 1">
+<widget-layout [titleText]="title()" [color]="colorRole()">
+  @if (views().length) {
+    <div [class]="'elec engine layout-' + layout()" [style.--items]="views().length" [style.--value-color]="color()">
       @switch (layout()) {
 
         <!-- Classic: tachometer with hour meter and alarm lamps, plus small dials -->
@@ -35,14 +35,14 @@
         @case ('dial') {
           <div class="engine-columns">
             @for (v of views(); track v.id) {
-              <div class="dial-col" [class.named]="showNames()" kipStaleGroup [kipStaleGroupLive]="v.lamps.length > 0">
-                @if (showNames()) {
+              <div class="dial-col" [class.named]="!single()" kipStaleGroup [kipStaleGroupLive]="v.lamps.length > 0">
+                @if (!single()) {
                   <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
                 }
                 <div class="dial-wrap rev-dial">
-                  <svg-dial-gauge label="RPM" [kipStale]="v.rpmStaleness" [valueText]="v.rpmText" [value]="v.rpmK" [min]="0"
-                    [max]="v.rpmMaxK" [majorTicks]="v.rpmDial.majorTicks" [highlights]="v.rpmDial.highlights"
-                    [color]="v.rpmColor" [scaleColor]="widgetColors().dim" [valueColor]="v.rpmColor"
+                  <svg-dial-gauge label="RPM" [kipStale]="v.revs" [valueText]="v.revsText" [value]="v.revsK" [min]="0"
+                    [max]="v.tach?.max ?? 0" [highlights]="v.tach?.highlights ?? []"
+                    [color]="v.revsColor" [scaleColor]="dimColor()" [valueColor]="v.revsColor"
                     [showTicks]="false" [animationMs]="dialAnimationMs()" />
                   <div class="dial-extra">
                     <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
@@ -50,8 +50,9 @@
                 </div>
                 <div class="reading-grid">
                   @for (r of v.readings; track r.kind) {
-                    <div class="reading-cell" [kipStale]="r.staleness">
-                      <ng-container *ngTemplateOutlet="readingBody; context: { $implicit: r }" />
+                    <div class="reading-cell" kipStaleGroup>
+                      <span class="label">{{ r.label }}</span>
+                      <widget-value class="value" [reading]="r.reading" [decimals]="r.decimals" />
                     </div>
                   }
                 </div>
@@ -64,8 +65,8 @@
         @case ('columns') {
           <div class="engine-columns">
             @for (v of views(); track v.id) {
-              <div class="col" [class.single]="!showNames()" kipStaleGroup [kipStaleGroupLive]="v.lamps.length > 0" #group="kipStaleGroup">
-                @if (showNames()) {
+              <div class="col" [class.single]="single()" kipStaleGroup [kipStaleGroupLive]="v.lamps.length > 0" #group="kipStaleGroup">
+                @if (!single()) {
                   <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
                 }
                 <div class="rpm-line">
@@ -75,8 +76,9 @@
                 <ng-container *ngTemplateOutlet="rpmBar; context: { $implicit: v }; injector: group.injector" />
                 <div class="reading-rows">
                   @for (r of v.readings; track r.kind) {
-                    <div class="reading-row" [kipStale]="r.staleness">
-                      <ng-container *ngTemplateOutlet="readingBody; context: { $implicit: r }" />
+                    <div class="reading-row" kipStaleGroup>
+                      <span class="label">{{ r.label }}</span>
+                      <widget-value class="value" [reading]="r.reading" [decimals]="r.decimals" />
                     </div>
                   }
                 </div>
@@ -90,7 +92,7 @@
           <div class="compact-rows" role="list">
             @for (v of views(); track v.id) {
               <div class="compact-row" role="listitem" kipStaleGroup [kipStaleGroupLive]="v.lamps.length > 0" #group="kipStaleGroup">
-                @if (showNames()) {
+                @if (!single()) {
                   <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
                 }
                 <div class="rpm-line">
@@ -117,23 +119,18 @@
 </ng-template>
 
 <ng-template #rpmText let-v>
-  <span class="rpm" [style.color]="v.rpmColor" [kipStale]="v.rpmStaleness">{{ v.rpmText }}<span class="kip-unit">{{ rpmUnit() }}</span></span>
-</ng-template>
-
-<ng-template #readingBody let-r>
-  <span class="label">{{ r.label }}</span>
-  <span class="value" [style.color]="r.valueColor">{{ r.valueText }}<span class="kip-unit">{{ r.unit }}</span></span>
+  <widget-value class="rpm" [reading]="v.revs" [decimals]="0" />
 </ng-template>
 
 <ng-template #tach let-v>
   <div class="dial-wrap tach">
-    <svg-dial-gauge label="RPM × 1000" [kipStale]="v.rpmStaleness" [valueText]="v.rpmText" [value]="v.rpmK" [min]="0"
-      [max]="v.rpmMaxK" [majorTicks]="v.rpmDial.majorTicks" [minorTicks]="v.rpmDial.minorTicks" [labelTicks]="v.rpmDial.labelTicks"
-      [highlights]="v.rpmDial.highlights" [color]="v.rpmColor" [scaleColor]="widgetColors().dim" [valueColor]="v.rpmColor"
+    <svg-dial-gauge label="RPM × 1000" [kipStale]="v.revs" [valueText]="v.revsText" [value]="v.revsK" [min]="0"
+      [max]="v.tach.max" [majorTicks]="v.tach.majorTicks" [minorTicks]="v.tach.minorTicks" [labelTicks]="v.tach.labelTicks"
+      [highlights]="v.tach.highlights" [color]="v.revsColor" [scaleColor]="dimColor()" [valueColor]="v.revsColor"
       [showBar]="dialShowBar()" [showNeedle]="dialShowNeedle()" [needleStyle]="dialNeedleStyle()"
       [animationMs]="dialAnimationMs()" />
     <div class="dial-extra">
-      @if (v.hoursText) { <span class="hours" [kipStale]="v.hoursStaleness">{{ v.hoursText }}</span> }
+      @if (v.hours.value !== null) { <widget-value class="hours" plainUnit [reading]="v.hours" /> }
       <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
     </div>
   </div>
@@ -141,15 +138,15 @@
 
 <!-- Small dials: ticks without numerals, so the reading stays legible at small sizes -->
 <ng-template #smallDial let-r>
-  <svg-dial-gauge class="small-dial" [kipStale]="r.staleness" [label]="r.label" [valueText]="r.valueText" [unit]="r.unit"
-    [value]="r.value" [min]="r.scale.min" [max]="r.scale.max" [majorTicks]="r.scale.majorTicks" [minorTicks]="r.scale.minorTicks"
-    [highlights]="r.scale.highlights" [color]="r.valueColor" [scaleColor]="widgetColors().dim" [valueColor]="r.valueColor"
+  <svg-dial-gauge class="small-dial" [kipStale]="r.reading" [label]="r.label" [valueText]="r.text" [unit]="r.reading.unit"
+    [value]="r.reading.value" [min]="r.scale.min" [max]="r.scale.max" [majorTicks]="r.scale.majorTicks" [minorTicks]="r.scale.minorTicks"
+    [highlights]="r.scale.highlights" [color]="r.color" [scaleColor]="dimColor()" [valueColor]="r.color"
     [showBar]="dialShowBar()" [showNeedle]="dialShowNeedle()"
     [needleStyle]="dialNeedleStyle()" [animationMs]="dialAnimationMs()" />
 </ng-template>
 
 <ng-template #rpmBar let-v>
-  <div class="bar rpm-bar" [kipStale]="v.rpmStaleness">@for (b of v.rpmBands; track $index) { <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b> }<i [style.width.%]="v.rpmFraction * 100" [style.background]="v.rpmColor"></i></div>
+  <div class="bar rpm-bar" [kipStale]="v.revs">@for (b of v.bands; track $index) { <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b> }<i [style.width.%]="v.revsPct" [style.background]="v.revsColor"></i></div>
 </ng-template>
 
 <ng-template #lampIcons let-lamps>

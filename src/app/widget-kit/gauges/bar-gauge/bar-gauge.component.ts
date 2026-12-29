@@ -4,7 +4,7 @@ import { formatTicks } from '../../../core/utils/data-scales.util';
 import { interpolateValue, stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
 import { fontsVersion, unitWidthEm } from '../../../core/utils/widget-text.util';
 import { zoneColorVar } from '../../../core/theme/theme-colors.util';
-import { zonesOnScale } from '../../../core/utils/zones-highlight.util';
+import { zoneHighlights } from '../../../core/utils/zones-highlight.util';
 import { type Reading, readingText } from '../../../core/widget/widget-reading';
 import { StaleReadingDirective } from '../../stale/stale-reading.directive';
 
@@ -95,8 +95,7 @@ export class BarGaugeComponent implements OnDestroy {
   private readonly shownHighlights = computed<IDataHighlight[]>(() => {
     const zones = this.readingZones();
     if (!zones) return this.highlights();
-    return zonesOnScale(zones, this.min(), this.max())
-      .map(({ from, to, state }) => ({ from, to, color: zoneColorVar(state) ?? 'transparent' }));
+    return zoneHighlights(zones, this.min(), this.max());
   });
 
   protected readonly isVertical = computed(() => this.orientation() === 'vertical');

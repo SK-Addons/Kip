@@ -1,7 +1,7 @@
 import { computed, type Signal } from '@angular/core';
 import { FRESH_STALENESS, type IPathStaleness, type IPathUpdate } from '../data/data.service';
 import type { UnitsService } from '../data/units.service';
-import type { ISkZone, TState } from '../interfaces/signalk-interfaces';
+import type { ISkDisplayScale, ISkZone, TState } from '../interfaces/signalk-interfaces';
 import { mostSevereState } from '../utils/zone-state.util';
 import { formatNumber, type NumberFormatOptions } from '../utils/number-format.util';
 
@@ -22,8 +22,18 @@ export interface Reading<T = number | string> {
   readonly state: TState | null;
   /** The zones of the path, in the display unit; empty when the widget ignores zones. The same array until they change. */
   readonly zones: readonly ISkZone[];
+  /** The scale Signal K gives the path to show it on, in the display unit; `null` for none. The same object until it changes. */
+  readonly range: ReadingRange | null;
+  /** The name Signal K gives the path (`displayName`); empty for none. */
+  readonly displayName: string;
   /** Whether Signal K declared the value stale: for `[kipStale]`. */
   readonly staleness: IPathStaleness;
+}
+
+/** The ends of a scale. */
+export interface ReadingRange {
+  readonly min: number;
+  readonly max: number;
 }
 
 /** No zones: always the same array, so what draws them does not draw again. */
@@ -31,13 +41,13 @@ export const NO_ZONES: readonly ISkZone[] = Object.freeze([]);
 
 /** The reading of a path that delivered nothing yet, or that the user did not choose. */
 export const NO_READING: Reading<never> = Object.freeze({
-  value: null, received: false, unit: '', state: null, zones: NO_ZONES, staleness: FRESH_STALENESS
+  value: null, received: false, unit: '', state: null, zones: NO_ZONES, range: null, displayName: '', staleness: FRESH_STALENESS
 });
 
 /** Whether two readings show the same thing. */
 export function sameReading(a: Reading<unknown>, b: Reading<unknown>): boolean {
   return Object.is(a.value, b.value) && a.received === b.received && a.unit === b.unit
-    && a.state === b.state && a.zones === b.zones
+    && a.state === b.state && a.zones === b.zones && a.range === b.range && a.displayName === b.displayName
     && a.staleness.stale === b.staleness.stale && a.staleness.since?.getTime() === b.staleness.since?.getTime();
 }
 
@@ -88,6 +98,11 @@ export function readingOf({ latest, unit, ignoreZones, toValue }: ReadingSource,
     if (!list?.length) return NO_ZONES;
     return to ? zonesInUnit(list, bound => units.convertToUnit(to, bound)) : list;
   });
+  const displayScale = computed(() => latest()?.meta?.displayScale);
+  const range = computed(() => {
+    const to = unit();
+    return rangeInUnit(displayScale(), bound => (to ? units.convertToUnit(to, bound) : bound));
+  });
   return computed<Reading<unknown>>(() => {
     const update = latest();
     if (!update) return { ...NO_READING, unit: symbol() };
@@ -99,6 +114,8 @@ export function readingOf({ latest, unit, ignoreZones, toValue }: ReadingSource,
       unit: symbol(),
       state: ignoreZones() ? null : state,
       zones: zones(),
+      range: range(),
+      displayName: update.meta?.displayName?.trim() ?? '',
       staleness
     };
   }, { equal: sameReading });
@@ -123,6 +140,20 @@ export function zonesInUnit(zones: readonly ISkZone[], convert: (bound: number) 
 }
 
 /**
+ * A display scale in a display unit. Without a lower end, it starts at 0 in that unit.
+ *
+ * @param scale The path's `displayScale`, in its Signal K unit.
+ * @param convert Converts one end.
+ * @returns The two ends; null without an upper end, or when they are not the numbers of a scale.
+ */
+function rangeInUnit(scale: ISkDisplayScale | undefined, convert: (bound: number) => unknown): ReadingRange | null {
+  if (scale?.upper == null) return null;
+  const min = scale.lower == null ? 0 : convert(scale.lower);
+  const max = convert(scale.upper);
+  return typeof min === 'number' && typeof max === 'number' && max > min ? { min, max } : null;
+}
+
+/**
  * The value of a reading as text.
  *
  * @param value The reading's value.
@@ -143,7 +174,7 @@ export function readingText(value: unknown, decimals: number, options?: NumberFo
  * @param readings The readings it comes from.
  * @param compute Gives the value from theirs, in the same order.
  * @param unit The symbol of its unit.
- * @returns A new reading, without zones.
+ * @returns A new reading, without zones, scale nor name.
  * @example combine([c.voltage, c.current], (volts, amps) => volts * amps, 'W')
  */
 export function combine<V extends readonly unknown[], T>(
@@ -157,6 +188,8 @@ export function combine<V extends readonly unknown[], T>(
     unit,
     state: mostSevereState(all.map(reading => reading.state)),
     zones: NO_ZONES,
+    range: null,
+    displayName: '',
     staleness: all.find(reading => reading.staleness.stale)?.staleness ?? FRESH_STALENESS
   };
 }

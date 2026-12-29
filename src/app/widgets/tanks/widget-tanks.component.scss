@@ -60,6 +60,11 @@
   overflow: hidden;
   background: var(--elec-track);
 
+  // Its mask spills around it.
+  &.kip-stale-mask {
+    overflow: visible;
+  }
+
   i {
     position: absolute;
     inset: auto 0 0 0;

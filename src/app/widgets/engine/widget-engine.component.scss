@@ -177,6 +177,7 @@ svg-dial-gauge {
   .value {
     font-size: 1.35em;
     font-weight: 600;
+    color: var(--value-color);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -215,6 +216,7 @@ svg-dial-gauge {
 }
 
 .rpm {
+  color: var(--value-color);
   font-size: 2em;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -249,6 +251,7 @@ svg-dial-gauge {
   .value {
     font-size: 1.05em;
     font-weight: 600;
+    color: var(--value-color);
     font-variant-numeric: tabular-nums;
   }
 }

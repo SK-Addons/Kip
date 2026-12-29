@@ -1,6 +1,6 @@
 import { computed, effect, inject, signal, untracked, type Signal, type WritableSignal } from '@angular/core';
 import type { IPathUpdate } from '../../core/data/data.service';
-import { UnitsService } from '../../core/data/units.service';
+import { type IUnitDefaults, UnitsService } from '../../core/data/units.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { WidgetPaths } from '../../core/widget/widget-paths';
 import { combine, hasSent, type Reading, readingOf, shownValue } from '../../core/widget/widget-reading';
@@ -13,9 +13,9 @@ export interface DeviceMetric {
   path: string | readonly string[];
   /** What it holds; a number when absent. A `flag` is a boolean, also sent as 1 / 0 or 'on' / 'off'. */
   type?: 'number' | 'text' | 'flag';
-  /** The unit of a number, as a KIP unit key (`V`). */
-  unit?: string;
-  /** In place of `unit`: the unit the user chose for this kind of value in KIP's units (`Temperature`). */
+  /** The unit of a number, as a KIP unit key (`V`); a function works it out from the units the user chose in KIP. */
+  unit?: string | ((userUnits: IUnitDefaults) => string);
+  /** In place of `unit`: the unit the user chose for this kind of value (`Temperature`), whatever it is. */
   userUnit?: string;
   /** It does not change (a name, a rating): its staleness does not count for the widget. */
   descriptive?: true;
@@ -44,14 +44,15 @@ interface DeviceEntry<M extends DeviceMetrics> {
  * @param paths The widget's `PATHS`, with its discovery path (`deviceDiscoveryPath()`).
  * @param metrics What the widget shows of each device: only that is read.
  * @param selectedIds The ids of the selected devices; empty shows every one.
- * @returns The devices shown, in the order of the selection, else sorted by id.
+ * @param options `idParts`: how many path segments make a device id; 2 for `fuel.0`, 1 by default.
+ * @returns The devices shown, sorted by id, numbers as numbers.
  *
  * @example
  * const METRICS = { voltage: { path: ['output.voltage', 'voltage'], unit: 'V' }, stage: { path: 'chargingMode', type: 'text' } } satisfies DeviceMetrics;
  * protected readonly chargers = deviceReadings(PATHS, METRICS, () => trackedDeviceIds(this.config().charger.trackedDevices));
  * // chargers()[0].voltage.value
  */
-export function deviceReadings<M extends DeviceMetrics>(paths: WidgetPaths, metrics: M, selectedIds: () => readonly string[]): Signal<readonly Device<M>[]> {
+export function deviceReadings<M extends DeviceMetrics>(paths: WidgetPaths, metrics: M, selectedIds: () => readonly string[], { idParts = 1 } = {}): Signal<readonly Device<M>[]> {
   const streams = inject(WidgetDataDirective);
   const units = inject(UnitsService);
   const { options } = inject(WidgetRuntimeDirective);
@@ -78,8 +79,9 @@ export function deviceReadings<M extends DeviceMetrics>(paths: WidgetPaths, metr
 
   const take = (path: string, update: IPathUpdate, ids: readonly string[]): boolean => {
     if (!path.startsWith(root)) return false;
-    const [id, ...rest] = path.slice(root.length).split('.');
-    const metricPath = rest.join('.');
+    const segments = path.slice(root.length).split('.');
+    const id = segments.slice(0, idParts).join('.');
+    const metricPath = segments.slice(idParts).join('.');
     const count = counts.get(metricPath);
     if (count === undefined) return false;
     let entry = entries().get(id);
@@ -100,7 +102,7 @@ export function deviceReadings<M extends DeviceMetrics>(paths: WidgetPaths, metr
 
   return computed(() => {
     const found = entries();
-    const ids = selected().length ? selected() : [...found.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const ids = [...(selected().length ? selected() : found.keys())].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     return ids.flatMap(id => found.get(id)?.device() ?? []);
   }, { equal: sameItems });
 }
@@ -124,7 +126,11 @@ export function powerFrom(voltage: Reading<number>, current: Reading<number>): R
 /** The reading of a metric, from the latest update of each of its paths. */
 function metricReading(metric: DeviceMetric, updates: readonly Signal<IPathUpdate | null>[], units: UnitsService, ignoreZones: Signal<boolean>): Signal<Reading<unknown>> {
   const isNumber = !metric.type || metric.type === 'number';
-  const unit = computed(() => (isNumber ? metric.unit ?? (metric.userUnit ? units.getDefaults()[metric.userUnit] : null) : null));
+  const unit = computed(() => {
+    if (!isNumber) return null;
+    if (typeof metric.unit === 'function') return metric.unit(units.getDefaults());
+    return metric.unit ?? (metric.userUnit ? units.getDefaults()[metric.userUnit] : null);
+  });
   const update = computed(() => {
     const received = updates.map(latest => latest()).filter(latest => latest !== null);
     const withValue = received.filter(latest => parsed(shownValue(latest), metric.type) !== null);

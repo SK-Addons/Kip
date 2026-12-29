@@ -3,18 +3,16 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetTanksComponent } from './widget-tanks.component';
 import { PATHS } from './widget-tanks.config';
-import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
+import type { IPathUpdateWithPath } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { UnitsService } from '../../core/data/units.service';
-import { States, TState } from '../../core/interfaces/signalk-interfaces';
-import type { ITheme } from '../../core/theme/theme.service';
-import type { TankView } from './widget-tanks.types';
+import { States } from '../../core/interfaces/signalk-interfaces';
+import { formatNumber } from '../../core/utils/number-format.util';
 
 describe('WidgetTanksComponent', () => {
   let fixture: ComponentFixture<WidgetTanksComponent>;
-  let component: WidgetTanksComponent;
   let live: Subject<IPathUpdateWithPath>;
   let streams: FakeWidgetData;
 
@@ -29,25 +27,13 @@ describe('WidgetTanksComponent', () => {
     meta[path] = value;
     streams.metaChanged(path);
   };
+  let volumeUnit = 'liter';
   const units = {
-    convertToUnit: (unit: string, v: number) => unit === 'liter' ? v * 1000 : unit === 'gallon' ? v * 264.172 : v,
-    getDefaults: () => ({ Volume: 'liter' }),
+    convertToUnit: (unit: string, v: number) => unit === 'liter' ? v * 1000 : unit === 'gallon' ? v * 264.172 : unit === 'percent' ? v * 100 : v,
+    getDefaults: () => ({ Volume: volumeUnit }),
     getSymbol: (unit: string) => ({ celsius: '°C', percent: '%', Hours: 'h', liter: 'L', gallon: 'gal' } as Record<string, string>)[unit] ?? unit,
   };
-  const theme = {
-    contrast: '#fff', contrastDim: '#aaa', contrastDimmer: '#555',
-    orange: '#ff8a3d', orangeDim: '#da986f', orangeDimmer: '#573929',
-    yellow: '#ffd400', yellowDim: '#e0c24a', yellowDimmer: '#5a4c1f',
-    blue: '#4c9bff', blueDim: '#6fa2e4', blueDimmer: '#253e5f',
-    purple: '#9a7bf0', purpleDim: '#9e8fdb', purpleDimmer: '#3b355b',
-    grey: '#8c99ab', greyDim: '#95a1b1', greyDimmer: '#373e48',
-    zoneNominal: '#4c9bff', zoneAlert: '#f2c230', zoneWarn: '#ff8a3d', zoneAlarm: '#f0524d', zoneEmergency: '#ff2d2d'
-  } as unknown as ITheme;
-
-  const update = (path: string, value: unknown, state: TState = States.Normal): IPathUpdateWithPath => ({
-    path,
-    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state, staleness: FRESH_STALENESS, meta: null }
-  });
+  const { pathUpdate: update, staleUpdate } = FakeWidgetData;
   const boat = [
     update('self.tanks.blackWater.0.currentLevel', 0.86, States.Warn),
     update('self.tanks.blackWater.0.capacity', 0.08),
@@ -70,135 +56,135 @@ describe('WidgetTanksComponent', () => {
       ]
     }).compileComponents();
     fixture = TestBed.createComponent(WidgetTanksComponent);
-    component = fixture.componentInstance;
     fixture.componentRef.setInput('id', 'w-tanks');
     fixture.componentRef.setInput('type', 'widget-tanks');
-    fixture.componentRef.setInput('theme', theme);
+    fixture.componentRef.setInput('theme', {});
     fixture.detectChanges();
   };
-  const views = () => (component as unknown as { views: () => TankView[] }).views();
+  const host = () => fixture.nativeElement as HTMLElement;
+  const push = (...updates: IPathUpdateWithPath[]) => {
+    updates.forEach(item => live.next(item));
+    fixture.detectChanges();
+  };
+  /** The tanks as shown, in order. */
+  const tanks = () => [...host().querySelectorAll<HTMLElement>('.tank-col, .tank-row')].map(element => {
+    const bar = element.querySelector<HTMLElement>('i')!;
+    return {
+      name: element.querySelector('.name')!.textContent,
+      percent: element.querySelector('.pct')!.textContent?.trim(),
+      volume: element.querySelector('.volume')!.textContent,
+      label: element.getAttribute('aria-label'),
+      fill: bar.style.height || bar.style.width,
+      barColor: bar.style.background,
+      percentColor: element.querySelector<HTMLElement>('.pct')!.style.color,
+      masked: [element, ...element.querySelectorAll('*')].filter(part => part.classList.contains('kip-stale-mask')).map(part => part.className.split(' ').find(name => !name.startsWith('kip-')))
+    };
+  });
+  const tank = (name: string) => tanks().find(shown => shown.name === name)!;
+  const liters = (current: number, capacity: number) => `${formatNumber(current, 0)} / ${formatNumber(capacity, 0)} L`;
 
   beforeEach(() => {
     TestBed.resetTestingModule();
+    volumeUnit = 'liter';
+    options.tankLayout = 'columns';
     options.ignoreZones = false;
     options.tank.trackedDevices = [];
     for (const k of Object.keys(meta)) delete meta[k];
   });
 
-  it('discovers tanks and orders them fuel, water, grey, black', async () => {
+  it('finds the tanks, in the order fuel, water, grey, black, and numbers a type only when it has several', async () => {
     await create(boat);
     expect(PATHS).toMatchObject({ devices: { path: 'self.tanks.*' } });
-    expect(streams.observed).toContain('devices');
-    expect(views().map(t => t.id)).toEqual(['fuel.0', 'fuel.1', 'freshWater.0', 'blackWater.0']);
+    expect(streams.observed).toEqual(['devices']);
+    expect(tanks().map(shown => shown.name)).toEqual(['Fuel 0', 'Fuel 1', 'Water', 'Black']);
   });
 
-  it('names tanks by type, numbering only when a type has several', async () => {
-    await create(boat);
-    expect(views().map(t => t.name)).toEqual(['Fuel 0', 'Fuel 1', 'Water', 'Black']);
+  it('puts a type it does not know last, under its own name', async () => {
+    await create([update('self.tanks.beer.0.currentLevel', 0.5), ...boat]);
+    expect(tanks().at(-1)).toMatchObject({ name: 'beer', barColor: 'var(--kip-contrast-color)' });
   });
 
-  it('prefers the Signal K display name, then the published name', async () => {
-    meta['self.tanks.fuel.1.currentLevel'] = { displayName: 'Stbd fuel' };
+  it('takes the display name of Signal K, then the published name, whenever they come', async () => {
     await create([...boat, update('self.tanks.fuel.0.name', 'Port tank')]);
-    expect(views().slice(0, 2).map(t => t.name)).toEqual(['Port tank', 'Stbd fuel']);
+    expect(tanks().slice(0, 2).map(shown => shown.name)).toEqual(['Port tank', 'Fuel 1']);
+    setMeta('self.tanks.fuel.1.currentLevel', { displayName: 'Stbd fuel' });
+    setMeta('self.tanks.fuel.0.currentLevel', { displayName: 'Main' });
+    fixture.detectChanges();
+    expect(tanks().slice(0, 2).map(shown => shown.name)).toEqual(['Main', 'Stbd fuel']);
   });
 
-  it('shows percentage and volume against capacity in the user unit', async () => {
+  it.each(['columns', 'rows'])('shows the percentage, and the volume against the capacity (%s)', async layout => {
+    options.tankLayout = layout;
     await create(boat);
-    const water = views().find(t => t.id === 'freshWater.0')!;
-    expect(water.percentText).toBe('72');
-    expect(water.volumeText).toBe(`${(288).toLocaleString()} / ${(400).toLocaleString()} L`);
-    expect(views().find(t => t.id === 'fuel.1')!.volumeText).toBe('');
+    expect(tank('Water')).toMatchObject({ percent: '72%', fill: '72%', label: 'Water 72 percent', volume: liters(288, 400) });
+    expect(tank('Fuel 1').volume).toBe('');
   });
 
-  it('colours the bar by tank type and switches to the zone colour in a zone', async () => {
+  it('gives volumes in gallons when the user chose them, else in litres', async () => {
+    volumeUnit = 'gallon';
     await create(boat);
-    const [fuel0, fuel1, water, black] = views();
-    expect(water.shapeColor).toBe(theme.blue);
-    expect(water.valueColor).toBe('var(--kip-contrast-color)');
-    expect(fuel1.shapeColor).toBe(theme.yellow);
-    expect(fuel0.shapeColor).toBe(theme.zoneAlert);
-    expect(fuel0.valueColor).toBe(theme.zoneAlert);
-    expect(black.shapeColor).toBe(theme.zoneWarn);
+    expect(tank('Water').volume).toBe(`${formatNumber(76, 0)} / ${formatNumber(106, 0)} gal`);
+  });
+
+  it('colours the bar by type, and the bar and percentage by zone', async () => {
+    await create(boat);
+    expect(tank('Water')).toMatchObject({ barColor: 'var(--kip-blue-color)', percentColor: '' });
+    expect(tank('Fuel 0')).toMatchObject({ barColor: 'var(--kip-zone-alert-color)', percentColor: 'var(--kip-zone-alert-color)' });
   });
 
   it('ignores zones when asked', async () => {
     options.ignoreZones = true;
     await create(boat);
-    const fuel0 = views()[0];
-    expect(fuel0.valueColor).toBe('var(--kip-contrast-color)');
-    expect(fuel0.shapeColor).toBe(theme.yellow);
+    expect(tank('Fuel 0')).toMatchObject({ barColor: 'var(--kip-yellow-color)', percentColor: '' });
   });
 
-  it('shows only the tracked tanks', async () => {
-    options.tank.trackedDevices = [{ id: 'freshWater.0' }];
-    await create(boat);
-    expect(views().map(t => t.id)).toEqual(['freshWater.0']);
-  });
-
-  it('reports a path unused when its tank is outside the selection or its key is not read', async () => {
+  it('shows the selected tanks only, and counts for the staleness only what they measure', async () => {
     options.tank.trackedDevices = [{ id: 'freshWater.0' }];
     await create([...boat, update('self.tanks.freshWater.0.temperature', 290)]);
-    expect(streams.used.get('self.tanks.freshWater.0.currentLevel')).toBe(true);
-    expect(streams.used.get('self.tanks.fuel.0.currentLevel')).toBe(false);
-    expect(streams.used.get('self.tanks.freshWater.0.temperature')).toBe(false);
+    expect(tanks().map(shown => shown.name)).toEqual(['Water']);
+    const counted = [...streams.used].filter(([, used]) => used).map(([path]) => path);
+    expect(counted).toEqual(['self.tanks.freshWater.0.currentLevel']);
   });
 
-  it('reports every tank path it reads as used when no tank is selected', async () => {
-    await create(boat);
-    expect(streams.used.get('self.tanks.fuel.0.currentLevel')).toBe(true);
-    expect(streams.used.get('self.tanks.blackWater.0.currentLevel')).toBe(true);
-  });
-
-  it('applies the capacity but reports it unused: a rating, its staleness does not count', async () => {
-    await create(boat);
-    expect(views().find(t => t.id === 'fuel.0')!.volumeText).not.toBe('');
-    expect(streams.used.get('self.tanks.fuel.0.capacity')).toBe(false);
-  });
-
-  it('shows a tank with volume and capacity but no level, at volume / capacity', async () => {
+  it('works out the level from the volume and the capacity', async () => {
     await create([update('self.tanks.fuel.0.currentVolume', 0.1), update('self.tanks.fuel.0.capacity', 0.4)]);
-    const [fuel] = views();
-    expect(fuel.percentText).toBe('25');
-    expect(fuel.fraction).toBe(0.25);
-    expect(fuel.volumeText).toBe(`${(100).toLocaleString()} / ${(400).toLocaleString()} L`);
+    expect(tank('Fuel')).toMatchObject({ percent: '25%', fill: '25%', volume: liters(100, 400) });
   });
 
-  it('shows "--" and an empty bar when a tank has no reading (null), with no volume from the capacity', async () => {
+  it('does not show a tank without a level, nor a volume and a capacity', async () => {
+    await create([update('self.tanks.fuel.0.capacity', 0.4), update('self.tanks.fuel.1.currentVolume', 0.1)]);
+    expect(tanks()).toEqual([]);
+    expect(host().querySelector('.elec-empty')).not.toBeNull();
+  });
+
+  it('keeps the level within the tank', async () => {
+    await create([update('self.tanks.fuel.0.currentLevel', 1.04), update('self.tanks.fuel.0.capacity', 0.4)]);
+    expect(tank('Fuel')).toMatchObject({ percent: '100%', fill: '100%', volume: liters(400, 400) });
+  });
+
+  it('shows "--", an empty bar and no volume for a tank with no reading now', async () => {
     await create([update('self.tanks.fuel.0.currentLevel', null), update('self.tanks.fuel.0.capacity', 0.4)]);
-    const [fuel] = views();
-    expect([fuel.percentText, fuel.fraction, fuel.volumeText]).toEqual(['--', null, '']);
-    expect(fuel.ariaLabel).toBe(`${fuel.name} no reading`);
+    expect(tank('Fuel')).toMatchObject({ percent: '--%', fill: '0%', volume: '', label: 'Fuel no reading' });
   });
 
-  it('renames a tank when its Signal K display name arrives after the values', async () => {
+  it('keeps a stale level under one mask on the tank, with the volume worked out from it', async () => {
     await create(boat);
-    expect(views()[1].name).toBe('Fuel 1');
-    setMeta('self.tanks.fuel.1.currentLevel', { displayName: 'Stbd fuel' });
-    expect(views()[1].name).toBe('Stbd fuel');
+    push(staleUpdate('self.tanks.freshWater.0.currentLevel', 0.7));
+    expect(tank('Water')).toMatchObject({ percent: '70%', volume: liters(280, 400), masked: ['tank-col'] });
+    expect(tank('Fuel 0').masked).toEqual([]);
   });
 
-  it('parses tank paths into type and instance', () => {
-    expect(WidgetTanksComponent.parsePath('self.tanks.fuel.0.currentLevel')).toEqual({ id: 'fuel.0', type: 'fuel', instance: '0', key: 'currentLevel' });
-    expect(WidgetTanksComponent.parsePath('self.tanks.fuel.0')).toBeNull();
+  it('masks the level alone while the volume is live, unless the level can be worked out from it', async () => {
+    await create([update('self.tanks.fuel.0.currentLevel', 0.5), update('self.tanks.fuel.0.currentVolume', 0.1)]);
+    push(staleUpdate('self.tanks.fuel.0.currentLevel', 0.5));
+    expect(tank('Fuel')).toMatchObject({ percent: '50%', masked: ['column', 'pct'] });
+    push(update('self.tanks.fuel.0.capacity', 0.4));
+    expect(tank('Fuel')).toMatchObject({ percent: '25%', masked: [] });
   });
 
-  it('keeps a stale level at its last good value; a value worked out from it is as stale; the tank carries one mask', async () => {
-    await create([...boat, update('self.tanks.fuel.1.currentLevel', null), update('self.tanks.fuel.1.capacity', 0.5), update('self.tanks.fuel.1.currentVolume', 0.2)]);
-    live.next(FakeWidgetData.staleUpdate('self.tanks.freshWater.0.currentLevel', 0.7));
-    live.next(FakeWidgetData.staleUpdate('self.tanks.fuel.1.currentVolume', 0.25));
-    fixture.detectChanges();
-
-    // Water: the level is stale; its volume, worked out from the level, too.
-    const water = views().find(t => t.id === 'freshWater.0')!;
-    expect([water.percentText, water.levelStaleness?.stale, water.volumeStaleness?.stale]).toEqual(['70', true, true]);
-    // Fuel 1: no level reading, so the level comes from the stale volume, and is stale.
-    const fuel = views().find(t => t.id === 'fuel.1')!;
-    expect([fuel.percentText, fuel.levelStaleness?.stale]).toEqual(['50', true]);
-    expect(views().find(t => t.id === 'fuel.0')!.levelStaleness).toBeNull();
-
-    const waterCol = fixture.nativeElement.querySelectorAll('.tank-col')[views().indexOf(water)];
-    expect(waterCol.classList.contains('kip-stale-mask')).toBe(true);
-    expect(waterCol.querySelector('.kip-stale-mask')).toBeNull();
+  it('takes a capacity as good as ever: stale, it masks nothing', async () => {
+    await create(boat);
+    push(staleUpdate('self.tanks.freshWater.0.capacity', 0.4));
+    expect(tank('Water')).toMatchObject({ volume: liters(288, 400), masked: [] });
   });
 });

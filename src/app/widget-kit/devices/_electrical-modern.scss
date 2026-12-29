@@ -155,6 +155,11 @@
   overflow: hidden;
   background: var(--elec-track);
 
+  // Its mask spills around it.
+  &.kip-stale-mask {
+    overflow: visible;
+  }
+
   b {
     position: absolute;
     top: 0;
