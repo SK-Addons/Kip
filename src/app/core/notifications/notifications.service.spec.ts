@@ -2,9 +2,12 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
-import { INotification, NotificationsService } from './notifications.service';
+import { INotification, INotificationInfo, NotificationsService } from './notifications.service';
 import { SoundService } from '../platform/sound.service';
 import { DataService } from '../data/data.service';
+import { ConfigService } from '../config/config.service';
+import type { INotificationConfig } from '../interfaces/app-settings.interfaces';
+import { fakeConfigService, type IFakeConfigService } from '../../../test-helpers/config.test-helper';
 import { SignalKSubscriptionService, type TSignalKSubscription } from '../signalk/signalk-subscription.service';
 
 describe('NotificationsService', () => {
@@ -135,6 +138,131 @@ describe('NotificationsService', () => {
       messages.next({ context: 'self', path: 'notifications.engine.temp', value: 42 });
 
       expect(latest).toEqual([]);
+    });
+  });
+
+  describe('settings changes', () => {
+    let messages: Subject<{ context: string; path: string; value: unknown }>;
+    let config: IFakeConfigService;
+    let list: INotification[];
+    let info: INotificationInfo;
+
+    beforeEach(() => {
+      messages = new Subject();
+      config = fakeConfigService();
+      TestBed.overrideProvider(ConfigService, { useValue: config });
+      TestBed.overrideProvider(DataService, { useValue: {
+        getNotificationMsgObservable: () => messages.asObservable(),
+        getNotificationMetaObservable: () => new Subject().asObservable()
+      } });
+    });
+
+    /** Changes notification settings, as the Options page does. */
+    const change = ({ sound, devices, ...rest }: { [K in keyof INotificationConfig]?: Partial<INotificationConfig[K]> }): void => {
+      const current = config.settings.notificationConfig();
+      config.setSettings({ notificationConfig: {
+        ...current, ...rest as Partial<INotificationConfig>, sound: { ...current.sound, ...sound }, devices: { ...current.devices, ...devices }
+      } });
+      TestBed.tick();
+    };
+    const start = (): void => {
+      const service = TestBed.inject(NotificationsService);
+      service.observeNotifications().subscribe(value => list = value);
+      service.observerNotificationsInfo().subscribe(value => info = value);
+      TestBed.tick();
+    };
+    const receive = (path: string, state: string): void =>
+      messages.next({ context: 'self', path: `notifications.${path}`, value: { state, method: ['visual', 'sound'], message: path } });
+    /** The sounds playing now. */
+    const playing = (): string[] => loops.filter(loop => loop.stop.mock.calls.length === 0).map(loop => loop.name);
+
+    it('empties the list and stops the sound when notifications are turned off, and ignores what comes meanwhile', () => {
+      start();
+      receive('engine', 'alarm');
+      expect(playing()).toEqual(['alarm']);
+
+      change({ disableNotifications: true });
+      receive('depth', 'emergency');
+
+      expect(list).toEqual([]);
+      expect(info).toMatchObject({ alarmCount: 0, audioSev: 0, visualSev: 0, isAlarmEmergency: false });
+      expect(playing()).toEqual([]);
+    });
+
+    it('receives notifications again once they are turned on', () => {
+      config.setSettings({ notificationConfig: { ...config.settings.notificationConfig(), disableNotifications: true } });
+      start();
+      receive('engine', 'alarm');
+      expect(list).toEqual([]);
+
+      change({ disableNotifications: false });
+      receive('depth', 'warn');
+      receive('depth', 'alarm');
+
+      expect(list.map(item => item.path)).toEqual(['notifications.depth']);
+      expect(info.alarmCount).toBe(1);
+      expect(playing()).toEqual(['alarm']);
+    });
+
+    it('stops the sound of an alarm when sounds are turned off, keeps it listed, and plays it again after', () => {
+      start();
+      receive('engine', 'alarm');
+
+      change({ sound: { disableSound: true } });
+      expect(playing()).toEqual([]);
+      expect(info).toMatchObject({ alarmCount: 1, isAlarmEmergency: true });
+      receive('depth', 'emergency');
+      expect(playing()).toEqual([]);
+
+      change({ sound: { disableSound: false } });
+      expect(playing()).toEqual(['emergency']);
+    });
+
+    it('plays the loudest level that is not muted', () => {
+      start();
+      receive('engine', 'alarm');
+      receive('depth', 'alert');
+
+      change({ sound: { muteAlarm: true } });
+      expect(playing()).toEqual(['alert']);
+      expect(info).toMatchObject({ alarmCount: 2, isAlarmEmergency: true });
+
+      change({ sound: { muteAlarm: false } });
+      expect(playing()).toEqual(['alarm']);
+    });
+
+    it('counts the normal and nominal notifications only when they are shown', () => {
+      start();
+      receive('engine', 'normal');
+      receive('depth', 'nominal');
+      expect(info.alarmCount).toBe(0);
+
+      change({ devices: { showNormalState: true } });
+      expect(info.alarmCount).toBe(1);
+      change({ devices: { showNominalState: true } });
+      expect(info.alarmCount).toBe(2);
+      change({ devices: { showNormalState: false, showNominalState: false } });
+      expect(info.alarmCount).toBe(0);
+      expect(list).toHaveLength(2);
+    });
+
+    it('goes on with the same sound when a setting that does not concern it changes', () => {
+      start();
+      receive('engine', 'alarm');
+
+      change({ sound: { muteWarn: true }, devices: { showNormalState: true } });
+
+      expect(loops).toHaveLength(1);
+      expect(playing()).toEqual(['alarm']);
+    });
+
+    it('stops the sound when the session ends', () => {
+      start();
+      receive('engine', 'alarm');
+
+      TestBed.resetTestingModule();
+
+      expect(playing()).toEqual([]);
     });
   });
 });
