@@ -7,7 +7,6 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { toSignal } from '@angular/core/rxjs-interop';
 import isEqual from 'lodash-es/isEqual';
 import { INotification } from '../../../core/notifications/notifications.service';
 import { NotificationsApiClientService, notificationActions } from '../../../core/notifications/notifications-api-client.service';
@@ -26,13 +25,12 @@ export class MenuNotificationsComponent {
   private readonly _toast = inject(ToastService);
   /** The actions each notification allows, from the `status` the server sends with it. */
   protected readonly actions = notificationActions;
-  private readonly notifications = toSignal(this._notificationsService.observeNotifications(), { requireSync: true });
   protected readonly notificationConfig = inject(ConfigService).settings.notificationConfig;
 
   /** The notifications to show: those with a visual or sound method, the normal and nominal ones only when the settings show them. */
   protected readonly menuNotifications = computed<INotification[]>(() => {
     const { showNormalState, showNominalState } = this.notificationConfig().devices;
-    return this.notifications().filter(({ value }) => {
+    return this._notificationsService.notifications().filter(({ value }) => {
       if (!value?.state || (value.state === States.Normal && !showNormalState) || (value.state === States.Nominal && !showNominalState)) return false;
       return !!value.method?.some(method => method === Methods.Visual || method === Methods.Sound);
     });

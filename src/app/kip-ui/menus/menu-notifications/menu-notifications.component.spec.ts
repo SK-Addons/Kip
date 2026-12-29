@@ -1,5 +1,5 @@
+import { signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MenuNotificationsComponent } from './menu-notifications.component';
 import { INotification, NotificationsService } from '../../../core/notifications/notifications.service';
@@ -14,7 +14,7 @@ const ID = 'a987be59-d26f-46db-afeb-83987b837a8f';
 
 describe('MenuNotificationsComponent', () => {
   let fixture: ComponentFixture<MenuNotificationsComponent>;
-  let notifications$: BehaviorSubject<INotification[]>;
+  let notifications: WritableSignal<INotification[]>;
   let config: IFakeConfigService;
   const api = {
     silence: vi.fn(() => Promise.resolve({ ok: true as const, statusCode: 200, data: null })),
@@ -41,7 +41,7 @@ describe('MenuNotificationsComponent', () => {
 
   beforeEach(async () => {
     config = fakeConfigService();
-    notifications$ = new BehaviorSubject<INotification[]>([]);
+    notifications = signal<INotification[]>([]);
     Object.values(api).forEach(mock => mock.mockClear());
     toast.show.mockClear();
     await TestBed.configureTestingModule({
@@ -49,7 +49,7 @@ describe('MenuNotificationsComponent', () => {
       providers: [
         { provide: ConfigService, useValue: config },
         { provide: NotificationsService, useValue: {
-          observeNotifications: () => notifications$.asObservable(),
+          notifications,
           mutePlayer: vi.fn()
         } },
         { provide: NotificationsApiClientService, useValue: api },
@@ -60,7 +60,7 @@ describe('MenuNotificationsComponent', () => {
   });
 
   it('enables Silence, Acknowledge and Clear from the status the server sends', () => {
-    notifications$.next([alarm({ id: ID, status: { silenced: false, acknowledged: false, canSilence: true, canAcknowledge: true, canClear: false } })]);
+    notifications.set([alarm({ id: ID, status: { silenced: false, acknowledged: false, canSilence: true, canAcknowledge: true, canClear: false } })]);
     fixture.detectChanges();
 
     expect(buttons().map(button => button.getAttribute('aria-label') + ':' + button.disabled))
@@ -68,21 +68,21 @@ describe('MenuNotificationsComponent', () => {
   });
 
   it('disables every action for a notification without id', () => {
-    notifications$.next([alarm({})]);
+    notifications.set([alarm({})]);
     fixture.detectChanges();
 
     expect(buttons().every(button => button.disabled)).toBe(true);
   });
 
   it('shows the location beside the message', () => {
-    notifications$.next([alarm({ id: ID, location: 'Engine Room' })]);
+    notifications.set([alarm({ id: ID, location: 'Engine Room' })]);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.notif-text').textContent).toContain('Engine hot · Engine Room');
   });
 
   it('sends the action by id, and shows the server message when it is refused', async () => {
-    notifications$.next([alarm({ id: ID, status: { silenced: false, acknowledged: false, canSilence: true, canAcknowledge: true, canClear: true } })]);
+    notifications.set([alarm({ id: ID, status: { silenced: false, acknowledged: false, canSilence: true, canAcknowledge: true, canClear: true } })]);
     fixture.detectChanges();
 
     buttons()[1].click();
@@ -95,7 +95,7 @@ describe('MenuNotificationsComponent', () => {
   });
 
   it('shows the normal and nominal notifications as the settings say, at once', () => {
-    notifications$.next([alarm({ state: States.Normal, message: 'Fine' }), alarm({ state: States.Nominal, message: 'Good' }), alarm({ message: 'Hot' })]
+    notifications.set([alarm({ state: States.Normal, message: 'Fine' }), alarm({ state: States.Nominal, message: 'Good' }), alarm({ message: 'Hot' })]
       .map((item, index) => ({ ...item, path: `${item.path}.${index}` })));
     fixture.detectChanges();
     const shown = (): string[] => Array.from(fixture.nativeElement.querySelectorAll('.notif-text') as NodeListOf<HTMLElement>, text => text.textContent!.trim());

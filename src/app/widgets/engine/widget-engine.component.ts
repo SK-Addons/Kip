@@ -1,7 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { distinctUntilChanged, map } from 'rxjs';
 import { type IUnitDefaults, UnitsService } from '../../core/data/units.service';
 import { States, type TState } from '../../core/interfaces/signalk-interfaces';
 import { type INotification, NotificationsService } from '../../core/notifications/notifications.service';
@@ -163,9 +161,8 @@ export class WidgetEngineComponent {
   private readonly config = widgetConfig(DEFAULT_CONFIG, PATHS);
   private readonly units = inject(UnitsService);
   private readonly engines = deviceReadings(PATHS, METRICS, () => trackedDeviceIds(this.config().engine.trackedDevices));
-  private readonly alarms = toSignal(
-    inject(NotificationsService).observeNotifications().pipe(map(activeAlarms), distinctUntilChanged(sameAlarms)), { initialValue: {} as AlarmsByEngine }
-  );
+  private readonly notifications = inject(NotificationsService).notifications;
+  private readonly alarms = computed(() => activeAlarms(this.notifications()), { equal: sameAlarms });
   /** By engine: the fuel dial grows with it. */
   private readonly highestFuel = highestSeen(() => this.engines().map(({ id, fuel }) => [id, fuel] as const));
   private readonly scales = new Memo();

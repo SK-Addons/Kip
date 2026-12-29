@@ -1,9 +1,8 @@
 import { MatIconModule } from '@angular/material/icon';
-import { Component, inject, ElementRef, viewChild, Signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, inject, ElementRef, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatBadgeModule } from '@angular/material/badge';
-import { INotificationInfo, NotificationsService } from '../../../core/notifications/notifications.service';
+import { NotificationsService } from '../../../core/notifications/notifications.service';
 import { SidebarsService } from '../../../core/ui/sidebars.service';
 
 @Component({
@@ -14,12 +13,8 @@ import { SidebarsService } from '../../../core/ui/sidebars.service';
 })
 export class NotificationBadgeComponent {
   protected badgeButton = viewChild.required<ElementRef<HTMLButtonElement>>('badgeButton');
-  private readonly _notifications = inject(NotificationsService);
   private readonly _sidebars = inject(SidebarsService);
-  protected readonly notificationsInfo: Signal<INotificationInfo> = toSignal(
-    this._notifications.observerNotificationsInfo(),
-    { requireSync: true }
-  ) as Signal<INotificationInfo>;
+  protected readonly notificationsInfo = inject(NotificationsService).info;
 
   protected openNotificationMenu(): void {
     this._sidebars.toggleNotifications();

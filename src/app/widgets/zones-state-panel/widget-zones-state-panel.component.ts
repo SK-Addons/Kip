@@ -1,5 +1,4 @@
 import { Component, computed, inject, input, linkedSignal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { isEqual } from 'lodash-es';
 import { type INotification, NotificationsService } from '../../core/notifications/notifications.service';
 import type { ITheme } from '../../core/theme/theme.service';
@@ -19,7 +18,7 @@ export class WidgetZonesStatePanelComponent {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private readonly notifications = toSignal<INotification[]>(inject(NotificationsService).observeNotifications());
+  private readonly notifications = inject(NotificationsService).notifications;
 
   private readonly config = widgetConfig(DEFAULT_CONFIG);
   /** Name of the widget's colour. */
@@ -28,11 +27,11 @@ export class WidgetZonesStatePanelComponent {
   protected readonly showTitle = computed(() => this.config()?.showTitle !== false);
 
   /** The latest notification of each path of the user's own vessel. One that is gone leaves its last state. */
-  private readonly latest = linkedSignal<INotification[] | undefined, ReadonlyMap<string, INotification['value']>>({
+  private readonly latest = linkedSignal<INotification[], ReadonlyMap<string, INotification['value']>>({
     source: this.notifications,
     computation: (notifications, previous) => new Map([
       ...previous?.value ?? [],
-      ...(notifications ?? []).filter(({ context }) => context === 'self').map(({ path, value }) => [path, value] as const)
+      ...notifications.filter(({ context }) => context === 'self').map(({ path, value }) => [path, value] as const)
     ])
   });
   protected readonly rows = computed<(ZoneRow & { id: string })[]>(() => (this.config()?.controls ?? []).map(({ id, label, color, path }) => {
