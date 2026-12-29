@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -206,6 +207,36 @@ describe('WidgetDataDirective reading()', () => {
     data.observe('speed', () => false);
     expect(data.staleness().level).toBe('none');
     data.reading('speed');
+    expect(data.staleness().level).toBe('all');
+  });
+
+  it('counts a path for the staleness only while the widget shows it', () => {
+    service.path('self.a').next(stale(2));
+    data.applyDataConfigDiff(config('self.a'));
+    const shown = signal(false);
+    const speed = data.reading('speed', shown);
+    TestBed.tick();
+    expect(speed().value).toBe(20);
+    expect(data.staleness().level).toBe('none');
+    push('self.a', stale(3));
+    expect(data.staleness().level).toBe('none');
+
+    shown.set(true);
+    TestBed.tick();
+    expect(data.staleness().level).toBe('all');
+
+    shown.set(false);
+    TestBed.tick();
+    expect(data.staleness().level).toBe('none');
+  });
+
+  it('counts a path it does not show while its callback uses it', () => {
+    service.path('self.a').next(stale(2));
+    data.applyDataConfigDiff(config('self.a'));
+    data.observe('speed', () => undefined);
+    data.reading('speed', () => false);
+    TestBed.tick();
+    push('self.a', stale(3));
     expect(data.staleness().level).toBe('all');
   });
 
