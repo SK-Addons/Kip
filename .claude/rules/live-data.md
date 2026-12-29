@@ -21,6 +21,7 @@ paths:
 ## Connection
 
 - `ConnectionStateMachine` decides when the WebSocket is tried again; `StartupRetryService` does it for the steps of the startup.
+- `SignalKDeltaService` finds a silent connection that died, by asking the server for an answer. A silence alone is not a loss: a quiet server is normal.
 - `SignalKSubscriptionService` decides what KIP receives, and opens the WebSocket again when that changes. No `subscribe` message.
 
 ## Commands (V1 PUT)

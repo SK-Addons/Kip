@@ -1,6 +1,6 @@
 import { DestroyRef, inject, OnDestroy, Service } from '@angular/core';
 import type { PathValueState } from '@signalk/server-api';
-import { filter, Observable, Subject } from 'rxjs';
+import { debounceTime, filter, Observable, startWith, Subject, Subscription, switchMap, take, timeout } from 'rxjs';
 import { webSocket, WebSocketSubject } from 'rxjs/webSocket';
 
 import { ISignalKDeltaMessage, ISignalKMeta, ISignalKUpdateMessage } from '../interfaces/signalk-interfaces';
@@ -19,6 +19,13 @@ interface ITimedOutEmit {
   timestamp: string;
   lastValue: unknown;
 }
+
+/** Silence of the stream (ms) after which KIP asks the server for an answer. */
+const SILENCE_BEFORE_CHECK_MS = 5000;
+/** Time (ms) the server has to answer before the connection counts as lost. */
+const CHECK_ANSWER_TIMEOUT_MS = 5000;
+/** Request id of the check. No command has it: the server answers that it does not know it. */
+const CONNECTION_CHECK_ID = 'kip-connection-check';
 
 @Service({ autoProvided: false })
 export class SignalKDeltaService implements OnDestroy {
@@ -42,10 +49,15 @@ export class SignalKDeltaService implements OnDestroy {
   private readonly WS_CONNECTION_SUBSCRIBE = "?subscribe=";
   private readonly WS_CONNECTION_META = "&sendMeta=all"; // default but we could use none + specific paths in the future
   private socketWS$: WebSocketSubject<object> | null = null;
+  private socketSubscription: Subscription | null = null;
   /** Generation of the current socket: each new socket gets the next number. */
   private _socketGeneration = 0;
   /** Generation of the last socket KIP closed itself (closeWS). */
   private _closedOnPurposeGeneration = 0;
+  /** Emits at each message of the socket, whatever it holds. */
+  private readonly received$ = new Subject<void>();
+  /** The watch over the silence of the current socket. */
+  private silenceWatch: Subscription | null = null;
 
   private server = inject(SignalKConnectionService);
   private auth = inject(AuthenticationService);
@@ -119,7 +131,13 @@ export class SignalKDeltaService implements OnDestroy {
       console.log('[Delta Service] WebSocket closed');
       return;
     }
-    console.log(`[Delta Service] WebSocket ${event.wasClean ? 'closed by the server' : 'terminated due to socket error'}`);
+    this.handleConnectionLost(event.wasClean ? 'closed by the server' : 'terminated due to socket error');
+  }
+
+  /** The current socket is lost: tries again, and checks the session. */
+  private handleConnectionLost(reason: string): void {
+    this.silenceWatch?.unsubscribe();
+    console.log(`[Delta Service] WebSocket ${reason}`);
     this.connectionStateMachine.onWebSocketError('WebSocket connection lost');
 
     // The server may have dropped the socket because the session ended. Checked once per lost connection: a socket
@@ -143,7 +161,7 @@ export class SignalKDeltaService implements OnDestroy {
 
     this.socketWS$ = this.getNewWebSocket();
 
-    this.socketWS$.pipe(takeUntilDestroyed(this._destroyRef))
+    this.socketSubscription = this.socketWS$.pipe(takeUntilDestroyed(this._destroyRef))
       .subscribe({
         next: msgWS => this.processWebsocketMessage(msgWS),
         error: err => {
@@ -152,6 +170,29 @@ export class SignalKDeltaService implements OnDestroy {
           // to avoid duplicate error reports for the same connection failure
         }
       });
+    this.watchSilence();
+  }
+
+  /**
+   * Finds a connection that died without a close, such as a cable unplugged beyond the Wi-Fi router: the browser says
+   * nothing, and does not show the server's own pings to KIP. When nothing arrives for a while, KIP asks the server
+   * for the status of a request that does not exist. Any message is a sign of life; without one, the socket is
+   * closed and the connection is lost. A socket that does not manage to open is given up the same way.
+   */
+  private watchSilence(): void {
+    this.silenceWatch = this.received$.pipe(
+      startWith(undefined),
+      debounceTime(SILENCE_BEFORE_CHECK_MS),
+      switchMap(() => {
+        this.publishDelta({ requestId: CONNECTION_CHECK_ID, query: true });
+        return this.received$.pipe(timeout({ first: CHECK_ANSWER_TIMEOUT_MS }), take(1));
+      })
+    ).subscribe({
+      error: () => {
+        this.closeWS('No answer from the server');
+        this.handleConnectionLost('silent: connection lost');
+      }
+    });
   }
 
   /**
@@ -182,10 +223,14 @@ export class SignalKDeltaService implements OnDestroy {
   * Close Signal K server data stream WebSocket
   */
   public closeWS(reason: string) {
+    this.silenceWatch?.unsubscribe();
     if (this.socketWS$) {
       this._closedOnPurposeGeneration = this._socketGeneration;
       console.log("[Delta Service] " + reason + ": WebSocket closing...");
       this.socketWS$.complete();
+      // complete() leaves a socket that is still opening, and the browser opens one at a time per server: it would
+      // hold back the next ones.
+      this.socketSubscription?.unsubscribe();
     }
   }
 
@@ -206,10 +251,13 @@ export class SignalKDeltaService implements OnDestroy {
   }
 
   private processWebsocketMessage(message: ISignalKDeltaMessage) {
+    this.received$.next();
     if (message.updates) {
       this.parseUpdates(message.updates, message.context);
       return;
     }
+
+    if (message.requestId === CONNECTION_CHECK_ID) return;
 
     if (message.requestId) {
       this._skRequests$.next(message);
