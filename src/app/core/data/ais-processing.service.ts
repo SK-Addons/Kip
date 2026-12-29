@@ -1,7 +1,7 @@
 import { DestroyRef, inject, signal, Service } from '@angular/core';
 import { Subject, interval, merge, throttleTime } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DataService, IPathUpdateWithPath } from './data.service';
+import { DataService, IPathStaleness, IPathUpdate, IPathUpdateWithPath } from './data.service';
 import { normalizeAngle } from '../utils/angle.util';
 
 const AIS_DEBUG = false;
@@ -102,10 +102,17 @@ export interface AisBasestation extends AisTarget {
 export type AisTrack = AisVessel | AisSar | AisAton | AisBasestation;
 
 export interface OwnShipState {
+  /** The last one known, even once it is no longer current. */
   position?: Position;
   headingTrue?: number;
   courseOverGroundTrue?: number;
   speedOverGround?: number;
+  /** Signal K timed the position out. */
+  positionStale?: boolean;
+  /** Neither the course nor the heading is live, and Signal K timed one of them out. */
+  orientationStale?: boolean;
+  /** The last course, else heading, in radians: also while stale. */
+  lastOrientation?: number;
 }
 
 interface AisUpdate {
@@ -131,6 +138,9 @@ const AIS_CONTEXT_PREFIXES: { prefix: string; type: AisTargetType }[] = [
 ];
 
 const SELF_NAV_PREFIX = 'self.navigation.*';
+const OWN_POSITION = 'navigation.position';
+const OWN_COURSE = 'navigation.courseOverGroundTrue';
+const OWN_HEADING = 'navigation.headingTrue';
 
 @Service({ autoProvided: false })
 export class AisProcessingService {
@@ -144,6 +154,8 @@ export class AisProcessingService {
   private readonly targetsDirty$ = new Subject<void>();
   private readonly ownShipDirty$ = new Subject<void>();
   private pendingOwnShip: OwnShipState = {};
+  /** The paths of the own ship that Signal K timed out, with their last value. */
+  private readonly ownShipTimedOut = new Map<string, unknown>();
 
   private readonly _targets = signal<AisTrack[]>([]);
   private readonly _ownShip = signal<OwnShipState>({});
@@ -228,7 +240,7 @@ export class AisProcessingService {
   private handleOwnShipTreeUpdate(event: IPathUpdateWithPath): void {
     if (!event.path.startsWith('self.')) return;
     const path = event.path.slice('self.'.length);
-    this.applyOwnShipUpdate(path, event.update.data.value);
+    this.applyOwnShipUpdate(path, event.update);
 
     if (AIS_DEBUG) {
       //console.debug('[AIS] ownShip', { path, value: event.update.data.value });
@@ -249,34 +261,34 @@ export class AisProcessingService {
     return null;
   }
 
-  private applyOwnShipUpdate(path: string, value: unknown): void {
+  private applyOwnShipUpdate(path: string, { data: { value }, staleness }: IPathUpdate): void {
     const next = { ...this.pendingOwnShip } as OwnShipState;
-    const position = this.readPositionValue(value);
+    // KIP may start once the position is stale already: its last value then says where the boat was.
+    const lastKnown = staleness.stale ? staleness.lastValue : value;
+    const position = this.readPositionValue(lastKnown);
 
     switch (path) {
-      case 'navigation.position':
+      case OWN_POSITION:
         if (position) {
           next.position = position;
         }
         break;
       case 'navigation.position.latitude':
         {
-          const lat = this.toNumberOrUndefined(value);
-          if (lat === undefined) return;
-          next.position = { ...(next.position ?? {}), latitude: lat };
+          const lat = this.toNumberOrUndefined(lastKnown);
+          if (lat !== undefined) next.position = { ...(next.position ?? {}), latitude: lat };
         }
         break;
       case 'navigation.position.longitude':
         {
-          const lon = this.toNumberOrUndefined(value);
-          if (lon === undefined) return;
-          next.position = { ...(next.position ?? {}), longitude: lon };
+          const lon = this.toNumberOrUndefined(lastKnown);
+          if (lon !== undefined) next.position = { ...(next.position ?? {}), longitude: lon };
         }
         break;
-      case 'navigation.headingTrue':
+      case OWN_HEADING:
         next.headingTrue = this.toNumberOrUndefined(value);
         break;
-      case 'navigation.courseOverGroundTrue':
+      case OWN_COURSE:
         next.courseOverGroundTrue = this.toNumberOrUndefined(value);
         break;
       case 'navigation.speedOverGround':
@@ -286,8 +298,27 @@ export class AisProcessingService {
         return;
     }
 
-    this.pendingOwnShip = next;
+    this.noteTimedOut(path, value, staleness);
+    this.pendingOwnShip = { ...next, ...this.ownShipStaleness(next) };
     this.ownShipDirty$.next();
+  }
+
+  private noteTimedOut(path: string, value: unknown, { stale, lastValue }: IPathStaleness): void {
+    const isPosition = path.startsWith(OWN_POSITION);
+    if (stale) this.ownShipTimedOut.set(path, lastValue);
+    // A position that comes back without a value leaves the old one shown: it stays stale.
+    else if (value !== null || !isPosition) this.ownShipTimedOut.delete(path);
+  }
+
+  private ownShipStaleness({ courseOverGroundTrue, headingTrue, lastOrientation }: OwnShipState): Partial<OwnShipState> {
+    const timedOut = this.ownShipTimedOut;
+    const live = courseOverGroundTrue ?? headingTrue;
+    return {
+      positionStale: [...timedOut.keys()].some(path => path.startsWith(OWN_POSITION)),
+      orientationStale: live === undefined && (timedOut.has(OWN_COURSE) || timedOut.has(OWN_HEADING)),
+      lastOrientation: live ?? lastOrientation
+        ?? this.toNumberOrUndefined(timedOut.get(OWN_COURSE)) ?? this.toNumberOrUndefined(timedOut.get(OWN_HEADING))
+    };
   }
 
   private flushOwnShip(): void {
@@ -296,7 +327,10 @@ export class AisProcessingService {
   }
 
   private ownShipChanged(a: OwnShipState, b: OwnShipState): boolean {
-    return a.headingTrue !== b.headingTrue
+    return a.positionStale !== b.positionStale
+      || a.orientationStale !== b.orientationStale
+      || a.lastOrientation !== b.lastOrientation
+      || a.headingTrue !== b.headingTrue
       || a.courseOverGroundTrue !== b.courseOverGroundTrue
       || a.speedOverGround !== b.speedOverGround
       || a.position?.latitude !== b.position?.latitude

@@ -265,7 +265,7 @@ export class WidgetInverterComponent {
     if (pv.value === null) return null;
     const rating = ratingOf(pv, this.config().inverterPvRatedPowerW);
     return {
-      label: 'AC PV', reading: pv, color: 'var(--value-color)', bands: [], idle: pv.value <= PV_PRODUCING_W,
+      label: 'AC PV', reading: pv, color: colorOf(pv.state), bands: [], idle: pv.value <= PV_PRODUCING_W,
       text: `${formatNumber(pv.value, 0)}${rating === null ? '' : ` / ${formatNumber(rating, 0)}`} W`,
       pct: percentOf(pv.value, rating ?? autoScale(this.highest('pv'), 100))
     };

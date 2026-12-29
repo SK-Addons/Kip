@@ -6,7 +6,7 @@ import { getColors } from '../../core/theme/theme-colors.util';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { IKipResizeEvent, KipResizeObserverDirective } from '../../core/utils/kip-resize-observer.directive';
 import { MatButtonModule } from '@angular/material/button';
-import { AisAton, AisProcessingService, AisSar, AisTrack, AisVessel, Position } from '../../core/data/ais-processing.service';
+import { AisAton, AisProcessingService, AisSar, AisTrack, AisVessel, OwnShipState, Position } from '../../core/data/ais-processing.service';
 import { DialogService } from '../../core/ui/dialog.service';
 import { DialogAisTargetComponent } from './dialog-ais-target/dialog-ais-target.component';
 import { UnitsService } from '../../core/data/units.service';
@@ -17,6 +17,7 @@ import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { FALLBACK_ICON_URL, isStationaryNavState, resolveIconKey, resolveOwnShipIconDataUrl, resolveThemedIconDataUrl, VESSEL_ICON_KEYS, VesselIconKey, vesselTypeLabel } from './ais-icon-registry';
 import { COLLISION_RISK_HIGH_THRESHOLD, COLLISION_RISK_LOW_THRESHOLD } from './ais-svg-icon.util';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { DEFAULT_CONFIG, type AisRadarConfig, type ViewMode } from './widget-ais-radar.config';
 
 type RadarFilterKey = 'anchoredMoored' | 'noCollisionRisk' | 'allAton' | 'allButSar' | 'allVessels';
@@ -31,12 +32,7 @@ interface RenderState {
   cfg: AisRadarConfig;
   theme: ITheme;
   targets: AisTrack[];
-  ownShip: {
-    position?: Position;
-    headingTrue?: number;
-    courseOverGroundTrue?: number;
-    speedOverGround?: number;
-  };
+  ownShip: OwnShipState;
 }
 
 interface RenderTarget {
@@ -115,7 +111,7 @@ interface RadarFilterState {
 
 @Component({
   selector: 'widget-ais-radar',
-  imports: [KipResizeObserverDirective, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
+  imports: [KipResizeObserverDirective, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, StaleReadingDirective],
   templateUrl: './widget-ais-radar.component.html',
   styleUrls: ['./widget-ais-radar.component.scss'],
   encapsulation: ViewEncapsulation.None,
@@ -157,6 +153,12 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     const maxIndex = Math.max(0, ranges.length - 1);
     const index = this.localRangeIndex() ?? cfgIndex;
     return Math.min(Math.max(index, 0), maxIndex);
+  });
+
+  /** What places the targets on the radar is stale: the own position, or in course-up what turns the view. */
+  protected readonly ownShipStale = computed(() => {
+    const { positionStale, orientationStale } = this.ais.ownShip();
+    return !!positionStale || (this.effectiveViewMode() === 'course-up' && !!orientationStale);
   });
 
   private svg?: Selection<SVGSVGElement, unknown, null, undefined>;
@@ -339,9 +341,11 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     const viewMode: ViewMode = this.localViewMode() ?? radarCfg.viewMode;
     const ownCog = this.toDegreesIfRadians(ownShip.courseOverGroundTrue);
     const ownHeading = this.toDegreesIfRadians(ownShip.headingTrue);
-    const hasOrientation = ownCog !== null || ownHeading !== null;
+    // Under its stale mask, the view keeps the way it was turned.
+    const keptOrientation = viewMode === 'course-up' && ownShip.orientationStale ? this.toDegreesIfRadians(ownShip.lastOrientation) : null;
+    const orientation = ownCog ?? ownHeading ?? keptOrientation;
     const targetRotation = viewMode === 'course-up'
-      ? (ownCog ?? ownHeading ?? 0)
+      ? (orientation ?? 0)
       : 0;
     const rotationSettled = this.viewRotationSmoothed !== null
       && Math.abs(angleTurn(this.viewRotationSmoothed, targetRotation)) <= WidgetAisRadarComponent.ROTATION_SETTLE_DEADBAND_DEG;
@@ -375,7 +379,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     this.lastRenderSignature = signature;
 
     const viewRotation = viewMode === 'course-up'
-      ? (hasOrientation ? this.smoothRotation(targetRotation) : 0)
+      ? (orientation !== null ? this.smoothRotation(targetRotation) : 0)
       : 0;
     const remainingRotation = viewMode === 'course-up'
       ? Math.abs(angleTurn(viewRotation, targetRotation))
@@ -386,7 +390,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     this.svg.attr('viewBox', `${-width / 2} ${-height / 2} ${width} ${height}`);
     this.root.attr('transform', `scale(${scale})`);
     this.rotationGroup.attr('transform', `rotate(${normalizeAngle(-viewRotation)})`);
-    const ownShipRotation = normalizeAngle((ownCog ?? ownHeading ?? 0) - viewRotation);
+    const ownShipRotation = normalizeAngle((orientation ?? 0) - viewRotation);
     // Rings/labels/own-ship icon only change with data (size/range/theme/showSelf),
     // never with rotation — so rebuild them only on a data change and just
     // re-orient the own-ship icon (O(1)) on pure-rotation frames.

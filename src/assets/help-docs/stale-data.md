@@ -16,6 +16,8 @@ A widget that shows several readings (an engine, a battery bank) only fades as a
 
 On the Windsteer, Racesteer and Autopilot widgets, a stale marker or number leaves the dial, so you never steer by an old direction among live ones. The readouts around the dial of Windsteer and Racesteer keep their last value, faded.
 
+The AIS Radar widget fades when your own position is stale: the other boats are placed around it, so their distances and bearings are no longer right. In course-up, it also fades when both your course and your heading are stale, and keeps the way it was turned. Its buttons stay readable.
+
 The Racer Start Line widget keeps its last distance, times and line bias, faded, and hides OCS: an old distance does not say that you are still over the line. The Racer Start Timer widget fades only when a running countdown stops coming.
 
 A switch, slider or mode switch keeps its last known state, and still works: a tap on a stale switch asks for the opposite of that state.
