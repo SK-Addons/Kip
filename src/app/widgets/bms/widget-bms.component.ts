@@ -6,7 +6,7 @@ import { normalizeMemberIds, trackedDeviceIds } from '../../core/utils/tracked-d
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { combine, firstLive, NO_READING, type Reading } from '../../core/widget/widget-reading';
-import { type Device, type DeviceMetrics, deviceReadings, powerFrom } from '../../widget-kit/devices/device-readings';
+import { type Device, type DeviceMetrics, deviceReadings, powerOf } from '../../widget-kit/devices/device-readings';
 import { clamp01, sum } from '../../widget-kit/devices/electrical-format';
 import { type WidgetDetail, WidgetDetailsComponent } from '../../widget-kit/layout/widget-details/widget-details.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
@@ -120,11 +120,6 @@ function banksOf(config: Partial<BmsConfig['bms']> | undefined): BmsBankConfig[]
 function batteryReadings(battery: Battery): BatteryReadings {
   // Without its full capacity, the remaining charge says little.
   return { ...battery, power: powerOf(battery), remaining: battery.actual.value ? battery.remaining : NO_READING };
-}
-
-/** The power of a battery; nothing for one that does not send both its voltage and current. */
-function powerOf({ voltage, current }: Battery): Reading<number> {
-  return voltage.received && current.received ? powerFrom(voltage, current) : NO_READING;
 }
 
 const average = (values: number[]): number => sum(values) / values.length;

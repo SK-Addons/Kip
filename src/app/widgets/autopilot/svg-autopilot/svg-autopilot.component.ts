@@ -1,12 +1,12 @@
 import { Component, ElementRef, inject, input, viewChild, effect, computed, untracked, signal, OnDestroy } from '@angular/core';
 import { UnitsService } from '../../../core/data/units.service';
 import { formatNumber } from '../../../core/utils/number-format.util';
-import { interpolateAngle, normalizeAngle } from '../../../core/utils/angle.util';
+import { normalizeAngle } from '../../../core/utils/angle.util';
 import { interpolateValue, stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
-import { rotate } from '../../../widget-kit/gauges/dial-geometry';
+import { TurningElement } from '../../../widget-kit/gauges/turning-element';
 import { TApMode } from '../autopilot.interfaces';
 
-/** Tween name: one tween per animated element. */
+/** Tween name of the rudder bars. */
 const TWEEN = 'autopilot';
 
 /** Corner readout with no reading. */
@@ -40,12 +40,6 @@ export class SvgAutopilotComponent implements OnDestroy {
   protected readonly compassAngle = signal<number | null>(null);
   /** The AWA marker shows only with a reading. */
   protected readonly hasAwa = computed(() => Number.isFinite(this.appWindAngle()));
-  /** Angle the dial and AWA marker are drawn at now; null until drawn, so the next value is drawn at once. */
-  private dialShown: number | null = null;
-  private awaShown: number | null = null;
-  /** Latest rounded AWA, to skip unchanged updates. */
-  private awaTarget: number | null = null;
-
   /** Latest rounded rudder angle (signed), and the rudder bar widths drawn now (null until drawn). */
   private lastRudderSigned = Number.NaN;
   private readonly rudderShown: { stb: number | null; prt: number | null } = { stb: null, prt: null };
@@ -111,53 +105,29 @@ export class SvgAutopilotComponent implements OnDestroy {
   private readonly DEG_TO_PX = 16.66666667; // 30° maps to 500px, so 1° = 500/30 = 16.6667px
   private readonly ROT_CENTER: [number, number] = [500, 560.061];
 
+  private readonly dial = new TurningElement(() => this.rotatingDial().nativeElement, this.ROT_CENTER, this.ANIMATION_DURATION);
+  private readonly wind = new TurningElement(() => this.awaIndicator().nativeElement, this.ROT_CENTER, this.ANIMATION_DURATION);
+
   constructor() {
     effect(() => {
       const heading = this.compassHeading();
-      if (heading == null || !Number.isFinite(heading)) {
-        // Without a heading, the dial has no labels: they would be wrong. The next heading is drawn at once.
-        untracked(() => {
-          const dial = this.rotatingDial().nativeElement;
-          this.compassAngle.set(null);
-          stopTween(dial, TWEEN);
-          rotate(dial, 0, this.ROT_CENTER[0], this.ROT_CENTER[1]);
-          this.dialShown = null;
-        });
-        return;
-      }
-      const next = normalizeAngle(Math.round(heading));
       untracked(() => {
-        if (this.dialShown != null && this.compassAngle() === next) return;
+        if (heading == null || !Number.isFinite(heading)) {
+          // Without a heading, the dial has no labels: they would be wrong.
+          this.compassAngle.set(null);
+          this.dial.reset();
+          return;
+        }
+        const next = normalizeAngle(Math.round(heading));
         this.compassAngle.set(next);
-        const dial = this.rotatingDial().nativeElement;
-        tweenTo(dial, TWEEN, this.dialShown, normalizeAngle(-next), this.ANIMATION_DURATION, interpolateAngle, a => {
-          this.dialShown = a;
-          rotate(dial, a, this.ROT_CENTER[0], this.ROT_CENTER[1]);
-        });
+        this.dial.turnTo(-next);
       });
     });
 
     effect(() => {
       const awa = this.appWindAngle();
-      if (awa == null || !Number.isFinite(awa)) {
-        // Hidden (see hasAwa): the next reading is drawn at once.
-        untracked(() => {
-          stopTween(this.awaIndicator().nativeElement, TWEEN);
-          this.awaShown = null;
-          this.awaTarget = null;
-        });
-        return;
-      }
-      const next = normalizeAngle(Math.round(awa));
-      untracked(() => {
-        if (this.awaTarget === next) return;
-        this.awaTarget = next;
-        const awaEl = this.awaIndicator().nativeElement;
-        tweenTo(awaEl, TWEEN, this.awaShown, next, this.ANIMATION_DURATION, interpolateAngle, a => {
-          this.awaShown = a;
-          rotate(awaEl, a, this.ROT_CENTER[0], this.ROT_CENTER[1]);
-        });
-      });
+      // Hidden without an angle: see hasAwa.
+      untracked(() => this.wind.turnTo(awa));
     });
 
     effect(() => {
@@ -200,7 +170,9 @@ export class SvgAutopilotComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    for (const ref of [this.rotatingDial(), this.awaIndicator(), this.rudderPortRect(), this.rudderStarboardRect()]) {
+    this.dial.stop();
+    this.wind.stop();
+    for (const ref of [this.rudderPortRect(), this.rudderStarboardRect()]) {
       stopTween(ref.nativeElement, TWEEN);
     }
   }

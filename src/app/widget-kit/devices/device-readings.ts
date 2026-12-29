@@ -3,7 +3,7 @@ import type { IPathUpdate } from '../../core/data/data.service';
 import { type IUnitDefaults, UnitsService } from '../../core/data/units.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { WidgetPaths } from '../../core/widget/widget-paths';
-import { combine, hasSent, type Reading, readingOf, shownValue } from '../../core/widget/widget-reading';
+import { combine, firstLive, hasSent, type Reading, readingOf, shownValue } from '../../core/widget/widget-reading';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { DEVICE_PATHS_KEY, isDeviceShown, sameItems } from './device-discovery';
 
@@ -123,10 +123,22 @@ function pathsOf({ path }: DeviceMetric): readonly string[] {
  * @param voltage In volts.
  * @param current In amperes.
  * @returns A reading in watts.
- * @example firstLive(c.power, powerFrom(c.voltage, c.current)) // the one sent, else the one worked out
+ * @example powerFrom(c.voltage, c.current)
  */
 export function powerFrom(voltage: Reading<number>, current: Reading<number>): Reading<number> {
   return combine([voltage, current], (volts, amps) => volts * amps, 'W');
+}
+
+/**
+ * The power of a device or of one of its lines: the one it sends, else the one its voltage and current give.
+ *
+ * @param device Its readings; without `power` for a device that never sends one.
+ * @returns A reading in watts, received once the device sends what gives its power.
+ * @example powerOf(charger)
+ */
+export function powerOf({ voltage, current, power }: { voltage: Reading<number>; current: Reading<number>; power?: Reading<number> }): Reading<number> {
+  const workedOut = { ...powerFrom(voltage, current), received: voltage.received && current.received };
+  return power?.received ? firstLive(power, workedOut) : workedOut;
 }
 
 /** The reading of a metric, from the latest update of each of its paths. */

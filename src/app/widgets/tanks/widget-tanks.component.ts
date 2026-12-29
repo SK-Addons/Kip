@@ -10,6 +10,7 @@ import { type Device, type DeviceMetrics, deviceReadings } from '../../widget-ki
 import { clamp01, positiveOrNull } from '../../widget-kit/devices/electrical-format';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetValueComponent } from '../../widget-kit/layout/widget-value/widget-value.component';
+import { LevelBarComponent } from '../../widget-kit/gauges/level-bar/level-bar.component';
 import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { DEFAULT_CONFIG, PATHS } from './widget-tanks.config';
@@ -63,7 +64,7 @@ interface TankView {
   selector: 'widget-tanks',
   templateUrl: './widget-tanks.component.html',
   styleUrl: './widget-tanks.component.scss',
-  imports: [StaleGroupDirective, StaleReadingDirective, WidgetLayoutComponent, WidgetValueComponent]
+  imports: [LevelBarComponent, StaleGroupDirective, StaleReadingDirective, WidgetLayoutComponent, WidgetValueComponent]
 })
 export class WidgetTanksComponent {
   public id = input.required<string>();

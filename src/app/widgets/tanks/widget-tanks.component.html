@@ -10,7 +10,7 @@
                 <span class="volume" [kipStale]="t.volume">{{ t.volumeText }}</span>
                 <widget-value class="pct" [reading]="t.level" [decimals]="0" />
               </div>
-              <div class="bar" [kipStale]="t.level"><i [style.width.%]="t.level.value ?? 0" [style.background]="t.color"></i></div>
+              <level-bar [reading]="t.level" [pct]="t.level.value ?? 0" [color]="t.color" />
             </div>
           }
         </div>

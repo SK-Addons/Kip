@@ -7,14 +7,15 @@ import { mostSevereState } from '../../core/utils/zone-state.util';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { combine, firstLive, holdsFor, NO_READING, offZero, type Reading, readingText } from '../../core/widget/widget-reading';
-import { type AcLine, areLinesOff, averageVoltage, busiestLine, linePower, totalOf } from '../../widget-kit/devices/ac-lines';
+import { type AcLine, areLinesOff, averageVoltage, busiestLine, totalOf } from '../../widget-kit/devices/ac-lines';
 import { chargeStageStep } from '../../widget-kit/devices/charge-stage';
-import { type Device, type DeviceMetrics, deviceReadings, powerFrom } from '../../widget-kit/devices/device-readings';
-import { autoScale, clamp01, type ElectricalBand, positiveOrNull, ratingOf, sum, titleCase, zoneBands } from '../../widget-kit/devices/electrical-format';
+import { type Device, type DeviceMetrics, deviceReadings, powerFrom, powerOf } from '../../widget-kit/devices/device-readings';
+import { autoScale, barFill, type BarFill, clamp01, positiveOrNull, ratingOf, sum, titleCase } from '../../widget-kit/devices/electrical-format';
 import { highestSeen } from '../../widget-kit/devices/highest-seen';
 import { type WidgetDetail, WidgetDetailsComponent } from '../../widget-kit/layout/widget-details/widget-details.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetValueComponent } from '../../widget-kit/layout/widget-value/widget-value.component';
+import { LevelBarComponent } from '../../widget-kit/gauges/level-bar/level-bar.component';
 import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { DEFAULT_CONFIG, PATHS } from './widget-inverter.config';
@@ -81,14 +82,11 @@ const FEED_IN_NO_PV_W = 100;
 const PV_PRODUCING_W = 20;
 
 /** A bar with its label and text: output, shore or AC PV. */
-interface BarView {
+interface BarView extends BarFill {
   label: string;
   /** What it shows, for the stale mask. */
   reading: Reading;
   text: string;
-  pct: number;
-  color: string;
-  bands: ElectricalBand[];
   /** Greyed out: not connected, or not producing. */
   idle: boolean;
 }
@@ -125,7 +123,7 @@ interface InverterView extends Pick<Inverter, 'id' | 'frequency' | 'temperature'
   selector: 'widget-inverter',
   templateUrl: './widget-inverter.component.html',
   styleUrl: './widget-inverter.component.scss',
-  imports: [StaleGroupDirective, StaleReadingDirective, WidgetDetailsComponent, WidgetLayoutComponent, WidgetValueComponent]
+  imports: [LevelBarComponent, StaleGroupDirective, StaleReadingDirective, WidgetDetailsComponent, WidgetLayoutComponent, WidgetValueComponent]
 })
 export class WidgetInverterComponent {
   public id = input.required<string>();
@@ -173,7 +171,7 @@ export class WidgetInverterComponent {
     const lines = outputLines(inverter);
     const voltage = averageVoltage(lines);
     const currents = lines.map(line => line.current);
-    const total = totalOf(lines.map(linePower), 'W');
+    const total = totalOf(lines.map(powerOf), 'W');
     const offCause = offReading(mode, voltage, total, lines);
     const off = offCause !== null;
     const power = offCause ? offZero(total, offCause) : total;
@@ -223,9 +221,9 @@ export class WidgetInverterComponent {
     }
     const busiest = this.busiest(lines, ratingOf);
     if (!busiest) return null;
-    const { current, limit, max, pct } = busiest;
+    const { current, limit } = busiest;
     return {
-      ...bar, color: colorOf(current.state), reading: current, text: ampsText(load(current), limit), pct: off ? 0 : pct, bands: zoneBands(current, max)
+      ...bar, color: busiest.color, bands: busiest.bands, reading: current, text: ampsText(load(current), limit), pct: off ? 0 : busiest.pct
     };
   }
 
@@ -236,7 +234,7 @@ export class WidgetInverterComponent {
     const loads = lines.filter(line => line.current.value !== null).map(({ current }) => {
       const limit = limitOf(current);
       const max = limit ?? autoScale(seen, 5);
-      return { current, limit, max, pct: percentOf(current.value, max) };
+      return { current, limit, ...barFill(current, max) };
     });
     return loads.length ? busiestLine(loads) : null;
   }

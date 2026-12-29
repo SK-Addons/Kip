@@ -1,0 +1,4 @@
+@for (b of bands(); track $index) {
+  <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b>
+}
+<i [style.width.%]="pct()" [style.background]="color()"></i>

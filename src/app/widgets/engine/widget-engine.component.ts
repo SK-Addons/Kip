@@ -15,13 +15,13 @@ import { valueOnScale } from '../../core/utils/zones-highlight.util';
 import { type Reading, type ReadingRange, readingText, zonesInUnit } from '../../core/widget/widget-reading';
 import { DEVICE_PATHS_KEY } from '../../widget-kit/devices/device-discovery';
 import { type Device, type DeviceMetrics, deviceReadings } from '../../widget-kit/devices/device-readings';
-import { clamp01, type ElectricalBand, titleCase, zoneBands } from '../../widget-kit/devices/electrical-format';
+import { barFill, type BarFill, titleCase } from '../../widget-kit/devices/electrical-format';
 import { highestSeen } from '../../widget-kit/devices/highest-seen';
 import { type DialNeedleStyle, SvgDialGaugeComponent } from '../../widget-kit/gauges/svg-dial-gauge/svg-dial-gauge.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetValueComponent } from '../../widget-kit/layout/widget-value/widget-value.component';
+import { LevelBarComponent } from '../../widget-kit/gauges/level-bar/level-bar.component';
 import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
-import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { ENGINE_ICONS, type EngineIconKind, type EngineIconPart } from './engine-icons';
 import { DEFAULT_CONFIG, type EngineLayout, PATHS } from './widget-engine.config';
 
@@ -126,11 +126,10 @@ interface EngineView {
   revsColor: string;
   /** In thousands of rpm, as the tachometer. */
   revsK: Reading<number>;
-  revsPct: number;
+  /** Of the columns and compact layouts. */
+  revsBar: BarFill;
   /** Tachometer, in thousands of rpm: classic and dial layouts only. */
   tach: DialScale | null;
-  /** Zones on the revs bar: columns and compact layouts only. */
-  bands: ElectricalBand[];
   hours: Reading<number>;
   readings: ReadingView[];
   lamps: EngineLamp[];
@@ -154,7 +153,7 @@ interface ViewOptions {
   selector: 'widget-engine',
   templateUrl: './widget-engine.component.html',
   styleUrl: './widget-engine.component.scss',
-  imports: [NgTemplateOutlet, StaleGroupDirective, StaleReadingDirective, SvgDialGaugeComponent, WidgetLayoutComponent, WidgetValueComponent]
+  imports: [NgTemplateOutlet, LevelBarComponent, StaleGroupDirective, SvgDialGaugeComponent, WidgetLayoutComponent, WidgetValueComponent]
 })
 export class WidgetEngineComponent {
   public id = input.required<string>();
@@ -222,7 +221,6 @@ export class WidgetEngineComponent {
     const revsMax = engine.revs.range && engine.revs.range.max > 0 ? engine.revs.range.max : maxRpm;
     // Its scale is set in Signal K or in the options: the number stops at its ends, on every layout.
     const revs = { ...engine.revs, value: valueOnScale(engine.revs.value, 0, revsMax) };
-    const revsPct = revs.value === null ? 0 : clamp01(revs.value / revsMax) * 100;
     const onDial = layout === 'classic' || layout === 'dial';
     return {
       id: engine.id,
@@ -232,9 +230,8 @@ export class WidgetEngineComponent {
       revsText: readingText(revs.value, 0),
       revsColor: colorOf(revs),
       revsK: this.inThousands(engine.id, revs),
-      revsPct,
+      revsBar: barFill(revs, revsMax),
       tach: onDial ? this.dialScale(`${engine.id}|revs`, { min: 0, max: revsMax / 1000 }) : null,
-      bands: onDial ? [] : zoneBands(revs, revsMax),
       hours,
       ...this.readingsAndLamps(engine, alarms, options)
     };

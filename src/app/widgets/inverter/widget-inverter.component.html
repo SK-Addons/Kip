@@ -40,10 +40,7 @@
               <div class="bars">
                 @for (bar of v.bars; track bar.label) {
                   <span class="bar-label">{{ bar.label }}</span>
-                  <div class="bar" [class.idle]="bar.idle" [kipStale]="bar.reading">
-                    @for (b of bar.bands; track $index) { <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b> }
-                    <i [style.width.%]="bar.pct" [style.background]="bar.color"></i>
-                  </div>
+                  <level-bar [class.idle]="bar.idle" [reading]="bar.reading" [pct]="bar.pct" [color]="bar.color" [bands]="bar.bands" />
                   <span class="load-text" [class.dim]="bar.idle" [kipStale]="bar.reading">{{ bar.text }}</span>
                 }
               </div>

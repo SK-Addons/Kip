@@ -7,9 +7,10 @@ import type { IPathUpdateWithPath } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { NO_READING, type Reading } from '../../core/widget/widget-reading';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from './device-discovery';
-import { type Device, type DeviceMetrics, deviceReadings } from './device-readings';
+import { type Device, type DeviceMetrics, deviceReadings, powerOf } from './device-readings';
 
 const PATHS = { [DEVICE_PATHS_KEY]: deviceDiscoveryPath('self.pumps.*', 'Pumps') };
 const METRICS = {
@@ -176,5 +177,26 @@ describe('deviceReadings', () => {
     temperature.set('f');
     ignoreZones.set(true);
     expect(pumps()[0].heat).toMatchObject({ value: 40, unit: 'f', state: null });
+  });
+});
+
+describe('powerOf', () => {
+  const reading = (value: number | null): Reading<number> => ({ ...NO_READING, value, received: true });
+
+  it('gives the power a device sends, else the one worked out', () => {
+    expect(powerOf({ voltage: reading(230), current: reading(2), power: reading(400) }).value).toBe(400);
+    expect(powerOf({ voltage: reading(230), current: reading(2), power: NO_READING })).toMatchObject({ value: 460, unit: 'W', received: true });
+    expect(powerOf({ voltage: reading(12), current: reading(5) })).toMatchObject({ value: 60, received: true });
+  });
+
+  it('is not received from a voltage alone: a line without a power is left out of a total', () => {
+    expect(powerOf({ voltage: reading(230), current: NO_READING, power: NO_READING }).received).toBe(false);
+    expect(powerOf({ voltage: reading(230), current: reading(null) })).toMatchObject({ value: null, received: true });
+  });
+
+  it('is stale with its voltage and current when no power is sent, even without a value', () => {
+    const stale = (value: number | null): Reading<number> => ({ ...reading(value), staleness: { stale: true, since: null, lastValue: value } });
+
+    expect(powerOf({ voltage: stale(12), current: stale(null), power: NO_READING })).toMatchObject({ value: null, received: true, staleness: { stale: true } });
   });
 });

@@ -72,7 +72,7 @@ describe('WidgetAcComponent', () => {
     fixture.detectChanges();
   };
   const masked = (element: Element = host()) => [...element.querySelectorAll('.kip-stale-mask')]
-    .map(part => part.className.split(' ').find(name => !name.startsWith('kip-')));
+    .map(part => part.className.split(' ').find(name => !name.startsWith('kip-')) ?? part.localName);
   /** The rows as shown, by name. */
   const rows = () => [...host().querySelectorAll('.erow')].map(row => ({
     name: text(row.querySelector('.name')),
@@ -81,9 +81,9 @@ describe('WidgetAcComponent', () => {
     powerColor: row.querySelector<HTMLElement>('.big')!.style.color,
     side: text(row.querySelector('.side')),
     details: text(row.querySelector('widget-details')),
-    fills: [...row.querySelectorAll<HTMLElement>('.bar i')].map(fill => Number.parseFloat(fill.style.width)),
-    barColor: row.querySelector<HTMLElement>('.bar i')!.style.background,
-    bands: [...row.querySelectorAll<HTMLElement>('.bar b')].map(band => [Number.parseFloat(band.style.left), Number.parseFloat(band.style.width)]),
+    fills: [...row.querySelectorAll<HTMLElement>('level-bar i')].map(fill => Number.parseFloat(fill.style.width)),
+    barColor: row.querySelector<HTMLElement>('level-bar i')!.style.background,
+    bands: [...row.querySelectorAll<HTMLElement>('level-bar b')].map(band => [Number.parseFloat(band.style.left), Number.parseFloat(band.style.width)]),
     phases: [...row.querySelectorAll('.phase-label')].map(label => {
       const [voltage, current] = [label.nextElementSibling?.nextElementSibling, label.nextElementSibling?.nextElementSibling?.nextElementSibling];
       return [text(label), text(voltage), text(current)];
@@ -132,7 +132,7 @@ describe('WidgetAcComponent', () => {
     TestBed.resetTestingModule();
     options.acLayout = 'compact';
     await create(currents);
-    expect(host().querySelector<HTMLElement>('.strip-row .bar i')!.style.width).toBe('80%');
+    expect(host().querySelector<HTMLElement>('.strip-row level-bar i')!.style.width).toBe('80%');
   });
 
   it('draws the zones of the current on its bar, and colours the power with the most severe zone of the source', async () => {
@@ -266,16 +266,16 @@ describe('WidgetAcComponent', () => {
     it('masks a stale phase, and the total worked out from it; not a total the source sends', async () => {
       await create(PHASES);
       push(staleUpdate(`${GEN}.phase.B.realPower`, 1000), staleUpdate(`${GEN}.phase.B.current`, 5));
-      expect(row('Generator')).toMatchObject({ power: `${n(3, 2)}kW`, masked: ['big', 'bar', 'phase-value'] });
+      expect(row('Generator')).toMatchObject({ power: `${n(3, 2)}kW`, masked: ['big', 'level-bar', 'phase-value'] });
       push(update(`${GEN}.total.realPower`, 3100));
-      expect(row('Generator')).toMatchObject({ power: `${n(3.1, 2)}kW`, masked: ['bar', 'phase-value'] });
+      expect(row('Generator')).toMatchObject({ power: `${n(3.1, 2)}kW`, masked: ['level-bar', 'phase-value'] });
     });
 
     it('masks the arc and the average voltage of the cards when a phase is stale, not the live total', async () => {
       options.acLayout = 'cards';
       await create([...PHASES, update(`${GEN}.total.realPower`, 3000)]);
       push(staleUpdate(`${GEN}.phase.B.current`, 1), staleUpdate(`${GEN}.phase.B.lineNeutralVoltage`, 230));
-      expect(masked()).toEqual(['arc-dial', undefined]);
+      expect(masked()).toEqual(['arc-dial', 'widget-value']);
       expect(text(host().querySelector('widget-value.kip-stale-mask'))).toBe('230V');
     });
 

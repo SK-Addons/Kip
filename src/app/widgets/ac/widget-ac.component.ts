@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import type { ITheme } from '../../core/theme/theme.service';
-import { paletteColorVar, zoneColorVar } from '../../core/theme/theme-colors.util';
+import { paletteColorVar } from '../../core/theme/theme-colors.util';
 import { formatNumber } from '../../core/utils/number-format.util';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
@@ -9,12 +9,13 @@ import { widgetConfig } from '../../core/widget/widget-config';
 import { firstLive, holdsFor, offZero, type Reading } from '../../core/widget/widget-reading';
 import { areLinesOff, averageVoltage, busiestLine, totalOf } from '../../widget-kit/devices/ac-lines';
 import { type Device, type DeviceMetric, type DeviceMetrics, deviceReadings } from '../../widget-kit/devices/device-readings';
-import { autoScale, clamp01, type ElectricalBand, ratingOf, titleCase, zoneBands } from '../../widget-kit/devices/electrical-format';
+import { autoScale, barFill, type BarFill, ratingOf, titleCase } from '../../widget-kit/devices/electrical-format';
 import { highestSeen } from '../../widget-kit/devices/highest-seen';
 import { ArcGaugeComponent } from '../../widget-kit/gauges/arc-gauge/arc-gauge.component';
 import { type WidgetDetail, WidgetDetailsComponent } from '../../widget-kit/layout/widget-details/widget-details.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetValueComponent } from '../../widget-kit/layout/widget-value/widget-value.component';
+import { LevelBarComponent } from '../../widget-kit/gauges/level-bar/level-bar.component';
 import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { type AcLayout, DEFAULT_CONFIG, PATHS } from './widget-ac.config';
@@ -64,13 +65,10 @@ type Source = Device<typeof METRICS>;
 type Line = Record<LineMetric, Reading<number>>;
 
 /** A line, with its current as a bar. */
-interface LineView extends Line {
+interface LineView extends Line, BarFill {
   label: string;
   /** The end of the bar Signal K gives; null for one that follows the highest current seen. */
   limit: number | null;
-  pct: number;
-  color: string;
-  bands: ElectricalBand[];
 }
 
 /** A source as the rows, cards and strip show it. */
@@ -105,7 +103,7 @@ interface SourceView {
   selector: 'widget-ac',
   templateUrl: './widget-ac.component.html',
   styleUrl: './widget-ac.component.scss',
-  imports: [ArcGaugeComponent, NgTemplateOutlet, StaleGroupDirective, StaleReadingDirective, WidgetDetailsComponent, WidgetLayoutComponent, WidgetValueComponent]
+  imports: [ArcGaugeComponent, LevelBarComponent, NgTemplateOutlet, StaleGroupDirective, StaleReadingDirective, WidgetDetailsComponent, WidgetLayoutComponent, WidgetValueComponent]
 })
 export class WidgetAcComponent {
   public id = input.required<string>();
@@ -149,10 +147,7 @@ function lineView(label: string, line: Line, seen: number): LineView {
   const limit = ratingOf(current);
   const max = limit ?? autoScale(seen, 5);
   return {
-    ...line, label, limit,
-    pct: clamp01((current.value ?? 0) / max) * 100,
-    color: zoneColorVar(current.state) ?? 'var(--value-color)',
-    bands: zoneBands(current, max)
+    ...line, label, limit, ...barFill(current, max)
   };
 }
 

@@ -77,7 +77,7 @@ describe('WidgetAlternatorComponent', () => {
     current: text(item.querySelector('.big')),
     limit: text(item.querySelector('.limit')),
     temperature: text(item.querySelector('.temperature')),
-    pct: Number.parseFloat(item.querySelector<HTMLElement>('.bar i')?.style.width ?? ''),
+    pct: Number.parseFloat(item.querySelector<HTMLElement>('level-bar i')?.style.width ?? ''),
     readings: Object.fromEntries([...item.querySelectorAll('.label')].map(label => [text(label), text(label.nextElementSibling)])),
     off: item.classList.contains('off')
   }));
@@ -132,7 +132,7 @@ describe('WidgetAlternatorComponent', () => {
     streams.metaChanged(`${MAIN}.current`);
     fixture.detectChanges();
     expect(first()).toMatchObject({ limit: '/ 80', pct: 75 });
-    expect(host().querySelectorAll('.bar b')).toHaveLength(1);
+    expect(host().querySelectorAll('level-bar b')).toHaveLength(1);
   });
 
   it('colours only the reading in a zone', async () => {

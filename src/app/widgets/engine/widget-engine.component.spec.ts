@@ -366,7 +366,7 @@ describe('WidgetEngineComponent', () => {
       push(staleUpdate(`${P}.oilPressure`, 350000), staleUpdate(`${P}.revolutions`, 30));
       expect(texts('.reading-row')[0]).toContain(formatNumber(3.5, 1));
       expect(texts('.rpm')).toEqual([`${formatNumber(1800, 0)}rpm`]);
-      expect(masked()).toEqual(['rpm', 'bar', 'reading-row']);
+      expect(masked()).toEqual(['rpm', 'rpm-bar', 'reading-row']);
       push(update(`${P}.oilPressure`, 360000), update(`${P}.revolutions`, 30));
       expect(masked()).toEqual([]);
     });

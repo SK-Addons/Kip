@@ -145,7 +145,7 @@
 </ng-template>
 
 <ng-template #rpmBar let-v>
-  <div class="bar rpm-bar" [kipStale]="v.revs">@for (b of v.bands; track $index) { <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b> }<i [style.width.%]="v.revsPct" [style.background]="v.revsColor"></i></div>
+  <level-bar class="rpm-bar" [reading]="v.revs" [pct]="v.revsBar.pct" [color]="v.revsBar.color" [bands]="v.revsBar.bands" />
 </ng-template>
 
 <ng-template #lampIcons let-lamps>

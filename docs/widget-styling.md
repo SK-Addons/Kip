@@ -22,6 +22,7 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 | One large reading that fills the tile | `<widget-fit-text>`, with its `unit` input for the symbol |
 | A reading as text: value, unit, zone colour, stale mask | `<widget-value>`, with a `reading()` |
 | A linear gauge | `<bar-gauge>`, with a `reading()` |
+| A thin bar that a reading fills, with its zones | `<level-bar>`, in a row (AC Power, Tanks, Engine) |
 | An arc that a reading fills, with text in its centre | `<arc-gauge>`, in a card (AC Power, Alternator) |
 | A round gauge | `<svg-dial-gauge>`, with a `reading()` |
 | A compass | `<svg-compass-dial>`, with a `reading()` |
@@ -30,6 +31,7 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 | A dot on the current value of a streaming chart | `currentPoint()` in `charts/current-point.ts` gives its place |
 | A switch, push button or light | `<boolean-control>` |
 | Another dial | `gauges/_dial-surface.scss` and `gauges/dial-geometry.ts` |
+| A card or marker that turns about the centre of a dial | `TurningElement` in `gauges/turning-element.ts` (Windsteer) |
 | A scale on an arc: band, ticks, numerals and needle | `gauges/arc-scale.ts` and `gauges/_arc-scale.scss` |
 | Readouts in the corners of a dial | `gauges/_corner-readout.scss` and `gauges/corner-readout.ts` |
 | A line of small readings with a dot between them (`12.3 A · 160 W`) | `<widget-details>` |

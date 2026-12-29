@@ -82,7 +82,10 @@ describe('SvgWindsteerComponent', () => {
         /** Last angle given to each element, at once: the tween runs in its own tests. */
         const angleOf = (element: Element): number =>
             Number(/rotate\(([\d.]+)/.exec(element.getAttribute('transform') ?? '')?.[1]);
-        const drawAtOnce = () => Object.assign(component, { ANIMATION_DURATION: 0 });
+        const drawAtOnce = () => {
+            Object.assign(component, { ANIMATION_DURATION: 0 });
+            for (const part of ['dial', 'course', 'waypoint', 'apparentWind', 'trueWind', 'current'] as const) Object.assign(component[part], { durationMs: 0 });
+        };
         const turnTo = (compassHeading: number) => {
             fixture.componentRef.setInput('compassHeading', compassHeading);
             fixture.detectChanges();

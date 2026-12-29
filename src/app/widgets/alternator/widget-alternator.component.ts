@@ -1,18 +1,19 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import type { ITheme } from '../../core/theme/theme.service';
-import { paletteColorVar, zoneColorVar } from '../../core/theme/theme-colors.util';
+import { paletteColorVar } from '../../core/theme/theme-colors.util';
 import { formatNumber } from '../../core/utils/number-format.util';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { widgetConfig } from '../../core/widget/widget-config';
-import { firstLive, holdsFor, type Reading } from '../../core/widget/widget-reading';
+import { holdsFor, type Reading } from '../../core/widget/widget-reading';
 import { chargeStageLabel, chargeStageStep } from '../../widget-kit/devices/charge-stage';
-import { type Device, type DeviceMetrics, deviceReadings, powerFrom } from '../../widget-kit/devices/device-readings';
-import { autoScale, clamp01, type ElectricalBand, ratingOf, zoneBands } from '../../widget-kit/devices/electrical-format';
+import { type Device, type DeviceMetrics, deviceReadings, powerOf } from '../../widget-kit/devices/device-readings';
+import { autoScale, barFill, type BarFill, ratingOf } from '../../widget-kit/devices/electrical-format';
 import { highestSeen } from '../../widget-kit/devices/highest-seen';
 import { ArcGaugeComponent } from '../../widget-kit/gauges/arc-gauge/arc-gauge.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetValueComponent } from '../../widget-kit/layout/widget-value/widget-value.component';
+import { LevelBarComponent } from '../../widget-kit/gauges/level-bar/level-bar.component';
 import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { DEFAULT_CONFIG, PATHS } from './widget-alternator.config';
@@ -47,14 +48,10 @@ interface AlternatorDetail {
 }
 
 /** An alternator as the rows and dials show it. */
-interface AlternatorView extends Pick<Alternator, 'id' | 'current' | 'temperature'> {
+interface AlternatorView extends Pick<Alternator, 'id' | 'current' | 'temperature'>, BarFill {
   name: string;
   /** It does not turn, or its regulator says it is off. */
   off: boolean;
-  /** How much of its rating, or of the highest current seen, it gives. */
-  pct: number;
-  color: string;
-  bands: ElectricalBand[];
   /** `/ 120`; empty without a rating. */
   limitText: string;
   /** What it sends besides its current and temperature. */
@@ -73,7 +70,7 @@ interface AlternatorView extends Pick<Alternator, 'id' | 'current' | 'temperatur
   selector: 'widget-alternator',
   templateUrl: './widget-alternator.component.html',
   styleUrl: './widget-alternator.component.scss',
-  imports: [ArcGaugeComponent, NgTemplateOutlet, StaleGroupDirective, StaleReadingDirective, WidgetLayoutComponent, WidgetValueComponent]
+  imports: [ArcGaugeComponent, LevelBarComponent, NgTemplateOutlet, StaleGroupDirective, StaleReadingDirective, WidgetLayoutComponent, WidgetValueComponent]
 })
 export class WidgetAlternatorComponent {
   public id = input.required<string>();
@@ -102,9 +99,7 @@ export class WidgetAlternatorComponent {
       ...alternator,
       name: current.displayName || alternator.name.value || `Alternator ${id}`,
       off: offCause !== null,
-      pct: clamp01((current.value ?? 0) / max) * 100,
-      color: zoneColorVar(current.state) ?? 'var(--value-color)',
-      bands: zoneBands(current, max),
+      ...barFill(current, max),
       limitText: rating === null ? '' : `/ ${formatNumber(rating, 0)}`,
       details: detailsOf(alternator),
       stateText: showsOff ? 'Off' : stage,
@@ -131,11 +126,12 @@ function offReading({ stage, speed, current, power }: Alternator): Reading<unkno
 }
 
 /** The voltage is the one of the alternator's own output: under the name of its bus when it sends one, never as a battery's. */
-function detailsOf({ bus, voltage, current, power, field, speed }: Alternator): AlternatorDetail[] {
-  const hasPower = power.received || (voltage.received && current.received);
+function detailsOf(alternator: Alternator): AlternatorDetail[] {
+  const { bus, voltage, field, speed } = alternator;
+  const power = powerOf(alternator);
   return [
     { label: bus.value ?? 'DC out', reading: voltage, decimals: 1, power: false, shown: voltage.received },
-    { label: 'Power', reading: firstLive(power, powerFrom(voltage, current)), decimals: 0, power: true, shown: hasPower },
+    { label: 'Power', reading: power, decimals: 0, power: true, shown: power.received },
     { label: 'Field', reading: field, decimals: 0, power: false, shown: field.received },
     { label: 'Speed', reading: speed, decimals: 0, power: false, shown: speed.received }
   ].filter(({ shown }) => shown);
