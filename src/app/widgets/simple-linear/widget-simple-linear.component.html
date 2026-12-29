@@ -1,13 +1,13 @@
-<widget-layout [titleText]="title()">
-  @if (shouldRenderGauge()) {
+<widget-layout [titleText]="cfg().title">
+  @if (reading().received) {
     <bar-gauge
-      [valueText]="valueText()"
+      [reading]="reading()"
       [unit]="unit()"
-      [value]="value() ?? null"
-      [min]="min()"
-      [max]="max()"
-      [highlights]="highlights()"
-      [color]="barColor()"
+      [min]="cfg().displayScale.lower ?? 0"
+      [max]="cfg().displayScale.upper ?? 15"
+      [integers]="cfg().numInt"
+      [decimals]="cfg().numDecimal"
+      [color]="color()"
       orientation="horizontal"
       [animationMs]="animationMs()"
     />
