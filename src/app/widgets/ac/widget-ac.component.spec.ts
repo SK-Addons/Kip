@@ -3,18 +3,16 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
 import { WidgetAcComponent } from './widget-ac.component';
 import { PATHS } from './widget-ac.config';
-import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
+import type { IPathUpdateWithPath } from '../../core/data/data.service';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { UnitsService } from '../../core/data/units.service';
-import { States, TState } from '../../core/interfaces/signalk-interfaces';
-import type { ITheme } from '../../core/theme/theme.service';
-import type { AcView } from './widget-ac.types';
+import { States } from '../../core/interfaces/signalk-interfaces';
+import { formatNumber } from '../../core/utils/number-format.util';
 
 describe('WidgetAcComponent', () => {
   let fixture: ComponentFixture<WidgetAcComponent>;
-  let component: WidgetAcComponent;
   let live: Subject<IPathUpdateWithPath>;
   let streams: FakeWidgetData;
 
@@ -30,18 +28,8 @@ describe('WidgetAcComponent', () => {
     meta[path] = value;
     streams.metaChanged(path);
   };
-  const units = { convertToUnit: (_unit: string, v: number) => v };
-  const theme = {
-    contrast: '#fff', contrastDim: '#aaa', contrastDimmer: '#555',
-    blue: '#4c9bff', blueDim: '#6fa2e4', blueDimmer: '#253e5f',
-    orange: '#ff8a3d', orangeDim: '#da986f', orangeDimmer: '#573929',
-    zoneNominal: '#4c9bff', zoneAlert: '#f2c230', zoneWarn: '#ff8a3d', zoneAlarm: '#f0524d', zoneEmergency: '#ff2d2d'
-  } as unknown as ITheme;
-
-  const update = (path: string, value: unknown, state: TState = States.Normal): IPathUpdateWithPath => ({
-    path,
-    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state, staleness: FRESH_STALENESS, meta: null }
-  });
+  const units = { convertToUnit: (_unit: string, v: number) => v, getSymbol: (unit: string | null) => unit ?? '', getDefaults: () => ({}) };
+  const { pathUpdate: update, staleUpdate } = FakeWidgetData;
   const SHORE = 'self.electrical.ac.shore';
   const GEN = 'self.electrical.ac.generator';
   const boat = [
@@ -71,14 +59,40 @@ describe('WidgetAcComponent', () => {
       ]
     }).compileComponents();
     fixture = TestBed.createComponent(WidgetAcComponent);
-    component = fixture.componentInstance;
     fixture.componentRef.setInput('id', 'w-ac');
     fixture.componentRef.setInput('type', 'widget-ac');
-    fixture.componentRef.setInput('theme', theme);
+    fixture.componentRef.setInput('theme', {});
     fixture.detectChanges();
   };
-  const views = () => (component as unknown as { views: () => AcView[] }).views();
-  const view = (id: string) => views().find(v => v.id === id)!;
+  const host = () => fixture.nativeElement as HTMLElement;
+  /** Without the spaces around, nor the non-breaking ones. */
+  const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const push = (...updates: IPathUpdateWithPath[]) => {
+    updates.forEach(item => live.next(item));
+    fixture.detectChanges();
+  };
+  const masked = (element: Element = host()) => [...element.querySelectorAll('.kip-stale-mask')]
+    .map(part => part.className.split(' ').find(name => !name.startsWith('kip-')));
+  /** The rows as shown, by name. */
+  const rows = () => [...host().querySelectorAll('.erow')].map(row => ({
+    name: text(row.querySelector('.name')),
+    state: text(row.querySelector('.chip')),
+    power: text(row.querySelector('.big')),
+    powerColor: row.querySelector<HTMLElement>('.big')!.style.color,
+    side: text(row.querySelector('.side')),
+    details: text(row.querySelector('widget-details')),
+    fills: [...row.querySelectorAll<HTMLElement>('.bar i')].map(fill => Number.parseFloat(fill.style.width)),
+    barColor: row.querySelector<HTMLElement>('.bar i')!.style.background,
+    bands: [...row.querySelectorAll<HTMLElement>('.bar b')].map(band => [Number.parseFloat(band.style.left), Number.parseFloat(band.style.width)]),
+    phases: [...row.querySelectorAll('.phase-label')].map(label => {
+      const [voltage, current] = [label.nextElementSibling?.nextElementSibling, label.nextElementSibling?.nextElementSibling?.nextElementSibling];
+      return [text(label), text(voltage), text(current)];
+    }),
+    off: row.classList.contains('off'),
+    masked: row.classList.contains('kip-stale-mask') ? ['erow'] : masked(row)
+  }));
+  const row = (name: string) => rows().find(shown => shown.name === name)!;
+  const n = formatNumber;
 
   beforeEach(() => {
     TestBed.resetTestingModule();
@@ -88,186 +102,168 @@ describe('WidgetAcComponent', () => {
     for (const k of Object.keys(meta)) delete meta[k];
   });
 
-  it('discovers AC sources and names them from their id', async () => {
+  it('finds the sources, named from their id', async () => {
     await create(boat);
     expect(PATHS).toMatchObject({ devices: { path: 'self.electrical.ac.*' } });
-    expect(streams.observed).toContain('devices');
-    expect(views().map(v => [v.id, v.name])).toEqual([['generator', 'Generator'], ['shore', 'Shore']]);
+    expect(streams.observed).toEqual(['devices']);
+    expect(rows().map(shown => shown.name)).toEqual(['Generator', 'Shore']);
   });
 
-  it('shows power, and current against the limit set in Signal K', async () => {
+  it('shows the power, and the current against the limit of Signal K', async () => {
     meta[`${SHORE}.phase.A.current`] = { displayScale: { lower: 0, upper: 16 } };
     await create(boat);
-    const shore = view('shore');
-    expect([shore.powerText, shore.powerUnit]).toEqual([(3.24).toLocaleString(undefined, { minimumFractionDigits: 2 }), 'kW']);
-    expect(shore.currentText).toBe((14.1).toLocaleString(undefined, { minimumFractionDigits: 1 }));
-    expect(shore.limitText).toBe('16 A');
-    expect(shore.fraction).toBeCloseTo(14.1 / 16);
-    expect(shore.multiPhase).toBe(false);
-  });
-
-  it('bands the current bar with its zones and colours the readings in the zone colour', async () => {
-    meta[`${SHORE}.phase.A.current`] = {
-      displayScale: { lower: 0, upper: 16 },
-      zones: [{ lower: 13, upper: 15, state: 'warn' }, { lower: 15, upper: 16, state: 'alarm' }]
-    };
-    await create(boat);
-    const shore = view('shore');
-    expect(shore.stateText).toBe('');
-    expect(shore.inZone).toBe(true);
-    expect(shore.valueColor).toBe(theme.zoneWarn);
-    expect(shore.barColor).toBe(theme.zoneWarn);
-    expect(shore.bands.map(b => [Math.round(b.left * 10) / 10, Math.round(b.width * 10) / 10])).toEqual([[81.3, 12.5], [93.8, 6.3]]);
-  });
-
-  it('shows L1-L3 for a three-phase source, with total power', async () => {
-    await create(boat);
-    const gen = view('generator');
-    expect(gen.multiPhase).toBe(true);
-    expect(gen.lines.map(l => l.label)).toEqual(['L1', 'L2', 'L3']);
-    expect(gen.lines.map(l => l.voltageText)).toEqual(['231', '229', '230']);
-    expect([gen.powerText, gen.powerUnit]).toEqual([(5.62).toLocaleString(undefined, { minimumFractionDigits: 2 }), 'kW']);
-    expect(gen.frequencyText).toBe((50.1).toLocaleString(undefined, { minimumFractionDigits: 1 }));
-  });
-
-  it('without a range, scales the bar to the highest current seen, rounded up to 5 A', async () => {
-    await create(boat);
-    const shore = view('shore');
-    expect(shore.limitText).toBe('');
-    // 14.1 A * 1.1 = 15.5, rounded up to 20 A
-    expect(shore.fraction).toBeCloseTo(14.1 / 20);
-  });
-
-  it('marks a source with no supply as off', async () => {
-    await create([update(`${SHORE}.phase.A.lineNeutralVoltage`, 0), update(`${SHORE}.phase.A.current`, 0)]);
-    const shore = view('shore');
-    expect(shore.off).toBe(true);
-    expect(shore.stateText).toBe('Off');
-    expect(shore.fraction).toBe(0);
-  });
-
-  it('shows the device mode when nothing is in a zone', async () => {
-    await create([...boat, update('self.electrical.ac.inverter.voltage', 229), update('self.electrical.ac.inverter.current', 3.1),
-      update('self.electrical.ac.inverter.mode', 'inverting')]);
-    const inverter = view('inverter');
-    expect(inverter.stateText).toBe('Inverting');
-    expect(inverter.inZone).toBe(false);
-  });
-
-  it('prefers the Signal K display name, then the published name', async () => {
-    meta[`${SHORE}.phase.A.current`] = { displayName: 'Pontoon 12' };
-    await create([...boat, update(`${GEN}.name`, 'Onan 9 kW')]);
-    expect(view('shore').name).toBe('Pontoon 12');
-    expect(view('generator').name).toBe('Onan 9 kW');
-  });
-
-  it('updates the name, the limit and the zones when the Signal K metadata arrives after the values', async () => {
-    await create(boat);
-    expect([view('shore').name, view('shore').limitText, view('shore').bands.length]).toEqual(['Shore', '', 0]);
-
-    setMeta(`${SHORE}.phase.A.current`, {
-      displayName: 'Pontoon 12', displayScale: { lower: 0, upper: 16 }, zones: [{ lower: 13, upper: 16, state: 'warn' }]
+    expect(row('Shore')).toMatchObject({
+      power: `${n(3.24, 2)}kW`, side: `${n(14.1, 1)} / 16 A`, details: `229V · ${n(50, 1)}Hz`, phases: [], fills: [88.125]
     });
-    expect([view('shore').name, view('shore').limitText, view('shore').bands.length]).toEqual(['Pontoon 12', '16 A', 1]);
+  });
 
-    setMeta(`${SHORE}.phase.A.current`, { displayScale: { lower: 0, upper: 32 } });
-    expect([view('shore').name, view('shore').limitText, view('shore').bands.length]).toEqual(['Shore', '32 A', 0]);
+  it('scales the bar to the highest current seen without a limit, rounded up to 5 A, and keeps the scale', async () => {
+    await create(boat);
+    expect(row('Shore').side).toBe(`${n(14.1, 1)}A`);
+    expect(row('Shore').fills).toEqual([70.5]);
+    push(update(`${SHORE}.phase.A.current`, 2));
+    expect(row('Shore').fills).toEqual([10]);
+  });
+
+  it('draws the zones of the current on its bar, and colours the power with the most severe zone of the source', async () => {
+    meta[`${SHORE}.phase.A.current`] = {
+      displayScale: { lower: 0, upper: 16 }, zones: [{ lower: 12, upper: 14, state: 'warn' }, { lower: 14, state: 'alarm' }]
+    };
+    await create([...boat, update(`${SHORE}.mode`, 'fault', States.Alarm)]);
+    expect(row('Shore')).toMatchObject({
+      powerColor: 'var(--kip-zone-alarm-color)', barColor: 'var(--kip-zone-warn-color)', bands: [[75, 12.5], [87.5, 12.5]], state: 'Fault'
+    });
   });
 
   it('ignores zones when asked', async () => {
     options.ignoreZones = true;
     await create(boat);
-    expect(view('shore').inZone).toBe(false);
-    expect(view('shore').valueColor).toBe(theme.blue);
-    expect(view('shore').barColor).toBe(theme.blue);
+    expect(row('Shore')).toMatchObject({ powerColor: '', barColor: 'var(--value-color)' });
   });
 
-  it('shows only the tracked sources', async () => {
-    options.ac.trackedDevices = [{ id: 'shore' }];
+  it('shows L1 to L3 for a three-phase source, with the total it sends', async () => {
     await create(boat);
-    expect(views().map(v => v.id)).toEqual(['shore']);
+    expect(row('Generator')).toMatchObject({
+      power: `${n(5.62, 2)}kW`, side: `${n(50.1, 1)}Hz`,
+      phases: [['L1', '231V', `${n(8.2, 1)}A`], ['L2', '229V', `${n(7.6, 1)}A`], ['L3', '230V', `${n(9, 1)}A`]]
+    });
   });
 
-  it('reports a path unused when its source is outside the selection or its reading is not read', async () => {
+  it('marks a source without supply as off', async () => {
+    await create([update(`${SHORE}.phase.A.lineNeutralVoltage`, 0), update(`${SHORE}.phase.A.current`, 0)]);
+    expect(row('Shore')).toMatchObject({ off: true, state: 'Off', power: '0W', fills: [0] });
+  });
+
+  it('takes the display name of Signal K from the first line that has one, then the published name', async () => {
+    await create([...boat, update(`${SHORE}.name`, 'Pontoon')]);
+    expect(rows().map(shown => shown.name)).toEqual(['Generator', 'Pontoon']);
+    setMeta(`${GEN}.phase.C.current`, { displayName: 'Other' });
+    setMeta(`${GEN}.phase.A.current`, { displayName: 'Genset' });
+    setMeta(`${SHORE}.phase.A.current`, { displayName: 'Pontoon 12', displayScale: { lower: 0, upper: 32 } });
+    fixture.detectChanges();
+    expect(rows().map(shown => shown.name)).toEqual(['Genset', 'Pontoon 12']);
+    expect(row('Pontoon 12').side).toContain('/ 32 A');
+  });
+
+  it('shows the selected sources only, and counts for the staleness only what it shows', async () => {
     options.ac.trackedDevices = [{ id: 'shore' }];
-    await create([...boat, update(`${SHORE}.phase.A.apparentPower`, 3300), update(`${SHORE}.phase.X.current`, 1)]);
-    expect(streams.used.get(`${SHORE}.phase.A.current`)).toBe(true);
-    expect(streams.used.get(`${GEN}.phase.A.current`)).toBe(false);
-    expect(streams.used.get(`${SHORE}.phase.A.apparentPower`)).toBe(false);
-    expect(streams.used.get(`${SHORE}.phase.X.current`)).toBe(false);
+    await create([...boat, update(`${SHORE}.name`, 'Shore'), update(`${SHORE}.phase.A.apparentPower`, 3300), update(`${SHORE}.phase.X.current`, 1)]);
+    expect(rows().map(shown => shown.name)).toEqual(['Shore']);
+    expect([...streams.used].filter(([, used]) => used).map(([path]) => path))
+      .toEqual(['lineNeutralVoltage', 'current', 'frequency', 'realPower'].map(key => `${SHORE}.phase.A.${key}`));
   });
 
-  it('reports every source path it reads as used when no source is selected', async () => {
-    await create(boat);
-    expect(streams.used.get(`${GEN}.total.realPower`)).toBe(true);
-    expect(streams.used.get(`${SHORE}.phase.A.frequency`)).toBe(true);
+  it('shows a source that sends only power and frequency, or only a total', async () => {
+    await create([
+      update('self.electrical.ac.pv.phase.A.realPower', 640), update('self.electrical.ac.pv.phase.A.frequency', 50),
+      update('self.electrical.ac.grid.total.realPower', 1200), update('self.electrical.ac.empty.name', 'Empty')
+    ]);
+    expect(rows().map(shown => [shown.name, shown.power, shown.side])).toEqual([['Grid', `${n(1.2, 2)}kW`, '--A'], ['Pv', '640W', '--A']]);
   });
 
-  it('shows a source that publishes only power and frequency, or only a total power', async () => {
-    await create([update('self.electrical.ac.pv.phase.A.realPower', 640), update('self.electrical.ac.pv.phase.A.frequency', 50),
-      update('self.electrical.ac.grid.total.realPower', 1200)]);
-    expect(views().map(v => v.id)).toEqual(['grid', 'pv']);
-    expect([view('pv').powerText, view('pv').powerUnit]).toEqual(['640', 'W']);
-    expect(view('pv').currentText).toBe('--');
-    expect([view('grid').powerText, view('grid').powerUnit]).toEqual([(1.2).toLocaleString(undefined, { minimumFractionDigits: 2 }), 'kW']);
-  });
-
-  it('shows no total power while a line or the published total has no reading', async () => {
+  it('adds up the lines that send their power, with no total while one has none; the total sent goes first', async () => {
     const id = 'self.electrical.ac.inv';
     await create([update(`${id}.phase.A.realPower`, 500), update(`${id}.phase.B.realPower`, 400)]);
-    expect(view('inv').powerText).toBe('900');
-    live.next(update(`${id}.phase.B.realPower`, null));
-    expect(view('inv').powerText).toBe('--');
-
-    // A line that never sends power is left out of the sum.
-    live.next(update(`${id}.phase.C.lineNeutralVoltage`, 230));
-    live.next(update(`${id}.phase.B.realPower`, 400));
-    expect(view('inv').powerText).toBe('900');
-    live.next(update(`${id}.total.realPower`, 950));
-    expect(view('inv').powerText).toBe('950');
-    live.next(update(`${id}.total.realPower`, null));
-    expect(view('inv').powerText).toBe('--');
+    expect(row('Inv').power).toBe('900W');
+    push(update(`${id}.phase.B.realPower`, null));
+    expect(row('Inv').power).toBe('--W');
+    push(update(`${id}.phase.C.lineNeutralVoltage`, 230), update(`${id}.phase.B.realPower`, 400));
+    expect(row('Inv').power).toBe('900W');
+    push(update(`${id}.total.realPower`, 950));
+    expect(row('Inv').power).toBe('950W');
   });
 
-  it('maps phases numbered 0/1/2 to L1-L3, whatever order they arrive in', async () => {
-    const id = 'self.electrical.ac.gen';
-    await create([update(`${id}.phase.1.lineNeutralVoltage`, 229), update(`${id}.phase.2.lineNeutralVoltage`, 230),
-      update(`${id}.phase.0.lineNeutralVoltage`, 231)]);
-    expect(view('gen').lines.map(l => [l.label, l.voltageText])).toEqual([['L1', '231'], ['L2', '229'], ['L3', '230']]);
+  it.each([
+    ['A, b, L3', ['A', 'b', 'L3'], ['L1', 'L2', 'L3']],
+    ['Line1, PHASE2, l3', ['Line1', 'PHASE2', 'l3'], ['L1', 'L2', 'L3']],
+    ['0, 1, 2', ['1', '2', '0'], ['L2', 'L3', 'L1']],
+    ['2, 3', ['3', '2'], ['L3', 'L2']],
+    ['1, 2, 3', ['1', '2', '3'], ['L1', 'L2', 'L3']]
+  ])('maps the phases %s to L1-L3, whatever order they come in', async (_, names, labels) => {
+    await create(names.map((name, i) => update(`${GEN}.phase.${name}.lineNeutralVoltage`, 230 + i)));
+    const expected = labels.map((label, i) => [label, `${230 + i}V`, '--A']).sort(([a], [b]) => a.localeCompare(b));
+    expect(row('Generator').phases).toEqual(expected);
   });
 
-  it('keeps phases numbered 1/2/3 on L1-L3, and 2/3 alone on L2/L3', async () => {
-    const id = 'self.electrical.ac.gen';
-    await create([update(`${id}.phase.3.lineNeutralVoltage`, 230), update(`${id}.phase.2.lineNeutralVoltage`, 229)]);
-    expect(view('gen').lines.map(l => [l.label, l.voltageText])).toEqual([['L2', '229'], ['L3', '230']]);
+  it('takes the values of a single-phase source without phases', async () => {
+    const id = 'self.electrical.ac.inverter';
+    await create([update(`${id}.voltage`, 229), update(`${id}.current`, 3.1), update(`${id}.power`, 700), update(`${id}.mode`, 'inverting')]);
+    expect(row('Inverter')).toMatchObject({ power: '700W', side: `${n(3.1, 1)}A`, state: 'Inverting', details: '229V' });
   });
 
-  it('prefers lineNeutralVoltage over voltage and realPower over power, whatever order they arrive in', async () => {
-    const id = 'self.electrical.ac.shore';
-    await create([update(`${id}.phase.A.lineNeutralVoltage`, 230), update(`${id}.phase.A.voltage`, 400),
-      update(`${id}.phase.A.realPower`, 500), update(`${id}.phase.A.power`, 900)]);
-    expect(view('shore').voltageText).toBe('230');
-    live.next(update(`${id}.phase.A.voltage`, 401));
-    live.next(update(`${id}.phase.A.power`, 901));
-    expect(view('shore').voltageText).toBe('230');
-    expect(view('shore').powerText).toBe('500');
+  it('takes lineNeutralVoltage before voltage and realPower before power', async () => {
+    await create([
+      update(`${SHORE}.phase.A.voltage`, 400), update(`${SHORE}.phase.A.lineNeutralVoltage`, 230),
+      update(`${SHORE}.phase.A.power`, 900), update(`${SHORE}.phase.A.realPower`, 500)
+    ]);
+    expect(row('Shore')).toMatchObject({ power: '500W', details: '230V' });
   });
 
-  it('takes the name from a fixed line, not the busiest one', async () => {
-    meta[`${GEN}.phase.A.current`] = { displayName: 'Genset' };
-    meta[`${GEN}.phase.C.current`] = { displayName: 'Other' };
+  it('shows one phase or several on the cards and the strip', async () => {
+    meta[`${SHORE}.phase.A.current`] = { displayScale: { lower: 0, upper: 16 } };
+    options.acLayout = 'cards';
     await create(boat);
-    expect(view('generator').name).toBe('Genset');
+    expect([...host().querySelectorAll('.arc-text')].map(text)).toEqual([`${n(5.62, 2)}kW3 phase`, `${n(14.1, 1)}Aof 16 A`]);
+    expect([...host().querySelectorAll('widget-details')].map(text)).toEqual([`230V · ${n(50.1, 1)}Hz`, `${n(3.24, 2)}kW · 229V · ${n(50, 1)}Hz`]);
+    TestBed.resetTestingModule();
+    options.acLayout = 'compact';
+    await create(boat);
+    expect([...host().querySelectorAll('.strip-row .side')].map(text)).toEqual([`${n(50.1, 1)}Hz`, `${n(14.1, 1)} / 16 A`]);
   });
 
-  it('counts a mode in an alarm zone in the source colour', async () => {
-    await create([...boat, update(`${SHORE}.mode`, 'fault', States.Alarm)]);
-    expect(view('shore').valueColor).toBe(theme.zoneAlarm);
-  });
+  describe('stale data', () => {
+    it('does not let a stale voltage hide a live power as off', async () => {
+      await create([update(`${SHORE}.phase.A.lineNeutralVoltage`, 0), update(`${SHORE}.phase.A.realPower`, 0)]);
+      expect(row('Shore').off).toBe(true);
+      push(staleUpdate(`${SHORE}.phase.A.lineNeutralVoltage`, 0), update(`${SHORE}.phase.A.realPower`, 700));
+      expect(row('Shore')).toMatchObject({ off: false, power: '700W' });
+    });
 
-  it('maps phase names and parses paths', () => {
-    expect(['A', 'b', 'L3', '1'].map(WidgetAcComponent.lineOf)).toEqual(['line1', 'line2', 'line3', 'line1']);
-    expect(WidgetAcComponent.parsePath('self.electrical.ac.shore.phase.A.current')).toEqual({ id: 'shore', key: 'phase.A.current' });
-    expect(WidgetAcComponent.parsePath('self.electrical.ac.shore')).toBeNull();
+    const PHASES = ['A', 'B', 'C'].flatMap(phase => [
+      update(`${GEN}.phase.${phase}.lineNeutralVoltage`, 230), update(`${GEN}.phase.${phase}.current`, 5), update(`${GEN}.phase.${phase}.realPower`, 1000)
+    ]);
+
+    it('masks a stale phase, and the total worked out from it; not a total the source sends', async () => {
+      await create(PHASES);
+      push(staleUpdate(`${GEN}.phase.B.realPower`, 1000), staleUpdate(`${GEN}.phase.B.current`, 5));
+      expect(row('Generator')).toMatchObject({ power: `${n(3, 2)}kW`, masked: ['big', 'bar', 'phase-value'] });
+      push(update(`${GEN}.total.realPower`, 3100));
+      expect(row('Generator')).toMatchObject({ power: `${n(3.1, 2)}kW`, masked: ['bar', 'phase-value'] });
+    });
+
+    it('masks the arc and the average voltage of the cards when a phase is stale, not the live total', async () => {
+      options.acLayout = 'cards';
+      await create([...PHASES, update(`${GEN}.total.realPower`, 3000)]);
+      push(staleUpdate(`${GEN}.phase.B.current`, 1), staleUpdate(`${GEN}.phase.B.lineNeutralVoltage`, 230));
+      expect(masked()).toEqual(['arc-dial', undefined]);
+      expect(text(host().querySelector('widget-value.kip-stale-mask'))).toBe('230V');
+    });
+
+    it.each(['rows', 'cards', 'compact'])('shows one mask on a source whose readings are all stale (%s)', async layout => {
+      options.acLayout = layout;
+      await create(boat);
+      push(...['lineNeutralVoltage', 'current', 'frequency', 'realPower'].map(key => staleUpdate(`${SHORE}.phase.A.${key}`, 60)));
+      expect(masked()).toEqual([{ rows: 'erow', cards: 'ecard', compact: 'strip-row' }[layout]]);
+    });
   });
 });

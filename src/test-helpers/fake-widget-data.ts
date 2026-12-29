@@ -1,6 +1,8 @@
+import { signal, type Signal, type WritableSignal } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
 import { FRESH_STALENESS, type IPathUpdate, type IPathUpdateWithPath } from '../app/core/data/data.service';
 import { States, type ISkMetadata, type TState } from '../app/core/interfaces/signalk-interfaces';
+import { NO_READING, type Reading } from '../app/core/widget/widget-reading';
 import type { PathUpdateCallback } from '../app/core/widget/widget-data.directive';
 
 /** What one observed path key delivers: the paths already known, then live updates. */
@@ -25,6 +27,7 @@ export class FakeWidgetData {
   public readonly observed: string[] = [];
   /** Per path, whether the widget's callback last said it uses it (anything but `false`). */
   public readonly used = new Map<string, boolean>();
+  private readonly readings = new Map<string, WritableSignal<Reading<unknown>>>();
   private readonly callbacks = new Map<string, PathUpdateCallback>();
   private readonly subscriptions = new Map<string, Subscription>();
   private readonly last = new Map<string, { key: string; update: IPathUpdate }>();
@@ -58,6 +61,22 @@ export class FakeWidgetData {
     const source = this.sources[key] ?? {};
     for (const item of source.initial ?? []) this.deliver(key, item);
     if (source.live$) this.subscriptions.set(key, source.live$.subscribe(item => this.deliver(key, item)));
+  }
+
+  /** The reading of an exact path: not received until `setReading()`. */
+  public reading<T>(key: string): Signal<Reading<T>> {
+    return this.readingOf(key) as Signal<Reading<T>>;
+  }
+
+  /** Changes what `reading()` gives for a path key; what is left out is as for a live value without zone. */
+  public setReading(key: string, reading: Partial<Reading<unknown>>): void {
+    this.readingOf(key).set({ ...NO_READING, received: true, ...reading });
+  }
+
+  private readingOf(key: string): WritableSignal<Reading<unknown>> {
+    let reading = this.readings.get(key);
+    if (!reading) this.readings.set(key, reading = signal<Reading<unknown>>(NO_READING));
+    return reading;
   }
 
   /** Sets a path's metadata and re-delivers the path with it, as a metadata change does. */

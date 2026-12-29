@@ -24,6 +24,14 @@
   justify-content: flex-start;
 }
 
+.big {
+  color: var(--value-color);
+}
+
+.off .big {
+  color: var(--kip-contrast-dim-color);
+}
+
 // Rows: space between the battery voltage and its details on the same line.
 .erow-main .side .muted {
   margin-left: 0.6em;
@@ -51,17 +59,6 @@
 
   .muted {
     white-space: normal;
-  }
-
-  // Battery details: each reading stays whole; a narrow box puts them on separate lines.
-  .parts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 0.5em;
-
-    > span {
-      white-space: nowrap;
-    }
   }
 }
 

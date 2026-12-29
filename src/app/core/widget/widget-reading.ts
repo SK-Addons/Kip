@@ -206,3 +206,28 @@ export function firstLive<T>(...readings: [Reading<T>, ...Reading<T>[]]): Readin
   const withValue = readings.filter(reading => reading.value !== null);
   return withValue.find(reading => !reading.staleness.stale) ?? withValue[0] ?? readings[0];
 }
+
+/**
+ * Whether a reading still says something beside others: not when it is stale and one of them is live. For a state
+ * that hides them: an old `off` does not hide a power that comes in now.
+ *
+ * @param reading The reading that says it.
+ * @param others The readings it would hide.
+ * @returns True for a live reading, or when none of the others has a live value.
+ * @example const off = mode.value === 'off' && holdsFor(mode, [power, voltage]);
+ */
+export function holdsFor(reading: Reading<unknown>, others: readonly Reading<unknown>[]): boolean {
+  return !reading.staleness.stale || !others.some(({ value, staleness }) => value !== null && !staleness.stale);
+}
+
+/**
+ * The zero of a device that is off, in place of a reading: without a zone, and stale when what says it is off is.
+ *
+ * @param reading The reading it replaces.
+ * @param cause The reading that says the device is off.
+ * @returns A new reading, in the same unit.
+ * @example off ? offZero(power, mode) : power
+ */
+export function offZero(reading: Reading<number>, cause: Reading<unknown>): Reading<number> {
+  return { ...reading, value: 0, received: true, state: null, staleness: reading.staleness.stale ? reading.staleness : cause.staleness };
+}

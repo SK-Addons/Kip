@@ -43,8 +43,9 @@ interface DeviceEntry<M extends DeviceMetrics> {
  *
  * @param paths The widget's `PATHS`, with its discovery path (`deviceDiscoveryPath()`).
  * @param metrics What the widget shows of each device: only that is read.
- * @param selectedIds The ids of the selected devices; empty shows every one.
- * @param options `idParts`: how many path segments make a device id; 2 for `fuel.0`, 1 by default.
+ * @param selectedIds The ids of the selected devices; empty shows every one, `null` none.
+ * @param options `idParts`: how many path segments make a device id; 2 for `fuel.0`, 1 by default. `key`: the
+ * key of the discovery path in `PATHS`, for a widget that has another one beside its devices.
  * @returns The devices shown, sorted by id, numbers as numbers.
  *
  * @example
@@ -52,13 +53,16 @@ interface DeviceEntry<M extends DeviceMetrics> {
  * protected readonly chargers = deviceReadings(PATHS, METRICS, () => trackedDeviceIds(this.config().charger.trackedDevices));
  * // chargers()[0].voltage.value
  */
-export function deviceReadings<M extends DeviceMetrics>(paths: WidgetPaths, metrics: M, selectedIds: () => readonly string[], { idParts = 1 } = {}): Signal<readonly Device<M>[]> {
+export function deviceReadings<M extends DeviceMetrics>(
+  paths: WidgetPaths, metrics: M, selectedIds: () => readonly string[] | null,
+  { idParts = 1, key = DEVICE_PATHS_KEY } = {}
+): Signal<readonly Device<M>[]> {
   const streams = inject(WidgetDataDirective);
   const units = inject(UnitsService);
   const { options } = inject(WidgetRuntimeDirective);
-  const root = (paths[DEVICE_PATHS_KEY].path ?? '').replace(/\*$/, '');
+  const root = (paths[key].path ?? '').replace(/\*$/, '');
   const ignoreZones = computed(() => !!options()?.ignoreZones);
-  const selected = computed(selectedIds, { equal: sameItems });
+  const selected = computed(selectedIds, { equal: (a, b) => a === b || (!!a && !!b && sameItems(a, b)) });
   const entries = signal<ReadonlyMap<string, DeviceEntry<M>>>(new Map());
 
   /** Per path read: whether its staleness counts. */
@@ -77,7 +81,7 @@ export function deviceReadings<M extends DeviceMetrics>(paths: WidgetPaths, metr
     };
   };
 
-  const take = (path: string, update: IPathUpdate, ids: readonly string[]): boolean => {
+  const take = (path: string, update: IPathUpdate, ids: readonly string[] | null): boolean => {
     if (!path.startsWith(root)) return false;
     const segments = path.slice(root.length).split('.');
     const id = segments.slice(0, idParts).join('.');
@@ -91,18 +95,20 @@ export function deviceReadings<M extends DeviceMetrics>(paths: WidgetPaths, metr
     }
     entry.updates.get(metricPath)?.set(update);
     // With a selection, a device it does not name is kept but not shown. Metadata alone is no data to go stale.
-    return count && hasSent(update) && isDeviceShown(ids, id);
+    return count && hasSent(update) && !!ids && isDeviceShown(ids, id);
   };
 
   // Observing again with another selection keeps the subscription, and counts the staleness again.
   effect(() => {
     const ids = selected();
-    untracked(() => streams.observe(DEVICE_PATHS_KEY, (update, path) => take(path, update, ids)));
+    untracked(() => streams.observe(key, (update, path) => take(path, update, ids)));
   });
 
   return computed(() => {
     const found = entries();
-    const ids = [...(selected().length ? selected() : found.keys())].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const chosen = selected();
+    if (!chosen) return [];
+    const ids = [...(chosen.length ? chosen : found.keys())].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     return ids.flatMap(id => found.get(id)?.device() ?? []);
   }, { equal: sameItems });
 }
@@ -149,7 +155,7 @@ const FLAGS: ReadonlyMap<string, boolean> = new Map([['true', true], ['1', true]
 /** A value as its metric's type; null when it is not one. */
 function parsed(value: unknown, type: DeviceMetric['type']): number | string | boolean | null {
   switch (type) {
-    case 'text': return typeof value === 'string' ? value : null;
+    case 'text': return (typeof value === 'string' && value.trim()) || null;
     case 'flag': return FLAGS.get(String(value).trim().toLowerCase()) ?? null;
     default: {
       if (value == null || value === '' || typeof value === 'boolean') return null;

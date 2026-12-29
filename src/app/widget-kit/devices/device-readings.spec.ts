@@ -25,7 +25,7 @@ describe('deviceReadings', () => {
   let live: Subject<IPathUpdateWithPath>;
   let streams: FakeWidgetData;
   let pumps: Signal<readonly Device<typeof METRICS>[]>;
-  const selected = signal<string[]>([]);
+  const selected = signal<string[] | null>([]);
   const ignoreZones = signal(false);
   const temperature = signal('c');
 
@@ -122,6 +122,25 @@ describe('deviceReadings', () => {
     TestBed.tick();
     push(pathUpdate('self.pumps.10.flow', 1), pathUpdate('self.pumps.2.flow', 1));
     expect(pumps().map(pump => pump.id)).toEqual(['2', '10']);
+  });
+
+  it('shows no device, and counts no staleness, without a selection; keeps what came meanwhile', () => {
+    selected.set(null);
+    TestBed.tick();
+    push(pathUpdate('self.pumps.a.flow', 1));
+    expect(pumps()).toEqual([]);
+    expect(streams.used.get('self.pumps.a.flow')).toBe(false);
+    selected.set([]);
+    TestBed.tick();
+    expect(pumps()[0].flow.value).toBe(10);
+  });
+
+  it('finds devices under another discovery path of the widget', () => {
+    const paths = { ...PATHS, valves: deviceDiscoveryPath('self.valves.*', 'Valves') };
+    const valves = TestBed.runInInjectionContext(() => deviceReadings(paths, METRICS, () => [], { key: 'valves' }));
+    TestBed.tick();
+    expect(streams.observed).toEqual([DEVICE_PATHS_KEY, 'valves']);
+    expect(valves()).toEqual([]);
   });
 
   it('works out a unit from the units of the user', () => {

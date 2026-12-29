@@ -1,38 +1,39 @@
 <widget-layout titleText="AC Power" [color]="colorRole()">
-  @if (hasSources()) {
-    <div class="elec" [style.--items]="views().length">
+  @if (views().length) {
+    <div class="elec" [style.--items]="views().length" [style.--value-color]="color()">
       @switch (layout()) {
 
         <!-- Cards: an arc of current (or the busiest phase) against its limit -->
         @case ('cards') {
-          <div class="elec-cards">
+          <div class="elec-cards" role="list">
             @for (v of views(); track v.id) {
-              <div class="ecard center" [class.off]="v.off">
+              <div class="ecard center" role="listitem" [class.off]="v.off" kipStaleGroup>
                 <span class="name">{{ v.name }}</span>
-                <div class="arc">
-                  <svg viewBox="0 0 100 92" aria-hidden="true">
-                    <path class="arc-track" pathLength="100" [attr.d]="arcPath" />
-                    @for (b of v.bands; track $index) {
-                      <path class="arc-band" pathLength="100" [attr.d]="arcPath" [attr.stroke]="b.color"
-                        [attr.stroke-dasharray]="'0 ' + b.left + ' ' + b.width + ' 100'" />
-                    }
-                    <path class="arc-value" pathLength="100" [attr.d]="arcPath" [attr.stroke]="v.barColor"
-                      [attr.stroke-dasharray]="(v.fraction * 100) + ' 100'" />
-                  </svg>
+                <!-- One mask over the arc and its text when both are stale -->
+                <div class="arc" kipStaleGroup>
+                  <div class="arc-dial" [kipStale]="v.busiest.current">
+                    <svg viewBox="0 0 100 92" aria-hidden="true">
+                      <path class="arc-track" pathLength="100" [attr.d]="arcPath" />
+                      @for (b of v.busiest.bands; track $index) {
+                        <path class="arc-band" pathLength="100" [attr.d]="arcPath" [attr.stroke]="b.color"
+                          [attr.stroke-dasharray]="'0 ' + b.left + ' ' + b.width + ' 100'" />
+                      }
+                      <path class="arc-value" pathLength="100" [attr.d]="arcPath" [attr.stroke]="v.busiest.color"
+                        [attr.stroke-dasharray]="v.busiest.pct + ' 100'" />
+                    </svg>
+                  </div>
                   <div class="arc-text">
-                    @if (v.multiPhase) {
-                      <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="kip-unit">{{ v.powerUnit }}</span></span>
+                    @if (v.lines.length) {
+                      <widget-value class="big" power [reading]="v.power" />
                       <span class="muted">{{ v.lines.length }} phase</span>
                     } @else {
-                      <span class="big" [style.color]="v.valueColor">{{ v.currentText }}<span class="kip-unit">A</span></span>
+                      <widget-value class="big" [reading]="v.busiest.current" />
                       @if (v.limitText) { <span class="muted">of {{ v.limitText }}</span> }
                     }
                   </div>
                 </div>
-                @if (v.stateText) { <span class="chip">{{ v.stateText }}</span> }
-                <span class="details">
-                  @if (!v.multiPhase) { {{ v.powerText }} {{ v.powerUnit }} · }{{ v.voltageText }} V · {{ v.frequencyText }} Hz
-                </span>
+                @if (v.stateText) { <span class="chip" [kipStale]="v.state">{{ v.stateText }}</span> }
+                <widget-details class="details" [details]="v.cardDetails" />
               </div>
             }
           </div>
@@ -42,14 +43,14 @@
         @case ('compact') {
           <div class="ac-strip" role="list">
             @for (v of views(); track v.id) {
-              <div class="strip-row" role="listitem" [class.off]="v.off">
+              <div class="strip-row" role="listitem" [class.off]="v.off" kipStaleGroup #group="kipStaleGroup">
                 <span class="name">{{ v.name }}</span>
-                <span class="strip-power" [style.color]="v.valueColor">{{ v.powerText }}<span class="kip-unit">{{ v.powerUnit }}</span></span>
-                <ng-container *ngTemplateOutlet="bar; context: { $implicit: v.fraction, color: v.barColor, bands: v.bands }" />
-                <span class="side">
-                  @if (v.off) { Off }
-                  @else if (v.multiPhase) { {{ v.frequencyText }} Hz }
-                  @else { <b>{{ v.currentText }}</b>{{ v.limitText ? ' / ' + v.limitText : ' A' }} }
+                <widget-value class="strip-power" power [reading]="v.power" />
+                <ng-container *ngTemplateOutlet="bar; context: { $implicit: v.busiest }; injector: group.injector" />
+                <span class="side" kipStaleGroup>
+                  @if (v.off) { <span [kipStale]="v.state">Off</span> }
+                  @else if (v.lines.length) { <widget-value plainUnit [reading]="v.frequency" /> }
+                  @else { <widget-value class="strip-amps" plainUnit [reading]="v.amps" />{{ v.limitText && ' / ' + v.limitText }} }
                 </span>
               </div>
             }
@@ -58,35 +59,35 @@
 
         <!-- Rows: power, current against the limit, then volts and Hz; L1-L3 for three phases -->
         @default {
-          <div class="elec-rows ac-rows" [style.grid-template-rows]="rowsTemplate()" [style.--em-total]="emTotal()">
+          <div class="elec-rows ac-rows" role="list" [style.grid-template-rows]="rowsTemplate()" [style.--em-total]="emTotal()">
             @for (v of views(); track v.id) {
-              <div class="erow" [class.off]="v.off">
+              <div class="erow" role="listitem" [class.off]="v.off" kipStaleGroup #group="kipStaleGroup">
                 <div class="erow-head">
                   <span class="name">{{ v.name }}</span>
-                  @if (v.stateText) { <span class="chip">{{ v.stateText }}</span> }
+                  @if (v.stateText) { <span class="chip" [kipStale]="v.state">{{ v.stateText }}</span> }
                 </div>
                 <div class="erow-main">
-                  <span class="big" [style.color]="v.valueColor">{{ v.powerText }}<span class="kip-unit">{{ v.powerUnit }}</span></span>
-                  <span class="side">
-                    @if (v.multiPhase) {
-                      <span class="side-strong">{{ v.frequencyText }}</span> Hz
+                  <widget-value class="big" power [reading]="v.power" />
+                  <span class="side" kipStaleGroup>
+                    @if (v.lines.length) {
+                      <widget-value class="side-strong" plainUnit [reading]="v.frequency" />
                     } @else {
-                      <span class="side-strong" [style.color]="v.inZone ? v.valueColor : null">{{ v.currentText }}</span>{{ v.limitText ? ' / ' + v.limitText : ' A' }}
+                      <widget-value class="side-strong" plainUnit [reading]="v.amps" />{{ v.limitText && ' / ' + v.limitText }}
                     }
                   </span>
                 </div>
-                @if (v.multiPhase) {
+                @if (v.lines.length) {
                   <div class="phases">
                     @for (l of v.lines; track l.label) {
                       <span class="phase-label">{{ l.label }}</span>
-                      <ng-container *ngTemplateOutlet="bar; context: { $implicit: l.fraction, color: l.barColor, bands: l.bands }" />
-                      <span class="phase-value">{{ l.voltageText }} V</span>
-                      <span class="phase-value">{{ l.currentText }} A</span>
+                      <ng-container *ngTemplateOutlet="bar; context: { $implicit: l }; injector: group.injector" />
+                      <widget-value class="phase-value" plainUnit [reading]="l.voltage" [decimals]="0" />
+                      <widget-value class="phase-value" plainUnit [reading]="l.current" />
                     }
                   </div>
                 } @else {
-                  <ng-container *ngTemplateOutlet="bar; context: { $implicit: v.fraction, color: v.barColor, bands: v.bands }" />
-                  <span class="details">{{ v.voltageText }} V · {{ v.frequencyText }} Hz</span>
+                  <ng-container *ngTemplateOutlet="bar; context: { $implicit: v.busiest }; injector: group.injector" />
+                  <widget-details class="details" [details]="v.details" />
                 }
               </div>
             }
@@ -102,10 +103,10 @@
   }
 </widget-layout>
 
-<!-- Current bar: zone bands on the track, the fill on top -->
-<ng-template #bar let-fraction let-color="color" let-bands="bands">
-  <div class="bar">
-    @for (b of bands; track $index) { <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b> }
-    <i [style.width.%]="fraction * 100" [style.background]="color"></i>
+<!-- Current of a line: zone bands on the track, the fill on top -->
+<ng-template #bar let-line>
+  <div class="bar" [kipStale]="line.current">
+    @for (b of line.bands; track $index) { <b [style.left.%]="b.left" [style.width.%]="b.width" [style.background]="b.color"></b> }
+    <i [style.width.%]="line.pct" [style.background]="line.color"></i>
   </div>
 </ng-template>

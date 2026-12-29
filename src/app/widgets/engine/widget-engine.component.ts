@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, map } from 'rxjs';
 import { type IUnitDefaults, UnitsService } from '../../core/data/units.service';
@@ -16,7 +16,8 @@ import { widgetConfig } from '../../core/widget/widget-config';
 import { type Reading, type ReadingRange, readingText } from '../../core/widget/widget-reading';
 import { DEVICE_PATHS_KEY } from '../../widget-kit/devices/device-discovery';
 import { type Device, type DeviceMetrics, deviceReadings } from '../../widget-kit/devices/device-readings';
-import { clamp01, type ElectricalBand, titleCase } from '../../widget-kit/devices/electrical-format';
+import { clamp01, type ElectricalBand, titleCase, zoneBands } from '../../widget-kit/devices/electrical-format';
+import { highestSeen } from '../../widget-kit/devices/highest-seen';
 import { type DialNeedleStyle, SvgDialGaugeComponent } from '../../widget-kit/gauges/svg-dial-gauge/svg-dial-gauge.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetValueComponent } from '../../widget-kit/layout/widget-value/widget-value.component';
@@ -168,11 +169,8 @@ export class WidgetEngineComponent {
   private readonly alarms = toSignal(
     inject(NotificationsService).observeNotifications().pipe(map(activeAlarms), distinctUntilChanged(sameAlarms)), { initialValue: {} as AlarmsByEngine }
   );
-  /** Highest fuel rate seen per engine: the fuel dial grows with it and does not shrink back. */
-  private readonly fuelPeaks = linkedSignal<readonly Engine[], ReadonlyMap<string, FuelPeak>>({
-    source: this.engines,
-    computation: (engines, previous) => keepFuelPeaks(engines, previous?.value ?? new Map())
-  });
+  /** By engine: the fuel dial grows with it. */
+  private readonly highestFuel = highestSeen(() => this.engines().map(({ id, fuel }) => [id, fuel] as const));
   private readonly scales = new Memo();
 
   protected readonly layout = computed<EngineLayout>(() => {
@@ -236,8 +234,7 @@ export class WidgetEngineComponent {
       revsK: revs.value === null ? null : revs.value / 1000,
       revsPct,
       tach: onDial ? this.tachScale(engine.id, revs, revsMax) : null,
-      bands: onDial ? [] : zoneHighlights(revs.zones, 0, revsMax)
-        .map(({ from, to, color }) => ({ left: from / revsMax * 100, width: (to - from) / revsMax * 100, color })),
+      bands: onDial ? [] : zoneBands(revs, revsMax),
       hours,
       ...this.readingsAndLamps(engine, alarms, options)
     };
@@ -287,8 +284,7 @@ export class WidgetEngineComponent {
       case 'volts': return (engine.volts.value ?? 0) > 18 ? { min: 20, max: 32 } : { min: 10, max: 16 };
       case 'fuel': {
         const step = fuelUnit(units) === 'g/h' ? 5 : 20;
-        const peak = this.fuelPeaks().get(engine.id)?.max ?? 0;
-        return { min: 0, max: Math.max(step, Math.ceil(peak * 1.25 / step) * step) };
+        return { min: 0, max: Math.max(step, Math.ceil(this.highestFuel(engine.id) * 1.25 / step) * step) };
       }
       default: return null;
     }
@@ -302,21 +298,6 @@ export class WidgetEngineComponent {
     return this.scales.get(`${id}|revs`, [max, zones], () => scaleOf(0, max / 1000,
       zoneHighlights(zones, 0, max).map(zone => ({ ...zone, from: zone.from / 1000, to: zone.to / 1000 }))));
   }
-}
-
-/** The highest rate, and the unit it is in: it starts again with another unit. */
-interface FuelPeak {
-  max: number;
-  unit: string;
-}
-
-/** The peaks with the rates of now; the same map when none grew. */
-function keepFuelPeaks(engines: readonly Engine[], peaks: ReadonlyMap<string, FuelPeak>): ReadonlyMap<string, FuelPeak> {
-  const grown = engines.flatMap(({ id, fuel: { value: max, unit } }): [string, FuelPeak][] => {
-    const peak = peaks.get(id);
-    return max !== null && (peak?.unit !== unit || max > peak.max) ? [[id, { max, unit }]] : [];
-  });
-  return grown.length ? new Map([...peaks, ...grown]) : peaks;
 }
 
 /**

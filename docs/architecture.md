@@ -100,7 +100,7 @@ The supported scenarios (who connects, server modes, where configurations are st
 - Widgets render in HTML or SVG with shared KIP tokens, the KIP widget title and zone colours. Which one to use, and the shared building blocks: `docs/widget-styling.md`.
 - Each `widget-host2` is a layout boundary: a widget's size comes from the grid only. A widget that sizes itself from its content, or draws outside its box, makes every update lay out the whole dashboard. Outside edit mode the grid does not animate: a window resize would otherwise resize and refit every widget frame by frame.
 - New widgets start from the Host2 schematic (`npm run generate:widget`, see `docs/widget-schematic.md`). Manual creation is kept for widgets with non-standard runtime or stream wiring. The workflow is in the `kip-widget-creation` skill.
-- Device widgets (electrical families, engines, tanks) share one framework: shared config contracts and family descriptors, a shared device setup UI, and shared helpers for formatting, Signal K metadata and colours. Each family keeps its own parsing and rendering, so a family can change its layout without touching the others, and a fix in the shared framework reaches every family.
+- Device widgets (electrical families, engines, tanks) share one framework: shared config contracts and family descriptors, a shared device setup UI, and shared helpers for readings, formatting and scales. Each family keeps its own parsing and rendering, so a family can change its layout without touching the others, and a fix in the shared framework reaches every family.
 
 ## Stale data
 
