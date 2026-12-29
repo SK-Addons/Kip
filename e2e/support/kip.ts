@@ -209,13 +209,14 @@ export async function speedUnit(page: Page): Promise<Locator> {
  * Picks another Speed unit in Options › Units: a change to the user's configuration, saved at once.
  *
  * @param page The KIP page.
+ * @param except A unit not to pick either, such as another profile's.
  * @returns The unit before, and the unit chosen.
  */
-export async function changeSpeedUnit(page: Page): Promise<{ before: string; chosen: string }> {
+export async function changeSpeedUnit(page: Page, except?: string): Promise<{ before: string; chosen: string }> {
   const speed = await speedUnit(page);
   const before = (await speed.innerText()).trim();
   await speed.click();
-  const option = page.locator('mat-option').filter({ hasNotText: before }).first();
+  const option = page.locator('mat-option').filter({ hasNotText: before }).filter({ hasNotText: except ?? before }).first();
   const chosen = (await option.innerText()).trim();
   await option.click();
   await expect(speed).toHaveText(chosen);

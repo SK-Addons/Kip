@@ -29,9 +29,12 @@ const crewProfiles = () => admin.profilesOf(bench.users.crew);
 test('CF-B3 CF-B4 CF-P2 a new profile opens and stays open after a reload; opening the other shows its settings again', async ({ page }) => {
   const first = await openCrewProfiles(page);
   const second = `Second ${Date.now()}`;
+  // Earlier tests may have changed it: the second profile gets another one.
+  const firstUnit = (await (await speedUnit(page)).innerText()).trim();
 
+  await openConfigurations(page);
   await newConfiguration(page, second);
-  const { before, chosen } = await changeSpeedUnit(page);
+  const { chosen } = await changeSpeedUnit(page, firstUnit);
   expect((await crewProfiles()).open).toBe(second);
 
   await page.reload();
@@ -42,7 +45,7 @@ test('CF-B3 CF-B4 CF-P2 a new profile opens and stays open after a reload; openi
   await expect(shownConfiguration(page)).toHaveText(second);
   await chooseEntryAction(page, first, 'open');
   await opensFirstDashboard(page);
-  await expect(await speedUnit(page)).toHaveText(before);
+  await expect(await speedUnit(page)).toHaveText(firstUnit);
   expect(loads()).toBe(0);
   expect((await crewProfiles()).open).toBe(first);
 
