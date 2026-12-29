@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { historyPath, IKipConcreteSeriesDefinition, IKipSeriesDefinition, IKipTemplateSeriesDefinition, isKipConcreteSeriesDefinition, isKipSeriesEnabled, isKipTemplateSeriesDefinition, } from './kip-series-contract';
+import { ELECTRICAL_METRICS, historyPath, IKipConcreteSeriesDefinition, IKipSeriesDefinition, IKipTemplateSeriesDefinition, isKipConcreteSeriesDefinition, isKipSeriesEnabled, isKipTemplateSeriesDefinition, } from './kip-series-contract';
 
 describe('kip-series-contract guards', () => {
     const concreteSeries: IKipConcreteSeriesDefinition = {
@@ -120,5 +120,11 @@ describe('historyPath', () => {
 
   it.each([undefined, null, 12])('gives an empty path for what is not a text: %s', value => {
     expect(historyPath(value)).toBe('');
+  });
+});
+
+describe('ELECTRICAL_METRICS', () => {
+  it.each(Object.entries(ELECTRICAL_METRICS))('has no metric that ends like another, which would hide the device: %s', (_family, metrics) => {
+    expect(metrics.filter(metric => metrics.some(other => metric.endsWith(`.${other}`)))).toEqual([]);
   });
 });

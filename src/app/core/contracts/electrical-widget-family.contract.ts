@@ -5,65 +5,46 @@ export type ElectricalWidgetSelector = IElectricalTemplateSeriesDefinition['owne
 export interface IElectricalWidgetFamilyDescriptor {
   selector: ElectricalWidgetSelector;
   familyKey: TElectricalFamilyKey;
-  selfRootPath: `self.electrical.${TElectricalFamilyKey}`;
   displayTitle: string;
   templateExpansionMode: TElectricalExpansionMode | null;
-  /** The metrics whose history KIP shows, as the end of their path; one that ends like another comes first. */
-  historyMetricSuffixes: readonly string[];
 }
 
 export const ELECTRICAL_WIDGET_FAMILY_DESCRIPTORS: Readonly<Record<ElectricalWidgetSelector, IElectricalWidgetFamilyDescriptor>> = {
   'widget-bms': {
     selector: 'widget-bms',
     familyKey: 'batteries',
-    selfRootPath: 'self.electrical.batteries',
     displayTitle: 'Battery Monitor',
-    templateExpansionMode: 'bms-battery-tree',
-    historyMetricSuffixes: ['.capacity.stateOfCharge', '.stateOfCharge', '.current']
+    templateExpansionMode: 'bms-battery-tree'
   },
   'widget-solar-charger': {
     selector: 'widget-solar-charger',
     familyKey: 'solar',
-    selfRootPath: 'self.electrical.solar',
     displayTitle: 'Solar Charger',
-    templateExpansionMode: 'solar-tree',
-    historyMetricSuffixes: ['.panelPower', '.current']
+    templateExpansionMode: 'solar-tree'
   },
   'widget-charger': {
     selector: 'widget-charger',
     familyKey: 'chargers',
-    selfRootPath: 'self.electrical.chargers',
     displayTitle: 'Charger',
-    templateExpansionMode: 'charger-tree',
-    historyMetricSuffixes: ['.voltage', '.current']
+    templateExpansionMode: 'charger-tree'
   },
   'widget-inverter': {
     selector: 'widget-inverter',
     familyKey: 'inverters',
-    selfRootPath: 'self.electrical.inverters',
     displayTitle: 'Inverter',
-    templateExpansionMode: 'inverter-tree',
-    historyMetricSuffixes: ['.voltage', '.current']
+    templateExpansionMode: 'inverter-tree'
   },
   'widget-alternator': {
     selector: 'widget-alternator',
     familyKey: 'alternators',
-    selfRootPath: 'self.electrical.alternators',
     displayTitle: 'Alternator',
-    templateExpansionMode: 'alternator-tree',
-    historyMetricSuffixes: ['.voltage', '.current']
+    templateExpansionMode: 'alternator-tree'
   },
   'widget-ac': {
     selector: 'widget-ac',
     familyKey: 'ac',
-    selfRootPath: 'self.electrical.ac',
     displayTitle: 'AC',
-    templateExpansionMode: 'ac-tree',
-    historyMetricSuffixes: [
-      '.line1.voltage', '.line2.voltage', '.line3.voltage',
-      '.line1.current', '.line2.current', '.line3.current',
-      '.line1.frequency', '.line2.frequency', '.line3.frequency'
-    ]
+    templateExpansionMode: 'ac-tree'
   }
 };
 

@@ -9,19 +9,18 @@ paths:
 
 # Widget options rules
 
-How the options work: `docs/architecture.md`, "Folders".
-
 ## Options declared by the widget
 
 - An option is an entry of `OPTIONS` in the widget's `.config.ts`, with a value for its key in `DEFAULT_CONFIG`. The dialog names no widget: nothing to add there.
 - The standard options (`STANDARD_KEYS`: Title, Show Title, colour, Ignore Zones, own vessel) are KIP's: their key in `DEFAULT_CONFIG` is all a widget writes.
 - The kind sets the width; `wide` only on a text, number, toggle, select or unit that needs the whole row.
+- Each option goes in a group: a shared section, or one the widget names. Paths and their units need no option: KIP puts them in Data and Units. Decimal places: `DECIMAL_PLACES` (`widget-kit/options/common-options.ts`).
 - A group holds one colour at most: its title says what the swatches colour, they show no label.
 - Readout, Scale and Layout are shared sections (`section: 'readout'`…): KIP gives their title and their order, before the widget's own sections (`label`), which follow in the order declared. A widget's own section never takes one of their titles.
 - A layout to change: first what the widget declares in its `OPTIONS` (groups and their order, `wide`, `hint`, `enabledWhen` / `shownWhen`). A style or a control changes only for what every widget shows the same way, in the shared control, the form or `styles.scss`; never for one widget.
 - A number input takes `kipNumberField`.
 - Items the user adds (`kind: 'list'`) hold everything of their own, path included, in one object. Do not add a second array or map matched by id.
-- A control that only one widget needs: `kind: 'own'`, its component and rules in a `*-option/` folder of the widget. `OPTIONS_FORM` gives it the rest of the config. If a second widget needs it, make it a kind.
+- A control that only one widget needs: `kind: 'own'`, its component and rules in a `*-option/` folder of the widget. `OPTIONS_FORM` gives it the rest of the config; one that chooses a path sets `choosesPath`. If a second widget needs it, make it a kind.
 - Where an option goes. The config describes, it does nothing:
   - Its label, choices, limits and conditions are in `OPTIONS`. KIP writes the error messages.
   - It changes other values, fetches something or needs a look of its own: `own`.
@@ -34,4 +33,3 @@ How the options work: `docs/architecture.md`, "Folders".
 - A path the code sets is in `PATHS` with its `path` (the dialog does not show it); `pathRequired: false` makes a path the user sets optional.
 - Option changes reach the widget through its config signal (`widgetConfig()`); the widget reacts, it does not read the form.
 - Saved configs from earlier versions must still open: normalize old values instead of rejecting them.
-- Device setup (electrical, engine, tanks): also see `.claude/rules/device-widgets.md`.

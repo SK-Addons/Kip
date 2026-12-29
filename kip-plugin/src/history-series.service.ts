@@ -1,4 +1,5 @@
 import {
+  CHART_SERIES,
   historyPath,
   IElectricalTrackedDeviceRef,
   normalizeTrackedDeviceRefs,
@@ -502,12 +503,7 @@ export class HistorySeriesService {
   }
 
   private isChartWidget(ownerWidgetSelector: string | null, ownerWidgetUuid?: string): boolean {
-    if (ownerWidgetSelector === 'widget-data-chart' || ownerWidgetSelector === 'widget-windtrends-chart') {
-      return true;
-    }
-
-    return ownerWidgetUuid?.startsWith('widget-windtrends-chart') === true
-      || ownerWidgetUuid?.startsWith('widget-data-chart') === true;
+    return Object.keys(CHART_SERIES).some(selector => ownerWidgetSelector === selector || ownerWidgetUuid?.startsWith(selector) === true);
   }
 
   private normalizeSeries(input: ISeriesDefinition): ISeriesDefinition {

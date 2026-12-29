@@ -42,20 +42,20 @@ To create a widget: skill `kip-widget-creation`. To add a piece to the kit: skil
 
 ## Rendering
 
-- Read `docs/widget-styling.md` before you create a widget or change how one looks: it lists the shared components, SCSS partials, helpers and tokens by need, and a widget to take as a model for each kind. Reuse them before writing widget-local equivalents.
-- HTML for readings, rows, bars and controls; SVG for dials and anything that turns; canvas for charts only.
-- SVG is drawn in the template. D3 is for geometry and animation, through `widget-kit/gauges/dial-geometry.ts` and `tween.util.ts`: no hand-written arcs, animation loops or D3-built gauges.
+- Read `docs/widget-styling.md` before you create a widget or change how one looks, and reuse what it lists.
+- HTML for readings, rows, bars and controls; SVG, drawn in the template, for dials and anything that turns; canvas for charts only.
+- D3 is for geometry and animation, through the kit's helpers: no hand-written arcs, animation loops or D3-built gauges.
 - A widget fills the box the host gives it and never sizes itself from its content: `widget-host2` is its layout boundary (`contain: size layout`), so an update lays out that widget only.
 - On an update, write to the DOM only what changed, D3 joins included: never set unchanged text, attributes or styles again. Each write makes the browser restyle or lay out again.
 - Measure text with the `text.util.ts` helpers, not by reading layout from the DOM (`getBoundingClientRect`, `offsetWidth`, `getComputedTextLength`) on each update.
 - Nothing runs per frame when nothing changes: render on data changes, animate only through `tween.util.ts` (the fill of a small bar or arc: a CSS transition), and bound any list that grows with incoming data (targets, tracks, samples).
 - Colours come from theme roles through the shared colour helpers (base, dim and zone-aware variants); no hex values. Zone colours map to alarm/warn/normal roles and respect `ignoreZones` when the widget supports it.
-- The unit after a main reading takes the shared style, `.kip-unit` or `.kip-degree`, never a size or colour of the widget's own. How: `docs/widget-styling.md`, Units.
+- A unit takes the shared style, `.kip-unit` or `.kip-degree`, never a size or colour of the widget's own.
 
 ## Registration and tests
 
-- The widget's `.definition.ts` describes it (name, description, icon, category, the sizes that differ from `WIDGET_SIZE`, plugins, its `.config.ts` as `config`, `automaticHistory: false` when the KIP plugin must not record its paths, `hasControls: true` when the user acts through it, loader). Adding a widget changes nothing else but `widgets/widget-registry.ts`: its import and its entry.
-- Its icon is `widget-<name>.icon.svg`, in its folder, in the two tones of `docs/widget-styling.md`, Icon. `src/assets/svg/icons.svg` is for KIP's own screens and the dashboards.
+- The widget's `.definition.ts` describes it (name, description, icon, category, the sizes that differ from `WIDGET_SIZE`, plugins, its `.config.ts` as `config`, `automaticHistory: false` when the KIP plugin must not record its paths, `hasControls: true` when the user acts through it, loader). Adding a widget changes only its folder, its import and entry in `widgets/widget-registry.ts`, and the lists of widgets in `README.md` and the help; one that keeps a chart or trend also has its case in `datasetsForWidget()`.
+- Its icon is `widget-<name>.icon.svg`, in its folder, in two tones (`docs/widget-styling.md`, Icon). `src/assets/svg/icons.svg` is for KIP's own screens and the dashboards.
 - `.definition.ts` and `.config.ts` are loaded at startup: they never import the component, nor a heavy library.
 - A selector never changes: saved dashboards hold it.
 - `widget-registry.spec.ts` checks that every widget is registered, and for each one: its selector, its options, its paths and that it shows with its default config. `widget-icons.spec.ts` checks every icon. A new widget has nothing to add there.

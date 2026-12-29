@@ -37,5 +37,5 @@ A new service goes in the folder of its subject, and so does the client of an AP
 ## Types: `interfaces/` vs `contracts/`
 
 Both folders stay; do not merge them.
-- `interfaces/`: widget config shapes (`widgets-interface.ts`) and app-internal types.
+- `interfaces/`: what the widgets and KIP share (`widgets-interface.ts`) and app-internal types.
 - `contracts/`: stable contracts shared between app modules or with the plugin (series contract, electrical family contracts).

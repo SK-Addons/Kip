@@ -4,6 +4,40 @@ export type TElectricalFamilyKey = 'batteries' | 'solar' | 'chargers' | 'inverte
 export type TElectricalExpansionMode = 'bms-battery-tree' | 'solar-tree' | 'charger-tree' | 'inverter-tree' | 'alternator-tree' | 'ac-tree';
 
 /**
+ * The metrics recorded for each device of an electrical family: the end of their path, after the device's id. No metric
+ * ends like another of its family.
+ */
+export const ELECTRICAL_METRICS: Readonly<Record<TElectricalFamilyKey, readonly string[]>> = {
+  batteries: ['capacity.stateOfCharge', 'current'],
+  solar: ['current', 'panelPower'],
+  chargers: ['voltage', 'current'],
+  inverters: ['voltage', 'current'],
+  alternators: ['voltage', 'current'],
+  ac: [
+    'line1.voltage', 'line1.current', 'line1.frequency',
+    'line2.voltage', 'line2.current', 'line2.frequency',
+    'line3.voltage', 'line3.current', 'line3.frequency'
+  ]
+};
+
+/**
+ * The path that holds the devices of an electrical family.
+ *
+ * @param family The family.
+ * @returns The path, without `self.`.
+ * @example electricalRoot('batteries') // 'electrical.batteries'
+ */
+export function electricalRoot(family: TElectricalFamilyKey): `electrical.${TElectricalFamilyKey}` {
+  return `electrical.${family}`;
+}
+
+/** The chart widgets, by selector, with the end of the series id of each of their datasets. Stored series have these ids: keep them. */
+export const CHART_SERIES: Readonly<Record<string, readonly string[]>> = {
+  'widget-data-chart': ['datachart'],
+  'widget-windtrends-chart': ['wind-direction', 'wind-speed']
+};
+
+/**
  * A device selected in an electrical widget, by its id under the family root. Its data comes from
  * the series' own source. KIP 4.8 also sent a per-device `source`: it is accepted and ignored.
  */

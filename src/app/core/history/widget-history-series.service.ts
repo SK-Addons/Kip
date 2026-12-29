@@ -1,6 +1,7 @@
 import { inject, Service } from '@angular/core';
 import { getElectricalWidgetFamilyDescriptor } from '../contracts/electrical-widget-family.contract';
 import {
+  ELECTRICAL_METRICS,
   historyPath,
   isKipSeriesEnabled,
   isKipTemplateSeriesDefinition,
@@ -166,13 +167,14 @@ function matchingPaths(series: IKipSeriesDefinition, prefix: string, availablePa
 
 /** Whether what follows the family's root (`house.current`) is a metric of the template, on a device it allows. */
 function matchesTemplate(deviceAndMetric: string, template: IKipTemplateSeriesDefinition): boolean {
-  const metric = getElectricalWidgetFamilyDescriptor(template.ownerWidgetSelector)?.historyMetricSuffixes.find(suffix => deviceAndMetric.endsWith(suffix));
+  const family = getElectricalWidgetFamilyDescriptor(template.ownerWidgetSelector)?.familyKey;
+  const metric = family && ELECTRICAL_METRICS[family].find(name => deviceAndMetric.endsWith(`.${name}`));
   if (!metric) {
     return false;
   }
 
   const allowedIds = (template.allowedIds ?? []).map(id => String(id).trim()).filter(id => id.length > 0);
   // A device id may hold dots, so it is all that comes before the metric.
-  const deviceId = deviceAndMetric.slice(0, -metric.length).trim();
+  const deviceId = deviceAndMetric.slice(0, -metric.length - 1).trim();
   return !allowedIds.length || allowedIds.includes(deviceId);
 }

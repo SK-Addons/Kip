@@ -1,7 +1,6 @@
 import type { Mock } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { ELECTRICAL_WIDGET_FAMILY_DESCRIPTORS } from '../contracts/electrical-widget-family.contract';
 import type { IKipSeriesDefinition, IKipTemplateSeriesDefinition } from '../contracts/kip-series-contract';
 import type { IWidget } from '../interfaces/widgets-interface';
 import type { WidgetConfig } from '../widget/widget-config';
@@ -152,6 +151,7 @@ describe('WidgetHistorySeriesService', () => {
       getPaths.mockResolvedValue([
         'electrical.batteries.bank.1.current',
         'electrical.batteries.bank.1.capacity.stateOfCharge',
+        'electrical.batteries.bank.2.capacity.stateOfCharge',
         'electrical.batteries.bank.2.stateOfCharge',
         'electrical.batteries.bank.3.current',
         'electrical.batteries.current'
@@ -160,7 +160,7 @@ describe('WidgetHistorySeriesService', () => {
       expect(await pathsOf(template({ allowedIds: ['bank.1', 'bank.2'] }))).toEqual([
         'electrical.batteries.bank.1.current',
         'electrical.batteries.bank.1.capacity.stateOfCharge',
-        'electrical.batteries.bank.2.stateOfCharge'
+        'electrical.batteries.bank.2.capacity.stateOfCharge'
       ]);
     });
 
@@ -230,10 +230,5 @@ describe('WidgetHistorySeriesService', () => {
     it('gives none when the history cannot be read', async () => {
       expect(await service.valuesOf(concrete('navigation.speedThroughWater'), 'PT1H')).toEqual([]);
     });
-  });
-
-  it('has the metric of an electrical family that ends like another one first', () => {
-    const suffixes = ELECTRICAL_WIDGET_FAMILY_DESCRIPTORS['widget-bms'].historyMetricSuffixes;
-    expect(suffixes.indexOf('.capacity.stateOfCharge')).toBeLessThan(suffixes.indexOf('.stateOfCharge'));
   });
 });
