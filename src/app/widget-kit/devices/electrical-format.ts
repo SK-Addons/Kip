@@ -1,4 +1,6 @@
 import type { UnitsService } from '../../core/data/units.service';
+import { zoneHighlights } from '../../core/utils/zones-highlight.util';
+import type { Reading } from '../../core/widget/widget-reading';
 
 /** A zone band on a bar or arc, in percent of its length. */
 export interface ElectricalBand {
@@ -39,10 +41,25 @@ export function autoScale(seen: number, step: number): number {
 }
 
 /**
- * A rating (a bar's full scale) with one precedence for every electrical bar: the display range set
- * in Signal K on the reading's path first, else the rating set in the widget options; null when
- * neither is set.
+ * A rating (a bar's full scale), with one order for every electrical bar: the display range Signal K gives the
+ * reading, else the rating set in the widget options.
+ *
+ * @param reading The reading the bar shows.
+ * @param widgetOption The rating of the options, if the widget has one.
+ * @returns The rating; null when neither is set.
  */
-export function ratingOf(signalKUpper: number | null, widgetOption: unknown): number | null {
-  return signalKUpper ?? positiveOrNull(widgetOption);
+export function ratingOf({ range }: Reading, widgetOption?: unknown): number | null {
+  return positiveOrNull(range?.max) ?? positiveOrNull(widgetOption);
+}
+
+/**
+ * The zones of a reading as bands on a bar or arc from 0 to `max`.
+ *
+ * @param reading The reading the bar shows.
+ * @param max The end of the bar, in the reading's unit.
+ * @returns The bands, in percent of its length.
+ */
+export function zoneBands({ zones }: Reading, max: number): ElectricalBand[] {
+  return zoneHighlights(zones, 0, max)
+    .map(({ from, to, color }) => ({ left: from / max * 100, width: (to - from) / max * 100, color }));
 }

@@ -4,22 +4,18 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject, filter } from 'rxjs';
 import { WidgetInverterComponent } from './widget-inverter.component';
 import { PATHS } from './widget-inverter.config';
-import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
+import type { IPathUpdateWithPath } from '../../core/data/data.service';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { UnitsService } from '../../core/data/units.service';
-import { States, TState } from '../../core/interfaces/signalk-interfaces';
-import type { ITheme } from '../../core/theme/theme.service';
-import type { InverterView } from './widget-inverter.types';
+import { States } from '../../core/interfaces/signalk-interfaces';
+import { formatNumber } from '../../core/utils/number-format.util';
 
 describe('WidgetInverterComponent', () => {
   let fixture: ComponentFixture<WidgetInverterComponent>;
-  let component: WidgetInverterComponent;
   /** Live updates of every tree; each observed key receives the ones under its root. */
   let live: Subject<IPathUpdateWithPath>;
-  /** Live updates of the AC PV power path set in the options. */
-  let manualPv: Subject<IPathUpdateWithPath>;
   let streams: FakeWidgetData;
 
   const options = {
@@ -41,20 +37,11 @@ describe('WidgetInverterComponent', () => {
     streams.metaChanged(path);
   };
   const units = {
-    convertToUnit: (unit: string, v: number) => unit === 'celsius' ? v - 273.15 : v,
+    convertToUnit: (unit: string, v: number) => unit === 'celsius' ? v - 273.15 : unit === 'percent' ? v * 100 : v,
     getDefaults: () => ({ Temperature: 'celsius' }),
-    getSymbol: (unit: string) => unit === 'celsius' ? '°C' : unit
+    getSymbol: (unit: string) => ({ celsius: '°C', percent: '%' } as Record<string, string>)[unit] ?? unit ?? ''
   };
-  const theme = {
-    contrast: '#fff', contrastDim: '#aaa', contrastDimmer: '#555',
-    blue: '#4c9bff', blueDim: '#6fa2e4', blueDimmer: '#253e5f', green: '#3cc46b',
-    zoneNominal: '#4c9bff', zoneAlert: '#f2c230', zoneWarn: '#ff8a3d', zoneAlarm: '#f0524d', zoneEmergency: '#ff2d2d'
-  } as unknown as ITheme;
-
-  const update = (path: string, value: unknown, state: TState = States.Normal): IPathUpdateWithPath => ({
-    path,
-    update: { data: { value, timestamp: new Date('2026-01-01T00:00:00Z') }, state, staleness: FRESH_STALENESS, meta: null }
-  });
+  const { pathUpdate: update, staleUpdate } = FakeWidgetData;
   const MULTI = 'self.electrical.inverters.multi';
   const boat = [
     update(`${MULTI}.name`, 'MultiPlus'),
@@ -77,14 +64,12 @@ describe('WidgetInverterComponent', () => {
   });
   const create = async (initial: IPathUpdateWithPath[]) => {
     live = new Subject<IPathUpdateWithPath>();
-    manualPv = new Subject<IPathUpdateWithPath>();
     runtimeOptions.set(options);
     streams = new FakeWidgetData({
       devices: tree('self.electrical.inverters.', initial),
       chargers: tree('self.electrical.chargers.', chargerInitial),
       pvInverter: tree('self.electrical.pvinverter.', pvInitial),
-      pvInverters: tree('self.electrical.pvinverters.', pvInitial),
-      acPvPower: { live$: manualPv.asObservable() }
+      pvInverters: tree('self.electrical.pvinverters.', pvInitial)
     }, path => meta[path] ?? null);
     await TestBed.configureTestingModule({
       imports: [WidgetInverterComponent],
@@ -95,19 +80,57 @@ describe('WidgetInverterComponent', () => {
       ]
     }).compileComponents();
     fixture = TestBed.createComponent(WidgetInverterComponent);
-    component = fixture.componentInstance;
     fixture.componentRef.setInput('id', 'w-inv');
     fixture.componentRef.setInput('type', 'widget-inverter');
-    fixture.componentRef.setInput('theme', theme);
+    fixture.componentRef.setInput('theme', {});
     fixture.detectChanges();
   };
-  const views = () => (component as unknown as { views: () => InverterView[] }).views();
-  const view = (id = 'multi') => views().find(v => v.id === id)!;
-  const n = (v: number, d: number) => v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+  const host = () => fixture.nativeElement as HTMLElement;
+  /** Without the spaces around, nor the non-breaking ones. */
+  const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const push = (...updates: IPathUpdateWithPath[]) => {
+    updates.forEach(item => live.next(item));
+    fixture.detectChanges();
+  };
+  const masked = (element: Element = host()) => [...element.querySelectorAll('.kip-stale-mask')]
+    .map(part => part.className.split(' ').find(name => !name.startsWith('kip-')));
+  /** The inverters as shown. */
+  const rows = () => [...host().querySelectorAll('.erow')].map(row => {
+    const [batteryArrow, outputArrow] = row.querySelectorAll('.flow-arrow');
+    const [battery, , output] = row.querySelectorAll('.node');
+    return {
+      name: text(row.querySelector('.name')),
+      state: text(row.querySelector('.chip')),
+      stateColor: row.querySelector<HTMLElement>('.chip')?.style.getPropertyValue('--chip-color'),
+      power: text(row.querySelector('.big')),
+      powerColor: row.querySelector<HTMLElement>('.big')!.style.color,
+      battery: text(battery?.querySelector('.side-strong')),
+      batteryDetails: text(battery?.querySelector('widget-details')),
+      output: [...output?.querySelectorAll('widget-value') ?? []].map(text),
+      details: text(row.querySelector('.details')),
+      charging: batteryArrow?.classList.contains('reverse'),
+      feedingIn: outputArrow?.classList.contains('reverse'),
+      off: row.classList.contains('off'),
+      bars: Object.fromEntries([...row.querySelectorAll('.bar-label')].map(label => {
+        const bar = label.nextElementSibling!;
+        const fill = bar.querySelector<HTMLElement>('i')!;
+        return [text(label), {
+          text: text(bar.nextElementSibling), pct: Number.parseFloat(fill.style.width), color: fill.style.background,
+          idle: bar.classList.contains('idle'), bands: bar.querySelectorAll('b').length
+        }];
+      }))
+    };
+  });
+  const first = () => rows()[0];
+  const n = formatNumber;
+  /** The boat, with one of the paths of the inverter at another value. */
+  const boatWith = (key: string, value: unknown) => [...boat.filter(item => item.path !== `${MULTI}.${key}`), update(`${MULTI}.${key}`, value)];
+  const PV = 'self.electrical.pvinverter.100';
 
   beforeEach(() => {
     TestBed.resetTestingModule();
     options.ignoreZones = false;
+    options.inverterLayout = 'flow';
     options.inverter.trackedDevices = [];
     options.inverterRatedPowerW = null;
     options.inverterPvRatedPowerW = null;
@@ -118,362 +141,273 @@ describe('WidgetInverterComponent', () => {
     for (const k of Object.keys(meta)) delete meta[k];
   });
 
-  it('discovers inverters and uses the published name', async () => {
+  it('shows an inverter: battery, power out, AC out, mode and temperature', async () => {
     await create(boat);
     expect(PATHS).toMatchObject({
-      devices: { path: 'self.electrical.inverters.*' },
-      chargers: { path: 'self.electrical.chargers.*' },
-      pvInverter: { path: 'self.electrical.pvinverter.*' },
-      pvInverters: { path: 'self.electrical.pvinverters.*' }
+      devices: { path: 'self.electrical.inverters.*' }, chargers: { path: 'self.electrical.chargers.*' },
+      pvInverter: { path: 'self.electrical.pvinverter.*' }, pvInverters: { path: 'self.electrical.pvinverters.*' }
     });
-    expect(streams.observed).toEqual(expect.arrayContaining(['devices', 'chargers', 'pvInverter', 'pvInverters']));
-    expect(views().map(v => [v.id, v.name])).toEqual([['multi', 'MultiPlus']]);
+    expect([...streams.observed].sort()).toEqual(expect.arrayContaining(['chargers', 'devices', 'pvInverter', 'pvInverters']));
+    expect(rows()).toEqual([expect.objectContaining({
+      name: 'MultiPlus', state: 'Inverting', power: '710W', battery: `${n(12.8, 1)}V`, batteryDetails: `${n(-58, 1)}A · 742W`,
+      output: ['230V', `${n(50, 1)}Hz`], details: '38°C', charging: false, feedingIn: false, off: false
+    })]);
   });
 
-  it('shows battery in, AC power out, and the mode', async () => {
+  it('shows the same in rows', async () => {
+    options.inverterLayout = 'rows';
     await create(boat);
-    const v = view();
-    expect([v.powerText, v.powerUnit]).toEqual(['710', 'W']);
-    expect(v.dcMain).toBe(`${n(12.8, 1)} V`);
-    expect(v.dcParts.join(' · ')).toBe(`${n(-58, 1)} A · ${n(742, 0)} W`);
-    expect([v.acMain, v.acSub]).toEqual(['230 V', `${n(50, 1)} Hz`]);
-    expect(v.stateText).toBe('Inverting');
-    expect(v.temperatureText).toBe('38 °C');
+    expect(text(host().querySelector('.side'))).toBe(`${n(12.8, 1)}V${n(-58, 1)}A · 742W`);
+    expect(first()).toMatchObject({ power: '710W', details: `230V · ${n(50, 1)}Hz · 38°C` });
   });
 
-  it('fills the output current against the rating set in Signal K, with its zones', async () => {
-    meta[`${MULTI}.acout.current`] = {
-      displayScale: { lower: 0, upper: 13 },
-      zones: [{ lower: 11, upper: 13, state: 'warn' }]
-    };
-    await create(boat);
-    const v = view();
-    expect(v.loadText).toBe(`${n(3.1, 1)} / 13 A`);
-    expect(v.fraction).toBeCloseTo(3.1 / 13);
-    expect(v.bands).toHaveLength(1);
-  });
-
-  it('without a rating, scales to the highest current seen', async () => {
-    await create(boat);
-    expect(view().loadText).toBe(`${n(3.1, 1)} A`);
-    expect(view().fraction).toBeCloseTo(3.1 / 5);
-  });
-
-  it('colours a reading in a zone with the zone colour, keeping the mode', async () => {
-    await create([...boat, update(`${MULTI}.temperature`, 345, States.Warn)]);
-    let v = view();
-    expect(v.stateText).toBe('Inverting');
-    expect(v.temperatureColor).toBe(theme.zoneWarn);
-    expect(v.valueColor).toBe(theme.blue);
-    TestBed.resetTestingModule();
-    await create([...boat, update(`${MULTI}.acout.current`, 12, States.Alarm)]);
-    v = view();
-    expect(v.valueColor).toBe(theme.zoneAlarm);
-    expect(v.barColor).toBe(theme.zoneAlarm);
-  });
-
-  it('colours a charging mode green and a fault in the alarm colour', async () => {
-    await create([...boat.filter(u => !u.path.endsWith('inverterMode')), update(`${MULTI}.inverterMode`, 'charging')]);
-    expect(view().stateColor).toBe(theme.green);
-    TestBed.resetTestingModule();
-    await create([...boat.filter(u => !u.path.endsWith('inverterMode')), update(`${MULTI}.inverterMode`, 'fault')]);
-    expect(view().stateColor).toBe(theme.zoneAlarm);
-  });
-
-  it('marks an inverter that is off', async () => {
-    await create([...boat.filter(u => !u.path.endsWith('inverterMode')), update(`${MULTI}.inverterMode`, 'off')]);
-    const v = view();
-    expect(v.off).toBe(true);
-    expect(v.powerText).toBe('0');
-    expect(v.fraction).toBe(0);
-  });
-
-  it('fills the output bar against the rating set in the widget', async () => {
-    options.inverterRatedPowerW = 3000;
-    await create(boat);
-    expect(view().loadText).toBe(`710 / ${n(3000, 0)} W`);
-    expect(view().fraction).toBeCloseTo(710 / 3000);
-  });
-
-  it('takes the output rating from a display range on acout.power in Signal K', async () => {
-    meta[`${MULTI}.acout.power`] = { displayScale: { lower: 0, upper: 3000 } };
-    await create(boat);
-    expect(view().loadText).toBe(`710 / ${n(3000, 0)} W`);
-  });
-
-  it('prefers each inverter\'s own range in Signal K over the rating set in the widget', async () => {
-    meta[`${MULTI}.acout.power`] = { displayScale: { lower: 0, upper: 3000 } };
-    options.inverterRatedPowerW = 5000;
-    await create([...boat, update('self.electrical.inverters.0.acout.voltage', 230), update('self.electrical.inverters.0.acout.power', 500)]);
-    expect(view().loadText).toBe(`710 / ${n(3000, 0)} W`);
-    // The widget rating stays the fallback for an inverter without a range of its own.
-    expect(view('0').loadText).toBe(`500 / ${n(5000, 0)} W`);
-  });
-
-  it('shows -- for the load without a power reading, and 0 while off', async () => {
-    options.inverterRatedPowerW = 3000;
-    await create(boat.filter(u => !u.path.endsWith('acout.power') && !u.path.endsWith('acout.current')));
-    expect(view().loadText).toBe(`-- / ${n(3000, 0)} W`);
-    TestBed.resetTestingModule();
-    await create([...boat.filter(u => !u.path.endsWith('inverterMode')), update(`${MULTI}.inverterMode`, 'off')]);
-    expect(view().loadText).toBe(`0 / ${n(3000, 0)} W`);
-    expect(view().fraction).toBe(0);
-  });
-
-  it('shows AC PV once, on the first inverter, and only uses it for that inverter\'s feed-in', async () => {
-    options.inverterShowAcPv = true;
-    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 320)];
-    const second = 'self.electrical.inverters.zz';
-    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -50),
-      update(`${second}.acout.voltage`, 230), update(`${second}.acout.power`, -50)]);
-    expect(views().map(v => v.id)).toEqual(['multi', 'zz']);
-    expect(view().pv!.text).toBe('320 W');
-    expect(view().feedingIn).toBe(true);
-    expect(view('zz').pv).toBeNull();
-    expect(view('zz').feedingIn).toBe(false);
-  });
-
-  it('takes the AC PV rating from a display range on the PV power path in Signal K', async () => {
-    options.inverterShowAcPv = true;
-    meta['self.electrical.pvinverter.100.l1.power'] = { displayScale: { lower: 0, upper: 600 } };
-    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 320)];
-    await create(boat);
-    expect(view().pv).toEqual(expect.objectContaining({ text: '320 / 600 W' }));
-    expect(view().pv!.fraction).toBeCloseTo(320 / 600);
-  });
-
-  it('takes the AC PV rating from the range on the path set in the options', async () => {
-    options.inverterShowAcPv = true;
-    options.paths = { acPvPower: { path: 'self.electrical.ac.pv.phase.A.realPower' } };
-    meta['self.electrical.ac.pv.phase.A.realPower'] = { displayScale: { lower: 0, upper: 800 } };
-    await create(boat);
-    expect(streams.observed).toContain('acPvPower');
-    manualPv.next(update('self.electrical.ac.pv.phase.A.realPower', 400));
-    expect(view().pv!.text).toBe('400 / 800 W');
-  });
-
-  it('updates the name, the rating and the zones when the Signal K metadata arrives after the values', async () => {
-    await create(boat);
-    expect([view().name, view().loadText, view().bands.length]).toEqual(['MultiPlus', `${n(3.1, 1)} A`, 0]);
-
-    setMeta(`${MULTI}.acout.current`, {
-      displayName: 'Main inverter', displayScale: { lower: 0, upper: 13 }, zones: [{ lower: 11, upper: 13, state: 'warn' }]
-    });
-    expect([view().name, view().loadText, view().bands.length]).toEqual(['Main inverter', `${n(3.1, 1)} / 13 A`, 1]);
-
-    setMeta(`${MULTI}.acout.power`, { displayScale: { lower: 0, upper: 3000 } });
-    expect(view().loadText).toBe(`710 / ${n(3000, 0)} W`);
-  });
-
-  it.each([
-    { from: 'found', path: 'self.electrical.pvinverter.100.power', option: '' },
-    { from: 'set in the options', path: 'self.electrical.ac.pv.phase.A.realPower', option: 'self.electrical.ac.pv.phase.A.realPower' }
-  ])('updates the AC PV rating when its metadata arrives after the values, on the path $from', async ({ path, option }) => {
-    options.inverterShowAcPv = true;
-    options.paths = { acPvPower: { path: option } };
-    pvInitial = [update('self.electrical.pvinverter.100.power', 400)];
-    await create(boat);
-    manualPv.next(update('self.electrical.ac.pv.phase.A.realPower', 400));
-    expect(view().pv!.text).toBe('400 W');
-
-    setMeta(path, { displayScale: { lower: 0, upper: 800 } });
-
-    expect(view().pv!.text).toBe('400 / 800 W');
-  });
-
-  it('keeps the sign on readings but never fills a bar below zero', async () => {
-    options.inverterRatedPowerW = 4000;
-    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -350),
-      update(`${MULTI}.acin.voltage`, 230), update(`${MULTI}.acin.current`, -1.5), update(`${MULTI}.acin.currentLimit`, 16)]);
-    const v = view();
-    expect(v.powerText).toBe(n(-350, 0));
-    expect(v.loadText).toBe(`0 / ${n(4000, 0)} W`);
-    expect(v.fraction).toBe(0);
-    expect(v.feedingIn).toBe(true);
-    expect(v.shore!.text).toBe(`${n(-1.5, 1)} / 16 A`);
-    expect(v.shore!.fraction).toBe(0);
-  });
-
-  it('shows AC PV as a bar against its rating, and feeds in only while it produces', async () => {
-    options.inverterShowAcPv = true;
-    options.inverterPvRatedPowerW = 600;
-    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 320)];
-    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -150)]);
-    const v = view();
-    expect(v.pv).toEqual(expect.objectContaining({ producing: true, text: `320 / 600 W` }));
-    expect(v.pv!.fraction).toBeCloseTo(320 / 600);
-    expect(v.feedingIn).toBe(true);
-  });
-
-  it('ignores a small reverse reading while the AC PV is idle', async () => {
-    options.inverterShowAcPv = true;
-    options.inverterPvRatedPowerW = 600;
-    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 0)];
-    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -50)]);
-    expect(view().pv).toEqual(expect.objectContaining({ producing: false, text: '0 / 600 W', fraction: 0 }));
-    expect(view().feedingIn).toBe(false);
-  });
-
-  it('still shows clearly negative output as feeding in when the PV meter reads 0', async () => {
-    options.inverterShowAcPv = true;
-    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 0)];
-    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -150)]);
-    expect(view().feedingIn).toBe(true);
-  });
-
-  it('keeps AC PV hidden unless switched on, even when Signal K has a PV inverter', async () => {
-    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 320)];
-    await create(boat);
-    expect(view().pv).toBeNull();
-    expect(streams.used.get('self.electrical.pvinverter.100.l1.power')).toBe(false);
-  });
-
-  it('hides AC PV when switched off, and shows the latest PV reading when switched on again', async () => {
-    options.inverterShowAcPv = true;
-    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 320)];
-    await create(boat);
-    expect(view().pv!.text).toBe('320 W');
-
-    runtimeOptions.set({ ...options, inverterShowAcPv: false });
-    fixture.detectChanges();
-    expect(view().pv).toBeNull();
-    // Readings that arrive while it is off are not shown, but kept.
-    live.next(update('self.electrical.pvinverter.100.l1.power', 350));
-    expect(view().pv).toBeNull();
-    expect(streams.used.get('self.electrical.pvinverter.100.l1.power')).toBe(false);
-
-    runtimeOptions.set({ ...options, inverterShowAcPv: true });
-    fixture.detectChanges();
-    expect(view().pv!.text).toBe('350 W');
-  });
-
-  it('finds PV under the plural name and adds up three-phase lines', async () => {
-    options.inverterShowAcPv = true;
-    pvInitial = [update('self.electrical.pvinverters.1.l1.power', 100), update('self.electrical.pvinverters.1.l2.power', 110),
-      update('self.electrical.pvinverters.1.l3.power', 90)];
-    await create(boat);
-    expect(view().pv!.text).toBe('300 W');
-  });
-
-  it('uses the AC PV path set in the options instead of finding one', async () => {
-    options.inverterShowAcPv = true;
-    options.paths = { acPvPower: { path: 'self.electrical.ac.pv.phase.A.realPower' } };
-    pvInitial = [update('self.electrical.pvinverter.100.l1.power', 999)];
-    await create(boat);
-    manualPv.next(update('self.electrical.ac.pv.phase.A.realPower', 410));
-    expect(view().pv!.text).toBe('410 W');
-  });
-
-  it('without PV data, needs clearly negative output to count as feeding in', async () => {
-    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -60)]);
-    expect(view().pv).toBeNull();
-    expect(view().feedingIn).toBe(false);
-  });
-
-  it('does not treat a few watts either side of zero as feeding in', async () => {
-    await create([...boat.filter(u => !u.path.endsWith('acout.power')), update(`${MULTI}.acout.power`, -8)]);
-    expect(view().feedingIn).toBe(false);
-  });
-
-  it('shows the shore input as a bar against its current limit', async () => {
-    await create([...boat, update(`${MULTI}.acin.voltage`, 229), update(`${MULTI}.acin.current`, 6.2), update(`${MULTI}.acin.currentLimit`, 16)]);
-    expect(view().shore).toEqual(expect.objectContaining({ connected: true, text: `${n(6.2, 1)} / 16 A` }));
-    expect(view().shore!.fraction).toBeCloseTo(6.2 / 16);
-  });
-
-  it('greys out the shore bar when shore power is not connected', async () => {
-    await create([...boat, update(`${MULTI}.acin.voltage`, 0), update(`${MULTI}.acState.acIn1Available`, 0)]);
-    expect(view().shore).toEqual(expect.objectContaining({ connected: false, text: 'Not connected', fraction: 0 }));
-  });
-
-  it('shows the shore input as not connected while the inverter ignores it', async () => {
-    await create([...boat, update(`${MULTI}.acin.voltage`, 229), update(`${MULTI}.acin.current`, 0), update(`${MULTI}.acState.ignoreAcIn1.state`, 1)]);
-    expect(view().shore).toEqual(expect.objectContaining({ connected: false, text: 'Not connected', fraction: 0 }));
-  });
-
-  it('has no shore bar on an inverter without an input', async () => {
-    await create(boat);
-    expect(view().shore).toBeNull();
-  });
-
-  it('reads the battery from the charger half of an inverter/charger, and shows charging', async () => {
-    const charger = 'self.electrical.chargers.276';
-    chargerInitial = [update(`${charger}.voltage`, 13.25), update(`${charger}.current`, 8.1),
-      update(`${charger}.power`, 116), update(`${charger}.capacity.stateOfCharge`, 0.52)];
-    await create([update('self.electrical.inverters.276.inverterMode', 'bulk'), update('self.electrical.inverters.276.acout.voltage', 243),
-      update('self.electrical.inverters.276.acout.power', -120)]);
-    const v = view('276');
-    expect(v.dcMain).toBe(`${n(13.25, 1)} V`);
-    expect(v.dcParts.join(' · ')).toBe(`52% · ${n(8.1, 1)} A · ${n(107, 0)} W`);
-    expect(v.dcParts).toEqual(['52%', `${n(8.1, 1)} A`, `${n(107, 0)} W`]);
-    expect(v.charging).toBe(true);
-    // Negative output power (AC-coupled PV pushing back) keeps its sign; the AC arrow reverses.
-    expect(v.powerText).toBe(n(-120, 0));
-    expect(v.feedingIn).toBe(true);
-    expect(v.fraction).toBe(0);
-    expect(views().map(x => x.id)).toEqual(['276']);
-    expect(streams.used.get(`${charger}.voltage`)).toBe(true);
-  });
-
-  it('keeps charger readings that arrive before their inverter, and applies them when it appears', async () => {
-    chargerInitial = [update('self.electrical.chargers.276.voltage', 13.25), update('self.electrical.chargers.276.current', 8.1)];
-    await create([]);
-    expect(views()).toEqual([]);
-    live.next(update('self.electrical.inverters.276.acout.voltage', 243));
-    const v = view('276');
-    expect(v.dcMain).toBe(`${n(13.25, 1)} V`);
-    expect(v.dcParts).toContain(`${n(8.1, 1)} A`);
-  });
-
-  it('reads plain ac.* as the output on devices without acout', async () => {
-    await create([update('self.electrical.inverters.0.dc.voltage', 24.6), update('self.electrical.inverters.0.ac.voltage', 120),
-      update('self.electrical.inverters.0.ac.current', 8)]);
-    const v = view('0');
-    expect(v.acMain).toBe('120 V');
-    expect([v.powerText, v.powerUnit]).toEqual([n(960, 0), 'W']);
-  });
-
-  it('prefers acout.* over ac.* whatever order they arrive in', async () => {
+  describe('AC output paths', () => {
     const id = 'self.electrical.inverters.0';
-    await create([update(`${id}.acout.voltage`, 230), update(`${id}.ac.voltage`, 120), update(`${id}.ac.current`, 8)]);
-    expect(view('0').acMain).toBe('230 V');
-    live.next(update(`${id}.ac.voltage`, 118));
-    live.next(update(`${id}.acout.current`, 2));
-    expect(view('0').acMain).toBe('230 V');
-    expect([view('0').powerText, view('0').powerUnit]).toEqual(['460', 'W']);
+
+    it('takes the names of the Signal K specification', async () => {
+      await create([update(`${id}.ac.lineNeutralVoltage`, 120), update(`${id}.ac.current`, 8), update(`${id}.ac.realPower`, 940)]);
+      expect(first()).toMatchObject({ name: '0', output: ['120V'], power: '940W' });
+    });
+
+    it('takes the short names, and works out the power', async () => {
+      await create([update(`${id}.ac.voltage`, 120), update(`${id}.ac.current`, 8)]);
+      expect(first()).toMatchObject({ output: ['120V'], power: '960W' });
+    });
+
+    it('takes acout first, whatever order they come in, and a live one before a stale one', async () => {
+      await create([update(`${id}.acout.voltage`, 230), update(`${id}.ac.lineNeutralVoltage`, 120)]);
+      push(update(`${id}.ac.lineNeutralVoltage`, 118));
+      expect(first().output).toEqual(['230V']);
+      push(staleUpdate(`${id}.acout.voltage`, 230));
+      expect(first().output).toEqual(['118V']);
+    });
   });
 
-  it('prefers acin.1.currentLimit over acin.currentLimit', async () => {
-    await create([...boat, update(`${MULTI}.acin.voltage`, 229), update(`${MULTI}.acin.current`, 6.2),
-      update(`${MULTI}.acin.1.currentLimit`, 30), update(`${MULTI}.acin.currentLimit`, 16)]);
-    expect(view().shore!.text).toBe(`${n(6.2, 1)} / 30 A`);
+  it('takes mode when inverterMode is empty', async () => {
+    await create([update(`${MULTI}.inverterMode`, ' '), update(`${MULTI}.mode`, 'off'), update(`${MULTI}.dc.voltage`, 12.8)]);
+    expect(first()).toMatchObject({ state: 'Off', off: true });
   });
 
-  it('prefers inverterMode over mode', async () => {
+  it('takes inverterMode before mode', async () => {
     await create([...boat, update(`${MULTI}.mode`, 'charging')]);
-    expect(view().stateText).toBe('Inverting');
+    expect(first().state).toBe('Inverting');
   });
 
-  it('ignores chargers that are not inverters', async () => {
-    await create(boat);
-    const before = views();
-    live.next(update('self.electrical.chargers.solo.voltage', 13.1));
-    expect(views()).toBe(before);
-    expect(streams.used.get('self.electrical.chargers.solo.voltage')).toBe(false);
+  it.each([['charging', 'var(--kip-green-color)'], ['fault', 'var(--kip-zone-alarm-color)'], ['passthrough', 'var(--kip-contrast-dim-color)']])(
+    'colours the mode %s', async (mode, color) => {
+      await create(boatWith('inverterMode', mode));
+      expect(first().stateColor).toBe(color);
+    });
+
+  it.each([['inverterMode', 'off', 'Off'], ['acout.voltage', 0, 'Inverting']])('shows an inverter as off from its %s', async (key, value, state) => {
+    options.inverterRatedPowerW = 3000;
+    await create(boatWith(key, value));
+    expect(first()).toMatchObject({ off: true, power: '0W', state, bars: { Output: { text: `0 / ${n(3000, 0)} W`, pct: 0 } } });
   });
 
-  it('shows only the tracked inverters', async () => {
+  it('colours the power with the most severe zone of the output, and each other reading with its own', async () => {
+    await create([...boatWith('acout.current', 3.1), update(`${MULTI}.temperature`, 345, States.Warn)]);
+    expect(first().powerColor).toBe('');
+    expect(host().querySelector<HTMLElement>('.details widget-value')!.style.color).toBe('var(--kip-zone-warn-color)');
+    push(update(`${MULTI}.acout.current`, 12, States.Alarm));
+    expect(first()).toMatchObject({ powerColor: 'var(--kip-zone-alarm-color)', bars: { Output: { color: 'var(--kip-zone-alarm-color)' } } });
+  });
+
+  it('ignores zones when asked', async () => {
+    options.ignoreZones = true;
+    await create([...boat, update(`${MULTI}.acout.current`, 12, States.Alarm)]);
+    expect(first()).toMatchObject({ powerColor: '', bars: { Output: { color: 'var(--value-color)' } } });
+  });
+
+  describe('output bar', () => {
+    it('shows the current against the highest seen, then against the range of Signal K with its zones', async () => {
+      await create(boat);
+      expect(first().bars['Output']).toMatchObject({ text: `${n(3.1, 1)} A`, pct: 62, bands: 0 });
+      setMeta(`${MULTI}.acout.current`, { displayName: 'Main', displayScale: { lower: 0, upper: 31 }, zones: [{ lower: 25, state: 'warn' }] });
+      fixture.detectChanges();
+      expect(first()).toMatchObject({ name: 'Main', bars: { Output: { text: `${n(3.1, 1)} / 31 A`, bands: 1 } } });
+      expect(first().bars['Output'].pct).toBeCloseTo(10);
+    });
+
+    it('shows the power against its rating: the range of Signal K, else the one of the options', async () => {
+      options.inverterRatedPowerW = 7100;
+      await create([...boat, update('self.electrical.inverters.0.acout.power', 500)]);
+      expect(rows().map(shown => shown.bars['Output'].text)).toEqual([`500 / ${n(7100, 0)} W`, `710 / ${n(7100, 0)} W`]);
+      setMeta(`${MULTI}.acout.power`, { displayScale: { lower: 0, upper: 3550 } });
+      fixture.detectChanges();
+      expect(rows().map(shown => shown.bars['Output'].text)).toEqual([`500 / ${n(7100, 0)} W`, `710 / ${n(3550, 0)} W`]);
+      expect(rows()[1].bars['Output'].pct).toBeCloseTo(20);
+    });
+
+    it('shows "--" against the rating without a power', async () => {
+      options.inverterRatedPowerW = 3000;
+      await create([update(`${MULTI}.acout.voltage`, 230)]);
+      expect(first()).toMatchObject({ power: '--W', bars: { Output: { text: `-- / ${n(3000, 0)} W`, pct: 0 } } });
+    });
+  });
+
+  describe('shore', () => {
+    const shore = (...more: [string, unknown][]) => [...boat, ...more.map(([key, value]) => update(`${MULTI}.${key}`, value))];
+
+    it('is not there for an inverter without an input', async () => {
+      await create(boat);
+      expect(Object.keys(first().bars)).toEqual(['Output']);
+    });
+
+    it('shows its current against its limit, acin.1 first', async () => {
+      await create(shore(['acin.voltage', 229], ['acin.current', 4], ['acin.currentLimit', 16]));
+      expect(first().bars['Shore']).toMatchObject({ text: `${n(4, 1)} / 16 A`, pct: 25, idle: false });
+      push(update(`${MULTI}.acin.1.currentLimit`, 40));
+      expect(first().bars['Shore']).toMatchObject({ text: `${n(4, 1)} / 40 A`, pct: 10 });
+    });
+
+    it.each<[string, [string, unknown][]]>([
+      ['its voltage is low', [['acin.voltage', 0]]],
+      ['it is not available', [['acin.voltage', 229], ['acState.acIn1Available', 0]]],
+      ['the inverter ignores it', [['acin.voltage', 229], ['acin.current', 0], ['acState.ignoreAcIn1.state', 1]]]
+    ])('is not connected when %s', async (_, more) => {
+      await create(shore(...more));
+      expect(first().bars['Shore']).toMatchObject({ text: 'Not connected', pct: 0, idle: true });
+    });
+  });
+
+  describe('AC PV', () => {
+    beforeEach(() => {
+      options.inverterShowAcPv = true;
+      pvInitial = [update(`${PV}.l1.power`, 320)];
+    });
+
+    it('is hidden, and does not count for the staleness, until switched on; then shows the latest value', async () => {
+      options.inverterShowAcPv = false;
+      await create(boat);
+      push(update(`${PV}.l1.power`, 350));
+      expect(first().bars['AC PV']).toBeUndefined();
+      expect(streams.used.get(`${PV}.l1.power`)).toBe(false);
+      runtimeOptions.set({ ...options, inverterShowAcPv: true });
+      fixture.detectChanges();
+      expect(first().bars['AC PV'].text).toBe('350 W');
+      push(update(`${PV}.l1.power`, 360));
+      expect(streams.used.get(`${PV}.l1.power`)).toBe(true);
+    });
+
+    it('takes its rating from Signal K, even after the values, else from the options', async () => {
+      options.inverterPvRatedPowerW = 640;
+      await create(boat);
+      expect(first().bars['AC PV']).toMatchObject({ text: '320 / 640 W', pct: 50, idle: false });
+      setMeta(`${PV}.l1.power`, { displayScale: { lower: 0, upper: 800 } });
+      fixture.detectChanges();
+      expect(first().bars['AC PV']).toMatchObject({ text: '320 / 800 W', pct: 40 });
+    });
+
+    it('adds up the lines of an inverter, and the inverters', async () => {
+      pvInitial = [
+        ...[100, 110, 90].map((watts, i) => update(`self.electrical.pvinverters.1.l${i + 1}.power`, watts)),
+        update(`${PV}.power`, 200), update(`${PV}.l1.power`, 150)
+      ];
+      await create(boat);
+      expect(first().bars['AC PV'].text).toBe('500 W');
+    });
+
+    it('keeps the rating of a line without a value now', async () => {
+      [1, 2].forEach(line => { meta[`${PV}.l${line}.power`] = { displayScale: { lower: 0, upper: 400 } }; });
+      pvInitial = [update(`${PV}.l1.power`, 200), update(`${PV}.l2.power`, null)];
+      await create(boat);
+      expect(first().bars['AC PV']).toMatchObject({ text: '200 / 800 W', pct: 25 });
+    });
+
+    it('takes the path of the options in place of the PV inverters', async () => {
+      options.paths = { acPvPower: { path: 'self.electrical.ac.pv.phase.A.realPower' } };
+      await create(boat);
+      expect(first().bars['AC PV']).toBeUndefined();
+      streams.setReading('acPvPower', { value: 400, unit: 'W', range: { min: 0, max: 800 } });
+      fixture.detectChanges();
+      expect(first().bars['AC PV']).toMatchObject({ text: '400 / 800 W', pct: 50 });
+    });
+
+    it('is on the first inverter only, and only confirms the feed-in of that one', async () => {
+      await create([...boatWith('acout.power', -50), update('self.electrical.inverters.zz.acout.power', -50)]);
+      expect(rows().map(shown => [shown.name, 'AC PV' in shown.bars, shown.feedingIn])).toEqual([['MultiPlus', true, true], ['Zz', false, false]]);
+    });
+
+    it('is greyed out while it does not produce, but never hides a clear feed-in', async () => {
+      pvInitial = [update(`${PV}.l1.power`, 0)];
+      await create(boatWith('acout.power', -50));
+      expect(first()).toMatchObject({ feedingIn: false, bars: { 'AC PV': { text: '0 W', idle: true } } });
+      push(update(`${MULTI}.acout.power`, -150));
+      expect(first().feedingIn).toBe(true);
+    });
+  });
+
+  it.each([[-8, false], [-60, false], [-150, true]])('takes %d W without PV data as feeding in: %s', async (watts, feedingIn) => {
+    options.inverterRatedPowerW = 4000;
+    await create(boatWith('acout.power', watts));
+    // The power keeps its sign; the load is never below zero.
+    expect(first()).toMatchObject({ feedingIn, power: `${n(watts, 0)}W`, bars: { Output: { text: `0 / ${n(4000, 0)} W`, pct: 0 } } });
+  });
+
+  describe('charger half', () => {
+    const CHARGER = 'self.electrical.chargers.276';
+    const charger = [
+      update(`${CHARGER}.voltage`, 13.25), update(`${CHARGER}.current`, 8.1), update(`${CHARGER}.power`, 116), update(`${CHARGER}.capacity.stateOfCharge`, 0.52)
+    ];
+
+    it('gives the battery side of an inverter/charger, even when it comes first', async () => {
+      chargerInitial = charger;
+      await create([]);
+      expect(rows()).toEqual([]);
+      expect(streams.used.get(`${CHARGER}.voltage`)).toBe(false);
+      push(update('self.electrical.inverters.276.acout.voltage', 243));
+      expect(rows()).toEqual([expect.objectContaining({
+        battery: `${n(13.25, 1)}V`, batteryDetails: `52% · ${n(8.1, 1)}A · 107W`, charging: true
+      })]);
+      push(...charger);
+      expect(streams.used.get(`${CHARGER}.voltage`)).toBe(true);
+    });
+
+    it('shows no charger that is not an inverter', async () => {
+      chargerInitial = charger;
+      await create(boat);
+      expect(rows().length).toBe(1);
+      expect(streams.used.get(`${CHARGER}.voltage`)).toBe(false);
+    });
+  });
+
+  it('shows the selected inverters only, and counts for the staleness only what it shows', async () => {
     options.inverter.trackedDevices = [{ id: '0' }];
     await create([...boat, update('self.electrical.inverters.0.dc.voltage', 24.6), update('self.electrical.inverters.0.serialNumber', 'HQ1')]);
-    expect(views().map(v => v.id)).toEqual(['0']);
-    // Paths of an inverter outside the selection, and keys the widget does not read, are not used.
-    expect(streams.used.get('self.electrical.inverters.0.dc.voltage')).toBe(true);
-    expect(streams.used.get(`${MULTI}.dc.voltage`)).toBe(false);
-    expect(streams.used.get('self.electrical.inverters.0.serialNumber')).toBe(false);
+    expect(rows().map(shown => shown.battery)).toEqual([`${n(24.6, 1)}V`]);
+    expect([...streams.used].filter(([, used]) => used).map(([path]) => path)).toEqual(['self.electrical.inverters.0.dc.voltage']);
   });
 
-  it('parses inverter paths', () => {
-    expect(WidgetInverterComponent.parsePath('self.electrical.inverters.multi.acout.current')).toEqual({ id: 'multi', key: 'acout.current' });
-    expect(WidgetInverterComponent.parsePath('self.electrical.inverters.multi')).toBeNull();
+  describe('stale data', () => {
+    it('does not let a stale "off" hide a live output, nor a stale input state a live current', async () => {
+      await create([...boatWith('inverterMode', 'off'), update(`${MULTI}.acin.current`, 4), update(`${MULTI}.acState.acIn1Available`, 0)]);
+      expect(first()).toMatchObject({ off: true, power: '0W', bars: { Shore: { text: 'Not connected' } } });
+      push(staleUpdate(`${MULTI}.inverterMode`, 'off'), staleUpdate(`${MULTI}.acState.acIn1Available`, 0));
+      expect(first()).toMatchObject({ off: false, power: '710W', bars: { Shore: { text: `${n(4, 1)} A` } } });
+    });
+
+    it('masks the zero of an inverter that only a stale mode says is off', async () => {
+      await create([update(`${MULTI}.inverterMode`, 'off'), update(`${MULTI}.dc.voltage`, 12.8), update(`${MULTI}.acout.power`, null)]);
+      push(staleUpdate(`${MULTI}.inverterMode`, 'off'));
+      expect(first()).toMatchObject({ off: true, power: '0W' });
+      expect(masked()).toEqual(['chip', 'big']);
+    });
+
+    it('masks what is stale, and what is worked out from it', async () => {
+      await create(boat);
+      push(staleUpdate(`${MULTI}.dc.current`, -50));
+      expect(first().batteryDetails).toBe(`${n(-50, 1)}A · 640W`);
+      expect([...host().querySelectorAll('.kip-stale-mask')].map(text)).toEqual([`${n(-50, 1)}A`, '640W']);
+      push(staleUpdate(`${MULTI}.dc.voltage`, 12.8), staleUpdate(`${MULTI}.acout.current`, 3), staleUpdate(`${MULTI}.inverterMode`, 'inverting'));
+      expect(masked()).toEqual(['chip', 'node', 'bar', 'load-text']);
+    });
+
+    it.each(['flow', 'rows'])('shows one mask on an inverter whose readings are all stale (%s)', async layout => {
+      options.inverterLayout = layout;
+      await create([...boat, update('self.electrical.inverters.0.dc.voltage', 24.6)]);
+      push(...boat.filter(item => !item.path.endsWith('.name')).map(({ path, update: { data } }) => staleUpdate(path, data.value)));
+      expect(masked()).toEqual(['erow']);
+    });
   });
 });

@@ -3,6 +3,15 @@
 // AC sources: the shared electrical rows and cards, plus current bars, phase rows, an arc for
 // cards and a compact strip. Text scales with the tile via container query units.
 
+.big,
+.strip-power {
+  color: var(--value-color);
+}
+
+.off :is(.big, .strip-power) {
+  color: var(--kip-contrast-dim-color);
+}
+
 // ---- Rows ---------------------------------------------------------------------
 
 // Rows are sized by content (--em-total ems in all, set by the component), so the type is the
@@ -50,6 +59,7 @@
   margin: 0 auto;
   container-type: size;
 
+  .arc-dial,
   svg {
     position: absolute;
     inset: 0;
@@ -147,7 +157,8 @@
     font-size: calc(0.8 * var(--line-size));
     color: var(--kip-contrast-dim-color);
 
-    b {
+    .strip-amps {
+      font-weight: 700;
       color: var(--kip-contrast-color);
     }
   }

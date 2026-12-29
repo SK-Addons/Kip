@@ -1,355 +1,221 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { widgetConfig } from '../../core/widget/widget-config';
-import type { IPathUpdate } from '../../core/data/data.service';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { UnitsService } from '../../core/data/units.service';
-import { TState } from '../../core/interfaces/signalk-interfaces';
-import { resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
-import { mostSevereState } from '../../core/utils/zone-state.util';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { Component, computed, input } from '@angular/core';
 import type { ITheme } from '../../core/theme/theme.service';
-import { controlColors } from '../../widget-kit/controls/control-colors';
-import { formatNumber, formatPower } from '../../core/utils/number-format.util';
-import { autoScale, clamp01, titleCase } from '../../widget-kit/devices/electrical-format';
-import { ElectricalMeta, ValueAliases } from '../../widget-kit/devices/electrical-meta';
-import { PathMetaStore } from '../../widget-kit/devices/path-meta-store';
-import { DEVICE_PATHS_KEY, isDeviceShown } from '../../widget-kit/devices/device-discovery';
-import type { AcLine, AcLineSnapshot, AcLineView, AcSnapshot, AcView } from './widget-ac.types';
+import { paletteColorVar, zoneColorVar } from '../../core/theme/theme-colors.util';
+import { formatNumber } from '../../core/utils/number-format.util';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
-import { DEFAULT_CONFIG, type AcLayout } from './widget-ac.config';
+import { mostSevereState } from '../../core/utils/zone-state.util';
+import { widgetConfig } from '../../core/widget/widget-config';
+import { combine, firstLive, holdsFor, NO_READING, offZero, type Reading } from '../../core/widget/widget-reading';
+import { type Device, type DeviceMetric, type DeviceMetrics, deviceReadings } from '../../widget-kit/devices/device-readings';
+import { autoScale, clamp01, type ElectricalBand, ratingOf, titleCase, zoneBands } from '../../widget-kit/devices/electrical-format';
+import { highestSeen } from '../../widget-kit/devices/highest-seen';
+import { type WidgetDetail, WidgetDetailsComponent } from '../../widget-kit/layout/widget-details/widget-details.component';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { WidgetValueComponent } from '../../widget-kit/layout/widget-value/widget-value.component';
+import { StaleGroupDirective } from '../../widget-kit/stale/stale-group.directive';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
+import { type AcLayout, DEFAULT_CONFIG, PATHS } from './widget-ac.config';
+
+/** What the widget shows of a line, by the names Signal K and devices give it, the preferred first. */
+const LINE_METRICS = {
+  voltage: { names: ['lineNeutralVoltage', 'voltage'], unit: 'V' },
+  current: { names: ['current'], unit: 'A' },
+  frequency: { names: ['frequency'], unit: 'Hz' },
+  power: { names: ['realPower', 'power'], unit: 'W' }
+} as const;
+type LineMetric = keyof typeof LINE_METRICS;
+const LINE_METRIC_NAMES = Object.keys(LINE_METRICS) as LineMetric[];
 
 /**
- * AC sources (Signal K `electrical.ac.<id>`: shore power, generator, inverter output) as rows,
- * cards or a compact strip. Current fills a bar against the limit set in Signal K (the current's
- * display range, e.g. a 16 A shore pedestal); zones on the current band the bar, and a reading in
- * a zone takes the zone colour.
+ * Where each line is under a source: `phase.<name>`, or the source itself for a single-phase one (`''`). The names
+ * that are numbers are apart: they start at 0 or at 1 (see `linesOf()`).
+ */
+const LINE_PREFIXES = {
+  l1: ['', ...phasePrefixes('A', 'L1', 'line1', 'phase1')],
+  l2: phasePrefixes('B', 'L2', 'line2', 'phase2'),
+  l3: phasePrefixes('C', 'L3', 'line3', 'phase3'),
+  n0: ['phase.0.'],
+  n1: ['phase.1.'],
+  n2: ['phase.2.'],
+  n3: ['phase.3.']
+};
+type LineKey = keyof typeof LINE_PREFIXES;
+
+type LineMetrics = Record<`${LineKey}.${LineMetric}`, Pick<DeviceMetric, 'path'> & { unit: string }>;
+
+/** One metric per line and thing to show: `l1.voltage`. */
+const LINES = Object.fromEntries(Object.entries(LINE_PREFIXES).flatMap(([line, prefixes]) =>
+  Object.entries(LINE_METRICS).map(([metric, { names, unit }]) =>
+    [`${line}.${metric}`, { path: prefixes.flatMap(prefix => names.map(name => prefix + name)), unit }])
+)) as Partial<LineMetrics> as LineMetrics;
+
+/** What the widget shows of each source. */
+const METRICS = {
+  name: { path: 'name', type: 'text', descriptive: true },
+  mode: { path: 'mode', type: 'text' },
+  total: { path: 'total.realPower', unit: 'W' },
+  ...LINES
+} satisfies DeviceMetrics;
+
+type Source = Device<typeof METRICS>;
+type Line = Record<LineMetric, Reading<number>>;
+
+/** Below this, a source has no supply. */
+const OFF_VOLTS = 50;
+
+/** A line, with its current as a bar. */
+interface LineView extends Line {
+  label: string;
+  /** The end of the bar Signal K gives; null for one that follows the highest current seen. */
+  limit: number | null;
+  pct: number;
+  color: string;
+  bands: ElectricalBand[];
+}
+
+/** A source as the rows, cards and strip show it. */
+interface SourceView {
+  id: string;
+  name: string;
+  /** None of its lines has a supply. */
+  off: boolean;
+  /** In the most severe zone of the source. */
+  power: Reading<number>;
+  frequency: Reading<number>;
+  /** The line with the highest load. With one line stale, nothing says it still is: it is stale too. */
+  busiest: LineView;
+  /** The current of the busiest line, without its unit when a limit follows. */
+  amps: Reading<number>;
+  /** `16 A`; empty without a limit. */
+  limitText: string;
+  /** Every line of a source that has several; empty for one line. */
+  lines: LineView[];
+  details: WidgetDetail[];
+  cardDetails: WidgetDetail[];
+  stateText: string;
+  /** What the state comes from, for the stale mask. */
+  state: Reading<unknown>;
+}
+
+/**
+ * AC sources (shore power, generator, inverter output) as rows, cards or a strip. A current fills a bar against the
+ * range Signal K gives it (a 16 A pedestal), with its zones as bands.
  */
 @Component({
   selector: 'widget-ac',
   templateUrl: './widget-ac.component.html',
   styleUrl: './widget-ac.component.scss',
-  imports: [NgTemplateOutlet, WidgetLayoutComponent]
+  imports: [NgTemplateOutlet, StaleGroupDirective, StaleReadingDirective, WidgetDetailsComponent, WidgetLayoutComponent, WidgetValueComponent]
 })
 export class WidgetAcComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  /** Below this a source counts as having no supply. */
-  private static readonly OFF_VOLTS = 50;
-  private static readonly LINES: AcLine[] = ['line1', 'line2', 'line3'];
-
   /** The cards' 270° arc (open at the bottom), measured as 100 so dash lengths are percentages. */
   protected readonly arcPath = 'M 21.7 78.3 A 40 40 0 1 1 78.3 78.3';
 
   private readonly config = widgetConfig(DEFAULT_CONFIG);
-  private readonly streams = inject(WidgetDataDirective);
-  private readonly units = inject(UnitsService);
-  /** Signal K metadata of the AC paths, as their updates deliver it. */
-  private readonly pathMeta = new PathMetaStore();
-  private readonly meta = new ElectricalMeta(this.pathMeta.get, this.units);
+  private readonly sources = deviceReadings(PATHS, METRICS, () => trackedDeviceIds(this.config().ac?.trackedDevices));
+  private readonly highestCurrent = highestSeen(() =>
+    this.sources().flatMap(source => linesOf(source).map(({ label, line }) => [`${source.id}.${label}`, line.current] as const)));
 
-  /** Highest current seen per "<id>.<phase name>", the bar's scale when Signal K sets no range. It never shrinks. */
-  private readonly maxCurrentSeen = new Map<string, number>();
-  /** Bumped when Signal K metadata changes on a source's current: recomputes the views. */
-  private readonly metaRevision = signal(0);
-
-  protected readonly discoveredIds = signal<string[]>([]);
-  protected readonly trackedIds = signal<string[]>([]);
-  protected readonly sources = signal<Record<string, AcSnapshot>>({});
-
-  protected readonly visibleIds = computed(() => {
-    const tracked = this.trackedIds();
-    return tracked.length ? tracked : this.discoveredIds();
-  });
   protected readonly layout = computed<AcLayout>(() => {
     const layout = this.config().acLayout;
     return layout === 'cards' || layout === 'compact' ? layout : 'rows';
   });
-  protected readonly ignoreZones = computed(() => this.config().ignoreZones ?? false);
-  /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.config().color ?? 'blue');
-  /** Widget colour (readings, bars) and its dim tone (units), from the KIP palette. */
-  protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
-
-  protected readonly views = computed<AcView[]>(() => {
-    this.metaRevision();
-    const theme = this.theme();
-    const map = this.sources();
-    return this.visibleIds()
-      .map(id => map[id])
-      .filter((s): s is AcSnapshot => !!s && WidgetAcComponent.hasReadings(s))
-      .map(s => this.buildView(s, theme));
-  });
-  protected readonly hasSources = computed(() => this.views().length > 0);
+  /** Colour of the power and bars. */
+  protected readonly color = computed(() => paletteColorVar(this.colorRole()));
+  protected readonly views = computed(() => this.sources().flatMap(source => {
+    const lines = linesOf(source);
+    if (!lines.length && !source.total.received) return [];
+    // A source that only sends its total shows as one line without readings.
+    const shown = lines.length ? lines : [{ label: 'L1', line: lineOf(source, 'l1') }];
+    return [sourceView(source, shown.map(({ label, line }) => this.lineView(`${source.id}.${label}`, label, line)))];
+  }));
 
   /**
-   * Rows layout: each row's height in ems (a three-phase source has three phase lines in place of
-   * one bar and a details line). Rows get heights in proportion, and the type scales so the total
-   * fits the tile.
+   * Rows layout: the height of each row in ems (a source of three lines has them in place of one bar and a line of
+   * details). The rows share the height in proportion, and the type scales so that all of them fit.
    */
-  protected readonly rowEms = computed(() => this.views().map(v => (v.multiPhase ? 5.0 + 1.32 * v.lines.length : 7.1)));
+  protected readonly rowEms = computed(() => this.views().map(({ lines }) => (lines.length ? 5.0 + 1.32 * lines.length : 7.1)));
   protected readonly rowsTemplate = computed(() => this.rowEms().map(em => `minmax(0, ${em}fr)`).join(' '));
   protected readonly emTotal = computed(() => this.rowEms().reduce((a, b) => a + b, 0));
 
-  constructor() {
-    effect(() => {
-      const cfg = this.config();
-      untracked(() => {
-        this.trackedIds.set(trackedDeviceIds(cfg.ac?.trackedDevices));
-        this.observeSources();
-      });
-    });
-  }
-
-  // ---- Data -------------------------------------------------------------------
-
-  public static parsePath(path: string): { id: string; key: string } | null {
-    const match = /^self\.electrical\.ac\.([^.]+)\.(.+)$/.exec(path);
-    return match ? { id: match[1], key: match[2] } : null;
-  }
-
-  /** Phase names Signal K and devices use (A/B/C, 1/2/3, L1/L2/L3) mapped to the three lines. */
-  public static lineOf(phase: string): AcLine | null {
-    const p = phase.trim().toLowerCase();
-    if (['a', '1', 'l1', 'line1', 'phase1'].includes(p)) return 'line1';
-    if (['b', '2', 'l2', 'line2', 'phase2'].includes(p)) return 'line2';
-    if (['c', '3', 'l3', 'line3', 'phase3'].includes(p)) return 'line3';
-    return null;
-  }
-
-  /**
-   * The phases that report a reading (voltage, current, power or frequency) as [line, phase name],
-   * in L1-L3 order. Names map through lineOf; a source numbering its phases from 0 (0/1/2) has them
-   * mapped to L1-L3 in ascending order; flat keys are line 1. The first phase name (in order) to
-   * reach a line takes it.
-   */
-  public static activeLines(s: AcSnapshot): [AcLine, string][] {
-    const names = Object.keys(s.phases)
-      .filter(name => WidgetAcComponent.hasLineReading(s.phases[name]))
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-    const zeroBased = names.includes('0');
-    const byLine: Partial<Record<AcLine, string>> = {};
-    for (const name of names) {
-      const line = name === FLAT ? 'line1'
-        : zeroBased && /^\d+$/.test(name) ? WidgetAcComponent.LINES[Number(name)] as AcLine | undefined
-          : WidgetAcComponent.lineOf(name);
-      if (line && byLine[line] === undefined) byLine[line] = name;
-    }
-    return WidgetAcComponent.LINES.filter(l => byLine[l] !== undefined).map(l => [l, byLine[l]!]);
-  }
-
-  private static hasLineReading(line: AcLineSnapshot | undefined): boolean {
-    // Received, even with no reading now (null): the line keeps its place and shows '--'.
-    return !!line && (line.voltage !== undefined || line.current !== undefined || line.realPower !== undefined || line.frequency !== undefined);
-  }
-
-  /** A source shows once it has a line reading or a total power, even with no reading now (null): it then shows '--'. */
-  public static hasReadings(s: AcSnapshot): boolean {
-    return s.totalPower !== undefined || WidgetAcComponent.activeLines(s).length > 0;
-  }
-
-  /**
-   * Observes the AC source paths. The directive delivers the known ones at once, then each path's
-   * latest update once per sample.
-   */
-  private observeSources(): void {
-    this.streams.observe(DEVICE_PATHS_KEY, (update, path) => this.onPathUpdate(path, update));
-  }
-
-  /**
-   * One AC path update: its metadata (name, limit, zones on a current) and its value. Returns
-   * whether the widget uses the path: a reading, of a source it shows.
-   */
-  private onPathUpdate(path: string, update: IPathUpdate): boolean {
-    const match = WidgetAcComponent.parsePath(path);
-    if (!match) return false;
-    // The name, the limit and the zones set in Signal K on a current can arrive or change after the values.
-    if (this.pathMeta.record(path, update.meta) && /(^|\.)current$/.test(match.key)) {
-      this.metaRevision.update(v => v + 1);
-    }
-    const { id, key } = match;
-    if (!this.discoveredIds().includes(id)) {
-      this.discoveredIds.update(ids => [...ids, id].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
-    }
-    this.sources.update(current => {
-      const prev = current[id];
-      const source: AcSnapshot = prev ? { ...prev, phases: { ...prev.phases } } : { id, phases: {} };
-      if (!WidgetAcComponent.applyValue(source, key, update.data.value ?? null, update.state ?? null, path)) return current;
-      return { ...current, [id]: source };
-    });
-    return WidgetAcComponent.isReading(key) && isDeviceShown(this.trackedIds(), id);
-  }
-
-  /**
-   * Whether the key is a live reading applyValue reads: mode, total power, or a line reading of a
-   * phase that maps to a line. The name is applied too, but it is descriptive (often sent once):
-   * its staleness does not count.
-   */
-  private static isReading(key: string): boolean {
-    if (key === 'mode' || key === 'total.realPower') return true;
-    const phase = /^phase\.([^.]+)\.([^.]+)$/.exec(key);
-    if (phase) {
-      const phaseName = phase[1].trim();
-      if (!/^\d+$/.test(phaseName) && !WidgetAcComponent.lineOf(phaseName)) return false;
-    }
-    return LINE_FIELDS.fieldOf(phase ? phase[2] : key) != null;
-  }
-
-  /** Applies one Signal K value to the source; false when nothing changed or the key is not used. */
-  public static applyValue(s: AcSnapshot, key: string, value: unknown, state: TState | null, path = ''): boolean {
-    const num = typeof value === 'number' && Number.isFinite(value) ? value : null;
-    const text = typeof value === 'string' && value.trim() ? value.trim() : null;
-
-    switch (key) {
-      case 'name':
-        if (s.name === text) return false;
-        s.name = text;
-        return true;
-      case 'mode':
-        if (s.mode === text && Object.is(s.modeState ?? null, state ?? null)) return false;
-        s.mode = text;
-        s.modeState = state;
-        return true;
-      case 'total.realPower':
-        if (Object.is(s.totalPower, num)) return false;
-        s.totalPower = num;
-        return true;
-    }
-
-    // Per phase: phase.<name>.<metric>; flat voltage / current / frequency / realPower count as line 1.
-    let phaseName = FLAT;
-    let metric = key;
-    const phase = /^phase\.([^.]+)\.([^.]+)$/.exec(key);
-    if (phase) {
-      phaseName = phase[1].trim();
-      metric = phase[2];
-      // Only names that can map to a line: L-names and letters (lineOf), or numbers.
-      if (!/^\d+$/.test(phaseName) && !WidgetAcComponent.lineOf(phaseName)) return false;
-    }
-
-    const field = LINE_FIELDS.fieldOf(metric);
-    if (!field) return false;
-    const stateField = STATE_FIELDS[field];
-    const prev = s.phases[phaseName];
-    const line: AcLineSnapshot = prev ? { ...prev, readings: { ...prev.readings } } : { readings: {} };
-    if (!LINE_FIELDS.store(line.readings, metric, { value: num, state: stateField ? state ?? null : null, path })) return false;
-
-    // The field reads from its preferred key with a value (lineNeutralVoltage before voltage, realPower before power).
-    const reading = LINE_FIELDS.resolve(line.readings, field);
-    line[field] = typeof reading?.value === 'number' ? reading.value : null;
-    if (stateField) line[stateField] = reading?.state ?? null;
-    if (field === 'current') line.currentPath = reading?.path || undefined;
-    s.phases[phaseName] = line;
-    return true;
-  }
-
-  // ---- Display model ------------------------------------------------------------
-
-  private buildView(s: AcSnapshot, theme: ITheme | null): AcView {
-    const ignoreZones = this.ignoreZones();
-    const colors = this.colors();
-    const color = colors.color;
-    // A source with only a total power still shows, as one line without readings.
-    const active = WidgetAcComponent.activeLines(s);
-    const lines: [AcLine, string][] = active.length ? active : [['line1', FLAT]];
-    const snapshots = lines.map(([, name]) => s.phases[name] ?? { readings: {} });
-
-    // Off: the device reports its voltage, and none of its lines have a supply.
-    const volts = snapshots.map(l => l.voltage).filter((v): v is number => v != null);
-    const off = volts.length > 0 && volts.every(v => v < WidgetAcComponent.OFF_VOLTS);
-
-    // The source's readings take the colour of its most severe zone, as KIP colours a value in a zone.
-    const zoneState = mostSevereState(
-      [s.modeState ?? null, ...snapshots.flatMap(l => [l.voltageState ?? null, l.currentState ?? null, l.frequencyState ?? null])]);
-
-    const built = lines.map(([line, name], i) => this.buildLine(s.id, line, name, snapshots[i], theme, ignoreZones, color));
-    let busiestIndex = 0;
-    built.forEach((b, i) => { if (b.view.fraction > built[busiestIndex].view.fraction) busiestIndex = i; });
-    const busiest = built[busiestIndex];
-    const busiestSnap = snapshots[busiestIndex];
-    const range = busiest.range;
-
-    // The published total (null: no reading now), else the sum of the lines that publish power;
-    // none while one of them has no reading, as a partial sum is not the total.
-    const powers = snapshots.map(l => l.realPower).filter(p => p !== undefined);
-    const power = s.totalPower !== undefined ? s.totalPower
-      : powers.length && !powers.includes(null) ? powers.reduce<number>((sum, p) => sum + (p ?? 0), 0) : null;
-    const [powerText, powerUnit] = formatPower(power, 'kW');
-    const frequency = snapshots.find(l => l.frequency != null)?.frequency ?? null;
-    const voltage = volts.length ? volts.reduce((a, b) => a + b, 0) / volts.length : null;
-
-    const offColor = 'var(--kip-contrast-dim-color)';
-    const valueColor = off ? offColor : resolveZoneAwareColor(zoneState, color, theme, ignoreZones);
+  private lineView(name: string, label: string, line: Line): LineView {
+    const { current } = line;
+    const limit = ratingOf(current);
+    const max = limit ?? autoScale(this.highestCurrent(name), 5);
     return {
-      id: s.id,
-      // The name comes from a fixed line, the first with a current path, so it doesn't follow the load.
-      name: this.meta.deviceName((snapshots.find(l => l.currentPath) ?? snapshots[0]).currentPath, s.name, s.id),
-      off,
-      powerText: off ? '0' : powerText,
-      powerUnit: off ? 'W' : powerUnit,
-      currentText: busiestSnap.current != null ? formatNumber(busiestSnap.current, 1) : '--',
-      limitText: range.fromSignalK ? `${formatNumber(range.max, range.max < 10 ? 1 : 0)} A` : '',
-      voltageText: voltage != null ? formatNumber(voltage, 0) : '--',
-      frequencyText: frequency != null ? formatNumber(frequency, 1) : '--',
-      multiPhase: lines.length > 1,
-      lines: built.map(b => b.view),
-      fraction: off ? 0 : busiest.view.fraction,
-      barColor: busiest.view.barColor,
-      bands: busiest.view.bands,
-      valueColor,
-      inZone: !off && valueColor !== color,
-      stateText: off ? 'Off' : titleCase(s.mode ?? ''),
+      ...line, label, limit,
+      pct: clamp01((current.value ?? 0) / max) * 100,
+      color: zoneColorVar(current.state) ?? 'var(--value-color)',
+      bands: zoneBands(current, max)
     };
-  }
-
-  /** One line's view, and the current range it was drawn against. */
-  private buildLine(id: string, line: AcLine, phaseName: string, l: AcLineSnapshot, theme: ITheme | null, ignoreZones: boolean,
-    color: string): { view: AcLineView; range: { max: number; fromSignalK: boolean } } {
-    const range = this.currentRange(`${id}.${phaseName}`, l);
-    return {
-      range,
-      view: {
-        label: `L${line.slice(-1)}`,
-        voltageText: l.voltage != null ? formatNumber(l.voltage, 0) : '--',
-        currentText: l.current != null ? formatNumber(l.current, 1) : '--',
-        fraction: clamp01((l.current ?? 0) / range.max),
-        // The bar takes the current's zone colour while it is in a zone.
-        barColor: resolveZoneAwareColor(l.currentState, color, theme, ignoreZones),
-        bands: this.meta.zoneBands(l.currentPath, range.max, theme, ignoreZones),
-      },
-    };
-  }
-
-  /**
-   * The current bar's scale: the display range Signal K sets on the current (the breaker or
-   * inverter limit), else the highest current seen on that phase rounded up to the next 5 A,
-   * never shrinking. `key` is "<id>.<phase name>", so the scale stays with its phase.
-   */
-  private currentRange(key: string, l: AcLineSnapshot): { max: number; fromSignalK: boolean } {
-    const upper = this.meta.scaleUpper(l.currentPath);
-    if (upper != null) return { max: upper, fromSignalK: true };
-    const seen = Math.max(this.maxCurrentSeen.get(key) ?? 0, l.current ?? 0);
-    this.maxCurrentSeen.set(key, seen);
-    return { max: autoScale(seen, 5), fromSignalK: false };
   }
 }
 
-/** Phase name of the flat keys (`voltage`, `current`...) of a single-phase source: line 1. */
-const FLAT = '';
+/** The paths of a phase under its names, whatever their capitals. */
+function phasePrefixes(...names: string[]): string[] {
+  const spellings = names.flatMap(name => [name, name.toLowerCase(), name.toUpperCase(), titleCase(name)]);
+  return [...new Set(spellings)].map(name => `phase.${name}.`);
+}
 
-type LineField = 'voltage' | 'current' | 'frequency' | 'realPower';
+function lineOf(source: Source, key: LineKey): Line {
+  return Object.fromEntries(LINE_METRIC_NAMES.map(metric => [metric, source[`${key}.${metric}`]])) as Line;
+}
 
-/** Signal K metric names (per phase, or flat for a single-phase source) for each line field, preferred first. */
-const LINE_FIELDS = new ValueAliases<LineField>({
-  voltage: ['lineNeutralVoltage', 'voltage'],
-  current: ['current'],
-  frequency: ['frequency'],
-  realPower: ['realPower', 'power'],
-});
+/** Whether a line has sent something, even with no value now. */
+const hasSentLine = (line: Line): boolean => LINE_METRIC_NAMES.some(metric => line[metric].received);
 
-/** The zone state kept beside each field; power has none of its own. */
-const STATE_FIELDS: Record<LineField, 'voltageState' | 'currentState' | 'frequencyState' | null> = {
-  voltage: 'voltageState', current: 'currentState', frequency: 'frequencyState', realPower: null,
-};
+/** The lines a source sends, as L1 to L3. Numbered phases start at 0 when there is a phase 0, else at 1. */
+function linesOf(source: Source): { label: string; line: Line }[] {
+  const numbered = hasSentLine(lineOf(source, 'n0')) ? ['n0', 'n1', 'n2'] as const : ['n1', 'n2', 'n3'] as const;
+  return (['l1', 'l2', 'l3'] as const).flatMap((key, index) => {
+    const line = [lineOf(source, key), lineOf(source, numbered[index])].find(hasSentLine);
+    return line ? [{ label: `L${index + 1}`, line }] : [];
+  });
+}
+
+const sum = (...values: number[]): number => values.reduce((total, value) => total + value, 0);
+const average = (...values: number[]): number => sum(...values) / values.length;
+
+function sourceView(source: Source, lines: LineView[]): SourceView {
+  const { mode, total } = source;
+  const volts = lines.map(line => line.voltage).filter(({ value }) => value !== null);
+  const voltage = volts.length ? combine<number[], number>(volts, average, 'V') : lines[0].voltage;
+  const frequency = firstLive(lines[0].frequency, ...lines.slice(1).map(line => line.frequency));
+
+  // A line that never sends its power is left out of the sum; one that has none now leaves no total.
+  const powers = lines.map(line => line.power).filter(({ received }) => received);
+  const sentOrSum = firstLive(total, powers.length ? combine<number[], number>(powers, sum, 'W') : NO_READING);
+  const off = volts.length > 0 && volts.every(({ value }) => (value ?? 0) < OFF_VOLTS)
+    && holdsFor(voltage, [sentOrSum, ...lines.map(line => line.current)]);
+  const power = off ? offZero(sentOrSum, voltage) : sentOrSum;
+  const state = mostSevereState([mode, total, ...lines.flatMap(line => LINE_METRIC_NAMES.map(metric => line[metric]))].map(reading => reading.state));
+
+  const top = lines.reduce((best, line) => (line.pct > best.pct ? line : best));
+  const stale = lines.find(line => line.current.staleness.stale)?.current.staleness;
+  const busiest = { ...top, pct: off ? 0 : top.pct, current: { ...top.current, staleness: stale ?? top.current.staleness } };
+  const { limit } = busiest;
+  const details = [{ reading: voltage, decimals: 0 }, { reading: frequency, decimals: 1 }];
+  const several = lines.length > 1;
+  return {
+    id: source.id,
+    // From the first line that has one, not the busiest: it does not follow the load.
+    name: lines.map(line => line.current.displayName).find(Boolean) || source.name.value || titleCase(source.id),
+    off,
+    power: off ? power : { ...power, state },
+    frequency,
+    busiest,
+    amps: limit === null ? busiest.current : { ...busiest.current, unit: '' },
+    limitText: limit === null ? '' : `${formatNumber(limit, limit < 10 ? 1 : 0)} A`,
+    lines: several ? lines : [],
+    details,
+    cardDetails: several ? details : [{ reading: power, decimals: 0 }, ...details],
+    stateText: off ? 'Off' : titleCase(mode.value ?? ''),
+    state: off ? voltage : mode
+  };
+}
