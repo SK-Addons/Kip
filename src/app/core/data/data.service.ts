@@ -216,8 +216,9 @@ export class DataService implements OnDestroy {
     // Observer router of Delta service Notification updates
     this.delta.subscribeNotificationsUpdates().pipe(takeUntilDestroyed(this._destroyRef)).subscribe(msg => {
       // Another vessel's notification says nothing of this vessel's paths.
-      if (msg.context === this._selfUrn) this.applyNotificationState(msg);
-      this._skNotificationMsg$.next({ ...msg, context: this.appContext(msg.context) });
+      const context = this.appContext(msg.context);
+      if (context === SELFROOTDEF) this.applyNotificationState(msg);
+      this._skNotificationMsg$.next({ ...msg, context });
     });
 
     // Observer of vessel Self URN updates
@@ -803,9 +804,9 @@ export class DataService implements OnDestroy {
     return `${this.appContext(context)}.${path}`;
   }
 
-  /** The context as the app knows it: `self` for this vessel. */
+  /** The context as the app knows it: `self` for this vessel, by its id or as `vessels.self`. */
   private appContext(context: string): string {
-    return context === this._selfUrn ? SELFROOTDEF : context;
+    return context === this._selfUrn || context === 'vessels.self' ? SELFROOTDEF : context;
   }
 
   /**

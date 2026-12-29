@@ -56,6 +56,16 @@ describe('SignalkDeltaService', () => {
     const delta = (values: IWireValue[], timestamp = DECLARED_AT): ISignalKDeltaMessage =>
       ({ context: SELF, updates: [{ $source: 'n2k.1' as SourceRef, timestamp: timestamp as Timestamp, values: values as unknown as PathValue[] }] });
 
+    it('gives a notification the time of its update',
+      inject([SignalKDeltaService], (service: SignalKDeltaService) => {
+        const received: unknown[] = [];
+        service.subscribeNotificationsUpdates().subscribe(notification => received.push(notification));
+
+        receive(service, delta([{ path: 'notifications.mob', value: null }], LAST_READING_AT));
+
+        expect(received).toEqual([{ context: SELF, path: 'notifications.mob', value: null, timestamp: LAST_READING_AT }]);
+      }));
+
     it('emits a timed-out value as null, stale since the update, with the last good reading timestamp',
       inject([SignalKDeltaService], (service: SignalKDeltaService) => {
         const emitted = receive(service, delta([{

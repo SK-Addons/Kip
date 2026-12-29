@@ -72,7 +72,7 @@ describe('NotificationsService', () => {
 
   describe('notification updates', () => {
     // Deltas arrive as JSON: plain strings where server-api types brand them.
-    let messages: Subject<{ context: string; path: string; value: unknown }>;
+    let messages: Subject<{ context: string; path: string; value: unknown; timestamp?: string }>;
 
     beforeEach(() => {
       messages = new Subject();
@@ -83,7 +83,7 @@ describe('NotificationsService', () => {
     });
 
     const alarm = {
-      state: 'alarm', method: ['visual', 'sound'], message: 'High temp', timestamp: '2026-12-20T10:00:00.000Z',
+      state: 'alarm', method: ['visual', 'sound'], message: 'High temp',
       id: 'a987be59-d26f-46db-afeb-83987b837a8f', location: 'Engine Room',
       status: { silenced: false, acknowledged: false, canSilence: true, canAcknowledge: true, canClear: false }
     };
@@ -117,7 +117,7 @@ describe('NotificationsService', () => {
       const service = TestBed.inject(NotificationsService);
       const latest = service.notifications;
       messages.next({ context: 'self', path: 'notifications.engine.temp', value: { ...alarm, method: ['visual'] } });
-      messages.next({ context: 'vessels.urn:mrn:imo:mmsi:123456789', path: 'notifications.mob', value: alarm });
+      messages.next({ context: 'vessels.urn:mrn:imo:mmsi:123456789', path: 'notifications.mob', value: { ...alarm, state: 'emergency' } });
       expect(loops).toHaveLength(1);
 
       subscription.set('self');
@@ -125,6 +125,36 @@ describe('NotificationsService', () => {
 
       expect(latest().map(item => item.path)).toEqual(['notifications.engine.temp']);
       expect(loops[0].stop).toHaveBeenCalledOnce();
+    });
+
+    describe('since when', () => {
+      const send = (value: object | null, timestamp?: string) => messages.next({ context: 'self', path: 'notifications.engine.temp', value, timestamp });
+      const [T1, T2, T3] = ['2026-12-20T10:00:00.000Z', '2026-12-20T10:05:00.000Z', '2026-12-20T10:10:00.000Z'];
+
+      it('keeps the time of the message that changed the state', () => {
+        const service = TestBed.inject(NotificationsService);
+
+        send(alarm, T1);
+        send({ ...alarm, message: 'Hotter' }, T2);
+        expect(service.notifications()[0].since).toBe(T1);
+
+        send({ ...alarm, state: 'emergency' }, T2);
+        expect(service.notifications()[0].since).toBe(T2);
+
+        send(null, T2);
+        send({ ...alarm, state: 'emergency' }, T3);
+        expect(service.notifications()[0].since).toBe(T3);
+      });
+
+      it('prefers the time it was raised, unless it is no date', () => {
+        const service = TestBed.inject(NotificationsService);
+
+        send({ ...alarm, createdAt: T1 }, T2);
+        expect(service.notifications()[0].since).toBe(T1);
+
+        send({ ...alarm, state: 'warn', createdAt: 'yesterday' }, T3);
+        expect(service.notifications()[0].since).toBe(T3);
+      });
     });
 
     it('ignores a value on a notification path that is not a notification', () => {
@@ -138,7 +168,7 @@ describe('NotificationsService', () => {
   });
 
   describe('settings changes', () => {
-    let messages: Subject<{ context: string; path: string; value: unknown }>;
+    let messages: Subject<{ context: string; path: string; value: unknown; timestamp?: string }>;
     let config: IFakeConfigService;
     let list: NotificationsService['notifications'];
     let info: NotificationsService['info'];
@@ -239,6 +269,21 @@ describe('NotificationsService', () => {
       change({ devices: { showNormalState: false, showNominalState: false } });
       expect(info().alarmCount).toBe(0);
       expect(list()).toHaveLength(2);
+    });
+
+    it('sounds and counts only the emergencies of other vessels, and lists all their notifications', () => {
+      start();
+      const other = (state: string) =>
+        messages.next({ context: 'vessels.urn:mrn:imo:mmsi:123456789', path: 'notifications.theirs', value: { state, method: ['visual', 'sound'], message: '' } });
+
+      other('alarm');
+      expect(list()).toHaveLength(1);
+      expect(info()).toMatchObject({ alarmCount: 0, isAlarmEmergency: false });
+      expect(playing()).toEqual([]);
+
+      other('emergency');
+      expect(info()).toMatchObject({ alarmCount: 1, isAlarmEmergency: true });
+      expect(playing()).toEqual(['emergency']);
     });
 
     it('plays and stops the sound as the message arrives, without waiting for an effect', () => {

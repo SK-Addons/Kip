@@ -40,11 +40,13 @@ Each notification card has three buttons. Signal K server decides which ones you
 
 Silence and Acknowledge last until the notification gets worse (for example from Warn to Alarm); then it sounds again. For a notification raised by an app, any change of level resets them.
 
-When a notification shows where it comes from on the boat (for example *Engine Room*), the place appears after its message.
+When a notification shows where it comes from on the boat (for example *Engine Room*), the place appears after its message. **Since** says when it was raised, or when it reached its present state.
+
+**Other vessels:** their notifications show in the list too, but without a sound, and the notification button does not count them. Only an **Emergency**, such as a person overboard, sounds and counts like yours.
 
 **Important:**
 - The buttons need Signal K server 2.21.1 or later with its notification management on (the default). Otherwise they stay greyed out; the **Mute** button still works.
-- If your Signal K server has security enabled, your user needs write permission on notifications to use the buttons.
+- If your Signal K server has security enabled, your user needs write permission on notifications to use the buttons. With read-only access they are greyed out; **Mute** still works, as it acts on this device only.
 - Signal K and KIP do **not** persist data through power cycles. If a device is off when Signal K starts, no value or notification will be present until the device is powered on and sends data.
 
 
