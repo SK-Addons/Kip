@@ -1,19 +1,21 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { WidgetConfig } from '../../core/widget/widget-config';
 import type { ITheme } from '../../core/theme/theme.service';
-import type { IPathUpdate } from '../../core/data/data.service';
-import { UnitsService } from '../../core/data/units.service';
+import type { IPathUpdateWithPath } from '../../core/data/data.service';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { SvgRacesteerComponent } from './svg-racesteer/svg-racesteer.component';
 import { WidgetRacesteerComponent } from './widget-racesteer.component';
 import * as racesteer from './widget-racesteer.config';
 import { DEFAULT_CONFIG } from './widget-racesteer.config';
 import { resolvedConfig } from '../../core/widget/widget-paths';
 
+const APP_WIND = 'self.environment.wind.angleApparent';
 const DIRECTION = 'self.environment.wind.directionTrue';
 
 describe('WidgetRacesteerComponent', () => {
@@ -22,7 +24,9 @@ describe('WidgetRacesteerComponent', () => {
 
   /** The widget, the values sent to it, and what its dial is given. */
   const create = (config: WidgetConfig = {}, trueWindPath?: string) => {
-    const callbacks: Record<string, (update: IPathUpdate) => void> = {};
+    // Its history takes every update of the apparent wind; the rest are readings.
+    const appWind = new Subject<IPathUpdateWithPath>();
+    const data = new FakeWidgetData({ appWindAngle: { live$: appWind } });
     const options = signal<WidgetConfig>(resolvedConfig(racesteer, {
       ...config, ...(trueWindPath && { paths: { trueWindAngle: { ...DEFAULT_CONFIG.paths.trueWindAngle, path: trueWindPath } } })
     }));
@@ -30,8 +34,7 @@ describe('WidgetRacesteerComponent', () => {
       imports: [WidgetRacesteerComponent],
       providers: [
         { provide: WidgetRuntimeDirective, useValue: { options } },
-        { provide: WidgetDataDirective, useValue: { observe: (key: string, next: (update: IPathUpdate) => void) => { callbacks[key] = next; } } },
-        { provide: UnitsService, useValue: { getSymbol: () => 'kn' } }
+        { provide: WidgetDataDirective, useValue: data }
       ]
     });
     const fixture = TestBed.createComponent(WidgetRacesteerComponent);
@@ -47,7 +50,16 @@ describe('WidgetRacesteerComponent', () => {
     return {
       options,
       dialInput,
-      send: (key: string, value: number | null) => callbacks[key]({ data: { value, timestamp: null }, state: 'normal' } as IPathUpdate),
+      send: (key: string, value: number | null) => {
+        if (key === 'appWindAngle') appWind.next(FakeWidgetData.pathUpdate(APP_WIND, value));
+        else data.setReading(key, { value });
+        fixture.detectChanges();
+      },
+      goStale: (key: string, value: number) => {
+        if (key === 'appWindAngle') appWind.next(FakeWidgetData.staleUpdate(APP_WIND, value));
+        else data.setReading(key, { value, staleness: { stale: true, since: new Date('2026-01-01T10:00:00Z'), lastValue: value } });
+        fixture.detectChanges();
+      },
       sector: () => [dialInput('trueWindMinHistoric'), dialInput('trueWindMaxHistoric')]
     };
   };
@@ -55,8 +67,7 @@ describe('WidgetRacesteerComponent', () => {
   it('gives the dial no value before the data arrives', () => {
     const { dialInput } = create();
 
-    expect(dialInput('headingEnabled')).toBe(false);
-    expect(['trueWindAngle', 'targetAngle', 'driftSet', 'driftFlow', 'waypointBearing'].map(dialInput)).toEqual([null, null, null, null, null]);
+    expect(['liveHeading', 'trueWindAngle', 'targetAngle', 'driftSet', 'driftFlow'].map(dialInput)).toEqual([null, null, null, null, null]);
   });
 
   it('gives the dial no value when the data stops, instead of 0', () => {
@@ -65,11 +76,23 @@ describe('WidgetRacesteerComponent', () => {
     send('trueWindAngle', 45);
     send('set', 180);
     send('drift', 0.5);
-    expect(['headingEnabled', 'trueWindAngle', 'driftSet', 'driftFlow'].map(dialInput)).toEqual([true, 45, 180, 0.5]);
+    expect(['liveHeading', 'trueWindAngle', 'driftSet', 'driftFlow'].map(dialInput)).toEqual([130, 45, 180, 0.5]);
 
     ['headingPath', 'trueWindAngle', 'set', 'drift'].forEach(key => send(key, null));
 
-    expect(['headingEnabled', 'trueWindAngle', 'driftSet', 'driftFlow'].map(dialInput)).toEqual([false, null, null, null]);
+    expect(['liveHeading', 'trueWindAngle', 'driftSet', 'driftFlow'].map(dialInput)).toEqual([null, null, null, null]);
+  });
+
+  it('takes a stale value off the dial, as when its data stops', () => {
+    const { send, goStale, dialInput } = create();
+    const onDial = ['trueWindAngle', 'set', 'drift', 'targetAngle', 'optimalWindAngle', 'polarSpeedRatio', 'targetVMG', 'VMG'];
+    const inputs = ['trueWindAngle', 'driftSet', 'driftFlow', 'targetAngle', 'optimalWindAngle', 'polarSpeedRatio', 'targetVMG', 'VMG'];
+    onDial.forEach(key => send(key, 1));
+    expect(inputs.map(dialInput)).toEqual(inputs.map(() => 1));
+
+    onDial.forEach(key => goStale(key, 1));
+
+    expect(inputs.map(dialInput)).toEqual(inputs.map(() => null));
   });
 
   it('gives the marker angles to the degree, so that a smaller change does not move them', () => {
@@ -119,9 +142,16 @@ describe('WidgetRacesteerComponent', () => {
       expect(sector()).toEqual([130, 130]);
     });
 
-    it.each(['headingPath', 'appWindAngle'])('is empty when the data of %s stops', key => {
-      const { send, sector } = create();
+    it.each(['headingPath', 'appWindAngle'])('is empty when the data of %s stops or is stale', key => {
+      const { send, goStale, sector } = create();
       send('appWindAngle', 30);
+      expect(sector()).toEqual([undefined, undefined]);
+
+      send('headingPath', 90);
+      send('appWindAngle', 30);
+      expect(sector()).toEqual([120, 120]);
+
+      goStale(key, 30);
       expect(sector()).toEqual([undefined, undefined]);
 
       send('headingPath', 90);

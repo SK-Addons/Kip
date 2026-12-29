@@ -172,6 +172,12 @@ svg {
   transform: translateX(-50%);
 }
 
+// The stale mask also covers what hangs after the digits, and stops at their foot: the dial is just under.
+.heading-digits::after {
+  right: calc(-1 * (var(--heading-suffix) + var(--kip-stale-mask-gap)));
+  bottom: 0.12em;
+}
+
 .heading-suffix {
   position: absolute;
   left: 100%;
