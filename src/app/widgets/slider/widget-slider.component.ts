@@ -5,6 +5,8 @@ import { debounceTime } from 'rxjs/operators';
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { shownValue } from '../../core/widget/widget-reading';
+import { formatNumber } from '../../core/utils/number-format.util';
 import { ITheme } from '../../core/theme/theme.service';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
@@ -50,7 +52,7 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     if (!this.hasReading()) return display === 'none' ? '' : '--';
     switch (display) {
       case 'none': return '';
-      case 'value': return this.value().toFixed(this.cfg().numDecimal ?? 2);
+      case 'value': return formatNumber(this.value(), this.cfg().numDecimal ?? 2);
       default: return this.percentText();
     }
   });
@@ -68,11 +70,12 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
   protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
 
   private isDragging = false;
-  /** Last value from the server, also when it did not move the knob. */
+  /** Last value from the server (the last good one while stale), also when it did not move the knob. */
   private serverValue: number | null = null;
   /**
    * Until then, the knob stays where the user put it, not to jump back: no server value moves it before the PUT
-   * is answered, then only a changed one. A device can take some time to give its new value.
+   * is answered, then only a changed or stale one. A device can take some time to give its new value; a silent one
+   * gives none.
    */
   private holdUntil = 0;
   private isAnswered = true;
@@ -89,12 +92,13 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
         if (request.requestId === this.pendingRequestId && request.state !== 'PENDING') this.onAnswer(request.statusCode === 200);
       });
 
+    // Not a reading(): each update counts, even with the same value, to let go of the knob after a PUT.
     effect(() => {
       const gaugePath = this.gaugePathConfig();
       if (!gaugePath?.path) return; // nothing to observe yet
 
       untracked(() => {
-        this.streams.observe('gaugePath', (newValue) => this.onServerValue((newValue?.data?.value as number | null | undefined) ?? null));
+        this.streams.observe('gaugePath', update => this.onServerValue((shownValue(update) as number | null | undefined) ?? null, update.staleness.stale));
       });
     });
   }
@@ -103,10 +107,10 @@ export class WidgetSliderComponent implements OnInit, OnDestroy {
     this.userValue$.pipe(debounceTime(200)).subscribe(value => this.sendValue(value));
   }
 
-  private onServerValue(value: number | null): void {
+  private onServerValue(value: number | null, isStale: boolean): void {
     const isChanged = value !== this.serverValue;
     this.serverValue = value;
-    const isHeld = performance.now() < this.holdUntil && !(this.isAnswered && isChanged);
+    const isHeld = performance.now() < this.holdUntil && !(this.isAnswered && (isChanged || isStale));
     if (this.isDragging || isHeld) return;
     this.holdUntil = 0;
     this.showServerValue();

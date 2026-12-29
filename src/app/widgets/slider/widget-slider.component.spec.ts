@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import type { ITheme } from '../../core/theme/theme.service';
-import { IPathUpdate } from '../../core/data/data.service';
+import { FRESH_STALENESS, IPathUpdate, type IPathStaleness } from '../../core/data/data.service';
+import { formatNumber } from '../../core/utils/number-format.util';
+import type { WidgetConfig } from '../../core/widget/widget-config';
 import { SignalkRequestsService, skRequest } from '../../core/signalk/signalk-requests.service';
 import { WidgetSliderComponent } from './widget-slider.component';
 import { DEFAULT_CONFIG } from './widget-slider.config';
@@ -14,7 +16,8 @@ describe('WidgetSliderComponent', () => {
   let fixture: ComponentFixture<WidgetSliderComponent>;
   let track: HTMLElement;
   let answers: Subject<skRequest>;
-  let setFromServer: (value: number | null) => void;
+  let setFromServer: (value: number | null, staleness?: IPathStaleness) => void;
+  const options = signal<WidgetConfig>({});
   const putRequest = vi.fn<(path: string, value: unknown, uuid: string, errorLabel?: string) => string | null>();
 
   /** Values of the PUTs, in order. */
@@ -35,7 +38,7 @@ describe('WidgetSliderComponent', () => {
     putRequest.mockReset().mockImplementation(() => `put-${putRequest.mock.calls.length}`);
     answers = new Subject<skRequest>();
     const { gaugePath } = DEFAULT_CONFIG.paths;
-    const options = signal({ ...DEFAULT_CONFIG, paths: { gaugePath: { ...gaugePath, path: 'self.light' } } });
+    options.set({ ...DEFAULT_CONFIG, paths: { gaugePath: { ...gaugePath, path: 'self.light' } } });
     await TestBed.configureTestingModule({
       imports: [WidgetSliderComponent],
       providers: [
@@ -44,7 +47,7 @@ describe('WidgetSliderComponent', () => {
           provide: WidgetDataDirective,
           useValue: {
             observe: (_path: string, next: (update: IPathUpdate) => void) => {
-              setFromServer = value => next({ data: { value, timestamp: null }, state: 'normal' } as IPathUpdate);
+              setFromServer = (value, staleness = FRESH_STALENESS) => next({ data: { value, timestamp: null }, state: 'normal', staleness } as IPathUpdate);
             }
           }
         },
@@ -187,6 +190,32 @@ describe('WidgetSliderComponent', () => {
     expect(knob()).toBe(60);
     expect(slider.classList.contains('no-reading')).toBe(false);
     expect(sent()).toHaveLength(1);
+  });
+
+  it('keeps its last value while stale', () => {
+    setFromServer(null, { stale: true, since: null, lastValue: 0.2 });
+    expect(knob()).toBe(20);
+    expect(fixture.nativeElement.querySelector('.no-reading')).toBeNull();
+  });
+
+  it('goes back to the last known value when the path goes stale after an answered PUT', () => {
+    press(80);
+    release();
+    const stale = { stale: true, since: null, lastValue: 0.2 };
+    setFromServer(null, stale);
+    expect(knob()).toBe(80);
+
+    answer();
+    setFromServer(null, stale);
+    expect(knob()).toBe(20);
+  });
+
+  it('writes the value as the browser does', () => {
+    options.update(config => ({ ...config, sliderValueDisplay: 'value', displayScale: { lower: 0, upper: 10000, type: 'linear' } }) as WidgetConfig);
+    fixture.detectChanges();
+    setFromServer(2500);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.knob-text').textContent).toBe(formatNumber(2500, 2));
   });
 
   it('goes back to "no reading" when the PUT is refused and the path has no reading', () => {

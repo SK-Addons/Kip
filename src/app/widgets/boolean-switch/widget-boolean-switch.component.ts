@@ -2,10 +2,14 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
 import { ITheme } from '../../core/theme/theme.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { BooleanControlComponent } from '../../widget-kit/controls/boolean-control/boolean-control.component';
+import { type BooleanControl, BooleanControlComponent } from '../../widget-kit/controls/boolean-control/boolean-control.component';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { shownValue } from '../../core/widget/widget-reading';
 import { DEFAULT_CONFIG, type SwitchControl } from './widget-boolean-switch.config';
+
+/** On or off (the last known while stale), or null for no value. */
+type ControlReading = Required<Pick<BooleanControl, 'value' | 'stale'>>;
 
 @Component({
   selector: 'widget-boolean-switch',
@@ -26,9 +30,9 @@ export class WidgetBooleanSwitchComponent {
 
   private readonly config = widgetConfig(DEFAULT_CONFIG);
   /** The reading of each control that has one, by its id. */
-  private readonly readings = signal<ReadonlyMap<string, boolean | null>>(new Map());
+  private readonly readings = signal<ReadonlyMap<string, ControlReading>>(new Map());
   protected readonly controls = computed(() =>
-    (this.config()?.controls ?? []).map(control => ({ ...control, value: this.readings().get(control.id) })));
+    (this.config()?.controls ?? []).map(control => ({ ...control, ...this.readings().get(control.id) })));
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.config()?.color ?? 'contrast');
   protected readonly title = computed(() => this.config()?.title ?? '');
@@ -45,12 +49,15 @@ export class WidgetBooleanSwitchComponent {
   }
 
   private follow({ id, numeric }: SwitchControl): void {
-    this.streams?.observe(id, ({ data: { value } }) => {
-      // A numeric path that holds neither 1 nor 0 says nothing: the last reading stays.
-      if (numeric && value != null && value !== 0 && value !== 1) return;
-      // A path known only by its metadata has an undefined value: no reading either.
-      const reading = value == null ? null : Boolean(value);
-      if (this.readings().get(id) !== reading) this.readings.update(readings => new Map(readings).set(id, reading));
+    this.streams?.observe(id, update => {
+      const shown = shownValue(update);
+      const last = this.readings().get(id);
+      // A numeric path that holds neither 1 nor 0 says nothing: the last value stays.
+      const saysNothing = numeric && shown != null && shown !== 0 && shown !== 1;
+      const known = shown == null ? null : Boolean(shown);
+      const value = saysNothing ? last?.value ?? null : known;
+      const { stale } = update.staleness;
+      if (last?.value !== value || last.stale !== stale) this.readings.update(readings => new Map(readings).set(id, { value, stale }));
     });
   }
 

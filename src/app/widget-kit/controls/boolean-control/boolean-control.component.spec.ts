@@ -85,6 +85,14 @@ describe('BooleanControlComponent', () => {
     expect(el('.light-row').getAttribute('aria-label')).toBe('Nav lights no reading');
   });
 
+  it.each([['toggle', '.switch'], ['indicator', '.light']] as const)('%s: masks its state while stale, and not its label', (type, state) => {
+    make({ type, value: true, stale: true });
+    expect(el(state).classList.contains('kip-stale-mask')).toBe(true);
+    expect(el('.label').closest('.kip-stale-mask')).toBeNull();
+    make({ type, value: true, stale: false });
+    expect(el(state).classList.contains('kip-stale-mask')).toBe(false);
+  });
+
   it('toggle: stays off and greyed with no reading, and still turns on', () => {
     make({ type: 'toggle', value: null });
     const row = el('[role=switch]');

@@ -91,6 +91,14 @@
 
 // --- Indicator light ----------------------------------------------------
 
+// The state and the lamp, under one stale mask.
+.light {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
 .state {
   flex: none;
   font-size: 0.75em;
