@@ -144,6 +144,16 @@ describe('DataService', () => {
     expect(received).toEqual([alarm, null]);
   });
 
+  it('knows a notification of this vessel under vessels.self too', () => {
+    const service = TestBed.inject(DataService);
+    const received: string[] = [];
+    service.getNotificationMsgObservable().subscribe(({ context }) => received.push(context));
+
+    notificationUpdates$.next({ context: 'vessels.self', path: 'notifications.mob', value: null });
+
+    expect(received).toEqual(['self']);
+  });
+
   it('keeps the state of our path when another vessel has a notification of the same name', () => {
     const received: unknown[] = [];
     let latest: IPathUpdate | undefined;

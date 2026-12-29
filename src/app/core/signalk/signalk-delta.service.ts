@@ -293,7 +293,7 @@ export class SignalKDeltaService implements OnDestroy {
         const resolvedContext = this.resolveContext(context);
         update.values.forEach(item => {
           if (item.path.startsWith("notifications.")) {  // It's a notification message, pass to notification service
-            this._skNotificationsMsg$.next({ ...item, context: resolvedContext });
+            this._skNotificationsMsg$.next({ ...item, context: resolvedContext, timestamp: update.timestamp });
             return;
           }
 

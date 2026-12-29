@@ -5,6 +5,9 @@
       <div class="notif-head">
         <mat-icon>{{ stateIcons[state] ?? 'info' }}</mat-icon>
         <span class="notif-state">{{ state }}</span>
+        @if (menuItem.since; as since) {
+          <time class="notif-time" [attr.datetime]="since">Since {{ since | date : timeFormat(since) }}</time>
+        }
       </div>
       @if (menuItem.value?.message) {
         <div class="notif-text">{{ menuItem.value?.message }}@if (menuItem.value?.location) { · {{ menuItem.value?.location }}}</div>
@@ -16,17 +19,17 @@
       @let allowed = actions(menuItem.value);
       <div class="notif-keys">
         <button mat-flat-button class="notif-key" title="Silence" aria-label="Silence"
-          [disabled]="!allowed.silence"
+          [disabled]="!canWrite() || !allowed.silence"
           (click)="silence(menuItem)">
           <mat-icon>music_off</mat-icon>
         </button>
         <button mat-flat-button class="notif-key" title="Acknowledge" aria-label="Acknowledge"
-          [disabled]="!allowed.acknowledge"
+          [disabled]="!canWrite() || !allowed.acknowledge"
           (click)="acknowledge(menuItem)">
           <mat-icon>done_all</mat-icon>
         </button>
         <button mat-flat-button class="notif-key" title="Clear" aria-label="Clear"
-          [disabled]="!allowed.clear"
+          [disabled]="!canWrite() || !allowed.clear"
           (click)="clear(menuItem)">
           <mat-icon>published_with_changes</mat-icon>
         </button>

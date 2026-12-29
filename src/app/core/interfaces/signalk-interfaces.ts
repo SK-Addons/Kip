@@ -9,7 +9,7 @@
  *
  * For internal Kip data interfaces, see app-interfaces file.
  */
-import type { AlarmStatus, PathValue, Source, SourceRef, Timestamp } from '@signalk/server-api';
+import type { ALARM_METHOD, ALARM_STATE, Notification, PathValue, Source, SourceRef, Timestamp } from '@signalk/server-api';
 
 // Metadata, Notification and Stream Subscription type restrictions.
 export type TState = `${States}`;
@@ -147,22 +147,10 @@ export interface ISkZone {
 }
 
 /**
- * Signal K Notification message object interface.
- *
- * Follow URL for full Signal K specification and description of fields:
- * @url https://signalk.org/specification/1.7.0/doc/request_response.html
- *
- * @memberof signalk-interfaces
+ * The value of a notification, as Signal K sends it: server-api's `Notification`, with its states and methods as the
+ * plain strings of the JSON. Its time is the update's, not in the value; `createdAt` comes only with some.
  */
-export interface ISignalKNotification {
-  method: TMethod[],
-  state: TState,
-  message: string
-  timestamp: string,
-  /** Set by the server's notification management (2.21.1+, on by default): the id its v2 actions take. */
-  id?: string;
-  /** Actions taken and allowed, set with `id`. */
-  status?: AlarmStatus;
-  /** Where on the vessel the notification comes from, for display beside `message` (e.g. "Engine Room"). Not a position. */
-  location?: string;
-}
+export type ISignalKNotification = Omit<Notification, 'state' | 'method'> & {
+  state: `${ALARM_STATE}`;
+  method: `${ALARM_METHOD}`[];
+};

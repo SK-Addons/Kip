@@ -3,6 +3,7 @@ import { Component, computed, inject } from '@angular/core';
 import { NotificationsService } from '../../../core/notifications/notifications.service';
 import { Methods, States } from '../../../core/interfaces/signalk-interfaces';
 import { ConfigService } from '../../../core/config/config.service';
+import { AuthenticationService } from '../../../core/session/authentication.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
@@ -25,6 +26,8 @@ export class MenuNotificationsComponent {
   private readonly _toast = inject(ToastService);
   /** The actions each notification allows, from the `status` the server sends with it. */
   protected readonly actions = notificationActions;
+  /** The server refuses the actions of a session that cannot write. */
+  protected readonly canWrite = inject(AuthenticationService).canWrite;
   protected readonly notificationConfig = inject(ConfigService).settings.notificationConfig;
 
   /** The notifications to show: those with a visual or sound method, the normal and nominal ones only when the settings show them. */
@@ -43,6 +46,11 @@ export class MenuNotificationsComponent {
     emergency: 'emergency_home'
   };
   protected isMuted = false;
+
+  /** The format of a card's time: the date too, when it is not today's. */
+  protected timeFormat(time: string): 'shortTime' | 'short' {
+    return new Date(time).toDateString() === new Date().toDateString() ? 'shortTime' : 'short';
+  }
 
   protected mutePlayer(state: boolean): void {
     this.isMuted = state;

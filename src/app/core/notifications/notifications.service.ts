@@ -37,10 +37,12 @@ export interface INotification {
   context: string;
   path: string;
   value?: ISignalKNotification;
+  /** When it was raised, else when it came to its present state. Set with `value`. */
+  since?: string;
   meta?: ISkMetadata;
 }
 
-/** What the active notifications amount to, for the badge and the sound. */
+/** What the active notifications amount to, for the badge and the sound: this vessel's, and the emergencies of the others. */
 export interface INotificationInfo {
   /** The loudest level that sounds, from 0 (none) to 4 (emergency). */
   audioSev: number;
@@ -123,7 +125,7 @@ export class NotificationsService {
   }
 
   /** Changes a notification, or adds it. */
-  private change({ context, path }: { context: string; path: string }, change: Pick<INotification, 'value'> | Pick<INotification, 'meta'>): void {
+  private change({ context, path }: { context: string; path: string }, change: Pick<INotification, 'value' | 'since'> | Pick<INotification, 'meta'>): void {
     const existing = this.find({ context, path });
     this._notifications.update(all => existing
       ? all.map(item => item === existing ? { ...item, ...change } : item)
@@ -136,8 +138,9 @@ export class NotificationsService {
     let visualSev = 0;
     let alarmCount = 0;
 
-    for (const { value } of notifications) {
-      if (!value?.method?.length) continue;
+    for (const notification of notifications) {
+      const { value } = notification;
+      if (!value?.method?.length || !concernsUs(notification)) continue;
       if ((value.state === States.Normal && !devices.showNormalState) || (value.state === States.Nominal && !devices.showNominalState)) continue;
 
       alarmCount++;
@@ -153,11 +156,11 @@ export class NotificationsService {
 
     const existing = this.find(delta);
     if (delta.value === null) {
-      if (existing?.value) this.change(delta, { value: undefined });
+      if (existing?.value) this.change(delta, { value: undefined, since: undefined });
       return;
     }
     if (!isNotificationValue(delta.value)) return;
-    if (!existing?.value || hasChanged(existing.value, delta.value)) this.change(delta, { value: delta.value });
+    if (!existing?.value || hasChanged(existing.value, delta.value)) this.change(delta, { value: delta.value, since: sinceOf(delta.value, delta.timestamp, existing) });
   }
 
   private processNotificationDeltaMeta({ context, path, meta }: IMeta) {
@@ -214,12 +217,29 @@ function isOwn({ context }: INotification): boolean {
   return context === 'self';
 }
 
+/** Whether a notification counts for the badge and the sound. Another vessel's shows in the list, but only its emergency calls. */
+function concernsUs(notification: INotification): boolean {
+  return isOwn(notification) || notification.value?.state === States.Emergency;
+}
+
+/** When a notification was raised, else when it came to its state: a later message of the same state keeps the time. */
+function sinceOf(value: ISignalKNotification, received: string | undefined, existing: INotification | undefined): string {
+  if (isDate(value.createdAt)) return value.createdAt;
+  if (existing?.since && existing.value?.state === value.state) return existing.since;
+  return isDate(received) ? received : new Date().toISOString();
+}
+
+/** Any app can raise a notification: its date may be anything. */
+function isDate(value: unknown): value is string {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value));
+}
+
 /** A notification value carries `state` and `method`; anything else on a notification path is ignored. */
 function isNotificationValue(value: PathValue['value']): value is PathValue['value'] & ISignalKNotification {
   return typeof value === 'object' && value !== null && 'state' in value && 'method' in value;
 }
 
-/** What the panel shows or acts on changed; the timestamp alone does not count. */
+/** What the panel shows or acts on changed. */
 function hasChanged(previous: ISignalKNotification, next: ISignalKNotification): boolean {
   return previous.state !== next.state ||
     previous.message !== next.message ||

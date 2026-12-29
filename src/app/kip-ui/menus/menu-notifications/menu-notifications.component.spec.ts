@@ -1,3 +1,4 @@
+import { formatDate } from '@angular/common';
 import { signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +7,7 @@ import { INotification, NotificationsService } from '../../../core/notifications
 import { NotificationsApiClientService } from '../../../core/notifications/notifications-api-client.service';
 import { ToastService } from '../../../core/ui/toast.service';
 import { ConfigService } from '../../../core/config/config.service';
+import { AuthenticationService } from '../../../core/session/authentication.service';
 import type { INotificationConfig } from '../../../core/interfaces/app-settings.interfaces';
 import { fakeConfigService, type IFakeConfigService } from '../../../../test-helpers/config.test-helper';
 import { ISignalKNotification, States } from '../../../core/interfaces/signalk-interfaces';
@@ -16,6 +18,7 @@ describe('MenuNotificationsComponent', () => {
   let fixture: ComponentFixture<MenuNotificationsComponent>;
   let notifications: WritableSignal<INotification[]>;
   let config: IFakeConfigService;
+  const canWrite = signal(true);
   const api = {
     silence: vi.fn(() => Promise.resolve({ ok: true as const, statusCode: 200, data: null })),
     acknowledge: vi.fn(() => Promise.resolve({ ok: true as const, statusCode: 200, data: null })),
@@ -27,7 +30,7 @@ describe('MenuNotificationsComponent', () => {
     context: 'self',
     path: 'notifications.propulsion.port.temperature',
     value: {
-      state: States.Alarm, method: ['visual', 'sound'], message: 'Engine hot', timestamp: '2026-12-20T10:00:00.000Z',
+      state: States.Alarm, method: ['visual', 'sound'], message: 'Engine hot',
       ...value
     }
   });
@@ -41,6 +44,7 @@ describe('MenuNotificationsComponent', () => {
 
   beforeEach(async () => {
     config = fakeConfigService();
+    canWrite.set(true);
     notifications = signal<INotification[]>([]);
     Object.values(api).forEach(mock => mock.mockClear());
     toast.show.mockClear();
@@ -48,6 +52,7 @@ describe('MenuNotificationsComponent', () => {
       imports: [MenuNotificationsComponent],
       providers: [
         { provide: ConfigService, useValue: config },
+        { provide: AuthenticationService, useValue: { canWrite } },
         { provide: NotificationsService, useValue: {
           notifications,
           mutePlayer: vi.fn()
@@ -72,6 +77,28 @@ describe('MenuNotificationsComponent', () => {
     fixture.detectChanges();
 
     expect(buttons().every(button => button.disabled)).toBe(true);
+  });
+
+  it('disables every action for a session that cannot write, not the mute', () => {
+    canWrite.set(false);
+    notifications.set([alarm({ id: ID, status: { silenced: false, acknowledged: false, canSilence: true, canAcknowledge: true, canClear: true } })]);
+    fixture.detectChanges();
+
+    expect(buttons().every(button => button.disabled)).toBe(true);
+    expect(fixture.nativeElement.querySelector('.action-button').disabled).toBe(false);
+  });
+
+  it('shows since when, with the date when it is not today', () => {
+    const time = (): string => fixture.nativeElement.querySelector('.notif-time').textContent;
+    const today = new Date();
+    notifications.set([{ ...alarm({}), since: today.toISOString() }]);
+    fixture.detectChanges();
+    expect(time()).toBe(`Since ${formatDate(today, 'shortTime', 'en-US')}`);
+
+    const before = new Date(2026, 0, 2, 13, 5);
+    notifications.set([{ ...alarm({}), since: before.toISOString() }]);
+    fixture.detectChanges();
+    expect(time()).toBe(`Since ${formatDate(before, 'short', 'en-US')}`);
   });
 
   it('shows the location beside the message', () => {

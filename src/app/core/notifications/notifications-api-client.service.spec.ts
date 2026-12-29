@@ -63,7 +63,7 @@ describe('NotificationsApiClientService', () => {
 });
 
 describe('notificationActions', () => {
-  const base: ISignalKNotification = { state: States.Alarm, method: ['visual', 'sound'], message: 'High temp', timestamp: '2026-12-20T10:00:00.000Z' };
+  const base: ISignalKNotification = { state: States.Alarm, method: ['visual', 'sound'], message: 'High temp' };
   const status = { silenced: false, acknowledged: false, canSilence: true, canAcknowledge: true, canClear: false };
 
   it('allows nothing without an id (server without notification management)', () => {

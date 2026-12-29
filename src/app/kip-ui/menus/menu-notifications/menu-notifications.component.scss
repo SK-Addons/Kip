@@ -45,6 +45,13 @@
   text-transform: uppercase;
 }
 
+// When it started, at the end of the line.
+.notif-time {
+  margin-inline-start: auto;
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+}
+
 // Notification path (without the 'notifications.' prefix), one tone lower than the message.
 .notif-path {
   font: var(--mat-sys-body-small);
