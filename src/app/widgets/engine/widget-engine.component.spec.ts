@@ -1,8 +1,9 @@
+import { signal, type WritableSignal } from '@angular/core';
 import { SvgDialGaugeComponent } from '../../widget-kit/gauges/svg-dial-gauge/svg-dial-gauge.component';
 import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { Subject } from 'rxjs';
 import { ENGINE_ICONS } from './engine-icons';
 import { WidgetEngineComponent } from './widget-engine.component';
 import { PATHS } from './widget-engine.config';
@@ -19,7 +20,7 @@ describe('WidgetEngineComponent', () => {
   let fixture: ComponentFixture<WidgetEngineComponent>;
   let live: Subject<IPathUpdateWithPath>;
   let streams: FakeWidgetData;
-  let notifications: BehaviorSubject<INotification[]>;
+  let notifications: WritableSignal<INotification[]>;
 
   const options = {
     color: 'blue',
@@ -71,7 +72,7 @@ describe('WidgetEngineComponent', () => {
 
   const create = async (initial: IPathUpdateWithPath[], alarms: INotification[] = []) => {
     live = new Subject<IPathUpdateWithPath>();
-    notifications = new BehaviorSubject<INotification[]>(alarms);
+    notifications = signal(alarms);
     streams = new FakeWidgetData({ devices: { initial, live$: live.asObservable() } }, path => meta[path] ?? null);
     await TestBed.configureTestingModule({
       imports: [WidgetEngineComponent],
@@ -79,7 +80,7 @@ describe('WidgetEngineComponent', () => {
         { provide: WidgetDataDirective, useValue: streams },
         { provide: WidgetRuntimeDirective, useValue: { options: () => options } },
         { provide: UnitsService, useValue: units },
-        { provide: NotificationsService, useValue: { observeNotifications: () => notifications.asObservable() } },
+        { provide: NotificationsService, useValue: { notifications } },
       ]
     }).compileComponents();
     fixture = TestBed.createComponent(WidgetEngineComponent);
@@ -257,10 +258,10 @@ describe('WidgetEngineComponent', () => {
 
     it('follows the notifications', async () => {
       await create(portFull);
-      notifications.next([alarm('notifications.propulsion.port.checkEngine', 'alarm')]);
+      notifications.set([alarm('notifications.propulsion.port.checkEngine', 'alarm')]);
       fixture.detectChanges();
       expect(lamps()).toEqual([['engine', color('alarm')]]);
-      notifications.next([]);
+      notifications.set([]);
       fixture.detectChanges();
       expect(lamps()).toEqual([]);
     });

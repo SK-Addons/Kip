@@ -1,6 +1,5 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 import { type INotification, NotificationsService } from '../../core/notifications/notifications.service';
 import type { ITheme } from '../../core/theme/theme.service';
@@ -17,11 +16,11 @@ describe('WidgetZonesStatePanelComponent', () => {
     const options = signal<ZonesStatePanelConfig>({
       ...DEFAULT_CONFIG, controls: [control('a', 'Depth', 'self.environment.depth.belowKeel'), control('b', 'Oil', null)]
     });
-    const notifications = new BehaviorSubject<INotification[]>([notification('notifications.environment.depth.belowKeel', 'alarm', 'Shallow')]);
+    const notifications = signal<INotification[]>([notification('notifications.environment.depth.belowKeel', 'alarm', 'Shallow')]);
     TestBed.configureTestingModule({
       providers: [
         { provide: WidgetRuntimeDirective, useValue: { options } },
-        { provide: NotificationsService, useValue: { observeNotifications: () => notifications } }
+        { provide: NotificationsService, useValue: { notifications } }
       ]
     });
     const fixture = TestBed.createComponent(WidgetZonesStatePanelComponent);
@@ -34,7 +33,7 @@ describe('WidgetZonesStatePanelComponent', () => {
     };
     expect(rows()).toEqual(['Depth: Alarm, Shallow', 'Oil: --']);
 
-    notifications.next([
+    notifications.set([
       notification('notifications.environment.depth.belowKeel', 'normal', 'Deep'),
       notification('notifications.environment.depth.belowKeel', 'emergency', 'Aground', 'vessels.other')
     ]);

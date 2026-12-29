@@ -1,14 +1,14 @@
 /**
  * This Service handles app notifications sent by the Signal K server.
  */
-import { OnDestroy, effect, inject, untracked, Service } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Service, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { PathValue } from '@signalk/server-api';
 import { SignalKSubscriptionService } from '../signalk/signalk-subscription.service';
-import { BehaviorSubject, map, Observable, Subscription } from 'rxjs';
+import { filter } from 'rxjs';
 import { ConfigService } from '../config/config.service';
 import { ISoundLoop, SoundService, TSoundName } from '../platform/sound.service';
 import { INotificationConfig } from '../interfaces/app-settings.interfaces';
-import { DefaultNotificationConfig } from '../../../default-config/config.blank.notification.const';
 import { DataService } from '../data/data.service';
 import { isEqual } from 'lodash-es';
 import { ISkMetadata, ISignalKNotification, States, Methods } from '../interfaces/signalk-interfaces';
@@ -40,14 +40,13 @@ export interface INotification {
   meta?: ISkMetadata;
 }
 
-export interface IAlarmInfo {
+/** What the active notifications amount to, for the badge and the sound. */
+export interface INotificationInfo {
+  /** The loudest level that sounds, from 0 (none) to 4 (emergency). */
   audioSev: number;
+  /** The most severe level that shows, from 0 to 2. */
   visualSev: number;
   alarmCount: number;
-  isMuted: boolean;
-}
-
-export interface INotificationInfo extends IAlarmInfo {
   isWarn: boolean;
   isAlarmEmergency: boolean;
 }
@@ -58,11 +57,16 @@ interface ISeverityLevel {
 }
 type IAlarmSeverities = Record<string, ISeverityLevel>;
 
+/**
+ * The notifications of the session, and the alarm sound they ask for. Deltas arrive one by one from `DataService`; what
+ * they leave is in signals, which the settings change too.
+ *
+ * @example const count = inject(NotificationsService).info().alarmCount;
+ */
 @Service({ autoProvided: false })
-export class NotificationsService implements OnDestroy {
-  private readonly settings = inject(ConfigService).settings;
+export class NotificationsService {
+  private readonly config = inject(ConfigService).settings.notificationConfig;
   private readonly sound = inject(SoundService);
-  private data = inject(DataService);
 
   private static readonly ALARM_SEVERITIES: IAlarmSeverities = {
     normal: { sound: 0, visual: 0 },
@@ -73,232 +77,115 @@ export class NotificationsService implements OnDestroy {
     emergency: { sound: 4, visual: 2 },
   };
 
-  private _notificationDataStreamSubscription: Subscription | null = null;
-  private _notificationMetaStreamSubscription: Subscription | null = null;
-
-  private _notificationConfig: INotificationConfig = DefaultNotificationConfig;
-  private _notificationConfig$ = new BehaviorSubject<INotificationConfig>(DefaultNotificationConfig);
-
-  private _notifications: INotification[] = [];
-  private _notifications$ = new BehaviorSubject<INotification[]>([]);
-  private _alarmsInfo$ = new BehaviorSubject<IAlarmInfo>({ audioSev: 0, visualSev: 0, alarmCount: 0, isMuted: false });
+  private readonly _notifications = signal<INotification[]>([]);
+  /**
+   * All known notifications, one per vessel and Signal K path; replaced at each change, never changed in place. One that
+   * was cleared stays without `value`, and one of which only the metadata came has none yet.
+   */
+  public readonly notifications = this._notifications.asReadonly();
+  private readonly muted = signal(false);
+  /** How many notifications are active and how severe they are, as the settings and the mute say. */
+  public readonly info = computed(() => this.infoOf(this._notifications()), { equal: isEqual });
+  /** The alarm track to play now: 1000 is silence. */
+  private readonly track = computed(() => this.config().sound.disableSound ? 1000 : 1000 + this.info().audioSev);
 
   /** The alarm sound playing, if any. */
   private _alarm: { track: number; loop: ISoundLoop } | null = null;
-  private _isMuted = false;
-
-  private _lastEmittedValue: IAlarmInfo | null = null;
 
   constructor() {
-    // At once, then at each change of the settings.
-    this.applyConfig(untracked(this.settings.notificationConfig));
+    const data = inject(DataService);
+    // Turned off in the settings, what arrives is ignored.
+    const enabled = (): boolean => !this.config().disableNotifications;
+    data.getNotificationMsgObservable().pipe(filter(enabled), takeUntilDestroyed()).subscribe(msg => {
+      this.processNotificationDeltaMsg(msg);
+      // At once: a browser delays effects while KIP is hidden, and an alarm must not wait.
+      this.playAlarm(this.track());
+    });
+    data.getNotificationMetaObservable().pipe(filter(enabled), takeUntilDestroyed()).subscribe(meta => this.processNotificationDeltaMeta(meta));
     effect(() => {
-      const config = this.settings.notificationConfig();
-      untracked(() => { if (config !== this._notificationConfig) this.applyConfig(config); });
+      if (this.config().disableNotifications) this._notifications.set([]);
+    });
+    // The settings and the vessels received change it too.
+    effect(() => {
+      const track = this.track();
+      untracked(() => this.playAlarm(track));
     });
     const { subscription } = inject(SignalKSubscriptionService);
     effect(() => {
-      if (subscription() === 'self') untracked(() => this.forgetOtherVessels());
+      // Other vessels are no longer received: nothing would clear their notifications.
+      if (subscription() === 'self') this._notifications.update(all => all.every(isOwn) ? all : all.filter(isOwn));
     });
+    inject(DestroyRef).onDestroy(() => this.playAlarm(1000));
   }
 
-  /** Other vessels are no longer received: nothing would clear their notifications. */
-  private forgetOtherVessels(): void {
-    const own = this._notifications.filter(item => item.context === 'self');
-    if (own.length === this._notifications.length) return;
-    this._notifications = own;
-    this.updateNotificationsState();
-    this.emitNotifications();
+  private find({ context, path }: { context: string; path: string }): INotification | undefined {
+    return this._notifications().find(item => item.context === context && item.path === path);
   }
 
-  private applyConfig(config: INotificationConfig): void {
-    this._notificationConfig = config;
-    this.reset();
-    this._notificationConfig$.next(config);
-    if (this._notificationConfig.disableNotifications && !this._notificationDataStreamSubscription?.closed) {
-      this.stopNotificationStream();
-    }
-    if (!this._notificationConfig.disableNotifications &&
-      (this._notificationDataStreamSubscription === null || this._notificationDataStreamSubscription?.closed)) {
-      this.startNotificationStream();
-    }
-    if (this._notificationConfig.sound.disableSound) {
-      this.playAlarm(1000);
-    } else {
-      this.updateNotificationsState();
-    }
+  /** Changes a notification, or adds it. */
+  private change({ context, path }: { context: string; path: string }, change: Pick<INotification, 'value'> | Pick<INotification, 'meta'>): void {
+    const existing = this.find({ context, path });
+    this._notifications.update(all => existing
+      ? all.map(item => item === existing ? { ...item, ...change } : item)
+      : [...all, { context, path, ...change }]);
   }
 
-  private startNotificationStream() {
-    this._notificationDataStreamSubscription = this.data.getNotificationMsgObservable()
-      .subscribe(msg => this.processNotificationDeltaMsg(msg));
-
-    this._notificationMetaStreamSubscription = this.data.getNotificationMetaObservable()
-      .subscribe((meta: IMeta) => this.processNotificationDeltaMeta(meta));
-  }
-
-  private stopNotificationStream() {
-    this._notificationDataStreamSubscription?.unsubscribe();
-    this._notificationMetaStreamSubscription?.unsubscribe();
-    this.reset();
-  }
-
-  private reset() {
-    if (this._notificationConfig.disableNotifications) {
-      this._notifications = [];
-      this._notifications$.next([]);
-    }
-    this.updateNotificationsState();
-  }
-
-  private emitNotifications(): void {
-    // Emit a new array reference so signal-based consumers (toSignal/computed/effect)
-    // are notified even when we mutate the internal array in-place.
-    this._notifications$.next([...this._notifications]);
-  }
-
-  /**
-   * Stream of all known notification entries, one per vessel and Signal K path.
-   *
-   * Notes:
-   * - The array may contain entries with only `meta` (no `value`) when a notification was deleted
-   *   but metadata has been received.
-   * - Consumers should treat emitted arrays/items as read-only.
-   */
-  public observeNotifications(): Observable<INotification[]> {
-    return this._notifications$.asObservable();
-  }
-
-  private indexOf({ context, path }: { context: string; path: string }): number {
-    return this._notifications.findIndex(item => item.context === context && item.path === path);
-  }
-
-  /** Sets the value of a notification; without one, it is cleared and its entry stays, for its meta. */
-  private setValue({ context, path }: INotificationDelta, value: ISignalKNotification | undefined): void {
-    const idx = this.indexOf({ context, path });
-    if (idx >= 0) {
-      this._notifications[idx] = { ...this._notifications[idx], value };
-    } else {
-      this._notifications.push({ context, path, value });
-    }
-    this.updateNotificationsState();
-    this.emitNotifications();
-  }
-
-  private updateNotificationsState() {
+  private infoOf(notifications: readonly INotification[]): INotificationInfo {
+    const { devices } = this.config();
     let audioSev = 0;
     let visualSev = 0;
-    let activeNotifications = 0;
+    let alarmCount = 0;
 
-    for (const alarm of this._notifications) {
-      if (!alarm.value || !('method' in alarm.value) || alarm.value.method.length === 0) continue;
+    for (const { value } of notifications) {
+      if (!value?.method?.length) continue;
+      if ((value.state === States.Normal && !devices.showNormalState) || (value.state === States.Nominal && !devices.showNominalState)) continue;
 
-      if ((alarm.value['state'] === States.Normal && !this._notificationConfig.devices.showNormalState) ||
-          (alarm.value['state'] === States.Nominal && !this._notificationConfig.devices.showNominalState)) {
-        continue;
-      }
-
-      activeNotifications++;
-      const { aSev, vSev } = this.getNotificationSeverity(alarm);
+      alarmCount++;
+      const { aSev, vSev } = this.severityOf(value);
       audioSev = Math.max(audioSev, aSev);
       visualSev = Math.max(visualSev, vSev);
     }
-
-    if (!this._notificationConfig.sound.disableSound) {
-      this.playAlarm(1000 + audioSev);
-    }
-
-    const newValue: IAlarmInfo = {
-      audioSev,
-      visualSev,
-      alarmCount: activeNotifications,
-      isMuted: this._isMuted
-    };
-
-    if (!isEqual(newValue, this._lastEmittedValue)) {
-      this._alarmsInfo$.next(newValue);
-      this._lastEmittedValue = newValue;
-    }
+    return { audioSev, visualSev, alarmCount, isWarn: visualSev === 1, isAlarmEmergency: visualSev === 2 };
   }
 
   private processNotificationDeltaMsg(delta: INotificationDelta) {
     if (delta.path.startsWith("notifications.security")) return;
 
-    const existing = this._notifications[this.indexOf(delta)] as INotification | undefined;
+    const existing = this.find(delta);
     if (delta.value === null) {
-      if (existing?.value) this.setValue(delta, undefined);
+      if (existing?.value) this.change(delta, { value: undefined });
       return;
     }
     if (!isNotificationValue(delta.value)) return;
-    if (!existing?.value || hasChanged(existing.value, delta.value)) this.setValue(delta, delta.value);
+    if (!existing?.value || hasChanged(existing.value, delta.value)) this.change(delta, { value: delta.value });
   }
 
   private processNotificationDeltaMeta({ context, path, meta }: IMeta) {
-    const idx = this.indexOf({ context, path });
-    if (idx >= 0) {
-      this._notifications[idx] = { ...this._notifications[idx], meta };
-    } else {
-      this._notifications.push({ context, path, meta });
-    }
-    this.emitNotifications();
+    this.change({ context, path }, { meta });
   }
 
-  private getNotificationSeverity(message: INotification): { aSev: number; vSev: number } {
-    if (!message.value) {
-      return { aSev: 0, vSev: 0 };
-    }
-
-    const state = message.value['state'];
-    const severity = NotificationsService.ALARM_SEVERITIES[state];
+  private severityOf(value: ISignalKNotification): { aSev: number; vSev: number } {
+    const severity = NotificationsService.ALARM_SEVERITIES[value.state];
     if (!severity) {
-      console.log("[Notification Service] Unknown Notification State\n" + JSON.stringify(message));
+      console.log("[Notification Service] Unknown Notification State\n" + JSON.stringify(value));
       return { aSev: 0, vSev: 0 };
     }
 
-    let aSev = severity.sound;
-    let vSev = severity.visual;
-
-    const muteKey = stateToMuteKey[state as States];
-    if (!message.value['method'].includes(Methods.Sound) ||
-        (muteKey ? this._notificationConfig.sound[muteKey] : false) ||
-        this._isMuted) {
-      aSev = 0;
-    }
-    if (!message.value['method'].includes(Methods.Visual)) {
-      vSev = 0;
-    }
-
-    return { aSev, vSev };
+    const muteKey = stateToMuteKey[value.state as States];
+    const sounds = value.method.includes(Methods.Sound) && !this.muted() && !(muteKey && this.config().sound[muteKey]);
+    return { aSev: sounds ? severity.sound : 0, vSev: value.method.includes(Methods.Visual) ? severity.visual : 0 };
   }
 
   /**
-   * Stream of aggregated alarm info used by the UI for badges/visual state.
+   * Mutes the alarm sounds, or lets them play again, until KIP reloads.
    *
-   * Derived from the current notifications list, user settings, and mute state.
-   */
-  public observerNotificationsInfo(): Observable<INotificationInfo> {
-    return this._alarmsInfo$.pipe(
-      map((info: IAlarmInfo) => {
-        let isWarn = false;
-        let isAlarmEmergency = false;
-        switch (info.visualSev) {
-          case 1: isWarn = true; break;
-          case 2: isAlarmEmergency = true; break;
-        }
-        return { ...info, isWarn, isAlarmEmergency } as INotificationInfo;
-      })
-    );
-  }
-
-  /**
-   * Mutes/unmutes the currently playing alarm sound (if any).
-   *
-   * Also updates the emitted alarm summary (`isMuted`) and may influence computed audio severity.
+   * @param state True to mute.
+   * @example notifications.mutePlayer(true);
    */
   mutePlayer(state: boolean) {
     this._alarm?.loop.setMuted(state);
-    this._isMuted = state;
-    this.updateNotificationsState();
+    this.muted.set(state);
+    this.playAlarm(this.track());
   }
 
   /**
@@ -317,28 +204,14 @@ export class NotificationsService implements OnDestroy {
       return;
     }
     const loop = this.sound.loop(name);
-    loop.setMuted(this._isMuted);
+    loop.setMuted(this.muted());
     this._alarm = { track: trackId, loop };
   }
+}
 
-  /**
-   * Stream of the current notification configuration used by this service.
-   * Emits whenever settings are changed.
-   */
-  public observeNotificationConfiguration(): Observable<INotificationConfig> {
-    return this._notificationConfig$.asObservable();
-  }
-
-  ngOnDestroy(): void {
-    this._notificationDataStreamSubscription?.unsubscribe();
-    this._notificationMetaStreamSubscription?.unsubscribe();
-
-    this._notificationConfig$.complete();
-    this._notifications$.complete();
-    this._alarmsInfo$.complete();
-
-    this.playAlarm(1000);
-  }
+/** A notification of this vessel. */
+function isOwn({ context }: INotification): boolean {
+  return context === 'self';
 }
 
 /** A notification value carries `state` and `method`; anything else on a notification path is ignored. */

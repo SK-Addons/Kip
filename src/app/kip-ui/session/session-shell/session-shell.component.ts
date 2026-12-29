@@ -1,5 +1,4 @@
 import { Component, DestroyRef, ElementRef, effect, inject, untracked, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterOutlet } from '@angular/router';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -46,7 +45,7 @@ export class SessionShellComponent {
   protected readonly upgrade = inject(ConfigurationUpgradeService);
 
   private readonly upgradeMessagesRef = viewChild<ElementRef<HTMLUListElement> | undefined>('upgradeMessages');
-  private readonly notificationsInfo = toSignal(inject(NotificationsService).observerNotificationsInfo());
+  private readonly notificationsInfo = inject(NotificationsService).info;
   private scheduledBadgeOpen: number | null = null;
 
   constructor() {
@@ -84,7 +83,7 @@ export class SessionShellComponent {
     // The alarm badge shows on a dashboard out of edit mode while alarms are active, and never over the
     // notifications side bar: it opens once the bar has finished closing.
     effect(() => {
-      const showBadge = this.dashboard.isDashboardPage() && !this.dashboard.isEditMode() && (this.notificationsInfo()?.alarmCount ?? 0) > 0;
+      const showBadge = this.dashboard.isDashboardPage() && !this.dashboard.isEditMode() && this.notificationsInfo().alarmCount > 0;
       if (this.sidebars.notificationsOpen() || !showBadge) {
         this.cancelBadgeOpen();
         this.notificationOverlay.close();
