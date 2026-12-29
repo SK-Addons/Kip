@@ -62,7 +62,7 @@ The definition describes the widget and loads its component on first use. The ic
 
 The spec renders the widget with fake runtime and stream directives and checks the placeholder, the displayed value, the stale mask and, with zones, the zone colour.
 
-Unless `registerWidget` is `No`, the schematic also adds the widget to `src/app/widgets/widget-registry.ts`: its import, and its entry at the end of the list. The Add Widget dialog lists each category in the order of the registry. The schematic stops with an error if it cannot find the list, and refuses to overwrite an existing widget folder.
+Unless `registerWidget` is `No`, the schematic also adds the widget to `src/app/widgets/widget-registry.ts`: its import, and its entry at the end of the list. The Add Widget dialog lists each category in the order of the registry. The schematic stops with an error if it cannot find the list, and refuses to overwrite an existing widget folder. With `No`, add the widget's folder to `NOT_REGISTERED` in `widget-registry.spec.ts`: that test fails for a widget that is in neither.
 
 ### After Generation Checklist
 

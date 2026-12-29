@@ -60,7 +60,7 @@ function createHost2Widget(options) {
 function logSummary(selector, className, skipped) {
   return (_t, ctx) => {
     ctx.logger.info(`✔ Created ${selector} (${className})`);
-    ctx.logger.info(skipped ? 'ℹ Not added to widget-registry.ts (registerWidget=no)' : '✔ Added to widget-registry.ts');
+    ctx.logger.info(skipped ? 'ℹ Not added to widget-registry.ts (registerWidget=no): add its folder to NOT_REGISTERED in widget-registry.spec.ts' : '✔ Added to widget-registry.ts');
   };
 }
 

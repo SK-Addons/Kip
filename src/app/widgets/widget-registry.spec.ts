@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { cwd } from 'node:process';
 import { reflectComponentType, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
@@ -13,7 +16,21 @@ import { WIDGET_REGISTRY } from './widget-registry';
 /** A theme with the same colour for every role. */
 const THEME = new Proxy({}, { get: () => '#888888' });
 
+/** The folders of the widgets left out of the registry on purpose, such as one still being built. */
+const NOT_REGISTERED: string[] = [];
+
 describe('WIDGET_REGISTRY', () => {
+  it('has every widget that has a folder', () => {
+    const widgets = join(cwd(), 'src/app/widgets');
+    const registry = readFileSync(join(widgets, 'widget-registry.ts'), 'utf-8');
+    const missing = readdirSync(widgets, { recursive: true, encoding: 'utf-8' })
+      .filter(file => file.endsWith('.definition.ts'))
+      .map(file => file.replaceAll('\\', '/').replace(/\.ts$/, ''))
+      .filter(file => !registry.includes(`'./${file}'`) && !NOT_REGISTERED.includes(file.split('/')[0]));
+
+    expect(missing, 'Add these widgets to widget-registry.ts, or their folder to NOT_REGISTERED in this file').toEqual([]);
+  });
+
   it('lists each widget once', () => {
     const selectors = WIDGET_REGISTRY.map(widget => widget.selector);
 
