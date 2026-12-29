@@ -2,11 +2,6 @@
 
 The `create-host2-widget` schematic scaffolds a Host2 widget that shows one Signal K path as a single reading, and adds it to the widget registry.
 
-See also:
-- Rules: `.claude/rules/widgets.md`
-- Styles, theme and shared building blocks: `docs/widget-styling.md`
-- Guide: `.claude/skills/kip-widget-creation/SKILL.md`
-
 ### Command
 
 ```
@@ -33,7 +28,7 @@ In a terminal, the schematics CLI prompts for every option that has an `x-prompt
 
 | Option (flag) | Default | Notes |
 | ------------- | ------- | ----- |
-| `name` | (required) | Kebab-case base name; `widget-` is added to the selector and the file names, not to the folder |
+| `name` | (required) | Kebab-case base name, at least 3 characters, starting with a letter; `widget-` is added to the selector and the file names, not to the folder. Choose it with care: saved dashboards hold the selector, which never changes |
 | `title` | `Widget Label` | Widget name in the Add Widget dialog and the default `title` |
 | `description` (`--description`) | TODO text | Description in the Add Widget dialog |
 | `registerWidget` (`--register-widget`) | (required) | `Core`, `Gauge`, `Component`, `Racing`, or `No` to leave it out of the registry |
@@ -58,18 +53,24 @@ src/app/widgets/<name>/widget-<name>.component.scss
 src/app/widgets/<name>/widget-<name>.component.spec.ts (unless --no-add-spec)
 ```
 
-The definition describes the widget and loads its component on first use. The icon is a placeholder. The config is a complete `DEFAULT_CONFIG` with one path key, `signalKPath`, which also gives the config its type, `PATHS` with what the path is, and, for a number, `OPTIONS` with its decimal places (`DECIMAL_PLACES`) in the shared Readout section (`section: 'readout'`). KIP gives the Title, Show Title, colour and Ignore Zones options from their keys. The component follows `.claude/rules/widgets.md`: the path's value from `reading()`, with `[kipStale]` on the element that shows it; `widget-layout` for the title and the space under it, and `widget-fit-text` for the reading; the widget's colour given by name to `widget-layout`, and `zoneColorVar` for the reading with zones. Readings are written with `readingText`; number ones have a `numDecimal` option and show the path's unit after the value.
+- **Definition:** the widget's name, description, icon and category, and how to load its component.
+- **Config:** `DEFAULT_CONFIG`, the default of everything the user sets, with one path, `signalKPath`; `PATHS`, what that path is; for a number, `OPTIONS`, with its decimal places.
+- **Icon:** a placeholder.
+- **Component:** the reading of the path under the title, as large as it fits, with its unit, its stale mask and, with zones, its zone colour.
+- **Spec:** the placeholder, the value, the stale mask and, with zones, the zone colour, with fake config and data.
 
-The spec renders the widget with fake runtime and stream directives and checks the placeholder, the displayed value, the stale mask and, with zones, the zone colour.
-
-Unless `registerWidget` is `No`, the schematic also adds the widget to `src/app/widgets/widget-registry.ts`: its import, and its entry at the end of the list. The Add Widget dialog lists each category in the order of the registry. The schematic stops with an error if it cannot find the list, and refuses to overwrite an existing widget folder. With `No`, add the widget's folder to `NOT_REGISTERED` in `widget-registry.spec.ts`: that test fails for a widget that is in neither.
+The schematic also adds the widget to `src/app/widgets/widget-registry.ts`: its import, and its entry at the end of the list. With `registerWidget` at `No`, it does not: add the widget's folder to `NOT_REGISTERED` in `widget-registry.spec.ts`, because that test fails for a widget that is in neither. The schematic stops with an error if it cannot find the list or if the widget exists.
 
 ### After Generation Checklist
 
-- Draw the icon in `widget-<name>.icon.svg` (`docs/widget-styling.md`, Icon).
-- Replace the TODO description if `--description` was not given.
-- Add paths to `DEFAULT_CONFIG` as needed (one `reading()` for each), and options to both `DEFAULT_CONFIG` and `OPTIONS`, each in a group the widget names (the standard ones only to `DEFAULT_CONFIG`).
-- Extend the spec with the widget's own behaviour.
+1. **Definition:** replace the TODO description if `--description` was not given. Add what applies: the sizes, where the standard ones do not suit; the plugins the widget needs; `hasControls: true` when the user acts through it (buttons, switches); `automaticHistory: false` when the KIP plugin must not record its paths. `WidgetDefinition` (`src/app/core/widget/widget-definition.ts`) describes each one.
+2. **Paths:** for each path the user sets, its default in `DEFAULT_CONFIG` and its description in `PATHS`, under the same key. A path that the code sets is in `PATHS` only. Read each one with `reading()`.
+3. **Options:** for each option, its default in `DEFAULT_CONFIG` and its control in `OPTIONS`, in a group. `title`, `showTitle`, `color`, `ignoreZones` and `filterSelfPaths` are in `DEFAULT_CONFIG` only: KIP gives their controls.
+4. **Icon:** draw it in `widget-<name>.icon.svg` (`docs/widget-styling.md`, Icon).
+5. **Registry:** move the entry to its place. The Add Widget dialog lists each category in the order of the registry.
+6. **Spec:** add tests of the widget's own behaviour.
+7. **Help:** add the widget to the lists of widgets in `README.md` and `src/assets/help-docs/dashboards.md`.
+8. **Check:** `npm run lint`, `npm test` and `npm run build:dev` pass. With `npm run dev`, look at the widget at several sizes, at its options once saved, and in the light, dark and night themes.
 
 ### Use Schematic vs Manual
 
@@ -78,7 +79,8 @@ Use the schematic for a new standard Host2 widget. Create the widget by hand whe
 ### Removing a Generated Widget
 
 1. Delete the folder `src/app/widgets/<name>`.
-2. Remove its import and its entry from `src/app/widgets/widget-registry.ts`.
+2. Remove its import and its entry from `src/app/widgets/widget-registry.ts`, or its folder from `NOT_REGISTERED` in `widget-registry.spec.ts`.
+3. Remove it from the lists of widgets in `README.md` and `src/assets/help-docs/dashboards.md`.
 
 ### Testing the Schematic
 

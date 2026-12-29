@@ -54,6 +54,7 @@ describe('WidgetLinearComponent', () => {
     show({ value: 5, unit: 'V', zones: [{ state: States.Alarm, lower: 15 }] });
     expect(query('.value')?.textContent).toBe(formatNumber(5, 1, { integers: 3 }));
     expect(query('.kip-unit')?.textContent).toBe('V');
+    expect((query('widget-title') as HTMLElement).style.color).toBe('var(--kip-blue-dim-color)');
     expect((query('.fill') as HTMLElement).style.background).toBe('var(--kip-blue-color)');
     expect(fixture.nativeElement.querySelectorAll('.zone')).toHaveLength(1);
     expect(query('.tile')?.classList.contains('vertical')).toBe(false);

@@ -276,7 +276,7 @@ The project's coding rules and AI assistant setup are written for Claude Code. O
 
 ### Widget Creation Workflow
 1. Scaffold with `npm run generate:widget` (Host2 schematic).
-2. Use `docs/widget-schematic.md` for CLI flags, prompting behavior, and troubleshooting.
+2. Use `docs/widget-schematic.md` for the flags, the prompts, and what to complete in the generated widget.
 3. Follow the steps in `.claude/skills/kip-widget-creation/SKILL.md` and the Host2 rules in `.claude/rules/widgets.md`.
 
 ### Key Priorities

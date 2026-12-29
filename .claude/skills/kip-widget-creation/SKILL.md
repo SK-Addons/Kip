@@ -14,7 +14,7 @@ description: "Create a new KIP widget, from the choice of its name and model to 
 
 ## 2. Generate
 
-Run `npm run generate:widget`. The flags are in `docs/widget-schematic.md`; do not guess them. If it fails or files are missing, find out why before you go on.
+Run `npm run generate:widget`. The flags are in `docs/widget-schematic.md`, Options; do not guess them. If it fails or files are missing, find out why before you go on.
 
 ## 3. Complete
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatNumber } from '../text/number-format.util';
 import { adjustLinearScaleAndMajorTicks, formatTicks } from './data-scales.util';
 
 describe('adjustLinearScaleAndMajorTicks', () => {
@@ -45,16 +46,16 @@ describe('adjustLinearScaleAndMajorTicks', () => {
 
 describe('formatTicks', () => {
   it('compacts large scales to thousands when every label stays exact', () => {
-    expect(formatTicks([0, 2500, 5000])).toEqual(['0', '2.5k', '5k']);
+    expect(formatTicks([0, 2500, 5000])).toEqual(['0', `${formatNumber(2.5, 1)}k`, '5k']);
   });
 
   it('keeps full numbers when thousands would repeat a label', () => {
-    expect(formatTicks([950, 975, 1000, 1025, 1050])).toEqual(['950', '975', '1000', '1025', '1050']);
+    expect(formatTicks([950, 975, 1000, 1025, 1050])).toEqual(['950', '975', ...[1000, 1025, 1050].map(v => formatNumber(v, 0))]);
   });
 
   it('gives small scales the decimals they need and trims float noise', () => {
-    expect(formatTicks([0, 0.002, 0.004])).toEqual(['0', '0.002', '0.004']);
-    expect(formatTicks([0.30000000000000004, 12])).toEqual(['0.3', '12']);
+    expect(formatTicks([0, 0.002, 0.004])).toEqual(['0', formatNumber(0.002, 3), formatNumber(0.004, 3)]);
+    expect(formatTicks([0.30000000000000004, 12])).toEqual([formatNumber(0.3, 1), '12']);
   });
 });
 

@@ -48,6 +48,7 @@ describe('WidgetSimpleLinearComponent', () => {
     show({ value: 12.5 });
     expect(query('.value')?.textContent).toBe(formatNumber(12.5, 1, { integers: 3 }));
     expect(query('.value')?.style.color).toBe('var(--kip-blue-color)');
+    expect(query('widget-title')?.style.color).toBe('var(--kip-blue-dim-color)');
     expect(query('.fill')?.style.transform).toBe('translateX(-75%)');
   });
 

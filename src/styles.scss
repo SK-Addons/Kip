@@ -658,7 +658,7 @@ widget-ais-radar {
   .ais-radar-plot {
     width: 100%;
     height: 100%;
-    --kip-stale-surface-color: var(--kip-card-background-color);
+    --kip-stale-surface-color: var(--kip-widget-card-background-color);
   }
 
   .ais-radar {
@@ -666,7 +666,7 @@ widget-ais-radar {
     width: 100%;
     height: 100%;
     border-radius: 12px;
-    background: var(--kip-card-background-color);
+    background: var(--kip-widget-card-background-color);
   }
 
   .radar-rings .ring {
@@ -758,7 +758,7 @@ widget-ais-radar {
   .ais-radar-filter-button.is-active {
     @include mat.fab-overrides((
       small-container-color: var(--kip-contrast-dim-color),
-      small-foreground-color: var(--kip-card-background-color),
+      small-foreground-color: var(--kip-widget-card-background-color),
     ));
   }
 
@@ -771,7 +771,7 @@ widget-ais-radar {
   .ais-radar-collision-button.is-active {
     @include mat.fab-overrides((
       small-container-color: var(--kip-contrast-dim-color),
-      small-foreground-color: var(--kip-card-background-color),
+      small-foreground-color: var(--kip-widget-card-background-color),
     ));
   }
 

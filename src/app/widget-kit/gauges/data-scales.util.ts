@@ -1,3 +1,5 @@
+import { formatNumber } from '../text/number-format.util';
+
 export interface IScale {
   min: number;
   max: number;
@@ -89,16 +91,21 @@ function fractionDigits(v: number): number {
 
 /**
  * Tick numerals for a set of labels. Scales reaching 1000 or more use thousands ("2.5k") when
- * every label stays exact that way; otherwise all labels get the decimals the finest one needs.
+ * every label stays exact that way; otherwise each label gets the decimals it needs, four at most.
  */
 export function formatTicks(values: number[]): string[] {
   const clean = values.map(v => Number(v.toPrecision(12)));
   const big = clean.some(v => Math.abs(v) >= 1000);
   if (big && clean.every(v => Number.isInteger(v / 100))) {
-    return clean.map(v => v === 0 ? '0' : `${v / 1000}k`);
+    return clean.map(v => v === 0 ? '0' : `${tickText(v / 1000)}k`);
   }
-  const dec = Math.min(MAX_TICK_DECIMALS, Math.max(0, ...clean.map(fractionDigits)));
-  return clean.map(v => `${Number(v.toFixed(dec))}`);
+  return clean.map(tickText);
+}
+
+/** A number as the language of the browser writes it, with the decimals it needs. */
+function tickText(v: number): string {
+  const rounded = Number(v.toFixed(MAX_TICK_DECIMALS));
+  return formatNumber(rounded, fractionDigits(rounded));
 }
 
 function calcNiceNumber(range: number, round: boolean): number {
