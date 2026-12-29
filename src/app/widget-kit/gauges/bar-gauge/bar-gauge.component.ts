@@ -3,6 +3,10 @@ import { IDataHighlight } from '../../../core/interfaces/widgets-interface';
 import { formatTicks } from '../../../core/utils/data-scales.util';
 import { interpolateValue, stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
 import { fontsVersion, unitWidthEm } from '../../../core/utils/widget-text.util';
+import { zoneColorVar } from '../../../core/theme/theme-colors.util';
+import { zonesOnScale } from '../../../core/utils/zones-highlight.util';
+import { type Reading, readingText } from '../../../core/widget/widget-reading';
+import { StaleReadingDirective } from '../../stale/stale-reading.directive';
 
 export type BarGaugeOrientation = 'horizontal' | 'vertical';
 
@@ -19,20 +23,35 @@ const TWEEN = 'value';
 /**
  * Presentational bar gauge: large value and unit (the widget shows its title with
  * widget-layout), then a rounded bar with a thin zone strip and optional scale labels. Horizontal or vertical.
+ *
+ * Give it a `reading`: the gauge takes the value, unit, zones, zone colour and stale mask from it, and
+ * keeps the value, its number included, within `min` and `max`. The zone colour is the one of the true
+ * value. Without a `reading`, the widget works these out itself (`valueText`, `unit`, `value`, `highlights`).
+ *
  * Positions are percentages of the scale, so the bar scales with the tile;
  * text sizes use container query units.
  *
  * The bar and marker move with transforms written by widget-tween (no layout
  * or repaint per frame); they are not bound in the template.
+ *
+ * @example
+ * <bar-gauge [reading]="level()" [min]="0" [max]="100" [decimals]="0" />
  */
 @Component({
   selector: 'bar-gauge',
   templateUrl: './bar-gauge.component.html',
   styleUrl: './bar-gauge.component.scss',
+  hostDirectives: [{ directive: StaleReadingDirective, inputs: ['kipStale: reading'] }],
 })
 export class BarGaugeComponent implements OnDestroy {
+  /** What to show (`WidgetDataDirective.reading()`), in place of `valueText`, `value` and `highlights`. */
+  public readonly reading = input<Reading<unknown> | null>(null);
+  /** With a `reading`: decimals of the number, and its fewest integer digits, filled with zeros. */
+  public readonly decimals = input<number>(1);
+  public readonly integers = input<number>(1);
   public readonly valueText = input<string>('--');
-  public readonly unit = input<string>('');
+  /** The unit symbol; with a `reading`, only to show another one than its own. */
+  public readonly unit = input<string>();
   /** Value to draw; `null` (no reading) leaves the bar empty and hides the marker. */
   public readonly value = input<number | null>(0);
   public readonly min = input<number>(0);
@@ -44,7 +63,7 @@ export class BarGaugeComponent implements OnDestroy {
   public readonly highlights = input<IDataHighlight[]>([]);
   /** Zone strip thickness (the gauge zoneWidth setting). */
   public readonly zoneWidth = input<number>(5);
-  /** Fill, marker and value colour. */
+  /** Fill, marker and value colour; with a `reading`, only while its zone has none. */
   public readonly color = input<string>('var(--kip-contrast-color)');
   public readonly orientation = input<BarGaugeOrientation>('horizontal');
   public readonly showTicks = input<boolean>(false);
@@ -59,9 +78,30 @@ export class BarGaugeComponent implements OnDestroy {
   /** Value position currently drawn, 0-100. */
   private shown: number | null = null;
 
+  /** The value within the scale; `null` when there is none to draw: no reading, or one that is a text. */
+  protected readonly shownValue = computed(() => {
+    const reading = this.reading();
+    if (!reading) return this.value();
+    return typeof reading.value === 'number' ? Math.min(Math.max(reading.value, this.min()), this.max()) : null;
+  });
+  protected readonly shownText = computed(() => {
+    const reading = this.reading();
+    return reading ? readingText(this.shownValue() ?? reading.value, this.decimals(), this.integers()) : this.valueText();
+  });
+  protected readonly shownUnit = computed(() => this.unit() ?? this.reading()?.unit ?? '');
+  protected readonly shownColor = computed(() => zoneColorVar(this.reading()?.state) ?? this.color());
+  /** The zones apart from the value: they stay the same array from one value to the next. */
+  private readonly readingZones = computed(() => this.reading()?.zones);
+  private readonly shownHighlights = computed<IDataHighlight[]>(() => {
+    const zones = this.readingZones();
+    if (!zones) return this.highlights();
+    return zonesOnScale(zones, this.min(), this.max())
+      .map(({ from, to, state }) => ({ from, to, color: zoneColorVar(state) ?? 'transparent' }));
+  });
+
   protected readonly isVertical = computed(() => this.orientation() === 'vertical');
 
-  protected readonly zones = computed<IBarSegment[]>(() => this.highlights()
+  protected readonly zones = computed<IBarSegment[]>(() => this.shownHighlights()
     .filter(h => h.to > h.from)
     .map(h => {
       const start = this.toPercent(h.from);
@@ -92,9 +132,9 @@ export class BarGaugeComponent implements OnDestroy {
    */
   protected readonly readingChars = computed(() => {
     fontsVersion();
-    const value = [...this.valueText()].reduce((n, ch) =>
+    const value = [...this.shownText()].reduce((n, ch) =>
       n + (/\d/.test(ch) ? 1 : /[.,]/.test(ch) ? 0.45 : ch === '-' ? 0.6 : 1.1), 0);
-    const unit = unitWidthEm(this.unit()) / DIGIT_WIDTH_EM;
+    const unit = unitWidthEm(this.shownUnit()) / DIGIT_WIDTH_EM;
     return Math.max(2.5, value + unit);
   });
 
@@ -108,7 +148,7 @@ export class BarGaugeComponent implements OnDestroy {
 
   private animate(): void {
     afterRenderEffect(() => {
-      const value = this.value();
+      const value = this.shownValue();
       const duration = this.animationMs();
       // Shapes swap with these: place them again.
       this.orientation();

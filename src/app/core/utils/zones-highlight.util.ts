@@ -1,4 +1,4 @@
-import { ISkZone } from "../interfaces/signalk-interfaces";
+import type { ISkZone, TState } from "../interfaces/signalk-interfaces";
 import { IDataHighlight } from "../interfaces/widgets-interface";
 import { ITheme } from "../theme/theme.service";
 import { resolveZoneAwareColor } from '../theme/theme-colors.util';
@@ -35,51 +35,42 @@ import { UnitsService } from "../data/units.service";
  * // highlights: [{from: 0, to: 5, color: '#00ff00'}, ...]
  */
 export function getHighlights(zones: ISkZone[], theme: ITheme, convertUnitTo: string, unitsService: UnitsService, lowerScale: number, upperScale: number): IDataHighlight[] {
-  const gaugeZonesHighlight: IDataHighlight[] = [];
-  // Sort zones based on lower value
-  const sortedZones = [...zones].sort((a, b) => (a.lower ?? -Infinity) - (b.lower ?? -Infinity));
-  for (const zone of sortedZones) {
-    let lower = lowerScale;
-    let upper = upperScale;
+  const bound = (value: number | undefined) => (value == null ? undefined : unitsService.convertToUnit(convertUnitTo, value) ?? undefined);
+  const converted = zones.map(zone => ({ ...zone, lower: bound(zone.lower), upper: bound(zone.upper) }));
+  return zonesOnScale(converted, lowerScale, upperScale)
+    .map(({ from, to, state }) => ({ from, to, color: resolveZoneAwareColor(state, 'rgba(0,0,0,0)', theme, false) }));
+}
 
-    const color = resolveZoneAwareColor(zone.state, 'rgba(0,0,0,0)', theme, false);
+/** The part of a scale that a zone covers. */
+export interface ZoneOnScale {
+  from: number;
+  to: number;
+  state: TState;
+}
 
-    // Signal K metadata zones may omit bounds:
-    // - missing lower => (-infinity .. upper)
-    // - missing upper => (lower .. +infinity)
-    if (zone.lower == null) {
-      lower = lowerScale;
-    } else {
-      lower = unitsService.convertToUnit(convertUnitTo, zone.lower) ?? lowerScale;
-    }
-
-    if (zone.upper == null) {
-      upper = upperScale;
-    } else {
-      upper = unitsService.convertToUnit(convertUnitTo, zone.upper) ?? upperScale;
-    }
-
-    // If unit conversion fails, skip this zone.
-    if (!Number.isFinite(lower) || !Number.isFinite(upper)) {
-      continue;
-    }
-
-    // Skip zones that are completely outside the gauge range
-    if (upper < lowerScale || lower > upperScale) {
-      continue;
-    }
-
-    // Ensure lower does not go below min
-    lower = Math.max(lower, lowerScale);
-
-    // Ensure upper does not exceed max
-    if (upper > upperScale) {
-      upper = upperScale;
-      gaugeZonesHighlight.push({from: lower, to: upper, color: color});
-      break;
-    }
-
-    gaugeZonesHighlight.push({from: lower, to: upper, color: color});
-  };
-  return gaugeZonesHighlight;
+/**
+ * The parts of a scale that zones cover, in the order of the scale. A missing bound reaches the end of the scale; a zone
+ * out of the scale is left out, and so is one with a bound that is not a number.
+ *
+ * @param zones Zones in the unit of the scale, as `reading().zones` gives them.
+ * @param lowerScale The start of the scale.
+ * @param upperScale The end of the scale.
+ * @returns A new list.
+ * @example zonesOnScale(reading().zones, 0, 15)
+ */
+export function zonesOnScale(zones: readonly ISkZone[], lowerScale: number, upperScale: number): ZoneOnScale[] {
+  const parts: ZoneOnScale[] = [];
+  const sorted = [...zones].sort((a, b) => (a.lower ?? -Infinity) - (b.lower ?? -Infinity));
+  for (const { state, ...zone } of sorted) {
+    // Signal K can also send a missing bound as null.
+    const lower = zone.lower ?? lowerScale;
+    const upper = zone.upper ?? upperScale;
+    if (!Number.isFinite(lower) || !Number.isFinite(upper)) continue;
+    if (upper < lowerScale || lower > upperScale) continue;
+    const from = Math.max(lower, lowerScale);
+    parts.push({ from, to: Math.min(upper, upperScale), state });
+    // The zones after one that passes the end of the scale are out of it.
+    if (upper > upperScale) break;
+  }
+  return parts;
 }

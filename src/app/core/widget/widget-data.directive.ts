@@ -1,10 +1,11 @@
-import { computed, Directive, DestroyRef, inject, Injector, OnDestroy, Signal, signal, WritableSignal } from '@angular/core';
+import { computed, Directive, DestroyRef, inject, Injector, OnDestroy, Signal, signal, untracked, WritableSignal } from '@angular/core';
 import { DatasetStreamService, IDatasetServiceDatapoint } from '../history/dataset-stream.service';
 import { IWidgetStaleness, WidgetStalenessTracker } from './widget-staleness-tracker.util';
 import { isWildcardPath } from '../utils/wildcard-path.util';
 import { DataService, emptyPathUpdate, IPathUpdate } from '../data/data.service';
 import { UnitsService } from '../data/units.service';
 import type { WidgetConfig } from './widget-config';
+import { type Reading, readingOf } from './widget-reading';
 import { ISkMetadata } from '../interfaces/signalk-interfaces';
 import { Observable, Observer, filter, map, sampleTime, take, merge, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -42,6 +43,12 @@ interface IOpenPath {
   base: { path: string; source: string; stream$: Observable<IPathUpdate> } | null;
 }
 
+/** A reading of the widget: the latest update of its path, and what the widget shows of it. */
+interface IOpenReading {
+  latest: WritableSignal<IPathUpdate | null>;
+  reading: Signal<Reading<unknown>>;
+}
+
 const NOT_STALE: IWidgetStaleness = Object.freeze({ level: 'none', lastUpdate: null });
 const PARTIALLY_STALE: IWidgetStaleness = Object.freeze({ level: 'partial', lastUpdate: null });
 
@@ -71,14 +78,15 @@ const PARTIALLY_STALE: IWidgetStaleness = Object.freeze({ level: 'partial', last
  * - Signature tracking: path + pathType + sampleTime + convertUnitTo + source + bootstrap null policy
  *
  * Usage Pattern:
- * - Call observe(pathKey, callback) once per required path
+ * - Call reading(pathKey) for a value to show: a signal, that follows the config by itself
+ * - Call observe(pathKey, callback) once per path whose every update matters (a history)
  * - Multiple paths require multiple observe() calls
  * - Config changes automatically trigger diff-based subscription updates
  * - All subscriptions auto-cleanup on directive destroy
  */
 export class WidgetDataDirective implements OnDestroy {
-  /** The widget's stream config; read when subscriptions are built, never observed. */
-  private dataConfig: WidgetConfig | undefined;
+  /** The widget's stream config. Only the readings follow it; subscriptions read it untracked, when they are built. */
+  private readonly dataConfig = signal<WidgetConfig | undefined>(undefined);
   private readonly dataService = inject(DataService);
   private readonly unitsService = inject(UnitsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -102,6 +110,8 @@ export class WidgetDataDirective implements OnDestroy {
   });
   /** The callback of each observed path key. */
   private readonly callbacks = new Map<string, PathUpdateCallback>();
+  /** The reading of each path key the widget asked one for. They stay while their path is cleared or changes. */
+  private readonly readings = new Map<string, IOpenReading>();
   /** What each path key reads now. */
   private readonly openPaths = new Map<string, IOpenPath>();
   /**
@@ -109,6 +119,58 @@ export class WidgetDataDirective implements OnDestroy {
    * and the updates waiting for the next sample.
    */
   private readonly wildcardCallbacks = new Map<string, { next: PathUpdateCallback; pending: Map<string, IPathUpdate> }>();
+
+  /**
+   * The data of an exact path, ready to show: value in the path's unit, zone state, zones and staleness
+   * together, in one signal. The first choice to show a value. Call it once per path, in a field; it
+   * follows the path, unit and `ignoreZones` the user sets, and is `received: false` while there is no
+   * path. A path can be read and observed (`observe()`) at once. Its staleness counts for the widget's.
+   *
+   * @typeParam T The type of the value. By default a number, or a text in the units that are texts
+   * (see `Reading`); `number` when the code sets the unit.
+   * @param pathKey Path key in the widget config (`config.paths[pathKey]`); not a wildcard one.
+   * @returns A read-only signal of the reading, the same for each call.
+   *
+   * @example
+   * protected readonly speed = this.data.reading('speedPath');
+   * protected readonly heading = this.data.reading<number>('headingPath'); // always in degrees
+   * protected readonly mode = this.data.reading<string>('modePath');
+   */
+  public reading<T = number | string>(pathKey: string): Signal<Reading<T>> {
+    let open = this.readings.get(pathKey);
+    if (!open) {
+      open = this.createReading(pathKey);
+      this.readings.set(pathKey, open);
+      this.follow(pathKey);
+      // Observed before: the path now counts for the staleness, even if the callback does not use it.
+      if (untracked(open.latest)) this.staleTracker.delivered(pathKey, this.openPaths.get(pathKey)?.base?.path ?? '', true);
+    }
+    return open.reading as Signal<Reading<T>>;
+  }
+
+  private createReading(pathKey: string): IOpenReading {
+    // Already observed: its latest update, instead of waiting for the next one.
+    const latest = signal<IPathUpdate | null>(this.openPaths.get(pathKey)?.base ? this.staleTracker.only(pathKey) : null);
+    const ignoreZones = computed(() => !!this.dataConfig()?.ignoreZones);
+    /** The unit the values are converted to: only numbers are. */
+    const unit = computed(() => {
+      const path = this.dataConfig()?.paths?.[pathKey];
+      return path?.pathType === 'number' ? path.convertUnitTo || null : null;
+    });
+    const reading = readingOf({ latest, unit, ignoreZones }, this.unitsService);
+    return { latest, reading };
+  }
+
+  /** Subscribes a path key that has a reading to its path in the config, unless it already is. */
+  private follow(pathKey: string): void {
+    const pathCfg = untracked(this.dataConfig)?.paths?.[pathKey];
+    const path = this.normalizePath(pathCfg?.path);
+    if (!pathCfg || !path || isWildcardPath(path)) return;
+    const streamCfg = { ...pathCfg, path };
+    if (this.openPaths.get(pathKey)?.signature !== this.computePathSignature(streamCfg)) {
+      this.open(pathKey, this.callbacks.get(pathKey), streamCfg);
+    }
+  }
 
   /**
    * The Signal K metadata of an exact path key (zones, possible values, display scale…), as its
@@ -148,19 +210,23 @@ export class WidgetDataDirective implements OnDestroy {
     this.staleTracker.forget(pathKey);
     this.wildcardCallbacks.delete(pathKey);
     this.metaSignals.get(pathKey)?.set(null);
+    this.readings.get(pathKey)?.latest.set(null);
   }
 
   ngOnDestroy(): void {
     for (const pathKey of [...this.openPaths.keys()]) this.close(pathKey);
   }
 
-  /** Build a simple Observer wrapper for a given path key. */
-  private buildObserver(pathKey: string, path: string, next: PathUpdateCallback): Observer<IPathUpdate> {
+  /** Hands each update of an exact path to its reading and its callback, whichever the widget has. */
+  private buildObserver(pathKey: string, path: string, next: PathUpdateCallback | undefined): Observer<IPathUpdate> {
     return {
       next: v => {
         this.metaSignal(pathKey).set(v?.meta ?? null);
         if (v?.staleness) this.staleTracker.arrive(pathKey, path, v);
-        this.staleTracker.delivered(pathKey, path, next(v, path) !== false);
+        const reading = this.readings.get(pathKey);
+        reading?.latest.set(v);
+        const used = next?.(v, path) !== false;
+        this.staleTracker.delivered(pathKey, path, used || !!reading);
       },
       error: err => console.error('[Widget] Observer got an error: ' + err),
       complete: () => { }
@@ -181,19 +247,22 @@ export class WidgetDataDirective implements OnDestroy {
     return trimmed.length ? trimmed : undefined;
   }
 
-  /** Subscribes a path key, whose path is already trimmed, in place of what it read before. */
-  private open(pathKey: string, next: PathUpdateCallback, pathCfg: IStreamPathConfig): void {
+  /** Subscribes a path key, whose path is already trimmed, in place of what it read before. `next` is absent when only a reading takes it. */
+  private open(pathKey: string, next: PathUpdateCallback | undefined, pathCfg: IStreamPathConfig): void {
     const { path } = pathCfg;
     const source = this.sourceOf(pathCfg);
     const signature = this.computePathSignature(pathCfg);
     if (isWildcardPath(path)) {
       this.close(pathKey);
+      if (!next) return;
       this.openPaths.set(pathKey, { signature, sub: this.subscribeWildcard(pathKey, next, pathCfg, source), base: null });
       return;
     }
 
     const previous = this.openPaths.get(pathKey);
     previous?.sub.unsubscribe();
+    // A value in the previous unit is not to be shown with the new one.
+    if (previous?.signature !== signature) this.readings.get(pathKey)?.latest.set(null);
     let base = previous?.base ?? null;
     if (!base || base.path !== path || base.source !== source) {
       this.forget(pathKey, base);
@@ -317,11 +386,14 @@ export class WidgetDataDirective implements OnDestroy {
    * @internal Used by Host2 runtime - widgets should not call directly
    */
   public applyDataConfigDiff(cfg: WidgetConfig | undefined): void {
-    const prevCfg = this.dataConfig;
-    this.dataConfig = cfg;
+    const prevCfg = untracked(this.dataConfig);
+    this.dataConfig.set(cfg);
 
-    // If no previous config just exit (widget view will call observe and build on demand)
-    if (!prevCfg || !prevCfg.paths || !Object.keys(prevCfg.paths).length) return;
+    // With no previous paths, only the readings follow: the widget view will call observe and build on demand.
+    if (!prevCfg || !prevCfg.paths || !Object.keys(prevCfg.paths).length) {
+      for (const pathKey of this.readings.keys()) this.follow(pathKey);
+      return;
+    }
     if (!cfg || !cfg.paths) {
       // All removed
       for (const pathKey of [...this.openPaths.keys()]) this.close(pathKey);
@@ -348,8 +420,8 @@ export class WidgetDataDirective implements OnDestroy {
         continue;
       }
       const streamCfg = { ...pathCfg, path };
-      // Without a callback, wait for observe().
-      if (next && open?.signature !== this.computePathSignature(streamCfg)) this.open(p, next, streamCfg);
+      // Without a callback nor a reading, wait for observe().
+      if ((next || this.readings.has(p)) && open?.signature !== this.computePathSignature(streamCfg)) this.open(p, next, streamCfg);
     }
   }
 
@@ -445,7 +517,7 @@ export class WidgetDataDirective implements OnDestroy {
     const previous = this.callbacks.get(pathName);
     this.callbacks.set(pathName, next);
 
-    const pathCfg = this.dataConfig?.paths?.[pathName];
+    const pathCfg = untracked(this.dataConfig)?.paths?.[pathName];
     const path = this.normalizePath(pathCfg?.path);
     if (!pathCfg || !path) {
       this.close(pathName);

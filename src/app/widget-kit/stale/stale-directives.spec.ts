@@ -5,6 +5,8 @@ import type { IPathStaleness } from '../../core/data/data.service';
 import { StaleGroupDirective } from './stale-group.directive';
 import { StaleReadingDirective } from './stale-reading.directive';
 import { OuterStaleGroup, StaleGroup } from './stale-group';
+import type { StaleInput } from './stale-reading';
+import { NO_READING } from '../../core/widget/widget-reading';
 
 const STALE: IPathStaleness = { stale: true, since: new Date(2026, 0, 1, 10, 2), lastValue: 12.5 };
 
@@ -24,8 +26,8 @@ const STALE: IPathStaleness = { stale: true, since: new Date(2026, 0, 1, 10, 2),
   `
 })
 class HostComponent {
-  public readonly volts = signal<IPathStaleness | boolean | null>(null);
-  public readonly amps = signal<IPathStaleness | boolean | null>(null);
+  public readonly volts = signal<StaleInput>(null);
+  public readonly amps = signal<StaleInput>(null);
   public readonly temp = signal<IPathStaleness | boolean | null>(null);
   public readonly showTemp = signal(true);
   public readonly alone = signal<IPathStaleness | boolean | null>(null);
@@ -67,6 +69,18 @@ describe('kipStale and kipStaleGroup', () => {
     expect(state('.alone')).toEqual({ mask: true, description: 'Stale data' });
     expect(state('.row')).toEqual({ mask: false, description: null });
     expect(state('.volts').mask).toBe(false);
+  });
+
+  it('does not count a reading that received nothing', async () => {
+    host.volts.set(NO_READING);
+    host.amps.set(STALE);
+    await render();
+    expect(state('.row').mask).toBe(true);
+    host.amps.set(NO_READING);
+    host.temp.set(STALE);
+    await render();
+    expect(state('.row').mask).toBe(false);
+    expect(state('.card').mask).toBe(true);
   });
 
   it('moves the mask to the group when all its readings are stale', async () => {

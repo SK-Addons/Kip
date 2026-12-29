@@ -5,6 +5,7 @@ import { StaleGroup, StaleMembers, type StaleMember } from './stale-group';
  * Groups stale readings: put it on the element that holds several readings (a device row, a
  * tile, a card). When every `[kipStale]` reading (or nested group) inside it is stale, the group
  * shows one stale mask and the readings show none; otherwise each stale reading shows its own.
+ * A reading whose path sent nothing yet does not count.
  * Readings join their nearest group through dependency injection, so a group also works around
  * readings drawn by a child component; the outermost groups join the widget host, which takes the
  * mask when all the widget's data is stale. A reading in an `ng-template` joins the group of the place
@@ -44,13 +45,14 @@ export class StaleGroupDirective implements StaleGroup {
   public readonly kipStaleGroupLive = input(false);
 
   private readonly live = computed(() => this.kipStaleGroupLive() || this.members.anyLive());
+  private readonly empty = computed(() => !this.kipStaleGroupLive() && this.members.allEmpty());
   private readonly allStale = computed(() => !this.live() && this.members.allStale());
 
   /** True when this group shows the mask: all stale, and no enclosing group shows it already. */
   public readonly marked: Signal<boolean> = computed(() => this.allStale() && !this.parent?.marked());
 
   constructor() {
-    if (this.parent) inject(DestroyRef).onDestroy(this.parent.register({ stale: this.allStale, live: this.live }));
+    if (this.parent) inject(DestroyRef).onDestroy(this.parent.register({ stale: this.allStale, live: this.live, empty: this.empty }));
   }
 
   /**

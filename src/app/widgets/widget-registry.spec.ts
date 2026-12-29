@@ -7,6 +7,7 @@ import { WidgetRuntimeDirective } from '../core/widget/widget-runtime.directive'
 import { listOptions, optionKeys, SHARED_SECTIONS, STANDARD_KEYS, type WidgetOptions } from '../core/widget/widget-options';
 import { WIDGET_SIZE, widgetSize } from '../core/widget/widget-definition';
 import { resolvedConfig } from '../core/widget/widget-paths';
+import { NO_READING } from '../core/widget/widget-reading';
 import { WIDGET_REGISTRY } from './widget-registry';
 
 /** A theme with the same colour for every role. */
@@ -68,7 +69,7 @@ describe('WIDGET_REGISTRY', () => {
       imports: [component],
       providers: [
         { provide: WidgetRuntimeDirective, useValue: { options: signal(resolvedConfig(widget.config, undefined)) } },
-        { provide: WidgetDataDirective, useValue: { observe: () => undefined, observeDataset: () => undefined, metaOf: () => signal(null) } }
+        { provide: WidgetDataDirective, useValue: { observe: () => undefined, observeDataset: () => undefined, metaOf: () => signal(null), reading: () => signal(NO_READING) } }
       ]
     });
     const fixture = TestBed.createComponent(component);

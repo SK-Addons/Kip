@@ -35,6 +35,7 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 
 ## Data flow
 
+- To get the devices and their readings, `deviceReadings()` (`widget-kit/devices/`), with one line per metric the widget shows. Charger is the model. It does the discovery, parsing, units, zone states, staleness and selection of the points below, which hold for the widgets that still use `observe()`.
 - Discover devices with a wildcard path on the family root of the family descriptor, in `PATHS`, built with `deviceDiscoveryPath()`, observed through `WidgetDataDirective`.
 - Parse paths strictly into device + metric; ignore what does not match. Apply values through typed code, not loose property tables.
 - The directive paces the data: the known paths arrive before `observe()` returns (one first paint), then each path's latest update at most once per the path's `sampleTime` (500 ms by default), without unit conversion. Apply each update as it comes; a widget keeps no queue or timer of its own.

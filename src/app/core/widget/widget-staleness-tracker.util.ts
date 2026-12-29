@@ -67,6 +67,12 @@ export class WidgetStalenessTracker {
     return this.keys.get(key)?.last ?? EMPTY;
   }
 
+  /** The latest update of a key that reads one exact path; `null` before the first. */
+  public only(key: string): IPathUpdate | null {
+    for (const update of this.latest(key).values()) return update;
+    return null;
+  }
+
   /** Forgets a path key (its path changed or was removed). */
   public forget(key: string): void {
     const entry = this.keys.get(key);

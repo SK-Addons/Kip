@@ -20,7 +20,8 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 | A title in another arrangement | `<widget-title>` |
 | A text inside an SVG drawing, such as a dial's title | `fitSvgText()` in `core/utils/widget-text.util.ts` |
 | One large reading that fills the tile | `<widget-fit-text>`, with its `unit` input for the symbol |
-| A linear gauge | `<bar-gauge>` |
+| A reading as text: value, unit, zone colour, stale mask | `<widget-value>`, with a `reading()` |
+| A linear gauge | `<bar-gauge>`, with a `reading()` |
 | A round gauge | `<svg-dial-gauge>` |
 | A compass | `<svg-compass-dial>` |
 | A small history chart under a reading | `<minichart>` |
@@ -30,7 +31,7 @@ Mix them when it helps: Wind Steer is an SVG dial with HTML readouts in the corn
 | Another dial | `gauges/_dial-surface.scss` and `gauges/dial-geometry.ts` |
 | A scale on an arc: band, ticks, numerals and needle | `gauges/arc-scale.ts` and `gauges/_arc-scale.scss` |
 | Readouts in the corners of a dial | `gauges/_corner-readout.scss` and `gauges/corner-readout.ts` |
-| Rows or cards of devices | `devices/_electrical-modern.scss` |
+| Rows or cards of devices | `devices/_electrical-modern.scss`, with the readings of `deviceReadings()` |
 | A panel of controls, its buttons | `controls/_control-panel.scss`, `controls/_panel-button.scss` |
 | A racing tile | `racing/_racing-tile.scss` |
 | The unit after a value | `.kip-unit`, or `.kip-degree` for `°`: see Units |
@@ -58,7 +59,7 @@ These are in `src/app/widget-kit/`, except the paths that start with `core/`. Wh
 
 - The user picks one widget colour. It has three tones: `color` for the value, `dim` for titles and secondary text (a container's title uses `color`: it stands on its own surface), `dimmer` for backgrounds and fills.
 - In SCSS, the same tones are `--kip-<name>-color`, `--kip-<name>-dim-color` and `--kip-<name>-dimmer-color`. `contrast` is the neutral one: white on dark themes, black on light. `paletteColorVar(color, shade)` gives the variable for a colour name; `getColors(color, theme)` gives the values, for a canvas or a D3 drawing.
-- Zone states: `resolveZoneAwareColor()`, which also handles `ignoreZones`. Zones colour the value; titles and unit symbols keep the widget colour.
+- Zone states: `<widget-value>` and `<bar-gauge>` take the colour from their `reading()`. In a drawing of the widget's own, `zoneColorVar(reading().state)`; for a canvas, or without a reading, `resolveZoneAwareColor()`, which also handles `ignoreZones`. Zones colour the value; titles and unit symbols keep the widget colour.
 - Tile background: `--kip-widget-card-background-color`. Group background: `--kip-group-background-color`. Unfilled part of a bar or ring: `--kip-widget-track-color`.
 
 ## Icon
@@ -78,7 +79,7 @@ The unit after a main reading has one style, in `src/styles.scss`: `.kip-degree`
 - Put the symbol inside the value's element: its size follows the value's.
 - It takes the dim shade of the widget's colour. Zones colour the value, never the symbol. A widget, or a part of one, with its own colour sets `--kip-unit-color`.
 - A symbol in its own SVG `<text>`: `SvgValueLayout`. The width of a symbol, in a calculation: `unitWidthEm()`.
-- Units inside small detail lines ("12.3 A · 160 W") stay plain text.
+- Units inside small detail lines ("12.3 A · 160 W") stay plain text: `plainUnit` on `<widget-value>`.
 
 ## Spacing and text size
 
