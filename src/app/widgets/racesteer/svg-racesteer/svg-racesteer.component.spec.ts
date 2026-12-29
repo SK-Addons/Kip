@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NO_READING, type Reading } from '../../../core/widget/widget-reading';
-import { formatNumber } from '../../../core/utils/number-format.util';
+import { NO_READING, type Reading } from '../../../widget-kit/runtime/widget-reading';
+import { formatNumber } from '../../../widget-kit/text/number-format.util';
 import { SvgRacesteerComponent } from './svg-racesteer.component';
 
 const readingOf = (value: number | null, unit = ''): Reading<number> => ({ ...NO_READING, received: true, value, unit });

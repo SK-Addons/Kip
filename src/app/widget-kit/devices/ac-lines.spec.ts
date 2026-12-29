@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_READING, type Reading } from '../../core/widget/widget-reading';
+import { NO_READING, type Reading } from '../runtime/widget-reading';
 import { type AcLine, areLinesOff, averageVoltage, busiestLine, totalOf } from './ac-lines';
 
 describe('AC lines', () => {

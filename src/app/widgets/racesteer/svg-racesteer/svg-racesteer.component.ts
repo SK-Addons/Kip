@@ -1,11 +1,11 @@
 import { afterNextRender, ChangeDetectorRef, Component, ElementRef, input, viewChild, signal, effect, computed, untracked, OnDestroy, inject } from '@angular/core';
 import { interpolateRgb } from 'd3-interpolate';
-import { combine, liveValue, readingText, type Reading } from '../../../core/widget/widget-reading';
+import { combine, liveValue, readingText, type Reading } from '../../../widget-kit/runtime/widget-reading';
 import { StaleGroupDirective } from '../../../widget-kit/stale/stale-group.directive';
 import { StaleReadingDirective } from '../../../widget-kit/stale/stale-reading.directive';
-import { textWidthEm, unitWidthEm, widgetCardPadding } from '../../../core/utils/widget-text.util';
+import { textWidthEm, unitWidthEm, widgetCardPadding } from '../../../widget-kit/text/text.util';
 import { angleTurn, interpolateAngle, normalizeAngle } from '../../../core/utils/angle.util';
-import { interpolateValue, stopTween, tweenTo, tweenValue } from '../../../core/utils/widget-tween.util';
+import { interpolateValue, stopTween, tweenTo, tweenValue } from '../../../widget-kit/gauges/tween.util';
 import { ringArc, rotate } from '../../../widget-kit/gauges/dial-geometry';
 import { CORNER_HEIGHT_EM, cornerWidthEm, digitMask, largestFit } from '../../../widget-kit/gauges/corner-readout';
 
@@ -174,7 +174,7 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly driftVisible = computed(() => this.driftEnabled() && this.driftFlow() != null);
   protected readonly driftArrowVisible = computed(() => this.driftVisible() && this.hasLiveHeading() && this.driftSet() != null);
 
-  // Laylines, wind sectors and the speed line: written to the DOM by the tweens (widget-tween),
+  // Laylines, wind sectors and the speed line: written to the DOM by the tweens (tween.util),
   // not bound in the template. Shown values are null when not drawn.
   private readonly laylineShown: { port: number | null; stbd: number | null } = { port: null, stbd: null };
   /** Layline angles last asked for, to skip unchanged updates. */

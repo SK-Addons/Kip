@@ -6,7 +6,7 @@ import { ConfigService } from '../../../../../core/config/config.service';
 import { liveForm } from '../../../../../core/config/live-form';
 import type { THistoryProviderChoice, WidgetTitleSize } from '../../../../../core/interfaces/app-settings.interfaces';
 import { HistoryApiClientService, KIP_HISTORY_PROVIDER_ID } from '../../../../../core/history/history-api-client.service';
-import { WidgetTitleComponent } from '../../../../../widget-kit/layout/widget-title/widget-title.component';
+import { WidgetTitleComponent } from '../../../../../widget-kit/layout/title/title.component';
 import { SettingsSectionComponent } from '../../shared/settings-section/settings-section.component';
 import { SettingsItemComponent } from '../../shared/settings-item/settings-item.component';
 import { SettingsDependentComponent } from '../../shared/settings-dependent/settings-dependent.component';

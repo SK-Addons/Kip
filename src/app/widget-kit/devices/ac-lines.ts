@@ -1,4 +1,4 @@
-import { combine, NO_READING, type Reading } from '../../core/widget/widget-reading';
+import { combine, NO_READING, type Reading } from '../runtime/widget-reading';
 import { sum } from './electrical-format';
 
 /** Below this, in volts, a line has no AC. */

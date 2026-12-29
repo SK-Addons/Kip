@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NO_READING, type Reading } from '../../../core/widget/widget-reading';
+import { NO_READING, type Reading } from '../../../widget-kit/runtime/widget-reading';
 import { SvgWindsteerComponent } from './svg-windsteer.component';
 
 const speedOf = (value: number): Reading<number> => ({ ...NO_READING, received: true, value, unit: 'kn' });

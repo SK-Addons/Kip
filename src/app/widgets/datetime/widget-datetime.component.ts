@@ -1,12 +1,12 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { formatDate } from '@angular/common';
-import { widgetConfig } from '../../core/widget/widget-config';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { ITheme } from '../../core/theme/theme.service';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { balancedLines, FIT_FONT_WEIGHT } from '../../core/utils/widget-text.util';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
+import { balancedLines, FIT_FONT_WEIGHT } from '../../widget-kit/text/text.util';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
-import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
+import { WidgetFitTextComponent } from '../../widget-kit/layout/fit-text/fit-text.component';
 import { SYSTEM_TIME_ZONE } from './system-time-zone';
 import { DEFAULT_CONFIG } from './widget-datetime.config';
 

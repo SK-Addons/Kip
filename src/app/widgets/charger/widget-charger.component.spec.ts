@@ -4,12 +4,12 @@ import { Subject } from 'rxjs';
 import { WidgetChargerComponent } from './widget-charger.component';
 import { PATHS } from './widget-charger.config';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { UnitsService } from '../../core/data/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { formatNumber } from '../../core/utils/number-format.util';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
 
 const makeUpdate = (

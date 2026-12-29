@@ -1,9 +1,9 @@
 import { Component, OnDestroy, inject, input, effect, untracked, signal, computed } from '@angular/core';
 import { Subscription, interval } from 'rxjs';
 import { SvgWindsteerComponent } from './svg-windsteer/svg-windsteer.component';
-import { widgetConfig } from '../../core/widget/widget-config';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { liveValue } from '../../core/widget/widget-reading';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
+import { liveValue } from '../../widget-kit/runtime/widget-reading';
 import { ITheme } from '../../core/theme/theme.service';
 import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';
 import { DEFAULT_CONFIG } from './widget-windsteer.config';

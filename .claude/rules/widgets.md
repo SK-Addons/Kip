@@ -44,11 +44,11 @@ To create a widget: skill `kip-widget-creation`. To add a piece to the kit: skil
 
 - Read `docs/widget-styling.md` before you create a widget or change how one looks: it lists the shared components, SCSS partials, helpers and tokens by need, and a widget to take as a model for each kind. Reuse them before writing widget-local equivalents.
 - HTML for readings, rows, bars and controls; SVG for dials and anything that turns; canvas for charts only.
-- SVG is drawn in the template. D3 is for geometry and animation, through `widget-kit/gauges/dial-geometry.ts` and `widget-tween.util.ts`: no hand-written arcs, animation loops or D3-built gauges.
+- SVG is drawn in the template. D3 is for geometry and animation, through `widget-kit/gauges/dial-geometry.ts` and `tween.util.ts`: no hand-written arcs, animation loops or D3-built gauges.
 - A widget fills the box the host gives it and never sizes itself from its content: `widget-host2` is its layout boundary (`contain: size layout`), so an update lays out that widget only.
 - On an update, write to the DOM only what changed, D3 joins included: never set unchanged text, attributes or styles again. Each write makes the browser restyle or lay out again.
-- Measure text with the `widget-text.util.ts` helpers, not by reading layout from the DOM (`getBoundingClientRect`, `offsetWidth`, `getComputedTextLength`) on each update.
-- Nothing runs per frame when nothing changes: render on data changes, animate only through `widget-tween.util.ts`, and bound any list that grows with incoming data (targets, tracks, samples).
+- Measure text with the `text.util.ts` helpers, not by reading layout from the DOM (`getBoundingClientRect`, `offsetWidth`, `getComputedTextLength`) on each update.
+- Nothing runs per frame when nothing changes: render on data changes, animate only through `tween.util.ts`, and bound any list that grows with incoming data (targets, tracks, samples).
 - Colours come from theme roles through the shared colour helpers (base, dim and zone-aware variants); no hex values. Zone colours map to alarm/warn/normal roles and respect `ignoreZones` when the widget supports it.
 - The unit after a main reading takes the shared style, `.kip-unit` or `.kip-degree`, never a size or colour of the widget's own. How: `docs/widget-styling.md`, Units.
 

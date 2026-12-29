@@ -13,7 +13,7 @@ description: "Add a reusable piece to the widget kit (gauge, control, layout, st
 
 ## 2. Build
 
-- **Component:** a `Reading` (`core/widget/widget-reading.ts`), or values and units, and colours come as inputs, actions go out as outputs. It knows no Signal K path, no config and no widget. Model: `widget-kit/gauges/bar-gauge/`.
+- **Component:** a `Reading` (`widget-kit/runtime/widget-reading.ts`), or values and units, and colours come as inputs, actions go out as outputs. It knows no Signal K path, no config and no widget. Model: `widget-kit/gauges/bar-gauge/`.
 - **Helper:** a plain function, in the folder of its subject. A service only for shared state.
 - **Kind of option:** its type in `core/widget/widget-options.ts`, its control and rules in a folder of `widget-kit/options/`, its line in `option-kinds.ts`. The widget says what can be set in one line; a condition is a plain function. Model: `widget-kit/options/number-option/`.
 - Moved from a widget: the widget uses the piece in the same change, and keeps no copy.

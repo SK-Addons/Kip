@@ -1,10 +1,10 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, input, untracked, viewChild } from '@angular/core';
-import { formatTicks } from '../../../core/utils/data-scales.util';
-import { interpolateValue, stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
-import { fontsVersion, unitWidthEm } from '../../../core/utils/widget-text.util';
+import { formatTicks } from '../data-scales.util';
+import { interpolateValue, stopTween, tweenTo } from '../tween.util';
+import { fontsVersion, unitWidthEm } from '../../text/text.util';
 import { zoneColorVar } from '../../../core/theme/theme-colors.util';
-import { valueOnScale, zoneHighlights } from '../../../core/utils/zones-highlight.util';
-import { type Reading, readingText } from '../../../core/widget/widget-reading';
+import { valueOnScale, zoneHighlights } from '../zones-highlight.util';
+import { type Reading, readingText } from '../../runtime/widget-reading';
 import { StaleReadingDirective } from '../../stale/stale-reading.directive';
 
 export type BarGaugeOrientation = 'horizontal' | 'vertical';
@@ -29,7 +29,7 @@ const TWEEN = 'value';
  * Positions are percentages of the scale, so the bar scales with the tile;
  * text sizes use container query units.
  *
- * The bar and marker move with transforms written by widget-tween (no layout
+ * The bar and marker move with transforms written by tween.util (no layout
  * or repaint per frame); they are not bound in the template.
  *
  * @example

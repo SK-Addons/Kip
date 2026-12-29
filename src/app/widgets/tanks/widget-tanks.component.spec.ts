@@ -4,12 +4,12 @@ import { Subject } from 'rxjs';
 import { WidgetTanksComponent } from './widget-tanks.component';
 import { PATHS } from './widget-tanks.config';
 import type { IPathUpdateWithPath } from '../../core/data/data.service';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
 import { UnitsService } from '../../core/data/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { formatNumber } from '../../core/utils/number-format.util';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
 
 describe('WidgetTanksComponent', () => {
   let fixture: ComponentFixture<WidgetTanksComponent>;

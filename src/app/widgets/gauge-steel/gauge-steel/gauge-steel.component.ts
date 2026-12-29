@@ -1,7 +1,7 @@
 import { Component, OnChanges, SimpleChanges, OnInit, OnDestroy, input, ElementRef, viewChild } from '@angular/core';
 import type { ITheme } from '../../../core/theme/theme.service';
 import { ISkZone } from '../../../core/interfaces/signalk-interfaces';
-import { zonesOnScale } from '../../../core/utils/zones-highlight.util';
+import { zonesOnScale } from '../../../widget-kit/gauges/zones-highlight.util';
 import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
 
 interface SteelGaugeHandle {

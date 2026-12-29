@@ -6,9 +6,9 @@ import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import type { IPathUpdateWithPath } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
 import { States, type TState } from '../../core/interfaces/signalk-interfaces';
-import { formatNumber } from '../../core/utils/number-format.util';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
 import { WidgetSolarChargerComponent } from './widget-solar-charger.component';
 
 const ROOT = 'self.electrical.solar';

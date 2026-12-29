@@ -1,10 +1,10 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { type PathUpdateCallback, WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { type PathUpdateCallback, WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { FRESH_STALENESS, type IPathStaleness, type IPathUpdate } from '../../core/data/data.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
 import type { WidgetConfig } from '../../core/widget/widget-config';
 import type { ITheme } from '../../core/theme/theme.service';
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';

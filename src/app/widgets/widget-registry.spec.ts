@@ -2,12 +2,12 @@ import { reflectComponentType, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { get } from 'lodash-es';
-import { WidgetDataDirective } from '../core/widget/widget-data.directive';
-import { WidgetRuntimeDirective } from '../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../widget-kit/runtime/widget-data.directive';
+import { WidgetRuntimeDirective } from '../widget-kit/runtime/widget-runtime.directive';
 import { listOptions, optionKeys, SHARED_SECTIONS, STANDARD_KEYS, type WidgetOptions } from '../core/widget/widget-options';
 import { WIDGET_SIZE, widgetSize } from '../core/widget/widget-definition';
 import { resolvedConfig } from '../core/widget/widget-paths';
-import { NO_READING } from '../core/widget/widget-reading';
+import { NO_READING } from '../widget-kit/runtime/widget-reading';
 import { WIDGET_REGISTRY } from './widget-registry';
 
 /** A theme with the same colour for every role. */

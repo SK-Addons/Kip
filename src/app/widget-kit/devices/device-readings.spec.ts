@@ -6,9 +6,9 @@ import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import type { IPathUpdateWithPath } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { NO_READING, type Reading } from '../../core/widget/widget-reading';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetDataDirective } from '../runtime/widget-data.directive';
+import { NO_READING, type Reading } from '../runtime/widget-reading';
+import { WidgetRuntimeDirective } from '../runtime/widget-runtime.directive';
 import { DEVICE_PATHS_KEY, deviceDiscoveryPath } from './device-discovery';
 import { type Device, type DeviceMetrics, deviceReadings, powerOf } from './device-readings';
 

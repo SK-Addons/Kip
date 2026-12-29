@@ -1,12 +1,12 @@
 import { signal } from '@angular/core';
-import { formatNumber } from '../../core/utils/number-format.util';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { resolvedConfig } from '../../core/widget/widget-paths';
-import { NO_READING, type Reading } from '../../core/widget/widget-reading';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { NO_READING, type Reading } from '../../widget-kit/runtime/widget-reading';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
 import { WidgetSimpleLinearComponent } from './widget-simple-linear.component';
 import * as config from './widget-simple-linear.config';
 

@@ -1,15 +1,15 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, inject, input, untracked, viewChild, viewChildren } from '@angular/core';
 import { paletteColorVar } from '../../core/theme/theme-colors.util';
 import { ITheme } from '../../core/theme/theme.service';
-import { widgetConfig } from '../../core/widget/widget-config';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { gaugeTweenMs, interpolateValue, stopTween, tweenTo } from '../../core/utils/widget-tween.util';
-import { readingText } from '../../core/widget/widget-reading';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
+import { gaugeTweenMs, interpolateValue, stopTween, tweenTo } from '../../widget-kit/gauges/tween.util';
+import { readingText } from '../../widget-kit/runtime/widget-reading';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
-import { SvgValueLayout } from '../../core/utils/widget-text.util';
+import { SvgValueLayout } from '../../widget-kit/text/text.util';
 import { range } from '../../widget-kit/gauges/dial-geometry';
 import { ARC_SCALE, IArcScale, buildArcScale } from '../../widget-kit/gauges/arc-scale';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
 import { DEFAULT_CONFIG } from './widget-heel-gauge.config';
 
 /** Centre line of the drawing. */
@@ -75,7 +75,7 @@ const VALUE_Y = (() => {
 
 /**
  * Heel gauge: a fine ±5° scale over a coarse ±40° one, each an arc scale with a needle
- * (widget-kit arc-scale). Geometry is computed once; the needles move with widget-tween
+ * (widget-kit arc-scale). Geometry is computed once; the needles move with tween.util
  * and are not bound in the template.
  */
 @Component({

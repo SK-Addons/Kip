@@ -1,6 +1,6 @@
 import { Component, OnDestroy, computed, input, output, signal } from '@angular/core';
 import type { ITheme } from '../../../core/theme/theme.service';
-import { createSwipeGuard } from '../../../core/input/pointer-swipe-guard.util';
+import { createSwipeGuard } from '../pointer-swipe-guard.util';
 import { StaleReadingDirective } from '../../stale/stale-reading.directive';
 import { controlColors } from '../control-colors';
 

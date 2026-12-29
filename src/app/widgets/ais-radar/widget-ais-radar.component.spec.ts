@@ -7,7 +7,7 @@ import { AisProcessingService, type OwnShipState } from '../../core/data/ais-pro
 import { UnitsService } from '../../core/data/units.service';
 import { DialogService } from '../../core/ui/dialog.service';
 import { ToastService } from '../../core/ui/toast.service';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
 import { WidgetAisRadarComponent } from './widget-ais-radar.component';
 import { DEFAULT_CONFIG, type ViewMode } from './widget-ais-radar.config';
 
@@ -131,6 +131,8 @@ describe('WidgetAisRadarComponent with stale own-ship data', () => {
   const ownShip = signal<OwnShipState>({});
   let fixture: ComponentFixture<WidgetAisRadarComponent>;
 
+  afterEach(() => vi.restoreAllMocks());
+
   const create = (viewMode: ViewMode) => {
     TestBed.configureTestingModule({
       imports: [WidgetAisRadarComponent],
@@ -174,9 +176,12 @@ describe('WidgetAisRadarComponent with stale own-ship data', () => {
     expect(masked()).toHaveLength(1);
   });
 
-  it('keeps the way the view was turned under the mask', async () => {
+  it('keeps the way the view was turned under the mask', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => frames.push(callback));
     ownShip.set({ orientationStale: true, lastOrientation: Math.PI / 2 });
     create('course-up');
-    await vi.waitFor(() => expect(host().querySelector('.radar-rotation')!.getAttribute('transform')).toBe('rotate(270)'));
+    frames.splice(0).forEach(draw => draw(0));
+    expect(host().querySelector('.radar-rotation')!.getAttribute('transform')).toBe('rotate(270)');
   });
 });

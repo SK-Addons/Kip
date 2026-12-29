@@ -3,8 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import type { WidgetConfig } from '../../core/widget/widget-config';
 import type { ITheme } from '../../core/theme/theme.service';
 import type { IPathUpdateWithPath } from '../../core/data/data.service';
@@ -19,7 +19,9 @@ const APP_WIND = 'self.environment.wind.angleApparent';
 const DIRECTION = 'self.environment.wind.directionTrue';
 
 describe('WidgetRacesteerComponent', () => {
-  beforeEach(() => vi.useFakeTimers());
+  // Not setTimeout: jsdom draws its frames with it, and one that waits when the real timers come back stops
+  // requestAnimationFrame for the test files that follow in the same window.
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] }));
   afterEach(() => vi.useRealTimers());
 
   /** The widget, the values sent to it, and what its dial is given. */

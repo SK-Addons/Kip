@@ -1,5 +1,5 @@
 import { interpolateAngle, normalizeAngle } from '../../core/utils/angle.util';
-import { stopTween, tweenTo } from '../../core/utils/widget-tween.util';
+import { stopTween, tweenTo } from './tween.util';
 import { rotate } from './dial-geometry';
 
 const TWEEN = 'turn';

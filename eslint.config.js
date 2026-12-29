@@ -25,10 +25,12 @@ const OPENS_UI = ["ui/dialog", "ui/toast", "notifications/notification-overlay",
 const OPTION_CONTROLS = ["src/app/widget-kit/options/**/*.ts"];
 // Those that a widget brings are in a folder of the widget named `*-option`.
 const OWN_OPTION_CONTROLS = ["src/app/widgets/*/*-option/*.ts"];
+// The directive that gives the widgets their data.
+const DATA_DIRECTIVE = "src/app/widget-kit/runtime/widget-data.directive.ts";
 const KIT_ONLY = [folders("widgets|kip-ui"), "widget-kit/ only imports from core/ and widget-kit/."];
 /** The same import rules for a folder's code and specs; the code also may not import DataService. */
 const widgetCode = (files, ...patterns) => [
-  { files, ignores: [...SPECS, ...OPTION_CONTROLS, ...OWN_OPTION_CONTROLS], rules: forbidImports(...patterns, NO_DATA_SERVICE) },
+  { files, ignores: [...SPECS, DATA_DIRECTIVE, ...OPTION_CONTROLS, ...OWN_OPTION_CONTROLS], rules: forbidImports(...patterns, NO_DATA_SERVICE) },
   { files: files.map(glob => glob.replace(/\.ts$/, ".spec.ts")), rules: forbidImports(...patterns) },
 ];
 
@@ -74,7 +76,7 @@ module.exports = tseslint.config(
   // tools/eslint/architecture-owners.cjs.
   { files: ["src/app/**/*.ts"], ignores: SPECS, plugins: { kip: { rules: { architecture } } }, rules: { "kip/architecture": "error" } },
   ...widgetCode(["src/app/widget-kit/**/*.ts"], KIT_ONLY),
-  { files: OPTION_CONTROLS, rules: forbidImports(KIT_ONLY) },
+  { files: [DATA_DIRECTIVE, ...OPTION_CONTROLS], rules: forbidImports(KIT_ONLY) },
   ...widgetCode(["src/app/widgets/*/*.ts"],
     [folders("kip-ui"), "A widget only imports from core/ and widget-kit/."],
     ["^\\.\\./(?!\\.\\./)", OWN_WIDGET_ONLY],

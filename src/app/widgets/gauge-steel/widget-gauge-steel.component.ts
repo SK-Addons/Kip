@@ -1,8 +1,8 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { ITheme } from '../../core/theme/theme.service';
-import { valueOnScale } from '../../core/utils/zones-highlight.util';
-import { widgetConfig } from '../../core/widget/widget-config';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { valueOnScale } from '../../widget-kit/gauges/zones-highlight.util';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { GaugeSteelComponent } from './gauge-steel/gauge-steel.component';
 import { DEFAULT_CONFIG } from './widget-gauge-steel.config';

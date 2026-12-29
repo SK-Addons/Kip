@@ -199,8 +199,8 @@ import { ReactiveFormsModule, FormGroupDirective, FormGroup } from '@angular/for
 import { SignalKConnectionService } from './app/core/signalk/signalk-connection.service';
 import { ConnectionStateMachine } from './app/core/signalk/connection-state-machine.service';
 import { PluginConfigClientService } from './app/core/plugin/plugin-config-client.service';
-import { WidgetRuntimeDirective } from './app/core/widget/widget-runtime.directive';
-import { WidgetDataDirective } from './app/core/widget/widget-data.directive';
+import { WidgetRuntimeDirective } from './app/widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from './app/widget-kit/runtime/widget-data.directive';
 import { ENVIRONMENT_INITIALIZER, signal, inject as diInject, provideZonelessChangeDetection } from '@angular/core';
 import type { WidgetConfig } from './app/core/widget/widget-config';
 import type { WidgetConfigFile } from './app/core/widget/widget-definition';

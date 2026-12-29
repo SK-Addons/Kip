@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { States } from '../../../core/interfaces/signalk-interfaces';
-import { NO_READING, type Reading } from '../../../core/widget/widget-reading';
-import { formatNumber } from '../../../core/utils/number-format.util';
+import { NO_READING, type Reading } from '../../runtime/widget-reading';
+import { formatNumber } from '../../text/number-format.util';
 import { SvgDialGaugeComponent } from './svg-dial-gauge.component';
 
 describe('SvgDialGaugeComponent', () => {

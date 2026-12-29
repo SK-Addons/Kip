@@ -1,11 +1,11 @@
 import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, input, untracked, viewChild } from '@angular/core';
 import { DIAL_CX, DIAL_CY, R_BEZEL, R_FACE, R_TICK, polar, ringArc, taper, ticks } from '../dial-geometry';
-import { interpolateValue, stopTween, tweenTo } from '../../../core/utils/widget-tween.util';
-import { SvgValueLayout, fitSvgText } from '../../../core/utils/widget-text.util';
-import { formatTicks } from '../../../core/utils/data-scales.util';
+import { interpolateValue, stopTween, tweenTo } from '../tween.util';
+import { SvgValueLayout, fitSvgText } from '../../text/text.util';
+import { formatTicks } from '../data-scales.util';
 import { zoneColorVar } from '../../../core/theme/theme-colors.util';
-import { valueOnScale, zoneHighlights } from '../../../core/utils/zones-highlight.util';
-import { type Reading, readingText } from '../../../core/widget/widget-reading';
+import { valueOnScale, zoneHighlights } from '../zones-highlight.util';
+import { type Reading, readingText } from '../../runtime/widget-reading';
 import { StaleReadingDirective } from '../../stale/stale-reading.directive';
 
 export type DialGaugeMode = 'measuring' | 'capacity';
@@ -49,7 +49,7 @@ const TWEEN = 'value';
  * It takes the value, unit, zones, zone colour and stale mask from its `reading`, and keeps the value, its
  * number included, within `min` and `max`. The zone colour is the one of the true value.
  *
- * The value bar and needle are animated with widget-tween (d3-transition) and are
+ * The value bar and needle are animated with tween.util (d3-transition) and are
  * not bound in the template.
  *
  * @example

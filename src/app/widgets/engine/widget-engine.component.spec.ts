@@ -7,13 +7,13 @@ import { ENGINE_ICONS } from './engine-icons';
 import { WidgetEngineComponent } from './widget-engine.component';
 import { PATHS } from './widget-engine.config';
 import type { IPathUpdateWithPath } from '../../core/data/data.service';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
 import { UnitsService } from '../../core/data/units.service';
 import { type INotification, NotificationsService } from '../../core/notifications/notifications.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import { formatNumber } from '../../core/utils/number-format.util';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
 
 describe('WidgetEngineComponent', () => {
   let fixture: ComponentFixture<WidgetEngineComponent>;

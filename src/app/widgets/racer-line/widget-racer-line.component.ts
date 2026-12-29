@@ -7,19 +7,19 @@ import {
   linkedSignal,
   signal
 } from '@angular/core';
-import { widgetConfig } from '../../core/widget/widget-config';
-import {WidgetDataDirective} from '../../core/widget/widget-data.directive';
-import { combine, liveValue, readingText, type Reading } from '../../core/widget/widget-reading';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import {WidgetDataDirective} from '../../widget-kit/runtime/widget-data.directive';
+import { combine, liveValue, readingText, type Reading } from '../../widget-kit/runtime/widget-reading';
 import {SignalkRequestsService} from '../../core/signalk/signalk-requests.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {ITheme} from '../../core/theme/theme.service';
-import { readingWidthEm, textWidthEm, unitWidthEm } from '../../core/utils/widget-text.util';
-import { formatNumber } from '../../core/utils/number-format.util';
+import { readingWidthEm, textWidthEm, unitWidthEm } from '../../widget-kit/text/text.util';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatClock, RACER_ERROR_LABEL } from '../../widget-kit/racing/racing';
 import { SoundService } from '../../core/platform/sound.service';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
 import { UnitsService } from '../../core/data/units.service';
 import { DEFAULT_CONFIG, PATHS } from './widget-racer-line.config';
 

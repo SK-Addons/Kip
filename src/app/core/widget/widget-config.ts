@@ -1,8 +1,6 @@
-import { computed, inject, type Signal } from '@angular/core';
 import type { IWidgetPath } from '../interfaces/widgets-interface';
 import type { PathSettings } from './widget-options';
 import type { TScaleType } from '../interfaces/signalk-interfaces';
-import { WidgetRuntimeDirective } from './widget-runtime.directive';
 
 /**
  * What KIP itself reads of a widget's config. The rest of the config belongs to the widget: its type comes from its
@@ -56,19 +54,3 @@ export type ConfigOf<D, P = unknown> = {
 } & PathsOf<(D extends { paths: infer Paths } ? keyof Paths : never) | keyof P>;
 /** Each path the widget works with, as `resolvedConfig()` gives it. */
 type PathsOf<K extends PropertyKey> = [K] extends [never] ? unknown : { paths: Record<K, IWidgetPath> };
-
-/**
- * The config of a widget as the user set it, with its own type. To call in the widget's component.
- *
- * @param defaults The widget's `DEFAULT_CONFIG`.
- * @param paths The widget's `PATHS`, when it reads a path that only `PATHS` has (a fixed one): it gives the type of `paths`.
- * @returns The config, with the default of each key that was not saved, and each path described by the widget.
- * @example
- * private readonly config = widgetConfig(DEFAULT_CONFIG);
- * protected readonly layout = computed(() => this.config().layout);
- */
-export function widgetConfig<D extends object, P = unknown>(defaults: D, paths?: P): Signal<ConfigOf<D, P>> {
-  void paths;
-  const { options } = inject(WidgetRuntimeDirective);
-  return computed(() => (options() ?? defaults) as ConfigOf<D, P>);
-}

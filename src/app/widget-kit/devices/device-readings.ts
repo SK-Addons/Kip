@@ -1,10 +1,10 @@
 import { computed, effect, inject, signal, untracked, type Signal, type WritableSignal } from '@angular/core';
 import type { IPathUpdate } from '../../core/data/data.service';
 import { type IUnitDefaults, UnitsService } from '../../core/data/units.service';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetDataDirective } from '../runtime/widget-data.directive';
 import type { WidgetPaths } from '../../core/widget/widget-paths';
-import { combine, firstLive, hasSent, type Reading, readingOf, shownValue } from '../../core/widget/widget-reading';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { combine, firstLive, hasSent, type Reading, readingOf, shownValue } from '../runtime/widget-reading';
+import { WidgetRuntimeDirective } from '../runtime/widget-runtime.directive';
 import { DEVICE_PATHS_KEY, isDeviceShown, sameItems } from './device-discovery';
 
 /** One thing a device widget shows of each device. */

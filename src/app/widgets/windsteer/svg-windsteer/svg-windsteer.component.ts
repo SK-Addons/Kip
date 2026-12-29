@@ -1,11 +1,11 @@
 import { afterNextRender, ChangeDetectorRef, Component, ElementRef, input, viewChild, signal, effect, untracked, OnDestroy, afterRenderEffect, computed, inject, Signal } from '@angular/core';
-import { SvgValueLayout, widgetCardPadding } from '../../../core/utils/widget-text.util';
+import { SvgValueLayout, widgetCardPadding } from '../../../widget-kit/text/text.util';
 import { angleTurn, interpolateAngle, normalizeAngle } from '../../../core/utils/angle.util';
-import { stopTween, tweenTo, tweenValue } from '../../../core/utils/widget-tween.util';
+import { stopTween, tweenTo, tweenValue } from '../../../widget-kit/gauges/tween.util';
 import { ringArc } from '../../../widget-kit/gauges/dial-geometry';
 import { TurningElement } from '../../../widget-kit/gauges/turning-element';
 import { CORNER_HEIGHT_EM, cornerWidthEm, digitMask, largestFit } from '../../../widget-kit/gauges/corner-readout';
-import { NO_READING, readingText, type Reading } from '../../../core/widget/widget-reading';
+import { NO_READING, readingText, type Reading } from '../../../widget-kit/runtime/widget-reading';
 import { StaleReadingDirective } from '../../../widget-kit/stale/stale-reading.directive';
 
 /** Wind sector edges and middle, in degrees. */
@@ -134,7 +134,7 @@ export class SvgWindsteerComponent implements OnDestroy {
   private awaAngle = 0;
 
   // Laylines (close-hauled lines) and wind sectors: their paths are written to the DOM by the
-  // tweens (widget-tween), not bound in the template. Null when not drawn.
+  // tweens (tween.util), not bound in the template. Null when not drawn.
   private readonly laylineShown: { port: number | null; stbd: number | null } = { port: null, stbd: null };
   private sectorShown: ISectorAngles | null = null;
 

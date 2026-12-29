@@ -1,10 +1,10 @@
 import { Component, computed, inject, input } from '@angular/core';
-import { widgetConfig } from '../../core/widget/widget-config';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { ITheme } from '../../core/theme/theme.service';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
-import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
-import { combine, type Reading, readingText } from '../../core/widget/widget-reading';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
+import { WidgetFitTextComponent } from '../../widget-kit/layout/fit-text/fit-text.component';
+import { combine, type Reading, readingText } from '../../widget-kit/runtime/widget-reading';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { DEFAULT_CONFIG } from './widget-position.config';
 

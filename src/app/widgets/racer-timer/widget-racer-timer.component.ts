@@ -10,19 +10,19 @@ import {
   signal,
   untracked
 } from '@angular/core';
-import { widgetConfig } from '../../core/widget/widget-config';
-import {WidgetDataDirective} from '../../core/widget/widget-data.directive';
-import { liveValue } from '../../core/widget/widget-reading';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import {WidgetDataDirective} from '../../widget-kit/runtime/widget-data.directive';
+import { liveValue } from '../../widget-kit/runtime/widget-reading';
 import {ITheme} from '../../core/theme/theme.service';
 import {SignalkRequestsService} from '../../core/signalk/signalk-requests.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
-import { readingWidthEm } from '../../core/utils/widget-text.util';
+import { readingWidthEm } from '../../widget-kit/text/text.util';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { controlColors } from '../../widget-kit/controls/control-colors';
 import { formatClock, RACER_ERROR_LABEL } from '../../widget-kit/racing/racing';
 import { SoundService } from '../../core/platform/sound.service';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
 import { DEFAULT_CONFIG, PATHS } from './widget-racer-timer.config';
 
 /** Shown in place of a start time while there is none. */

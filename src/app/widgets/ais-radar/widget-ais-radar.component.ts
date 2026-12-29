@@ -3,7 +3,7 @@ import { select, type Selection } from 'd3-selection';
 import { ITheme } from '../../core/theme/theme.service';
 import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';
 import { getColors } from '../../core/theme/theme-colors.util';
-import { widgetConfig } from '../../core/widget/widget-config';
+import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
 import { IKipResizeEvent, KipResizeObserverDirective } from '../../core/utils/kip-resize-observer.directive';
 import { MatButtonModule } from '@angular/material/button';
 import { AisAton, AisProcessingService, AisSar, AisTrack, AisVessel, OwnShipState, Position } from '../../core/data/ais-processing.service';
