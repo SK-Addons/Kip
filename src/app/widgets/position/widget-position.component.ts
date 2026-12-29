@@ -1,16 +1,18 @@
-import { Component, inject, effect, signal, untracked, input, computed } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { ITheme } from '../../core/theme/theme.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
+import { combine, type Reading, readingText } from '../../core/widget/widget-reading';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { DEFAULT_CONFIG } from './widget-position.config';
 
 @Component({
   selector: 'widget-position',
   templateUrl: './widget-position.component.html',
   styleUrls: ['./widget-position.component.scss'],
-  imports: [WidgetLayoutComponent, WidgetFitTextComponent]
+  imports: [StaleReadingDirective, WidgetLayoutComponent, WidgetFitTextComponent]
 })
 export class WidgetPositionComponent {
   // Functional Host2 inputs provided by dashboard container
@@ -20,41 +22,21 @@ export class WidgetPositionComponent {
 
   private readonly streams = inject(WidgetDataDirective);
 
-  // Value state
-  protected readonly latPos = signal('');
-  protected readonly longPos = signal('');
+  private readonly latitude = this.streams.reading('latPath');
+  private readonly longitude = this.streams.reading('longPath');
+  /** For the stale mask: a position with half of it stale is stale. */
+  protected readonly position = computed(() => combine([this.latitude(), this.longitude()], (latitude, longitude) => [latitude, longitude]));
+
   private readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
-  private readonly positionPaths = computed(() => this.normalizedConfig().paths);
 
   protected readonly title = computed(() => this.normalizedConfig().title || 'Position');
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.normalizedConfig().color ?? 'contrast');
   /** Line arrangement for widget-fit-text: latitude over longitude. */
-  protected readonly candidates = computed(() => [[this.latPos() || '--', this.longPos() || '--']]);
+  protected readonly candidates = computed(() => [[coordinateText(this.latitude(), 7), coordinateText(this.longitude(), 6)]]);
+}
 
-  constructor() {
-    // Observe longitude path
-    effect(() => {
-      const pathCfg = this.positionPaths().longPath;
-      if (!pathCfg?.path) return;
-      untracked(() => this.streams.observe('longPath', pkt => {
-        const val = pkt?.data?.value as number | null;
-        if (val === null || val === undefined) this.longPos.set('');
-        else if (pathCfg.convertUnitTo === 'pdeg') this.longPos.set((val as number).toFixed(6) + '°');
-        else this.longPos.set(String(val));
-      }));
-    });
-
-    // Observe latitude path
-    effect(() => {
-      const pathCfg = this.positionPaths().latPath;
-      if (!pathCfg?.path) return;
-      untracked(() => this.streams.observe('latPath', pkt => {
-        const val = pkt?.data?.value as number | null;
-        if (val === null || val === undefined) this.latPos.set('');
-        else if (pathCfg.convertUnitTo === 'pdeg') this.latPos.set((val as number).toFixed(7) + '°');
-        else this.latPos.set(String(val));
-      }));
-    });
-  }
+/** A coordinate in decimal degrees, or as the unit writes it (`48° 51.4' N`). */
+function coordinateText({ value, unit }: Reading, decimals: number): string {
+  return readingText(value, decimals) + (typeof value === 'number' ? unit : '');
 }

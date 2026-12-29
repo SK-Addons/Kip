@@ -107,9 +107,11 @@ export function readingOf({ latest, unit, ignoreZones, toValue }: ReadingSource,
     const update = latest();
     if (!update) return { ...NO_READING, unit: symbol() };
     const { staleness, state } = update;
-    const value = shownValue(update);
+    const shown = shownValue(update);
+    const value = toValue ? toValue(shown) : shown;
     return {
-      value: (toValue ? toValue(value) : value) ?? null,
+      // A text on a path of numbers converts to NaN: no value, not a 0.
+      value: Number.isNaN(value) ? null : value ?? null,
       received: hasSent(update),
       unit: symbol(),
       state: ignoreZones() ? null : state,

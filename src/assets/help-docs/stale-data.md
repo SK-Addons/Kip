@@ -12,7 +12,7 @@ KIP relies on Signal K for this. Signal K server watches every path of your boat
 
 <img src="assets/help-docs/img/stale-data-widget.svg" alt="A widget with live data next to a widget whose data is stale: faded, with a red line along its left edge and No data, 14 min ago at its bottom" title="Live and stale widgets" width="100%">
 
-A widget that shows several readings (an engine, a battery bank) only fades as a whole when all its readings are stale. When only some are, the others stay live and the stale ones show `--`. In the Engine, Tanks, Battery Monitor, Charger, Solar Charger, Inverter, AC Power and Alternator widgets, a stale reading keeps its last value instead, faded, with a red line beside it; when all the readings of one engine, tank, battery or other device are stale, it fades as a whole. A faded value is hard to read on purpose: do not rely on it.
+A widget that shows several readings (an engine, a battery bank) only fades as a whole when all its readings are stale. When only some are, the others stay live and the stale ones show `--`. In the Engine, Tanks, Battery Monitor, Charger, Solar Charger, Inverter, AC Power and Alternator widgets, a stale reading keeps its last value instead, faded, with a red line beside it; when all the readings of one engine, tank, battery or other device are stale, it fades as a whole. The Numeric, Simple Linear, Text, Date & Time and Position widgets keep their last value too; Position fades as soon as its latitude or its longitude is stale. A faded value is hard to read on purpose: do not rely on it.
 
 A widget with controls (autopilot, switches, slider, racing start line and timer) fades only a little, so you can still read its buttons. In the Engine widget, a lit alarm lamp always stays visible.
 

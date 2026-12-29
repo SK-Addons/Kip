@@ -147,6 +147,13 @@ describe('WidgetDataDirective reading()', () => {
     expect(speed().value).toBe(10);
   });
 
+  it('has no value for what is not a number once converted', () => {
+    data.applyDataConfigDiff(config('self.speed'));
+    const reading = data.reading('speed');
+    push('self.speed', update('n/a'));
+    expect(reading()).toMatchObject({ value: null, received: true });
+  });
+
   it('gives the zones in the unit of the path, the same array from one value to the next', () => {
     const meta = { zones: [{ state: States.Alarm, lower: 3 }, { state: States.Warn, lower: 2, upper: 3 }] } as unknown as ISkMetadata;
     service.path('self.a').next(update(1, { meta }));
