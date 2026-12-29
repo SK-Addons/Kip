@@ -1,11 +1,13 @@
 import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed, inject } from '@angular/core/testing';
 import type { PathValue, SourceRef, Timestamp } from '@signalk/server-api';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IPathValueData } from '../interfaces/app-interfaces';
 import { ISignalKDeltaMessage } from '../interfaces/signalk-interfaces';
 import { SignalKDeltaService } from './signalk-delta.service';
 import { ConnectionStateMachine } from './connection-state-machine.service';
+import { SignalKConnectionService } from './signalk-connection.service';
+import { AuthenticationService } from '../session/authentication.service';
 
 describe('SignalkDeltaService', () => {
   beforeEach(() => {
@@ -165,5 +167,107 @@ describe('SignalkDeltaService', () => {
 
       expect(onError).not.toHaveBeenCalled();
     }));
+  });
+
+  describe('silent connection', () => {
+    /** Stands for the browser's WebSocket: the test decides what the server sends. */
+    class FakeWebSocket {
+      static readonly sockets: FakeWebSocket[] = [];
+      readyState = 0;
+      readonly sent: unknown[] = [];
+      onopen?: (event: Event) => void;
+      onclose?: (event: CloseEvent) => void;
+      onmessage?: (event: MessageEvent) => void;
+      constructor() { FakeWebSocket.sockets.push(this); }
+      send(data: string): void { this.sent.push(JSON.parse(data)); }
+      close(): void { this.readyState = 2; }
+      open(): void {
+        this.readyState = 1;
+        this.onopen?.(new Event('open'));
+      }
+      receive(message: object): void { this.onmessage?.({ data: JSON.stringify(message) } as MessageEvent); }
+    }
+    const CHECK = { requestId: 'kip-connection-check', query: true };
+    const sockets = FakeWebSocket.sockets;
+    let service: SignalKDeltaService;
+    let machine: ConnectionStateMachine;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.stubGlobal('WebSocket', FakeWebSocket);
+      vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      sockets.length = 0;
+      service = TestBed.inject(SignalKDeltaService);
+      vi.spyOn(TestBed.inject(AuthenticationService), 'refreshLoginStatus').mockResolvedValue(undefined as never);
+      machine = TestBed.inject(ConnectionStateMachine);
+      TestBed.inject(SignalKConnectionService).serverServiceEndpoint$.next({
+        operation: 2, message: '', serverDescription: null, httpServiceUrl: null, WsServiceUrl: 'ws://boat/signalk/v1/stream'
+      });
+      machine.enableWebSocketMode();
+      machine.onHTTPDiscoverySuccess();
+    });
+
+    afterEach(() => {
+      service.closeWS('test over');
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it('sends nothing while messages arrive', () => {
+      sockets[0].open();
+      for (let second = 0; second < 30; second++) {
+        vi.advanceTimersByTime(1000);
+        sockets[0].receive({ updates: [] });
+      }
+
+      expect(sockets[0].sent).toEqual([]);
+      expect(machine.isFullyConnected()).toBe(true);
+    });
+
+    it('stays connected to a quiet server that answers, and keeps the answer to itself', () => {
+      const answers = vi.fn();
+      service.subscribeRequestUpdates().subscribe(answers);
+      sockets[0].open();
+      for (let check = 1; check <= 3; check++) {
+        vi.advanceTimersByTime(5000);
+        expect(sockets[0].sent).toEqual(Array(check).fill(CHECK));
+        sockets[0].receive({ requestId: CHECK.requestId, statusCode: 404 });
+      }
+
+      expect(machine.dataStreamLost().lost).toBe(false);
+      expect(answers).not.toHaveBeenCalled();
+      expect(sockets).toHaveLength(1);
+    });
+
+    it('tells the loss when the server does not answer, then connects again', () => {
+      sockets[0].open();
+      vi.advanceTimersByTime(9999);
+      expect(machine.dataStreamLost().lost).toBe(false);
+
+      vi.advanceTimersByTime(1);
+      expect(machine.dataStreamLost().lost).toBe(true);
+      expect(sockets[0].readyState).toBe(2);
+
+      vi.advanceTimersByTime(3000);
+      expect(sockets).toHaveLength(2);
+      sockets[1].open();
+      expect(machine.dataStreamLost().lost).toBe(false);
+    });
+
+    it('closes a socket that does not open, and tries again', () => {
+      vi.advanceTimersByTime(13000);
+
+      expect(sockets[0].readyState).toBe(2);
+      expect(sockets).toHaveLength(2);
+    });
+
+    it('stops watching a socket KIP closed', () => {
+      sockets[0].open();
+      service.closeWS('test');
+      vi.advanceTimersByTime(60000);
+
+      expect(sockets[0].sent).toEqual([]);
+      expect(sockets).toHaveLength(1);
+    });
   });
 });
