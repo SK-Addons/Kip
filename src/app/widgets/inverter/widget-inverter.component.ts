@@ -7,9 +7,10 @@ import { mostSevereState } from '../../core/utils/zone-state.util';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { combine, firstLive, holdsFor, NO_READING, offZero, type Reading, readingText } from '../../core/widget/widget-reading';
+import { type AcLine, areLinesOff, averageVoltage, busiestLine, linePower, totalOf } from '../../widget-kit/devices/ac-lines';
 import { chargeStageStep } from '../../widget-kit/devices/charge-stage';
 import { type Device, type DeviceMetrics, deviceReadings, powerFrom } from '../../widget-kit/devices/device-readings';
-import { autoScale, clamp01, type ElectricalBand, positiveOrNull, ratingOf, titleCase, zoneBands } from '../../widget-kit/devices/electrical-format';
+import { autoScale, clamp01, type ElectricalBand, positiveOrNull, ratingOf, sum, titleCase, zoneBands } from '../../widget-kit/devices/electrical-format';
 import { highestSeen } from '../../widget-kit/devices/highest-seen';
 import { type WidgetDetail, WidgetDetailsComponent } from '../../widget-kit/layout/widget-details/widget-details.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
@@ -21,18 +22,30 @@ import { DEFAULT_CONFIG, PATHS } from './widget-inverter.config';
 /**
  * What the widget shows of each inverter. Victron units send `acout.*` and `acin.*`; the Signal K specification,
  * NMEA 2000 and VE.Direct have the output in `ac.*`, and some devices use the short names `ac.voltage` and `ac.power`.
+ * Shore lines 2 and 3 are `acin2.*` and `acin3.*`. Output lines 2 and 3 are `acout2.*` and `acout3.*` on Victron units, `ac.phase.B.*` and `ac.phase.C.*` on NMEA 2000
+ * (n2k-signalk 5), where line 1 is in `ac.*`; a device that names every line has it in `ac.phase.A.*`.
  */
 const METRICS = {
   name: { path: 'name', type: 'text', descriptive: true },
   mode: { path: ['inverterMode', 'mode'], type: 'text' },
   dcVoltage: { path: 'dc.voltage', unit: 'V' },
   dcCurrent: { path: 'dc.current', unit: 'A' },
-  voltage: { path: ['acout.voltage', 'ac.lineNeutralVoltage', 'ac.voltage'], unit: 'V' },
-  current: { path: ['acout.current', 'ac.current'], unit: 'A' },
-  frequency: { path: ['acout.frequency', 'ac.frequency'], unit: 'Hz' },
-  power: { path: ['acout.power', 'ac.realPower', 'ac.power'], unit: 'W' },
+  voltage: { path: ['acout.voltage', 'ac.lineNeutralVoltage', 'ac.voltage', 'ac.phase.A.lineNeutralVoltage'], unit: 'V' },
+  current: { path: ['acout.current', 'ac.current', 'ac.phase.A.current'], unit: 'A' },
+  frequency: { path: ['acout.frequency', 'ac.frequency', 'ac.phase.A.frequency', 'ac.phase.B.frequency', 'ac.phase.C.frequency'], unit: 'Hz' },
+  power: { path: ['acout.power', 'ac.realPower', 'ac.power', 'ac.phase.A.realPower'], unit: 'W' },
+  voltage2: { path: ['acout2.voltage', 'ac.phase.B.lineNeutralVoltage'], unit: 'V' },
+  current2: { path: ['acout2.current', 'ac.phase.B.current'], unit: 'A' },
+  power2: { path: ['acout2.power', 'ac.phase.B.realPower'], unit: 'W' },
+  voltage3: { path: ['acout3.voltage', 'ac.phase.C.lineNeutralVoltage'], unit: 'V' },
+  current3: { path: ['acout3.current', 'ac.phase.C.current'], unit: 'A' },
+  power3: { path: ['acout3.power', 'ac.phase.C.realPower'], unit: 'W' },
   shoreVoltage: { path: 'acin.voltage', unit: 'V' },
   shoreCurrent: { path: 'acin.current', unit: 'A' },
+  shoreVoltage2: { path: 'acin2.voltage', unit: 'V' },
+  shoreCurrent2: { path: 'acin2.current', unit: 'A' },
+  shoreVoltage3: { path: 'acin3.voltage', unit: 'V' },
+  shoreCurrent3: { path: 'acin3.current', unit: 'A' },
   shoreLimit: { path: ['acin.1.currentLimit', 'acin.currentLimit'], unit: 'A', descriptive: true },
   shoreAvailable: { path: 'acState.acIn1Available', type: 'flag' },
   shoreIgnored: { path: 'acState.ignoreAcIn1.state', type: 'flag' },
@@ -59,8 +72,6 @@ type Inverter = Device<typeof METRICS>;
 type Charger = Device<typeof CHARGER_METRICS>;
 type PvInverter = Device<typeof PV_METRICS>;
 
-/** Below this, there is no AC. */
-const OFF_VOLTS = 50;
 /** A smaller power or current coming back is no flow: the arrow does not flicker around zero. */
 const FEED_IN_W = 20;
 const FEED_IN_A = 0.2;
@@ -83,11 +94,13 @@ interface BarView {
 }
 
 /** An inverter as the flow and the rows show it. */
-interface InverterView extends Pick<Inverter, 'id' | 'voltage' | 'frequency' | 'temperature'> {
+interface InverterView extends Pick<Inverter, 'id' | 'frequency' | 'temperature'> {
   name: string;
+  /** The average of the output lines. */
+  voltage: Reading<number>;
   /** No AC output. */
   off: boolean;
-  /** In the most severe zone of the output. */
+  /** Of all the output lines, in the most severe zone of the output. */
   power: Reading<number>;
   batteryVoltage: Reading<number>;
   batteryDetails: WidgetDetail[];
@@ -138,7 +151,8 @@ export class WidgetInverterComponent {
 
   private readonly highest = highestSeen(() => [
     ['pv', this.pv()] as const,
-    ...this.inverters().flatMap(({ id, current, shoreCurrent }) => [[`${id}.out`, current], [`${id}.in`, shoreCurrent]] as const)
+    ...this.inverters().flatMap(inverter => [...outputLines(inverter), ...shoreLines(inverter)])
+      .map(({ name, current }) => [name, current] as const)
   ]);
 
   protected readonly layout = computed(() => this.config().inverterLayout === 'rows' ? 'rows' : 'flow');
@@ -153,13 +167,15 @@ export class WidgetInverterComponent {
   });
 
   private inverterView(inverter: Inverter, charger: Charger | undefined, pv: Reading<number>): InverterView {
-    const { voltage, current, mode } = inverter;
-    const sentOrWorkedOut = firstLive(inverter.power, powerFrom(voltage, current));
-    const says = [/^(off|standby)/i.test(mode.value ?? '') ? mode : null, isLow(voltage) ? voltage : null];
-    const offCause = says.find(reading => reading && holdsFor(reading, [sentOrWorkedOut, voltage, current])) ?? null;
+    const { mode } = inverter;
+    const lines = outputLines(inverter);
+    const voltage = averageVoltage(lines);
+    const currents = lines.map(line => line.current);
+    const total = totalOf(lines.map(linePower), 'W');
+    const offCause = offReading(mode, voltage, total, lines);
     const off = offCause !== null;
-    const power = offCause ? offZero(sentOrWorkedOut, offCause) : sentOrWorkedOut;
-    const outputState = mostSevereState([voltage, current, inverter.power, mode].map(reading => reading.state));
+    const power = offCause ? offZero(total, offCause) : total;
+    const outputState = mostSevereState([mode, ...lines.flatMap(line => [line.voltage, line.current, line.power])].map(reading => reading.state));
 
     // The battery side: of the inverter, else of its charger half.
     const batteryVoltage = firstLive(inverter.dcVoltage, charger?.voltage ?? NO_READING);
@@ -168,7 +184,8 @@ export class WidgetInverterComponent {
     const modeText = titleCase(mode.value ?? '');
     return {
       ...inverter,
-      name: inverter.current.displayName || inverter.name.value || titleCase(inverter.id),
+      name: currents.map(current => current.displayName).find(Boolean) || inverter.name.value || titleCase(inverter.id),
+      voltage,
       off,
       power: off ? power : { ...power, state: outputState },
       batteryVoltage,
@@ -178,8 +195,8 @@ export class WidgetInverterComponent {
         { reading: combine([batteryPower], Math.abs, 'W'), decimals: 0 }
       ],
       charging: (batteryCurrent.value ?? 0) > 0.2,
-      feedingIn: isFeedingIn(sentOrWorkedOut.value, current.value, pv.value),
-      bars: [this.outputBar(inverter, power, off), this.shoreBar(inverter), this.pvBar(pv)].filter(bar => bar !== null),
+      feedingIn: isFeedingIn(total.value, totalOf(currents, 'A').value, pv.value),
+      bars: [this.outputBar(lines, power, off), this.shoreBar(inverter), this.pvBar(pv)].filter(bar => bar !== null),
       stateText: modeText || (off ? 'Off' : ''),
       stateColor: modeColor(modeText),
       state: modeText ? mode : voltage
@@ -187,40 +204,58 @@ export class WidgetInverterComponent {
   }
 
   /**
-   * The load. With a rating in watts, the power against it; else the current, against the range of Signal K or
-   * the highest seen. A load is never below zero, and is zero while off.
+   * The load. With a rating in watts, the power of all the lines against it; else the current of the busiest line,
+   * against the range of Signal K or the highest seen. A load is never below zero, and is zero while off.
    */
-  private outputBar({ id, current, power: sentPower }: Inverter, power: Reading<number>, off: boolean): BarView | null {
+  private outputBar(lines: readonly OutputLine[], power: Reading<number>, off: boolean): BarView | null {
     const load = ({ value }: Reading<number>) => value === null ? null : off ? 0 : Math.max(0, value);
-    const bar = { label: 'Output', color: colorOf(current), idle: false };
-    const watts = ratingOf(sentPower, this.config().inverterRatedPowerW);
+    const bar = { label: 'Output', idle: false };
+    const watts = ratingOfLines(lines) ?? positiveOrNull(this.config().inverterRatedPowerW);
     if (watts !== null) {
       return {
-        ...bar, reading: power, text: `${readingText(load(power), 0)} / ${formatNumber(watts, 0)} W`, pct: percentOf(load(power), watts), bands: []
+        ...bar, reading: power, text: `${readingText(load(power), 0)} / ${formatNumber(watts, 0)} W`, pct: percentOf(load(power), watts), bands: [],
+        color: colorOf(mostSevereState(lines.map(line => line.current.state)))
       };
     }
-    if (current.value === null) return null;
-    const rating = ratingOf(current);
-    const max = rating ?? autoScale(this.highest(`${id}.out`), 5);
+    const busiest = this.busiest(lines, ratingOf);
+    if (!busiest) return null;
+    const { current, limit, max, pct } = busiest;
     return {
-      ...bar, reading: current, text: ampsText(load(current), rating), pct: percentOf(load(current), max), bands: zoneBands(current, max)
+      ...bar, color: colorOf(current.state), reading: current, text: ampsText(load(current), limit), pct: off ? 0 : pct, bands: zoneBands(current, max)
     };
   }
 
-  /** The shore input against its current limit, else the highest seen; none for a unit without an input. */
+  /** The line with the highest current against its limit, else against the highest seen; null while none has a current. */
+  private busiest(lines: readonly NamedLine[], limitOf: (current: Reading<number>) => number | null) {
+    // One scale for the lines without a limit: how full they are must compare.
+    const seen = Math.max(...lines.map(({ name }) => this.highest(name)));
+    const loads = lines.filter(line => line.current.value !== null).map(({ current }) => {
+      const limit = limitOf(current);
+      const max = limit ?? autoScale(seen, 5);
+      return { current, limit, max, pct: percentOf(current.value, max) };
+    });
+    return loads.length ? busiestLine(loads) : null;
+  }
+
+  /**
+   * The busiest line of the shore input against the current limit, which holds for each line, else the highest seen;
+   * none for a unit without an input.
+   */
   private shoreBar(inverter: Inverter): BarView | null {
-    const { id, shoreVoltage: voltage, shoreCurrent: current, shoreAvailable: available, shoreIgnored: ignored } = inverter;
-    if (voltage.value === null && current.value === null && available.value === null) return null;
-    const bar = { label: 'Shore', color: colorOf(current), bands: [] };
+    const { shoreAvailable: available, shoreIgnored: ignored } = inverter;
+    const lines = shoreLines(inverter);
+    const voltage = averageVoltage(lines);
+    const currents = lines.map(line => line.current);
+    const readings = [...lines.map(line => line.voltage), ...currents];
+    if ([...readings, available].every(({ value }) => value === null)) return null;
     // An input the inverter is set to ignore is as good as not connected.
-    const says = [available.value === false ? available : null, ignored.value === true ? ignored : null, isLow(voltage) ? voltage : null];
-    const cut = says.find(reading => reading && holdsFor(reading, [voltage, current]));
+    const says = [available.value === false ? available : null, ignored.value === true ? ignored : null];
+    const cut = says.find(reading => reading && holdsFor(reading, readings)) ?? (areLinesOff(lines) && holdsFor(voltage, currents) ? voltage : null);
+    const busiest = this.busiest(lines, () => positiveOrNull(inverter.shoreLimit.value));
+    const current = busiest?.current ?? currents[0];
+    const bar = { label: 'Shore', color: colorOf(current.state), bands: [] };
     if (cut) return { ...bar, reading: { ...voltage, staleness: cut.staleness, received: true }, text: 'Not connected', pct: 0, idle: true };
-    const limit = positiveOrNull(inverter.shoreLimit.value);
-    return {
-      ...bar, reading: current, idle: false, text: current.value === null ? '--' : ampsText(current.value, limit),
-      pct: percentOf(current.value, limit ?? autoScale(this.highest(`${id}.in`), 5))
-    };
+    return { ...bar, reading: current, idle: false, text: busiest ? ampsText(current.value, busiest.limit) : '--', pct: busiest?.pct ?? 0 };
   }
 
   /** The AC PV against its rating, else the highest seen. */
@@ -235,11 +270,47 @@ export class WidgetInverterComponent {
   }
 }
 
-const isLow = ({ value }: Reading<number>): boolean => value !== null && value < OFF_VOLTS;
+/** A line of the output or of the shore input, with a name of its own among all the inverters. */
+interface NamedLine extends Pick<AcLine, 'voltage' | 'current'> {
+  name: string;
+}
+type OutputLine = NamedLine & AcLine;
+
+/** The shore lines an inverter sends; the first one, without readings, when it sends none. */
+function shoreLines({ id, shoreVoltage, shoreCurrent, shoreVoltage2, shoreCurrent2, shoreVoltage3, shoreCurrent3 }: Inverter): readonly NamedLine[] {
+  const line1 = { name: `${id}.in1`, voltage: shoreVoltage, current: shoreCurrent };
+  const line2 = { name: `${id}.in2`, voltage: shoreVoltage2, current: shoreCurrent2 };
+  const line3 = { name: `${id}.in3`, voltage: shoreVoltage3, current: shoreCurrent3 };
+  const sent = [line1, line2, line3].filter(line => line.voltage.received || line.current.received);
+  return sent.length ? sent : [line1];
+}
+
+/** The output lines an inverter sends; the first one, without readings, when it sends none. */
+function outputLines({ id, voltage, current, power, voltage2, current2, power2, voltage3, current3, power3 }: Inverter): readonly OutputLine[] {
+  const line1 = { name: `${id}.out1`, voltage, current, power };
+  const line2 = { name: `${id}.out2`, voltage: voltage2, current: current2, power: power2 };
+  const line3 = { name: `${id}.out3`, voltage: voltage3, current: current3, power: power3 };
+  const sent = [line1, line2, line3].filter(line => [line.voltage, line.current, line.power].some(({ received }) => received));
+  return sent.length ? sent : [line1];
+}
+
+/** The reading that says an inverter has no AC output: its mode, else its voltage; null while it has one. */
+function offReading(mode: Reading<string>, voltage: Reading<number>, total: Reading<number>, lines: readonly OutputLine[]): Reading<unknown> | null {
+  const flows = [total, ...lines.map(line => line.current)];
+  if (/^(off|standby)/i.test(mode.value ?? '') && holdsFor(mode, [...flows, ...lines.map(line => line.voltage)])) return mode;
+  return areLinesOff(lines) && holdsFor(voltage, flows) ? voltage : null;
+}
+
+/** The rating of the output in watts: the sum of the ranges Signal K gives its lines; null while a line has none. */
+function ratingOfLines(lines: readonly OutputLine[]): number | null {
+  const ratings = lines.map(line => ratingOf(line.power)).filter(rating => rating !== null);
+  return ratings.length === lines.length ? sum(ratings) : null;
+}
 
 /** An inverter shows once it has sent something to draw, even with no value now. */
-function hasReadings({ dcVoltage, voltage, current, power, shoreVoltage }: Inverter): boolean {
-  return [dcVoltage, voltage, current, power, shoreVoltage].some(reading => reading.received);
+function hasReadings(inverter: Inverter): boolean {
+  const lines = outputLines(inverter).flatMap(line => [line.voltage, line.current, line.power]);
+  return [inverter.dcVoltage, ...shoreLines(inverter).map(line => line.voltage), ...lines].some(reading => reading.received);
 }
 
 /**
@@ -250,8 +321,6 @@ function isFeedingIn(watts: number | null, amps: number | null, pvWatts: number 
   if (watts === null) return amps !== null && amps < -FEED_IN_A;
   return watts < -FEED_IN_NO_PV_W || (watts < -FEED_IN_W && (pvWatts ?? 0) > PV_PRODUCING_W);
 }
-
-const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
 
 /** The sum of the readings that have a value, with the sum of all their ranges: a line without a value now keeps its rating. */
 function sumOf(readings: readonly Reading<number>[]): Reading<number> {
@@ -279,7 +348,7 @@ function ampsText(amps: number | null, limit: number | null): string {
 }
 
 /** The zone's colour, else the widget's. */
-const colorOf = (reading: Reading): string => zoneColorVar(reading.state) ?? 'var(--value-color)';
+const colorOf = (state: Reading['state']): string => zoneColorVar(state) ?? 'var(--value-color)';
 
 /** Of the mode: a fault in the alarm colour, charging in green, the rest muted. */
 function modeColor(mode: string): string {

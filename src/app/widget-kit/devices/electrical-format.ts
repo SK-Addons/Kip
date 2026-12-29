@@ -27,6 +27,11 @@ export function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
+/** The sum of numbers; 0 for none. */
+export function sum(values: readonly number[]): number {
+  return values.reduce((total, value) => total + value, 0);
+}
+
 /** The value when it is a finite number above zero, else null (for ratings and limits). */
 export function positiveOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;

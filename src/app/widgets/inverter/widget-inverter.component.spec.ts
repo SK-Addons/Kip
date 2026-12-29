@@ -183,6 +183,75 @@ describe('WidgetInverterComponent', () => {
     });
   });
 
+  describe('several output lines', () => {
+    /** Lines of 1000 W, 2000 W…, by the names of Victron or of NMEA 2000. */
+    const victron = ['acout', 'acout2', 'acout3'].flatMap((line, i) => [
+      update(`${MULTI}.${line}.voltage`, 228 + i), update(`${MULTI}.${line}.current`, 4 * (i + 1)), update(`${MULTI}.${line}.power`, 1000 * (i + 1))
+    ]);
+    const n2k = ['ac', 'ac.phase.B'].flatMap((line, i) => [
+      update(`${MULTI}.${line}.lineNeutralVoltage`, 119 + 2 * i), update(`${MULTI}.${line}.current`, 4 * (i + 1)), update(`${MULTI}.${line}.realPower`, 1000 * (i + 1))
+    ]);
+
+    it('adds up their power, averages their voltage and shows the current of the busiest (Victron)', async () => {
+      await create(victron);
+      expect(first()).toMatchObject({ power: `${n(6, 2)}kW`, output: ['229V'], bars: { Output: { text: `${n(12, 1)} A` } } });
+    });
+
+    it('does the same for NMEA 2000', async () => {
+      await create(n2k);
+      expect(first()).toMatchObject({ power: `${n(3, 2)}kW`, output: ['120V'], bars: { Output: { text: `${n(8, 1)} A` } } });
+    });
+
+    it('takes a first line named as a phase', async () => {
+      await create([update(`${MULTI}.ac.phase.A.realPower`, 600), update(`${MULTI}.ac.phase.B.realPower`, 300)]);
+      expect(first().power).toBe('900W');
+    });
+
+    it('works out the power of a line that does not send it, and has no total while a line has no value', async () => {
+      await create(n2k.filter(({ path }) => !path.endsWith('realPower')));
+      expect(first().power).toBe(`${n((119 * 4 + 121 * 8) / 1000, 2)}kW`);
+      push(update(`${MULTI}.ac.phase.B.current`, null));
+      expect(first().power).toBe('--W');
+    });
+
+    it('shows the total against the rating of the options, or the sum of the ranges once every line has one', async () => {
+      options.inverterRatedPowerW = 12000;
+      await create(n2k);
+      expect(first().bars['Output']).toMatchObject({ text: `${n(3000, 0)} / ${n(12000, 0)} W`, pct: 25 });
+      setMeta(`${MULTI}.ac.realPower`, { displayScale: { lower: 0, upper: 3000 } });
+      fixture.detectChanges();
+      expect(first().bars['Output'].pct).toBe(25);
+      setMeta(`${MULTI}.ac.phase.B.realPower`, { displayScale: { lower: 0, upper: 3000 } });
+      fixture.detectChanges();
+      expect(first().bars['Output']).toMatchObject({ text: `${n(3000, 0)} / ${n(6000, 0)} W`, pct: 50 });
+    });
+
+    it('takes the busiest line against its own limit', async () => {
+      meta[`${MULTI}.ac.current`] = { displayScale: { lower: 0, upper: 5 } };
+      meta[`${MULTI}.ac.phase.B.current`] = { displayScale: { lower: 0, upper: 50 } };
+      await create(n2k);
+      expect(first().bars['Output']).toMatchObject({ text: `${n(4, 1)} / ${n(5, 1)} A`, pct: 80 });
+    });
+
+    it('is off only when every line is, and colours the power with the most severe zone of the lines', async () => {
+      await create(n2k);
+      push(update(`${MULTI}.ac.lineNeutralVoltage`, 0));
+      expect(first().off).toBe(false);
+      push(update(`${MULTI}.ac.phase.B.current`, 8, States.Alarm));
+      expect(first().powerColor).toBe('var(--kip-zone-alarm-color)');
+      push(update(`${MULTI}.ac.phase.B.lineNeutralVoltage`, 0));
+      expect(first()).toMatchObject({ off: true, power: '0W' });
+    });
+
+    it('masks what sums up the lines when one is stale', async () => {
+      await create([...n2k, update(`${MULTI}.dc.voltage`, 12.8)]);
+      push(...n2k.filter(({ path }) => path.includes('phase.B')).map(({ path, update: { data } }) => staleUpdate(path, data.value)));
+      expect(first()).toMatchObject({ power: `${n(3, 2)}kW`, off: false });
+      // The AC out node has only the voltage: it is masked as a whole.
+      expect(masked()).toEqual(['big', 'node', 'bar', 'load-text']);
+    });
+  });
+
   it('takes mode when inverterMode is empty', async () => {
     await create([update(`${MULTI}.inverterMode`, ' '), update(`${MULTI}.mode`, 'off'), update(`${MULTI}.dc.voltage`, 12.8)]);
     expect(first()).toMatchObject({ state: 'Off', off: true });
@@ -268,6 +337,35 @@ describe('WidgetInverterComponent', () => {
     ])('is not connected when %s', async (_, more) => {
       await create(shore(...more));
       expect(first().bars['Shore']).toMatchObject({ text: 'Not connected', pct: 0, idle: true });
+    });
+  });
+
+  describe('several shore lines', () => {
+    const lines = [4, 15, 9].flatMap((amps, i) => {
+      const line = `${MULTI}.acin${i ? i + 1 : ''}`;
+      return [update(`${line}.voltage`, 230), update(`${line}.current`, amps)];
+    });
+
+    it('shows the busiest line against the limit, else the highest seen of the lines', async () => {
+      await create([...boat, ...lines]);
+      expect(first().bars['Shore']).toMatchObject({ text: `${n(15, 1)} A`, pct: 75 });
+      push(update(`${MULTI}.acin.1.currentLimit`, 16));
+      expect(first().bars['Shore']).toMatchObject({ text: `${n(15, 1)} / 16 A`, pct: 93.75 });
+    });
+
+    it('is not connected only when every line has a low voltage', async () => {
+      await create([...boat, ...lines]);
+      push(update(`${MULTI}.acin.voltage`, 0), update(`${MULTI}.acin2.voltage`, 0));
+      expect(first().bars['Shore'].idle).toBe(false);
+      push(update(`${MULTI}.acin3.voltage`, 0));
+      expect(first().bars['Shore']).toMatchObject({ text: 'Not connected', pct: 0, idle: true });
+    });
+
+    it('is masked when the current of one line is stale', async () => {
+      await create([...boat, ...lines]);
+      push(staleUpdate(`${MULTI}.acin.current`, 4));
+      expect(first().bars['Shore'].text).toBe(`${n(15, 1)} A`);
+      expect(masked()).toEqual(['bar', 'load-text']);
     });
   });
 

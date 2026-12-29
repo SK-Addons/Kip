@@ -6,7 +6,8 @@ import { formatNumber } from '../../core/utils/number-format.util';
 import { trackedDeviceIds } from '../../core/utils/tracked-devices.util';
 import { mostSevereState } from '../../core/utils/zone-state.util';
 import { widgetConfig } from '../../core/widget/widget-config';
-import { combine, firstLive, holdsFor, NO_READING, offZero, type Reading } from '../../core/widget/widget-reading';
+import { firstLive, holdsFor, offZero, type Reading } from '../../core/widget/widget-reading';
+import { areLinesOff, averageVoltage, busiestLine, totalOf } from '../../widget-kit/devices/ac-lines';
 import { type Device, type DeviceMetric, type DeviceMetrics, deviceReadings } from '../../widget-kit/devices/device-readings';
 import { autoScale, clamp01, type ElectricalBand, ratingOf, titleCase, zoneBands } from '../../widget-kit/devices/electrical-format';
 import { highestSeen } from '../../widget-kit/devices/highest-seen';
@@ -60,9 +61,6 @@ const METRICS = {
 
 type Source = Device<typeof METRICS>;
 type Line = Record<LineMetric, Reading<number>>;
-
-/** Below this, a source has no supply. */
-const OFF_VOLTS = 50;
 
 /** A line, with its current as a bar. */
 interface LineView extends Line {
@@ -133,7 +131,9 @@ export class WidgetAcComponent {
     if (!lines.length && !source.total.received) return [];
     // A source that only sends its total shows as one line without readings.
     const shown = lines.length ? lines : [{ label: 'L1', line: lineOf(source, 'l1') }];
-    return [sourceView(source, shown.map(({ label, line }) => this.lineView(`${source.id}.${label}`, label, line)))];
+    // One scale for the lines without a limit: how full they are must compare.
+    const seen = Math.max(...shown.map(({ label }) => this.highestCurrent(`${source.id}.${label}`)));
+    return [sourceView(source, shown.map(({ label, line }) => lineView(label, line, seen)))];
   }));
 
   /**
@@ -143,18 +143,19 @@ export class WidgetAcComponent {
   protected readonly rowEms = computed(() => this.views().map(({ lines }) => (lines.length ? 5.0 + 1.32 * lines.length : 7.1)));
   protected readonly rowsTemplate = computed(() => this.rowEms().map(em => `minmax(0, ${em}fr)`).join(' '));
   protected readonly emTotal = computed(() => this.rowEms().reduce((a, b) => a + b, 0));
+}
 
-  private lineView(name: string, label: string, line: Line): LineView {
-    const { current } = line;
-    const limit = ratingOf(current);
-    const max = limit ?? autoScale(this.highestCurrent(name), 5);
-    return {
-      ...line, label, limit,
-      pct: clamp01((current.value ?? 0) / max) * 100,
-      color: zoneColorVar(current.state) ?? 'var(--value-color)',
-      bands: zoneBands(current, max)
-    };
-  }
+/** A line with its bar, against its limit, else the highest current seen on the lines of its source. */
+function lineView(label: string, line: Line, seen: number): LineView {
+  const { current } = line;
+  const limit = ratingOf(current);
+  const max = limit ?? autoScale(seen, 5);
+  return {
+    ...line, label, limit,
+    pct: clamp01((current.value ?? 0) / max) * 100,
+    color: zoneColorVar(current.state) ?? 'var(--value-color)',
+    bands: zoneBands(current, max)
+  };
 }
 
 /** The paths of a phase under its names, whatever their capitals. */
@@ -179,26 +180,18 @@ function linesOf(source: Source): { label: string; line: Line }[] {
   });
 }
 
-const sum = (...values: number[]): number => values.reduce((total, value) => total + value, 0);
-const average = (...values: number[]): number => sum(...values) / values.length;
-
 function sourceView(source: Source, lines: LineView[]): SourceView {
   const { mode, total } = source;
-  const volts = lines.map(line => line.voltage).filter(({ value }) => value !== null);
-  const voltage = volts.length ? combine<number[], number>(volts, average, 'V') : lines[0].voltage;
+  const voltage = averageVoltage(lines);
   const frequency = firstLive(lines[0].frequency, ...lines.slice(1).map(line => line.frequency));
 
-  // A line that never sends its power is left out of the sum; one that has none now leaves no total.
-  const powers = lines.map(line => line.power).filter(({ received }) => received);
-  const sentOrSum = firstLive(total, powers.length ? combine<number[], number>(powers, sum, 'W') : NO_READING);
-  const off = volts.length > 0 && volts.every(({ value }) => (value ?? 0) < OFF_VOLTS)
-    && holdsFor(voltage, [sentOrSum, ...lines.map(line => line.current)]);
+  const sentOrSum = firstLive(total, totalOf(lines.map(line => line.power), 'W'));
+  const off = areLinesOff(lines) && holdsFor(voltage, [sentOrSum, ...lines.map(line => line.current)]);
   const power = off ? offZero(sentOrSum, voltage) : sentOrSum;
   const state = mostSevereState([mode, total, ...lines.flatMap(line => LINE_METRIC_NAMES.map(metric => line[metric]))].map(reading => reading.state));
 
-  const top = lines.reduce((best, line) => (line.pct > best.pct ? line : best));
-  const stale = lines.find(line => line.current.staleness.stale)?.current.staleness;
-  const busiest = { ...top, pct: off ? 0 : top.pct, current: { ...top.current, staleness: stale ?? top.current.staleness } };
+  const top = busiestLine(lines);
+  const busiest = { ...top, pct: off ? 0 : top.pct };
   const { limit } = busiest;
   const details = [{ reading: voltage, decimals: 0 }, { reading: frequency, decimals: 1 }];
   const several = lines.length > 1;
