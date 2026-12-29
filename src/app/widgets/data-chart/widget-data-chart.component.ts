@@ -3,6 +3,7 @@ import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { Component, OnDestroy, ElementRef, viewChild, inject, effect, NgZone, input, untracked, computed, signal } from '@angular/core';
 import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSourceInfo } from '../../core/history/dataset-stream.service';
 import { Subscription } from 'rxjs';
+import { formatNumber } from '../../core/utils/number-format.util';
 import { UnitsService } from '../../core/data/units.service';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { ITheme } from '../../core/theme/theme.service';
@@ -354,7 +355,7 @@ export class WidgetDataChartComponent implements OnDestroy {
             drawTime: 'afterDatasetsDraw',
             label: {
               display: true,
-              content: () => this.lastAverageValue?.toFixed(this.config().numDecimal ?? 1) ?? '',
+              content: () => this.lastAverageValue === null ? '' : formatNumber(this.lastAverageValue, this.config().numDecimal ?? 1),
               position: 'start',
               padding: { x: 8, y: 3 },
               borderRadius: 14,
@@ -476,7 +477,7 @@ export class WidgetDataChartComponent implements OnDestroy {
     const reading = tracksAverage(cfg) ? (point.data.sma ?? point.data.value) : point.data.value;
     const converted = this.unitsService.convertToUnit(cfg.convertUnitTo ?? '', reading);
     if (converted != null && Number.isFinite(converted)) {
-      this.valueText.set(converted.toFixed(cfg.numDecimal ?? 1));
+      this.valueText.set(formatNumber(converted, cfg.numDecimal ?? 1));
     }
   }
 

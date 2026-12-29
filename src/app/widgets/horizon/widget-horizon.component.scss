@@ -57,6 +57,12 @@ $reading-height: 1 + $label-size * $label-line;
   grid-template: minmax(0, #{$dial-share-under}fr) minmax(0, #{$readouts-share-under}fr) / minmax(0, 1fr);
 }
 
+// The dial zone: holds the drawing, and its stale mask.
+.drawing {
+  min-width: 0;
+  min-height: 0;
+}
+
 // As large as fits in its zone, centred (the SVG's default preserveAspectRatio). With the readings
 // under it, a little space at the bottom of the zone.
 .dial {
@@ -89,6 +95,12 @@ $reading-height: 1 + $label-size * $label-line;
   &:only-child {
     grid-column: 1 / -1;
   }
+}
+
+// Pitch, on the left, is drawn over heel: its side word can pass the edge of its cell, and heel's
+// stale mask spills there.
+.pitch {
+  z-index: 1;
 }
 
 // Readings beside the dial, heel above pitch: two cells one above the other, each half the zone's
