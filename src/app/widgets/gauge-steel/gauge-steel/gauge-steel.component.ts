@@ -1,7 +1,7 @@
-import { UnitsService } from '../../../core/data/units.service';
-import { Component, OnChanges, SimpleChanges, OnInit, OnDestroy, input, inject, ElementRef, viewChild } from '@angular/core';
+import { Component, OnChanges, SimpleChanges, OnInit, OnDestroy, input, ElementRef, viewChild } from '@angular/core';
 import type { ITheme } from '../../../core/theme/theme.service';
-import { ISkZone, States } from '../../../core/interfaces/signalk-interfaces';
+import { ISkZone } from '../../../core/interfaces/signalk-interfaces';
+import { zonesOnScale } from '../../../core/utils/zones-highlight.util';
 import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
 
 interface SteelGaugeHandle {
@@ -9,8 +9,6 @@ interface SteelGaugeHandle {
   setTitleString?(value: string): void;
   setBackgroundColor?(value: unknown): void;
   setFrameDesign?(value: unknown): void;
-  setMinValue?(value: number): void;
-  setMaxValue?(value: number): void;
   setValue?(value: number): void;
   getValue?(): number;
 }
@@ -70,6 +68,9 @@ export const SteelFrameColors = {
 'glossyMetal': steelseries.FrameDesign.GLOSSY_METAL
 }
 
+/** The inputs that only a new gauge shows. */
+const REBUILT_ON = ['subType', 'barGauge', 'radialSize', 'decimals', 'units', 'zones', 'minValue', 'maxValue'] as const;
+
 @Component({
   selector: 'gauge-steel',
   templateUrl: './gauge-steel.component.html',
@@ -77,7 +78,6 @@ export const SteelFrameColors = {
   imports: [KipResizeObserverDirective]
 })
 export class GaugeSteelComponent implements OnInit, OnChanges, OnDestroy {
-  private unitsService = inject(UnitsService);
   protected readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('gaugeCanvas');
 
   readonly widgetUUID = input<string | undefined>();
@@ -89,7 +89,8 @@ export class GaugeSteelComponent implements OnInit, OnChanges, OnDestroy {
   readonly minValue = input<number | undefined>();
   readonly maxValue = input<number | undefined>();
   readonly decimals = input<number | undefined>();
-  readonly zones = input<ISkZone[] | undefined>();
+  /** In the unit of the scale. */
+  readonly zones = input<readonly ISkZone[] | undefined>();
   readonly title = input<string | undefined>();
   readonly units = input<string | undefined>();
   readonly value = input<number | undefined>();
@@ -103,7 +104,6 @@ export class GaugeSteelComponent implements OnInit, OnChanges, OnDestroy {
   protected paddingTop = 0;
   private lastSizeSignature = '';
   private resizeTimer: number | null = null;
-  private pendingStructuralRebuild = false;
 
   ngOnInit(): void {
     this.buildOptions();
@@ -131,85 +131,20 @@ export class GaugeSteelComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     // Zones
-    // Define some sections
     const zones = this.zones();
     if (zones) {
       const theme = this.theme();
-      const zoneThemeColors = {
-        emergency: theme?.zoneEmergency ?? 'rgba(0,0,0,0)',
-        alarm: theme?.zoneAlarm ?? 'rgba(0,0,0,0)',
-        warn: theme?.zoneWarn ?? 'rgba(0,0,0,0)',
-        alert: theme?.zoneAlert ?? 'rgba(0,0,0,0)',
-        nominal: theme?.zoneNominal ?? 'rgba(0,0,0,0)'
+      // Drawn on a canvas, which does not read CSS variables.
+      const colors: Partial<Record<ISkZone['state'], string>> = {
+        emergency: theme?.zoneEmergency,
+        alarm: theme?.zoneAlarm,
+        warn: theme?.zoneWarn,
+        alert: theme?.zoneAlert,
+        nominal: theme?.zoneNominal
       };
-
-      const sections: unknown[] = [];
-      const areas: unknown[] = [];
-
-      // Sort zones based on lower value
-      const sortedZones = [...zones].sort((a, b) => (a.lower ?? Number.NEGATIVE_INFINITY) - (b.lower ?? Number.NEGATIVE_INFINITY));
-
-      for (const zone of sortedZones) {
-        const zoneLower = zone.lower;
-        const zoneUpper = zone.upper;
-        if (zoneLower === undefined || zoneUpper === undefined) {
-          continue;
-        }
-
-        let lower = zoneLower;
-        let upper = zoneUpper;
-
-        let color: string;
-        switch (zone.state) {
-          case States.Emergency:
-            color = zoneThemeColors.emergency;
-            break;
-          case States.Alarm:
-            color = zoneThemeColors.alarm;
-            break;
-          case States.Warn:
-            color = zoneThemeColors.warn;
-            break;
-          case States.Alert:
-            color = zoneThemeColors.alert;
-            break;
-          case States.Nominal:
-            color = zoneThemeColors.nominal;
-            break;
-          default:
-            color = "rgba(0,0,0,0)";
-        }
-
-        // Perform Units conversions on zone range
-        const units = this.units();
-        if (units == "ratio") {
-          lower = zoneLower;
-          upper = zoneUpper;
-        } else {
-          lower = this.unitsService.convertToUnit(units ?? '', zoneLower) ?? zoneLower;
-          upper = this.unitsService.convertToUnit(units ?? '', zoneUpper) ?? zoneUpper;
-        }
-
-        // Skip zones that are completely outside the gauge range
-        if (upper < minValue || lower > maxValue) {
-          continue;
-        }
-
-        // Ensure lower does not go below minValue
-        lower = Math.max(lower, minValue);
-
-        // Ensure upper does not exceed maxValue
-        if (upper > maxValue) {
-          upper = maxValue;
-          sections.push(steelseries.Section(lower, upper, color));
-          break;
-        }
-
-        sections.push(steelseries.Section(lower, upper, color));
-      };
-
-      this.gaugeOptions['section'] = sections;
-      this.gaugeOptions['area'] = areas;
+      this.gaugeOptions['section'] = zonesOnScale(zones, minValue, maxValue)
+        .map(({ from, to, state }) => steelseries.Section(from, to, colors[state] ?? 'rgba(0,0,0,0)'));
+      this.gaugeOptions['area'] = [];
       this.gaugeOptions['useSectionColors'] = true;
     }
 
@@ -250,26 +185,13 @@ export class GaugeSteelComponent implements OnInit, OnChanges, OnDestroy {
     }
   }
 
-  private startGauge(forceRebuild = false) {
+  /** Makes the gauge, in place of the one there is. */
+  private startGauge() {
     this.buildOptions();
 
     const id = this.widgetUUID();
     if (!id) return;
 
-    // structural conditions requiring rebuild
-    const structuralChange = forceRebuild || this.pendingStructuralRebuild;
-
-    if (this.gauge && !structuralChange) {
-      // Update mutable properties only
-      if (this.gauge.setValueAnimated && this.value() != null) {
-        // value updates handled in ngOnChanges, but keep for safety
-      }
-      this.gaugeStarted = true;
-      return;
-    }
-
-    // Re-create
-    this.pendingStructuralRebuild = false;
     this.gaugeStarted = true;
     const subType = this.subType();
     if (subType === 'radial') {
@@ -281,41 +203,36 @@ export class GaugeSteelComponent implements OnInit, OnChanges, OnDestroy {
         this.gauge = new steelseries.Linear(id, this.gaugeOptions);
       }
     }
+    // A new gauge starts at the start of its scale, and a steady value sends no change.
+    const value = this.value();
+    if (value != null) this.gauge?.setValue?.(value);
   }
 
   onResized(event: ResizeObserverEntry):void {
     if (event.contentRect.height < 50 || event.contentRect.width < 50) return;
-    let signature: string;
-    if (this.subType() === 'radial') {
-      const size =  Math.floor(Math.min(event.contentRect.height, event.contentRect.width));
-      this.latestSizeOptions = { size };
-      this.gaugeOptions['size'] = size;
-      signature = 'radial:' + size;
-    } else {
-      const w = Math.floor(event.contentRect.width);
-      const h = Math.floor(event.contentRect.height);
-      this.latestSizeOptions = { width: w, height: h };
-      this.gaugeOptions['width'] = w;
-      this.gaugeOptions['height'] = h;
-      signature = `linear:${w}x${h}`;
-    }
+    const width = Math.floor(event.contentRect.width);
+    const height = Math.floor(event.contentRect.height);
+    // For both types: the type can change without a new size.
+    this.latestSizeOptions = { size: Math.min(width, height), width, height };
+    const signature = `${width}x${height}`;
     if (signature === this.lastSizeSignature) return; // no meaningful change
     this.lastSizeSignature = signature;
     if (this.resizeTimer) window.clearTimeout(this.resizeTimer);
     this.resizeTimer = window.setTimeout(() => {
-      this.startGauge(true); // size change may require rebuild
+      this.startGauge();
       this.resizeTimer = null;
     }, 120);
   }
 
   ngOnChanges(changes: SimpleChanges) {
     if (!this.gaugeStarted) { return; }
-    if (changes.value && !changes.value.firstChange && changes.value.currentValue != null) {
-        this.gauge?.setValueAnimated?.(changes.value.currentValue);
+    // The library cannot change these on a gauge already drawn. A new one takes all the inputs.
+    if (REBUILT_ON.some(name => changes[name])) {
+      this.startGauge();
+      return;
     }
-    if (changes.zones) {
-      this.pendingStructuralRebuild = true;
-      this.startGauge(true); // sections require rebuild
+    if (changes.value && changes.value.currentValue != null) {
+      this.gauge?.setValueAnimated?.(changes.value.currentValue);
     }
     if (changes.title) {
       this.gauge?.setTitleString?.(changes.title.currentValue ?? '');
@@ -325,16 +242,6 @@ export class GaugeSteelComponent implements OnInit, OnChanges, OnDestroy {
     }
     if(changes.frameColor && changes.frameColor.currentValue in SteelFrameColors) {
       this.gauge?.setFrameDesign?.(SteelFrameColors[changes.frameColor.currentValue as keyof typeof SteelFrameColors]);
-    }
-    if (changes.radialSize){
-      this.pendingStructuralRebuild = true;
-      this.startGauge(true); // radial geometry change
-    }
-    if(changes.minValue && changes.minValue.currentValue != null) {
-      this.gauge?.setMinValue?.(changes.minValue.currentValue);
-    }
-    if(changes.maxValue && changes.maxValue.currentValue != null) {
-      this.gauge?.setMaxValue?.(changes.maxValue.currentValue);
     }
   }
 

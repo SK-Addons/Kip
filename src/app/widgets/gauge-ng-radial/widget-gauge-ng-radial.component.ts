@@ -1,15 +1,10 @@
-import { Component, effect, inject, input, untracked, computed, signal } from '@angular/core';
-import type { IDataHighlight } from '../../core/interfaces/widgets-interface';
+import { Component, computed, inject, input } from '@angular/core';
+import { paletteColorVar } from '../../core/theme/theme-colors.util';
+import { ITheme } from '../../core/theme/theme.service';
 import { adjustLinearScaleAndMajorTicks, IScale } from '../../core/utils/data-scales.util';
-import { States } from '../../core/interfaces/signalk-interfaces';
-import { getHighlights } from '../../core/utils/zones-highlight.util';
-import { getColors, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
-import { formatFixed } from '../../core/utils/number-format.util';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { UnitsService } from '../../core/data/units.service';
-import { ITheme } from '../../core/theme/theme.service';
 import { SvgDialGaugeComponent } from '../../widget-kit/gauges/svg-dial-gauge/svg-dial-gauge.component';
 import { DEFAULT_CONFIG } from './widget-gauge-ng-radial.config';
 
@@ -20,94 +15,24 @@ import { DEFAULT_CONFIG } from './widget-gauge-ng-radial.config';
   imports: [SvgDialGaugeComponent]
 })
 export class WidgetGaugeNgRadialComponent {
-  // Functional Host2 inputs
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private readonly streams = inject(WidgetDataDirective);
-  private readonly unitsService = inject(UnitsService);
+  protected readonly cfg = widgetConfig(DEFAULT_CONFIG);
+  protected readonly reading = inject(WidgetDataDirective).reading('gaugePath');
 
-  // Reactive state
-  /** Raw (clamped) value; undefined until the first datapoint arrives. */
-  protected value = signal<number | null | undefined>(undefined);
-  protected shouldRenderGauge = computed(() => this.value() !== undefined);
-  private pathDataState = signal<States | null>(null);
-
-  protected readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
-  private gaugePathConfig = computed(() => this.normalizedConfig().paths?.gaugePath);
-
-  protected isCapacity = computed(() => this.normalizedConfig().gauge?.subType === 'capacity');
-
-  protected scale = computed<IScale>(() => {
-    const cfg = this.normalizedConfig();
-    const lower = cfg.displayScale?.lower ?? 0;
-    const upper = cfg.displayScale?.upper ?? 100;
-    if (this.isCapacity()) return { min: lower, max: upper, majorTicks: [] };
-    return adjustLinearScaleAndMajorTicks(lower, upper);
+  protected readonly title = computed(() => this.cfg().title ?? 'Radial');
+  protected readonly isCapacity = computed(() => this.cfg().gauge?.subType === 'capacity');
+  protected readonly scale = computed<IScale>(() => {
+    const lower = this.cfg().displayScale?.lower ?? 0;
+    const upper = this.cfg().displayScale?.upper ?? 100;
+    return this.isCapacity() ? { min: lower, max: upper, majorTicks: [] } : adjustLinearScaleAndMajorTicks(lower, upper);
   });
 
-  protected highlights = computed<IDataHighlight[]>(() => {
-    const zones = this.streams.metaOf('gaugePath')()?.zones;
-    const cfg = this.normalizedConfig();
-    const theme = this.theme();
-    const pathCfg = this.gaugePathConfig();
-
-    if (!zones?.length || !theme || cfg.ignoreZones || this.isCapacity() || !pathCfg) return [];
-    const scale = this.scale();
-    return getHighlights(zones, theme, pathCfg.convertUnitTo ?? '', this.unitsService, scale.min, scale.max);
-  });
-
-  protected title = computed(() => this.normalizedConfig().title ?? 'Radial');
-
-  protected unitLabel = computed(() => this.unitsService.getSymbol(this.gaugePathConfig()?.convertUnitTo));
-
-  protected valueText = computed(() => {
-    const v = this.value();
-    if (v == null) return '--';
-    const cfg = this.normalizedConfig();
-    return formatFixed(v, cfg.numInt ?? 1, cfg.numDecimal ?? 0);
-  });
-
-  /** Shades of the widget colour; null until the theme is known. */
-  private palette = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.normalizedConfig().color ?? 'contrast', theme) : null;
-  });
-
-  /** Bar, needle and value: the zone colour for the current state, or the widget colour. */
-  protected readingColor = computed(() => {
-    const palette = this.palette();
-    return palette ? resolveZoneAwareColor(this.pathDataState(), palette.color, this.theme(), !!this.normalizedConfig().ignoreZones) : '';
-  });
-
-  /** Ring around the dial face: dim shade of the widget colour. */
-  protected scaleColor = computed(() => this.palette()?.dim ?? '');
-
-  protected animationMs = computed(() => gaugeTweenMs(this.gaugePathConfig()?.sampleTime));
-
-  constructor() {
-    // Data subscription effect
-    effect(() => {
-      const cfg = this.normalizedConfig();
-      const theme = this.theme();
-      const pathCfg = this.gaugePathConfig();
-      if (!theme || !pathCfg?.path) return;
-
-      untracked(() => this.streams.observe('gaugePath', path => {
-        if (path.state !== this.pathDataState()) {
-          this.pathDataState.set((path.state as States) || null);
-        }
-
-        const raw = (path?.data?.value as number) ?? null;
-        if (raw == null) {
-          this.value.set(null);
-        } else {
-          const lower = cfg.displayScale?.lower ?? 0;
-          const upper = cfg.displayScale?.upper ?? 100;
-          this.value.set(Math.min(Math.max(raw, lower), upper));
-        }
-      }));
-    });
-  }
+  /** Bar, needle and value, outside a zone. */
+  protected readonly color = computed(() => paletteColorVar(this.cfg().color));
+  /** Ring around the dial face. */
+  protected readonly scaleColor = computed(() => paletteColorVar(this.cfg().color, 'dim'));
+  protected readonly animationMs = computed(() => gaugeTweenMs(this.cfg().paths?.gaugePath?.sampleTime));
 }

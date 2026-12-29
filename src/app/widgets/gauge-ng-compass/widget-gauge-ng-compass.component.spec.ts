@@ -1,91 +1,74 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
-import { WidgetGaugeNgCompassComponent } from './widget-gauge-ng-compass.component';
-import { DEFAULT_CONFIG } from './widget-gauge-ng-compass.config';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { UnitsService } from '../../core/data/units.service';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { States } from '../../core/interfaces/signalk-interfaces';
 import type { WidgetConfig } from '../../core/widget/widget-config';
-import type { IPathUpdate } from '../../core/data/data.service';
-import { States, type TState } from '../../core/interfaces/signalk-interfaces';
-
-const THEME = {
-  contrast: '#ffffff',
-  contrastDim: '#cccccc',
-  contrastDimmer: '#999999',
-  zoneNominal: '#00ff00',
-  zoneWarn: '#ffff00',
-  zoneAlarm: '#ff0000',
-  zoneAlert: '#ff00ff',
-  zoneEmergency: '#0000ff'
-};
-
-function configWith(overrides: Partial<WidgetConfig> = {}): WidgetConfig {
-  const base = DEFAULT_CONFIG;
-  const paths = base.paths as Record<string, object>;
-  return {
-    ...base,
-    paths: { gaugePath: { ...paths['gaugePath'], path: 'self.navigation.headingTrue' } },
-    gauge: { ...base.gauge, showValueBox: true },
-    ...overrides
-  } as WidgetConfig;
-}
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { resolvedConfig } from '../../core/widget/widget-paths';
+import type { Reading } from '../../core/widget/widget-reading';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
+import { WidgetGaugeNgCompassComponent } from './widget-gauge-ng-compass.component';
+import * as config from './widget-gauge-ng-compass.config';
 
 describe('WidgetGaugeNgCompassComponent', () => {
   let fixture: ComponentFixture<WidgetGaugeNgCompassComponent>;
-  let options: ReturnType<typeof signal<WidgetConfig>>;
-  let send: (value: number, state: TState) => void;
+  let data: FakeWidgetData;
+  const options = signal<WidgetConfig>({});
+  const query = (selector: string): Element | null => fixture.nativeElement.querySelector(selector);
 
-  function render(config: WidgetConfig): void {
-    options = signal(config);
+  const configure = (more: WidgetConfig): void => {
+    options.set(resolvedConfig(config, more) as WidgetConfig);
+    fixture.detectChanges();
+  };
+  const show = (reading: Partial<Reading<unknown>>): void => {
+    data.setReading('gaugePath', { state: States.Normal, ...reading });
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    data = new FakeWidgetData({});
+    options.set(resolvedConfig(config, { color: 'blue' }) as WidgetConfig);
     TestBed.configureTestingModule({
-      imports: [WidgetGaugeNgCompassComponent],
       providers: [
-        { provide: WidgetRuntimeDirective, useValue: { options } },
-        { provide: UnitsService, useValue: { getSymbol: () => '°' } },
-        {
-          provide: WidgetDataDirective,
-          useValue: {
-            observe: (_key: string, cb: (update: IPathUpdate) => void) => {
-              send = (value, state) => cb({ data: { value, timestamp: new Date() }, state } as IPathUpdate);
-            }
-          }
-        }
+        { provide: WidgetDataDirective, useValue: data },
+        { provide: WidgetRuntimeDirective, useValue: { options } }
       ]
     });
     fixture = TestBed.createComponent(WidgetGaugeNgCompassComponent);
-    fixture.componentRef.setInput('id', 'test-id');
+    fixture.componentRef.setInput('id', 'gauge-ng-compass-1');
     fixture.componentRef.setInput('type', 'widget-gauge-ng-compass');
-    fixture.componentRef.setInput('theme', THEME);
+    fixture.componentRef.setInput('theme', {});
     fixture.detectChanges();
-  }
+  });
 
-  function valueColor(): string | null | undefined {
-    fixture.detectChanges();
-    return (fixture.nativeElement as HTMLElement).querySelector('.value')?.getAttribute('fill');
-  }
+  const configurePath = (path: string): void => configure({
+    color: 'blue', paths: { gaugePath: { path, source: 'default', sampleTime: 500 } }, gauge: { type: 'ngCompass', subType: 'baseplateCompass', showValueBox: true }
+  } as unknown as WidgetConfig);
+
+  it('draws nothing before the first data, then -- while the path has no value', () => {
+    configurePath('self.navigation.headingTrue');
+    expect(query('svg-compass-dial')).toBeNull();
+    show({ value: null, unit: '°' });
+    expect(query('.value')?.textContent).toBe('--');
+  });
 
   it('colours the value by zone state, and leaves the unit symbol alone', () => {
-    render(configWith());
-    send(214, States.Normal);
-    expect(valueColor()).toBe(THEME.contrast);
-    send(214, States.Alarm);
-    expect(valueColor()).toBe(THEME.zoneAlarm);
-    expect((fixture.nativeElement as HTMLElement).querySelector('.value-unit')?.getAttribute('fill')).toBeNull();
+    configurePath('self.navigation.headingTrue');
+    show({ value: 214, unit: '°' });
+    expect(query('.value')?.getAttribute('fill')).toBe('var(--kip-blue-color)');
+    show({ value: 214, unit: '°', state: States.Alarm });
+    expect(query('.value')?.getAttribute('fill')).toBe('var(--kip-zone-alarm-color)');
+    expect(query('.value-unit')?.getAttribute('fill')).toBeNull();
   });
 
-  it('keeps the widget colour when zones are ignored, and follows the option when it changes', () => {
-    render(configWith({ ignoreZones: true }));
-    send(214, States.Alarm);
-    expect(valueColor()).toBe(THEME.contrast);
-    options.set(configWith({ ignoreZones: false }));
-    expect(valueColor()).toBe(THEME.zoneAlarm);
-  });
-
-  it('applies zones when the config has no ignoreZones key', () => {
-    render(configWith({ ignoreZones: undefined }));
-    send(214, States.Alarm);
-    expect(valueColor()).toBe(THEME.zoneAlarm);
+  it.each([
+    ['self.environment.wind.angleApparent', -30, '330'],
+    ['self.environment.wind.angleApparent', 30, '30'],
+    ['self.navigation.headingTrue', 400, '360']
+  ])('shows %s at %s as %s', (path, value, text) => {
+    configurePath(path);
+    show({ value, unit: '°' });
+    expect(query('.value')?.textContent).toBe(text);
   });
 });

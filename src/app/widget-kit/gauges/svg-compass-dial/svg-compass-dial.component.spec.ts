@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { States } from '../../../core/interfaces/signalk-interfaces';
+import { NO_READING, type Reading } from '../../../core/widget/widget-reading';
 import { SvgCompassDialComponent } from './svg-compass-dial.component';
 
 describe('SvgCompassDialComponent', () => {
@@ -9,6 +11,9 @@ describe('SvgCompassDialComponent', () => {
     Object.entries(inputs).forEach(([key, value]) => fixture.componentRef.setInput(key, value));
     fixture.detectChanges();
   };
+  const reading = (more: Partial<Reading<unknown>>): Reading<unknown> => ({ ...NO_READING, received: true, unit: '°', state: States.Normal, ...more });
+  /** Shows a value, with the other inputs. */
+  const show = (value: unknown, inputs: Record<string, unknown> = {}): void => setInputs({ reading: reading({ value }), ...inputs });
   const query = (selector: string): Element | null => fixture.nativeElement.querySelector(selector);
   const queryAll = (selector: string): Element[] => Array.from(fixture.nativeElement.querySelectorAll(selector));
   const labelAt = (text: string): { x: number; y: number } => {
@@ -22,7 +27,7 @@ describe('SvgCompassDialComponent', () => {
   });
 
   it('shows label, value with degree sign and compass direction', () => {
-    setInputs({ label: 'HDG', value: 214, valueText: '214' });
+    show(214, { label: 'HDG' });
     expect(query('.label')?.textContent?.trim()).toBe('HDG');
     expect(query('.value')?.textContent?.trim()).toBe('214');
     expect(query('.value-unit')?.textContent?.trim()).toBe('°');
@@ -30,7 +35,7 @@ describe('SvgCompassDialComponent', () => {
   });
 
   it('labels the card with 8 compass points, or every 30° with numbers', () => {
-    setInputs({ value: 0 });
+    show(0);
     expect(queryAll('.card-label').map(l => l.textContent?.trim())).toEqual(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']);
     setInputs({ useNumbers: true });
     expect(queryAll('.card-label').map(l => l.textContent?.trim()))
@@ -38,7 +43,7 @@ describe('SvgCompassDialComponent', () => {
   });
 
   it('card mode turns the card so the heading sits under the fixed needle, labels upright', () => {
-    setInputs({ mode: 'card', value: 90 });
+    show(90, { mode: 'card' });
     expect(query('svg > g')?.getAttribute('transform')).toBe('rotate(-90.00 150 150)');
     // East sits on the card at 90°, turned back upright around its own position.
     expect(labelAt('E').x).toBeGreaterThan(150);
@@ -52,7 +57,7 @@ describe('SvgCompassDialComponent', () => {
   });
 
   it('needle mode keeps north at the top and points the needle at the value', () => {
-    setInputs({ mode: 'needle', value: 90 });
+    show(90, { mode: 'needle' });
     expect(query('svg > g')?.getAttribute('transform')).toBe('rotate(0.00 150 150)');
     expect(labelAt('N').x).toBeCloseTo(150, 0);
     expect(labelAt('N').y).toBeLessThan(150);
@@ -62,37 +67,42 @@ describe('SvgCompassDialComponent', () => {
 
   it('has one tick between compass points, and a tick every 10° between numerals', () => {
     const count = (): number => (query('.tick-mid')?.getAttribute('d')?.match(/M/g) ?? []).length;
-    setInputs({ value: 0 });
+    show(0);
     expect(count()).toBe(8);
     setInputs({ useNumbers: true });
     expect(count()).toBe(24);
   });
 
   it('hides the readout when showValue is false', () => {
-    setInputs({ value: 10, showValue: false });
+    show(10, { showValue: false });
     expect(query('.value')).toBeNull();
     expect(query('.value-unit')).toBeNull();
     expect(query('.unit')).toBeNull();
   });
 
-  it('shows the unit symbol it is given', () => {
-    setInputs({ value: 10, valueText: '10', unit: 'deg' });
+  it('shows the unit symbol of the reading', () => {
+    setInputs({ reading: reading({ value: 10, unit: 'deg' }) });
     expect(query('.value')?.textContent?.trim()).toBe('10');
     expect(query('.value-unit')?.textContent?.trim()).toBe('deg');
   });
 
   it('wraps directions around north', () => {
-    setInputs({ value: 355 });
+    show(355);
     expect(query('.unit')?.textContent?.trim()).toBe('N');
   });
 
   it('hides the needle and the direction with no reading (null)', () => {
-    setInputs({ mode: 'needle', value: 90, valueText: '90' });
-    setInputs({ value: null, valueText: '--' });
+    show(90, { mode: 'needle' });
+    show(null);
     expect(query('polygon')?.getAttribute('visibility')).toBe('hidden');
     expect(query('svg')?.getAttribute('aria-label')).not.toContain('E');
 
-    setInputs({ value: 180, valueText: '180' });
+    show(180);
     expect(query('polygon')?.hasAttribute('visibility')).toBe(false);
+  });
+
+  it('colours the value by its zone, and not the needle', () => {
+    setInputs({ reading: reading({ value: 10, state: States.Alarm }), color: 'blue' });
+    expect([query('.value'), query('polygon')].map(part => part?.getAttribute('fill'))).toEqual(['var(--kip-zone-alarm-color)', 'blue']);
   });
 });

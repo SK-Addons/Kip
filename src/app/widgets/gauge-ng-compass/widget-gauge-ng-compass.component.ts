@@ -1,20 +1,23 @@
-import { Component, effect, input, inject, untracked, computed, signal } from '@angular/core';
-import { States } from '../../core/interfaces/signalk-interfaces';
-import { getColors, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
+import { Component, computed, inject, input } from '@angular/core';
+import { paletteColorVar } from '../../core/theme/theme-colors.util';
+import { ITheme } from '../../core/theme/theme.service';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { ITheme } from '../../core/theme/theme.service';
 import { SvgCompassDialComponent } from '../../widget-kit/gauges/svg-compass-dial/svg-compass-dial.component';
-import { UnitsService } from '../../core/data/units.service';
 import { DEFAULT_CONFIG } from './widget-gauge-ng-compass.config';
 
-function convertNegToPortDegree(degree: number) {
-  if (degree < 0) {
-      degree = 360 + degree;
-  }
-  return degree;
-}
+/** Angles from the bow, negative to port: shown from 0 to 360. */
+const NEGATIVE_TO_PORT = [
+  'self.environment.wind.angleApparent',
+  'self.environment.wind.angleTrueGround',
+  'self.environment.wind.angleTrueWater',
+  'self.environment.wind.angleTrueWaterDamped',
+  'self.performance.beatAngle',
+  'self.performance.gybeAngle',
+  'self.performance.targetAngle',
+  'self.performance.optimumWindAngle'
+];
 
 @Component({
   selector: 'widget-gauge-ng-compass',
@@ -23,78 +26,26 @@ function convertNegToPortDegree(degree: number) {
   styleUrl: './widget-gauge-ng-compass.component.scss'
 })
 export class WidgetGaugeNgCompassComponent {
-  // Functional Host2 inputs
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private readonly streams = inject(WidgetDataDirective);
-  private readonly units = inject(UnitsService);
-
-  // Data/state
-  /** Angle in degrees; undefined until the first datapoint arrives. */
-  protected value = signal<number | null | undefined>(undefined);
-  protected shouldRenderGauge = computed(() => this.value() !== undefined);
-  private currentState = signal<States>(States.Normal);
-
-  private readonly negToPortPaths = [
-    "self.environment.wind.angleApparent",
-    "self.environment.wind.angleTrueGround",
-    "self.environment.wind.angleTrueWater",
-    "self.environment.wind.angleTrueWaterDamped",
-    "self.performance.beatAngle",
-    "self.performance.gybeAngle",
-    "self.performance.targetAngle",
-    "self.performance.optimumWindAngle"
-  ];
-
   protected readonly cfg = widgetConfig(DEFAULT_CONFIG);
-  protected title = computed(() => this.cfg().title ?? '');
-  private gaugePathConfig = computed(() => this.cfg().paths?.gaugePath);
-  protected mode = computed(() => this.cfg().gauge?.subType === 'marineCompass' ? 'card' : 'needle');
+  private readonly data = inject(WidgetDataDirective).reading<number>('gaugePath');
+  private readonly pathConfig = computed(() => this.cfg().paths?.gaugePath);
 
-  protected valueText = computed(() => {
-    const v = this.value();
-    return v == null ? '--' : v.toFixed(0);
+  /** With its angle on the card, 0 to 360. */
+  protected readonly reading = computed(() => {
+    const reading = this.data();
+    if (reading.value === null) return reading;
+    const toPort = reading.value < 0 && NEGATIVE_TO_PORT.includes(this.pathConfig()?.path ?? '');
+    const angle = toPort ? reading.value + 360 : reading.value;
+    return { ...reading, value: Math.min(Math.max(angle, 0), 360) };
   });
 
-  protected unit = computed(() => this.units.getSymbol(this.gaugePathConfig()?.convertUnitTo ?? 'deg'));
-
-  /** Shades of the widget colour; null until the theme is known. */
-  private palette = computed(() => {
-    const theme = this.theme();
-    return theme ? getColors(this.cfg().color ?? 'contrast', theme) : null;
-  });
-
-  protected needleColor = computed(() => this.palette()?.color ?? '');
-
-  protected scaleColor = computed(() => this.palette()?.dim ?? '');
-
-  protected valueColor = computed(() => {
-    const palette = this.palette();
-    return palette ? resolveZoneAwareColor(this.currentState(), palette.color, this.theme(), !!this.cfg().ignoreZones) : '';
-  });
-
-  protected animationMs = computed(() => gaugeTweenMs(this.gaugePathConfig()?.sampleTime, 50));
-
-  constructor() {
-    // Data effect
-    effect(() => {
-      const theme = this.theme();
-      const pCfg = this.gaugePathConfig();
-      if (!this.cfg() || !theme || !pCfg?.path) return;
-      untracked(() => this.streams.observe('gaugePath', pkt => {
-        let raw = (pkt?.data?.value as number) ?? null;
-        if (raw == null) {
-          this.value.set(null);
-        } else {
-          const gaugePath = pCfg.path;
-          if (gaugePath && this.negToPortPaths.includes(gaugePath)) raw = convertNegToPortDegree(raw);
-          this.value.set(Math.min(Math.max(raw, 0), 360));
-        }
-        const newState = (pkt?.state ?? States.Normal) as States;
-        if (newState !== this.currentState()) this.currentState.set(newState);
-      }));
-    });
-  }
+  protected readonly title = computed(() => this.cfg().title ?? '');
+  protected readonly mode = computed(() => this.cfg().gauge?.subType === 'marineCompass' ? 'card' : 'needle');
+  protected readonly color = computed(() => paletteColorVar(this.cfg().color));
+  protected readonly scaleColor = computed(() => paletteColorVar(this.cfg().color, 'dim'));
+  protected readonly animationMs = computed(() => gaugeTweenMs(this.pathConfig()?.sampleTime, 50));
 }

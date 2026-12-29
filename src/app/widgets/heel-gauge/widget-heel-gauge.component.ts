@@ -1,10 +1,11 @@
-import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, effect, inject, input, signal, untracked, viewChild, viewChildren } from '@angular/core';
-import { getColors } from '../../core/theme/theme-colors.util';
+import { Component, ElementRef, OnDestroy, afterRenderEffect, computed, inject, input, untracked, viewChild, viewChildren } from '@angular/core';
+import { paletteColorVar } from '../../core/theme/theme-colors.util';
 import { ITheme } from '../../core/theme/theme.service';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { gaugeTweenMs, interpolateValue, stopTween, tweenTo } from '../../core/utils/widget-tween.util';
-import { formatFixed } from '../../core/utils/number-format.util';
+import { readingText } from '../../core/widget/widget-reading';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { SvgValueLayout } from '../../core/utils/widget-text.util';
 import { range } from '../../widget-kit/gauges/dial-geometry';
 import { ARC_SCALE, IArcScale, buildArcScale } from '../../widget-kit/gauges/arc-scale';
@@ -81,7 +82,7 @@ const VALUE_Y = (() => {
   selector: 'widget-heel-gauge',
   templateUrl: './widget-heel-gauge.component.html',
   styleUrls: ['./widget-heel-gauge.component.scss'],
-  imports: [WidgetLayoutComponent],
+  imports: [StaleReadingDirective, WidgetLayoutComponent],
 })
 export class WidgetHeelGaugeComponent implements OnDestroy {
   // Functional Host2 inputs
@@ -89,7 +90,7 @@ export class WidgetHeelGaugeComponent implements OnDestroy {
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private readonly streams = inject(WidgetDataDirective);
+  protected readonly reading = inject(WidgetDataDirective).reading<number>('angle');
 
   protected readonly cx = CX;
   protected readonly viewBox = VIEW_BOX;
@@ -105,8 +106,11 @@ export class WidgetHeelGaugeComponent implements OnDestroy {
   /** Angle currently drawn. */
   private shown: number | null = null;
 
-  /** Heel angle; null until a reading arrives, and while the path sends no number. */
-  protected angleDeg = signal<number | null>(null);
+  /** Heel angle, reversed when the option says so; null without a value. */
+  private readonly angleDeg = computed(() => {
+    const { value } = this.reading();
+    return value !== null && this.normalizedConfig().gauge?.invertAngle ? -value : value;
+  });
   protected readonly angleSide = computed(() => {
     const v = this.angleDeg();
     if (v == null) return '';
@@ -115,23 +119,18 @@ export class WidgetHeelGaugeComponent implements OnDestroy {
   });
   protected readonly displayValue = computed(() => {
     const v = this.angleDeg();
-    if (v == null) return '--';
-    const cfg = this.normalizedConfig();
-    return formatFixed(Math.abs(v), cfg?.numInt ?? 1, cfg?.numDecimal ?? 1);
+    const { numInt, numDecimal } = this.normalizedConfig();
+    return readingText(v === null ? null : Math.abs(v), numDecimal ?? 1, { integers: numInt ?? 1 });
   });
 
   private readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
   private readonly anglePathConfig = computed(() => this.normalizedConfig().paths?.angle);
 
   /** Needles and value: the widget colour. */
-  protected readonly color = computed(() => {
-    const theme = this.theme();
-    const cfg = this.normalizedConfig();
-    return theme && cfg ? getColors(cfg.color || 'contrast', theme).color : '';
-  });
+  protected readonly color = computed(() => paletteColorVar(this.normalizedConfig().color));
 
-  /** Needles and degree sign show only with a reading and a colour to draw them in. */
-  protected readonly hasValue = computed(() => this.angleDeg() != null && !!this.color());
+  /** Needles and degree sign show only with a value. */
+  protected readonly hasValue = computed(() => this.angleDeg() !== null);
 
   protected readonly animationMs = computed(() => gaugeTweenMs(this.anglePathConfig()?.sampleTime));
 
@@ -140,23 +139,6 @@ export class WidgetHeelGaugeComponent implements OnDestroy {
   protected readonly colorRole = computed(() => this.normalizedConfig().color || 'contrast');
 
   constructor() {
-    // Observe angle path when config present
-    effect(() => {
-      const cfg = this.normalizedConfig();
-      const angleCfg = this.anglePathConfig();
-      if (!angleCfg?.path) return; // nothing to observe if path empty
-      // Establish observation outside reactive tracking of angle updates
-      untracked(() => this.streams.observe('angle', pkt => {
-        const raw = (pkt?.data?.value as number | undefined);
-        if (raw == null || !Number.isFinite(raw)) {
-          this.angleDeg.set(null);
-          return;
-        }
-        const inv = cfg.gauge?.invertAngle ? -raw : raw;
-        this.angleDeg.set(inv);
-      }));
-    });
-
     this.placeValue();
     this.animate();
   }

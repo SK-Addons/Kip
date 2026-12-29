@@ -1,88 +1,82 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
-import { WidgetGaugeNgRadialComponent } from './widget-gauge-ng-radial.component';
-import * as radial from './widget-gauge-ng-radial.config';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { UnitsService } from '../../core/data/units.service';
-import type { IWidgetPath } from '../../core/interfaces/widgets-interface';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { States } from '../../core/interfaces/signalk-interfaces';
+import { formatNumber } from '../../core/utils/number-format.util';
 import type { WidgetConfig } from '../../core/widget/widget-config';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { resolvedConfig } from '../../core/widget/widget-paths';
-import type { IPathUpdate } from '../../core/data/data.service';
-import { States, type TState } from '../../core/interfaces/signalk-interfaces';
-
-const THEME = {
-  blue: '#0000aa',
-  blueDim: '#0000aab6',
-  blueDimmer: '#0000aa78',
-  zoneNominal: '#00ff00',
-  zoneWarn: '#ffff00',
-  zoneAlarm: '#ff0000',
-  zoneAlert: '#ff00ff',
-  zoneEmergency: '#0000ff'
-};
-
-function configWith(subType: string, needleStyle: 'cursor' | 'floating' | 'pointer', ignoreZones = false): WidgetConfig {
-  const base = resolvedConfig(radial, {});
-  const paths = base.paths as Record<string, IWidgetPath>;
-  return {
-    ...base,
-    color: 'blue',
-    ignoreZones,
-    paths: { gaugePath: { ...paths['gaugePath'], path: 'self.test.path' } },
-    gauge: { ...base.gauge!, subType, needleStyle }
-  };
-}
+import type { Reading } from '../../core/widget/widget-reading';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
+import { WidgetGaugeNgRadialComponent } from './widget-gauge-ng-radial.component';
+import * as config from './widget-gauge-ng-radial.config';
 
 describe('WidgetGaugeNgRadialComponent', () => {
   let fixture: ComponentFixture<WidgetGaugeNgRadialComponent>;
+  let data: FakeWidgetData;
+  const options = signal<WidgetConfig>({});
+  const query = (selector: string): Element | null => fixture.nativeElement.querySelector(selector);
 
-  function render(config: WidgetConfig, state: TState): void {
-    let send: (update: IPathUpdate) => void = () => undefined;
+  const configure = (more: WidgetConfig): void => {
+    options.set(resolvedConfig(config, more) as WidgetConfig);
+    fixture.detectChanges();
+  };
+  const show = (reading: Partial<Reading<unknown>>): void => {
+    data.setReading('gaugePath', { state: States.Normal, ...reading });
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    data = new FakeWidgetData({});
+    options.set(resolvedConfig(config, { color: 'blue' }) as WidgetConfig);
     TestBed.configureTestingModule({
-      imports: [WidgetGaugeNgRadialComponent],
       providers: [
-        { provide: WidgetRuntimeDirective, useValue: { options: signal(config) } },
-        { provide: UnitsService, useValue: { getSymbol: () => '%' } },
-        {
-          provide: WidgetDataDirective,
-          useValue: { observe: (_key: string, cb: (update: IPathUpdate) => void) => { send = cb; }, metaOf: () => signal(null) }
-        }
+        { provide: WidgetDataDirective, useValue: data },
+        { provide: WidgetRuntimeDirective, useValue: { options } }
       ]
     });
     fixture = TestBed.createComponent(WidgetGaugeNgRadialComponent);
-    fixture.componentRef.setInput('id', 'test-id');
+    fixture.componentRef.setInput('id', 'gauge-ng-radial-1');
     fixture.componentRef.setInput('type', 'widget-gauge-ng-radial');
-    fixture.componentRef.setInput('theme', THEME);
+    fixture.componentRef.setInput('theme', {});
     fixture.detectChanges();
-    send({ data: { value: 40, timestamp: new Date() }, state } as IPathUpdate);
-    fixture.detectChanges();
-  }
+  });
 
   /** Colours of the bar, the needle and the value, as drawn. */
-  function colors(): (string | null | undefined)[] {
-    const el = fixture.nativeElement as HTMLElement;
-    const needle = el.querySelector('.needle-shape')?.getAttribute('fill') ?? el.querySelector('.needle')?.getAttribute('stroke');
-    return [el.querySelector('.bar')?.getAttribute('fill'), needle, el.querySelector('.value')?.getAttribute('fill')];
-  }
+  const colors = () => [
+    query('.bar')?.getAttribute('fill'),
+    query('.needle-shape')?.getAttribute('fill') ?? query('.needle')?.getAttribute('stroke'),
+    query('.value')?.getAttribute('fill')
+  ];
+  const BLUE = 'var(--kip-blue-color)';
+  const ALARM = 'var(--kip-zone-alarm-color)';
 
-  for (const subType of ['measuring', 'capacity']) {
-    for (const needleStyle of ['cursor', 'floating', 'pointer'] as const) {
-      it(`draws the bar, ${needleStyle} needle and value in the solid widget colour (${subType})`, () => {
-        render(configWith(subType, needleStyle), States.Normal);
-        expect(colors()).toEqual([THEME.blue, THEME.blue, THEME.blue]);
-      });
-    }
-
-    it(`draws them in the zone colour during an alarm (${subType})`, () => {
-      render(configWith(subType, 'floating'), States.Alarm);
-      expect(colors()).toEqual([THEME.zoneAlarm, THEME.zoneAlarm, THEME.zoneAlarm]);
+  describe.each(['measuring', 'capacity'])('%s', subType => {
+    it.each(['cursor', 'floating', 'pointer'])('draws the bar, %s needle and value in the widget colour, or the one of the zone', needleStyle => {
+      configure({ color: 'blue', gauge: { type: 'ngRadial', subType, needleStyle, enableNeedle: true, enableProgressbar: true } as WidgetConfig['gauge'] });
+      show({ value: 40 });
+      expect(colors()).toEqual([BLUE, BLUE, BLUE]);
+      show({ value: 40, state: States.Alarm });
+      expect(colors()).toEqual([ALARM, ALARM, ALARM]);
     });
+  });
 
-    it(`keeps the solid widget colour when zones are ignored (${subType})`, () => {
-      render(configWith(subType, 'floating', true), States.Alarm);
-      expect(colors()).toEqual([THEME.blue, THEME.blue, THEME.blue]);
-    });
-  }
+  it('draws nothing before the first data, then no needle while the path has no value', () => {
+    expect(query('svg-dial-gauge')).toBeNull();
+    show({ value: null });
+    expect(query('.value')?.textContent).toBe('--');
+  });
+
+  it('shows the zones on its scale and blocks at its end; a capacity gauge has no zones', () => {
+    const zones = [{ state: States.Alarm, lower: 15 }];
+    const displayScale = { lower: 0, upper: 20, type: 'linear' } as WidgetConfig['displayScale'];
+    configure({ displayScale, numDecimal: 1, gauge: { type: 'ngRadial', subType: 'measuring' } });
+    show({ value: 25, unit: 'V', zones });
+    expect(query('.value')?.textContent).toBe(formatNumber(20, 1));
+    expect(query('.value-unit')?.textContent?.trim()).toBe('V');
+    expect(query('.zone')?.getAttribute('fill')).toBe(ALARM);
+    configure({ displayScale, gauge: { type: 'ngRadial', subType: 'capacity' } });
+    expect(query('.zone')).toBeNull();
+  });
 });

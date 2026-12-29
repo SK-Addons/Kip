@@ -40,9 +40,8 @@
                   <ng-container *ngTemplateOutlet="engineHead; context: { $implicit: v }" />
                 }
                 <div class="dial-wrap rev-dial">
-                  <svg-dial-gauge label="RPM" [kipStale]="v.revs" [valueText]="v.revsText" [value]="v.revsK" [min]="0"
-                    [max]="v.tach?.max ?? 0" [highlights]="v.tach?.highlights ?? []"
-                    [color]="v.revsColor" [scaleColor]="dimColor()" [valueColor]="v.revsColor"
+                  <svg-dial-gauge label="RPM" [reading]="v.revsK" [valueText]="v.revsText" [min]="0"
+                    [max]="v.tach?.max ?? 0" color="var(--value-color)" [scaleColor]="dimColor()"
                     [showTicks]="false" [animationMs]="dialAnimationMs()" />
                   <div class="dial-extra">
                     <ng-container *ngTemplateOutlet="lampIcons; context: { $implicit: v.lamps }" />
@@ -124,9 +123,9 @@
 
 <ng-template #tach let-v>
   <div class="dial-wrap tach">
-    <svg-dial-gauge label="RPM × 1000" [kipStale]="v.revs" [valueText]="v.revsText" [value]="v.revsK" [min]="0"
+    <svg-dial-gauge label="RPM × 1000" [reading]="v.revsK" [valueText]="v.revsText" [min]="0"
       [max]="v.tach.max" [majorTicks]="v.tach.majorTicks" [minorTicks]="v.tach.minorTicks" [labelTicks]="v.tach.labelTicks"
-      [highlights]="v.tach.highlights" [color]="v.revsColor" [scaleColor]="dimColor()" [valueColor]="v.revsColor"
+      color="var(--value-color)" [scaleColor]="dimColor()"
       [showBar]="dialShowBar()" [showNeedle]="dialShowNeedle()" [needleStyle]="dialNeedleStyle()"
       [animationMs]="dialAnimationMs()" />
     <div class="dial-extra">
@@ -138,9 +137,9 @@
 
 <!-- Small dials: ticks without numerals, so the reading stays legible at small sizes -->
 <ng-template #smallDial let-r>
-  <svg-dial-gauge class="small-dial" [kipStale]="r.reading" [label]="r.label" [valueText]="r.text" [unit]="r.reading.unit"
-    [value]="r.reading.value" [min]="r.scale.min" [max]="r.scale.max" [majorTicks]="r.scale.majorTicks" [minorTicks]="r.scale.minorTicks"
-    [highlights]="r.scale.highlights" [color]="r.color" [scaleColor]="dimColor()" [valueColor]="r.color"
+  <svg-dial-gauge class="small-dial" [label]="r.label" [reading]="r.reading" [decimals]="r.decimals" [valueText]="r.text"
+    [min]="r.scale.min" [max]="r.scale.max" [majorTicks]="r.scale.majorTicks" [minorTicks]="r.scale.minorTicks"
+    color="var(--value-color)" [scaleColor]="dimColor()"
     [showBar]="dialShowBar()" [showNeedle]="dialShowNeedle()"
     [needleStyle]="dialNeedleStyle()" [animationMs]="dialAnimationMs()" />
 </ng-template>

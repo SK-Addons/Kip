@@ -1,51 +1,33 @@
-import { Component, effect, signal, input, inject, untracked, computed } from '@angular/core';
-import { GaugeSteelComponent } from './gauge-steel/gauge-steel.component';
-import { ISkZone } from '../../core/interfaces/signalk-interfaces';
+import { Component, computed, inject, input } from '@angular/core';
+import { ITheme } from '../../core/theme/theme.service';
+import { valueOnScale } from '../../core/utils/zones-highlight.util';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { ITheme } from '../../core/theme/theme.service';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
+import { GaugeSteelComponent } from './gauge-steel/gauge-steel.component';
 import { DEFAULT_CONFIG } from './widget-gauge-steel.config';
 
 @Component({
   selector: 'widget-gauge-steel',
   templateUrl: './widget-gauge-steel.component.html',
   styleUrls: ['./widget-gauge-steel.component.scss'],
-  imports: [GaugeSteelComponent],
+  imports: [GaugeSteelComponent, StaleReadingDirective],
 })
 export class WidgetSteelGaugeComponent {
-  // Functional Host2 inputs
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private readonly streams = inject(WidgetDataDirective);
+  protected readonly cfg = widgetConfig(DEFAULT_CONFIG);
+  protected readonly reading = inject(WidgetDataDirective).reading('gaugePath');
 
-  // Reactive state
-  protected readonly dataValue = signal<number>(0);
-  protected readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
-  private readonly gaugePathConfig = computed(() => this.normalizedConfig().paths?.gaugePath);
-  protected readonly title = computed(() => this.normalizedConfig().title || 'Classic');
-  protected readonly gaugeUnits = computed(() => this.gaugePathConfig()?.convertUnitTo ?? '');
-  protected readonly zones = computed<ISkZone[]>(() =>
-    this.normalizedConfig().ignoreZones ? [] : this.streams.metaOf('gaugePath')()?.zones ?? []);
-
-  constructor() {
-    // Data path effect
-    effect(() => {
-      const cfg = this.normalizedConfig();
-      const pathCfg = this.gaugePathConfig();
-      if (!pathCfg?.path) return;
-      untracked(() => this.streams.observe('gaugePath', pkt => {
-        const raw = pkt?.data?.value as number | undefined;
-        const lower = cfg.displayScale?.lower ?? 0;
-        const upper = cfg.displayScale?.upper ?? lower + 100;
-        if (raw == null) {
-          this.dataValue.set(lower);
-        } else {
-          const clamped = Math.min(Math.max(raw, lower), upper);
-          this.dataValue.set(clamped);
-        }
-      }));
-    });
-  }
+  protected readonly title = computed(() => this.cfg().title || 'Classic');
+  protected readonly units = computed(() => this.cfg().paths?.gaugePath?.convertUnitTo ?? '');
+  /** The same array from one value to the next: another one draws the whole gauge again. */
+  protected readonly zones = computed(() => this.reading().zones);
+  /** The gauge cannot hide its needle: with no value, it is at the start of the scale. */
+  protected readonly value = computed(() => {
+    const lower = this.cfg().displayScale?.lower ?? 0;
+    return valueOnScale(this.reading().value, lower, this.cfg().displayScale?.upper ?? lower + 100) ?? lower;
+  });
 }

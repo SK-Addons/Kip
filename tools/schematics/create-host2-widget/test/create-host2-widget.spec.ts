@@ -106,8 +106,7 @@ describe('create-host2-widget schematic', () => {
 
   it('shows the unit of a number path after the reading', async () => {
     const tree = await run();
-    expect(read(tree, `${WIDGET}.ts`)).toContain('this.units.getSymbol(');
-    expect(read(tree, `${WIDGET}.html`)).toContain('[unit]="unit()"');
+    expect(read(tree, `${WIDGET}.html`)).toContain('[unit]="reading().unit"');
   });
 
   it('leaves unit options out for a string path', async () => {
@@ -116,8 +115,7 @@ describe('create-host2-widget schematic', () => {
     const config = read(tree, CONFIG);
     expect(config).toContain("pathType: 'string'");
     expect(config).not.toContain('convertUnitTo');
-    expect(component).toContain('signal<string | null>');
-    expect(component).not.toContain('UnitsService');
+    expect(component).toContain("reading<string>('signalKPath')");
     expect(read(tree, `${WIDGET}.html`)).not.toContain('[unit]');
   });
 
@@ -125,7 +123,7 @@ describe('create-host2-widget schematic', () => {
     const tree = await run({ zonesSupport: true });
     const component = read(tree, `${WIDGET}.ts`);
     expect(read(tree, CONFIG)).toContain('ignoreZones: false');
-    expect(component).toContain('resolveZoneAwareColor');
-    expect(read(tree, `${WIDGET}.spec.ts`)).toContain('when zones are ignored');
+    expect(component).toContain('zoneColorVar(state)');
+    expect(read(tree, `${WIDGET}.spec.ts`)).toContain('alarm zone');
   });
 });

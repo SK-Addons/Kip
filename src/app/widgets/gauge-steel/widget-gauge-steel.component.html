@@ -1,18 +1,18 @@
-<div class="wrapper">
+<div class="wrapper" [kipStale]="reading()">
   <gauge-steel
     [widgetUUID]="id()"
-    [subType]="normalizedConfig().gauge.subType"
-    [barGauge]="normalizedConfig().gauge.digitalMeter"
-    [radialSize]="normalizedConfig().gauge.radialSize"
-    [backgroundColor]="normalizedConfig().gauge.backgroundColor"
-    [frameColor]="normalizedConfig().gauge.faceColor"
-    [minValue]="normalizedConfig().displayScale.lower"
-    [maxValue]="normalizedConfig().displayScale.upper"
-    [decimals]="normalizedConfig().numDecimal"
+    [subType]="cfg().gauge.subType"
+    [barGauge]="cfg().gauge.digitalMeter"
+    [radialSize]="cfg().gauge.radialSize"
+    [backgroundColor]="cfg().gauge.backgroundColor"
+    [frameColor]="cfg().gauge.faceColor"
+    [minValue]="cfg().displayScale.lower"
+    [maxValue]="cfg().displayScale.upper"
+    [decimals]="cfg().numDecimal"
     [zones]="zones()"
     [title]="title()"
-    [units]="gaugeUnits()"
-    [value]="dataValue()"
+    [units]="units()"
+    [value]="value()"
     [themeColors]="theme()"
   ></gauge-steel>
 </div>

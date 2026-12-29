@@ -1,21 +1,10 @@
-/**
- * Responsibilities:
- *  - Reactive config via WidgetRuntimeDirective
- *  - Data subscription via WidgetDataDirective
- *  - Zones from the path's Signal K metadata (highlights + state colors)
- */
-import { Component, effect, input, inject, untracked, computed, signal } from '@angular/core';
-import type { IDataHighlight } from '../../core/interfaces/widgets-interface';
-import { adjustLinearScaleAndMajorTicks, IScale } from '../../core/utils/data-scales.util';
-import { getHighlights } from '../../core/utils/zones-highlight.util';
-import { getColors, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
+import { Component, computed, inject, input } from '@angular/core';
+import { paletteColorVar } from '../../core/theme/theme-colors.util';
+import { ITheme } from '../../core/theme/theme.service';
+import { adjustLinearScaleAndMajorTicks } from '../../core/utils/data-scales.util';
 import { gaugeTweenMs } from '../../core/utils/widget-tween.util';
-import { formatFixed } from '../../core/utils/number-format.util';
-import { States, TState } from '../../core/interfaces/signalk-interfaces';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { UnitsService } from '../../core/data/units.service';
-import { ITheme } from '../../core/theme/theme.service';
 import { BarGaugeComponent } from '../../widget-kit/gauges/bar-gauge/bar-gauge.component';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { DEFAULT_CONFIG } from './widget-gauge-ng-linear.config';
@@ -27,75 +16,16 @@ import { DEFAULT_CONFIG } from './widget-gauge-ng-linear.config';
   imports: [BarGaugeComponent, WidgetLayoutComponent]
 })
 export class WidgetGaugeNgLinearComponent {
-  // Host2 functional inputs
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
 
-  private readonly streams = inject(WidgetDataDirective);
-  private readonly unitsService = inject(UnitsService);
+  protected readonly cfg = widgetConfig(DEFAULT_CONFIG);
+  protected readonly reading = inject(WidgetDataDirective).reading('gaugePath');
 
-  // Reactive presentation
-  /** Clamped value; undefined until the first datapoint arrives, null when the path has no value. */
-  protected value = signal<number | null | undefined>(undefined);
-  protected shouldRenderGauge = computed(() => this.value() !== undefined);
-  private currentState = signal<string>(States.Normal);
-
-  protected readonly normalizedConfig = widgetConfig(DEFAULT_CONFIG);
-  private gaugePathConfig = computed(() => this.normalizedConfig().paths?.gaugePath);
-  private lower = computed(() => this.normalizedConfig().displayScale?.lower ?? 0);
-  private upper = computed(() => this.normalizedConfig().displayScale?.upper ?? 100);
-
+  protected readonly title = computed(() => this.cfg().title || 'Linear');
   /** Tick values; bar-gauge shows them only when ticks are enabled. */
-  protected scale = computed<IScale>(() => adjustLinearScaleAndMajorTicks(this.lower(), this.upper()));
-  protected highlights = computed<IDataHighlight[]>(() => {
-    const zones = this.streams.metaOf('gaugePath')()?.zones;
-    const cfg = this.normalizedConfig();
-    const theme = this.theme();
-    const gaugePathCfg = this.gaugePathConfig();
-
-    if (!zones?.length || !theme || cfg.ignoreZones || !gaugePathCfg) return [];
-    return getHighlights(zones, theme, gaugePathCfg.convertUnitTo ?? '', this.unitsService, this.scale().min, this.scale().max);
-  });
-  protected title = computed(() => this.normalizedConfig().title || 'Linear');
-  protected unit = computed(() => this.unitsService.getSymbol(this.gaugePathConfig()?.convertUnitTo));
-
-  protected valueText = computed(() => {
-    const v = this.value();
-    const cfg = this.normalizedConfig();
-    return v == null ? '--' : formatFixed(v, cfg.numInt ?? 1, cfg.numDecimal ?? 0);
-  });
-
-  /** Bar, marker and value: the widget colour, or the zone colour for the state Signal K sends. */
-  protected barColor = computed(() => {
-    const theme = this.theme();
-    if (!theme) return '';
-    const cfg = this.normalizedConfig();
-    return resolveZoneAwareColor(this.currentState() as TState, getColors(cfg.color ?? 'contrast', theme).color, theme, !!cfg.ignoreZones);
-  });
-
-  protected animationMs = computed(() => gaugeTweenMs(this.gaugePathConfig()?.sampleTime));
-
-  constructor() {
-    // Observe data stream reactively
-    effect(() => {
-      const theme = this.theme();
-      const gaugePathCfg = this.gaugePathConfig();
-      const lower = this.lower();
-      const upper = this.upper();
-      if (!theme || !gaugePathCfg?.path) return;
-
-      untracked(() => this.streams.observe('gaugePath', path => {
-        const raw = (path?.data?.value as number) ?? null;
-        if (raw == null) {
-          this.value.set(null);
-        } else {
-          this.value.set(Math.min(Math.max(raw, lower), upper));
-        }
-        if (path.state !== this.currentState()) {
-          this.currentState.set(path.state);
-        }
-      }));
-    });
-  }
+  protected readonly scale = computed(() => adjustLinearScaleAndMajorTicks(this.cfg().displayScale?.lower ?? 0, this.cfg().displayScale?.upper ?? 100));
+  protected readonly color = computed(() => paletteColorVar(this.cfg().color));
+  protected readonly animationMs = computed(() => gaugeTweenMs(this.cfg().paths?.gaugePath?.sampleTime));
 }
