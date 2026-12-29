@@ -443,6 +443,26 @@ describe('WidgetInverterComponent', () => {
     expect(first()).toMatchObject({ feedingIn, power: `${n(watts, 0)}W`, bars: { Output: { text: `0 / ${n(4000, 0)} W`, pct: 0 } } });
   });
 
+  it('masks what a stale power says of the feed-in, and says nothing of it while off', async () => {
+    // Without a current, which would give a live power.
+    await create([update(`${MULTI}.dc.voltage`, 12.8), update(`${MULTI}.acout.power`, -150)]);
+    push(staleUpdate(`${MULTI}.acout.power`, -150));
+    const feedIn = () => [...host().querySelectorAll('span')].find(span => text(span) === 'Feeding in');
+    expect(feedIn()?.classList.contains('kip-stale-mask')).toBe(true);
+
+    push(update(`${MULTI}.inverterMode`, 'off'));
+    expect(first()).toMatchObject({ off: true, power: '0W', feedingIn: false });
+    expect(feedIn()).toBeUndefined();
+  });
+
+  it('masks a feed-in that only a stale current says', async () => {
+    await create([update(`${MULTI}.dc.voltage`, 12.8), update(`${MULTI}.acout.current`, -5)]);
+    expect(first().feedingIn).toBe(true);
+    push(staleUpdate(`${MULTI}.acout.current`, -5));
+    const feedIn = [...host().querySelectorAll('span')].find(span => text(span) === 'Feeding in');
+    expect(feedIn?.classList.contains('kip-stale-mask')).toBe(true);
+  });
+
   describe('charger half', () => {
     const CHARGER = 'self.electrical.chargers.276';
     const charger = [

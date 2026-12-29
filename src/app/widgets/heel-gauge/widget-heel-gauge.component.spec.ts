@@ -107,6 +107,19 @@ describe('WidgetHeelGaugeComponent', () => {
     expect(Number(el.querySelector('.value-unit tspan')?.getAttribute('dy'))).toBe(-raise);
   });
 
+  it('says Level when the number shown is 0, else the side', () => {
+    fixture.detectChanges();
+    const shown = (heel: number) => {
+      send(heel);
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('.value-unit')?.textContent;
+    };
+    expect(shown(0.04)).toBe('°Level');
+    expect(shown(-0.04)).toBe('°Level');
+    expect(shown(0.06)).toBe('°Stbd');
+    expect(shown(-3)).toBe('°Port');
+  });
+
   it('should hide the needles and show dashes for a missing reading', () => {
     fixture.detectChanges();
     send(3);

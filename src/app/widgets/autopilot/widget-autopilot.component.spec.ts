@@ -40,7 +40,7 @@ describe('WidgetAutopilotComponent', () => {
   const push = (key: string, value: unknown) => observers.get(key)?.({ data: { value } });
 
   const requestsMock = {
-    subscribeRequest: () => EMPTY,
+    subscribeRequest: vi.fn(() => EMPTY),
     putRequest: vi.fn()
   };
 
@@ -114,6 +114,15 @@ describe('WidgetAutopilotComponent', () => {
     expect(label).toBe('Disengage');
   });
 
+  it('listens to the answers of its commands once, however often it starts', () => {
+    requestsMock.subscribeRequest.mockClear();
+    runtimeOptions.autopilot.apiVersion = 'v1';
+    const again = TestBed.runInInjectionContext(() => new WidgetAutopilotComponent()) as unknown as { startWidget(): void };
+    again.startWidget();
+    again.startWidget();
+    expect(requestsMock.subscribeRequest).toHaveBeenCalledTimes(1);
+  });
+
   it('reads the v1 mode on the state path', () => {
     runtimeOptions.autopilot.apiVersion = 'v1';
     const internals = component as unknown as { startWidget(): void; apMode(): string | null };
@@ -171,6 +180,8 @@ describe('WidgetAutopilotComponent', () => {
     (component as unknown as { startWidget(): void }).startWidget();
 
     push('autopilotState', 'auto');
+    expect(data.usedReadings().sort()).toEqual(['autopilotTargetHeading', 'headingMag', 'rudderAngle']);
+    push('autopilotState', 'route');
     expect(data.usedReadings().sort()).toEqual(['autopilotTargetHeading', 'courseXte', 'headingMag', 'rudderAngle']);
     push('autopilotState', 'wind');
     expect(data.usedReadings().sort()).toEqual(['autopilotTargetWindHeading', 'headingMag', 'rudderAngle', 'windAngleApparent']);

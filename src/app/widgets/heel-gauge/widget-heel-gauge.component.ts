@@ -114,8 +114,11 @@ export class WidgetHeelGaugeComponent implements OnDestroy {
   protected readonly angleSide = computed(() => {
     const v = this.angleDeg();
     if (v == null) return '';
-    const side = v > 0 ? 'Stbd' : v < 0 ? 'Port' : 'Level';
-    return this.normalizedConfig().gauge?.sideLabel ? side : '';
+    const { gauge, numDecimal } = this.normalizedConfig();
+    if (!gauge?.sideLabel) return '';
+    // Level when the number shown is 0, whatever is left of the heel.
+    if (Number(v.toFixed(numDecimal ?? 1)) === 0) return 'Level';
+    return v > 0 ? 'Stbd' : 'Port';
   });
   protected readonly displayValue = computed(() => {
     const v = this.angleDeg();

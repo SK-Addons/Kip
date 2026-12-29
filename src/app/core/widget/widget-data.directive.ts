@@ -2,7 +2,7 @@ import { computed, Directive, DestroyRef, effect, inject, Injector, OnDestroy, S
 import { DatasetStreamService, IDatasetServiceDatapoint } from '../history/dataset-stream.service';
 import { IWidgetStaleness, WidgetStalenessTracker } from './widget-staleness-tracker.util';
 import { isWildcardPath } from '../utils/wildcard-path.util';
-import { DataService, emptyPathUpdate, IPathUpdate } from '../data/data.service';
+import { DataService, emptyPathUpdate, IPathStaleness, IPathUpdate } from '../data/data.service';
 import { UnitsService } from '../data/units.service';
 import type { WidgetConfig } from './widget-config';
 import { type Reading, readingOf } from './widget-reading';
@@ -463,13 +463,16 @@ export class WidgetDataDirective implements OnDestroy {
    *
    * @param uuid The dataset UUID.
    * @param next Receives the first batch of points (an array), then each live point.
+   * @param onStaleness Receives the staleness of the source path with each of its updates: for `[kipStale]`, in a
+   * widget that shows several datasets.
    * @returns The subscription, or null when the dataset does not exist (yet).
    *
    * @example
    * this.datasetSub?.unsubscribe();
    * this.datasetSub = this.streams.observeDataset(this.id(), pointOrBatch => this.plot(pointOrBatch));
    */
-  public observeDataset(uuid: string, next: (pointOrBatch: IDatasetServiceDatapoint | IDatasetServiceDatapoint[]) => void): Subscription | null {
+  public observeDataset(uuid: string, next: (pointOrBatch: IDatasetServiceDatapoint | IDatasetServiceDatapoint[]) => void,
+    onStaleness?: (staleness: IPathStaleness) => void): Subscription | null {
     const datasets = this.injector.get(DatasetStreamService);
     const points$ = datasets.getDatasetBatchThenLiveObservable(uuid);
     if (!points$) return null;
@@ -480,6 +483,7 @@ export class WidgetDataDirective implements OnDestroy {
       sub.add(source$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(update => {
         this.staleTracker.arrive(key, uuid, update);
         this.staleTracker.delivered(key, uuid, true);
+        onStaleness?.(update.staleness);
       }));
     }
     sub.add(() => this.staleTracker.forget(key));
@@ -524,19 +528,8 @@ export class WidgetDataDirective implements OnDestroy {
    * this.streams.observe('devices', (update, path) => this.enqueue(path, update));
    * this.flush();
    *
-   * // Single path numeric widget
-   * this.streams.observe('speed', update => {
-   *   this.speed.set(update.data.value as number); // Auto unit-converted
-   * });
-   *
-   * // Multiple paths - call observe() once per path
-   * this.streams.observe('windSpeed', update => this.windSpeed.set(update.data.value));
-   * this.streams.observe('windAngle', update => this.windAngle.set(update.data.value));
-   * this.streams.observe('boatSpeed', update => {
-   *   let myValue: number;
-   *   // custom processing
-   *   this.boatSpeed.set(myValue);
-   * });
+   * // Exact path: only for what needs each update, such as a history. To show the value, `reading()`.
+   * this.streams.observe('speed', update => this.addSample(update.data.value)); // Auto unit-converted
    * ```
    *
    * @param pathName Logical path key from widget config (config.paths[pathName])

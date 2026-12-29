@@ -60,6 +60,9 @@ describe('WidgetRacerLineComponent', () => {
     show('dtsPath', 15);
     expect([element('.mark-ocs'), accent()]).toEqual([null, 'yellow']);
 
+    show('dtsPath', 0);
+    expect([element('.mark-ocs'), accent()]).toEqual([null, 'orange']);
+
     show('dtsPath', -2);
     expect([text('.mark-ocs'), accent()]).toEqual(['OCS', 'red']);
   });

@@ -22,7 +22,7 @@
  *
  * @requires AutopilotApiClientService (V2), SignalkRequestsService (V1), Angular Signals
  */
-import { Component, OnInit, OnDestroy, inject, signal, untracked, DestroyRef, computed, input, effect } from '@angular/core';
+import { Component, OnDestroy, inject, signal, untracked, computed, input, effect } from '@angular/core';
 import { TitleCasePipe } from '@angular/common';
 import { IWidget } from '../../core/interfaces/widgets-interface';
 import { SvgAutopilotComponent } from './svg-autopilot/svg-autopilot.component';
@@ -108,7 +108,7 @@ export function apModeKind(name: string | null): TApMode {
     styleUrls: ['./widget-autopilot.component.scss'],
     imports: [SvgAutopilotComponent, TitleCasePipe, WidgetEmbeddedComponent],
 })
-export class WidgetAutopilotComponent implements OnInit, OnDestroy {
+export class WidgetAutopilotComponent implements OnDestroy {
   // Host2 functional inputs (provided by widget-host2 wrapper)
   public id = input.required<string>();
   public type = input.required<string>();
@@ -119,7 +119,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
 
   private readonly _requests = inject(SignalkRequestsService);
   private readonly autopilot = inject(AutopilotApiClientService);
-  private readonly _destroyRef = inject(DestroyRef);
 
   /** V2 device id from the widget options. */
   private instanceId = '';
@@ -162,7 +161,7 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   private readonly headingMag = this.streams.reading<number>('headingMag', () => this.hasPilot() && !this.headingDirectionTrue());
   private readonly appWind = this.streams.reading<number>('windAngleApparent', () => this.hasPilot() && this.apKind() === 'wind');
   private readonly rudderAngle = this.streams.reading<number>('rudderAngle', () => this.hasPilot());
-  private readonly xteReading = this.streams.reading<number>('courseXte', () => this.hasPilot() && ['auto', 'route'].includes(this.apKind()));
+  private readonly xteReading = this.streams.reading<number>('courseXte', () => this.hasPilot() && this.apKind() === 'route');
   /** V2 publishes one target; V1 has one per steering kind. */
   private readonly v2Target = this.streams.reading<number>('autopilotV2Target', () => this.hasPilot() && this.isV2());
   private readonly v1TargetHeading = this.streams.reading<number>('autopilotTargetHeading', () => this.hasPilot() && !this.isV2() && this.apKind() !== 'wind');
@@ -183,7 +182,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   protected readonly autopilotApiVersion = computed(() => this.autopilotConfig().apiVersion);
   protected readonly targetPilotHeadingTrue = computed<boolean>(() => this.autopilotConfig().courseDirectionTrue ?? false);
   protected readonly headingDirectionTrue = computed<boolean>(() => this.autopilotConfig().headingDirectionTrue ?? false);
-  protected readonly displayApMode = computed<TApMode>(() => this.apKind());
 
   // Keypad buttons & layout
   protected apGrid = computed(() => this.apMode() ? 'grid' : 'none');
@@ -237,14 +235,11 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   // Widget messaging countdown
   protected countdownOverlayVisibility = signal<string>('hidden');
   protected countdownOverlayText = signal<string>('');
-  protected msgOverlayVisibility = signal<string>('hidden');
-  protected msgOverlayText = signal<string>('');
   protected errorOverlayVisibility = signal<string>('hidden');
   protected errorOverlayText = signal<string>('');
   private handleCountDownCounterTimeout: ReturnType<typeof setTimeout> | undefined = undefined;
   private handleConfirmActionTimeout: ReturnType<typeof setTimeout> | undefined = undefined;
   private handleDisplayErrorTimeout: ReturnType<typeof setTimeout> | undefined = undefined;
-  private handleMessageTimeout: ReturnType<typeof setTimeout> | undefined = undefined;
   private isPersistentError = false; // Track if current error should persist
   protected countDownValue = -1;
   private actionToBeConfirmed = "";
@@ -280,8 +275,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     return menuItems;
   });
   protected menuOpen = signal<boolean>(false);
-  protected readonly itemHeight = 60;
-  protected readonly padding = 20;
 
   // The widgets shown inside the autopilot: what differs from their defaults.
   protected readonly nextWpt: IWidget = {
@@ -323,6 +316,11 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
   };
 
   constructor() {
+    // The answers to the V1 commands, once for the life of the widget.
+    this._requests.subscribeRequest().pipe(takeUntilDestroyed()).subscribe(result => {
+      if (result.widgetUUID === this.id()) this.commandReceived(result);
+    });
+
     effect(() => {
       this.config();
       untracked(() => {
@@ -335,10 +333,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
         this.startWidget();
       });
     });
-  }
-
-  ngOnInit() {
-    this.startWidget();
   }
 
   protected startWidget(): void {
@@ -468,18 +462,8 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
       }
     });
 
-    // Subscribe to V1 autopilot PUT state changes
-    this.subscribePutResponse();
     // Not used in V1, but needed for UI state management
     this.apState.set(null);
-  }
-
-  private subscribePutResponse(): void {
-    this._requests.subscribeRequest().pipe(takeUntilDestroyed(this._destroyRef)).subscribe(requestResult => {
-      if (requestResult.widgetUUID == this.id()) {
-        this.commandReceived(requestResult);
-      }
-    });
   }
 
   protected async buildAndSendCommand(cmd: string): Promise<void> {
@@ -789,9 +773,6 @@ export class WidgetAutopilotComponent implements OnInit, OnDestroy {
     }
     if (this.handleDisplayErrorTimeout !== undefined) {
       clearTimeout(this.handleDisplayErrorTimeout);
-    }
-    if (this.handleMessageTimeout !== undefined) {
-      clearTimeout(this.handleMessageTimeout);
     }
   }
 }

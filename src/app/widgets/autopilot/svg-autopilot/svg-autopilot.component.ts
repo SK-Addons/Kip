@@ -10,7 +10,7 @@ import { TApMode } from '../autopilot.interfaces';
 const TWEEN = 'autopilot';
 
 /** Corner readout with no reading. */
-const NO_READING = { value: '--', unit: '', side: '', direction: '' };
+const NO_READOUT = { value: '--', unit: '', side: '', direction: '' };
 
 @Component({
   selector: 'app-svg-autopilot',
@@ -54,10 +54,9 @@ export class SvgAutopilotComponent implements OnDestroy {
   protected readonly apModeReadout = computed<{ value: string; unit: string; side: string; direction: string }>(() => {
     const state = this.apMode();
     switch (state) {
-      case "auto":
       case "route": {
         const xteValue = this.courseXte();
-        if (xteValue == null || !Number.isFinite(xteValue)) return NO_READING;
+        if (xteValue == null || !Number.isFinite(xteValue)) return NO_READOUT;
         const direction = xteValue < 0 ? ' Port' : xteValue > 0 ? ' Stbd' : '';
         const xte = Math.abs(xteValue);
         return xte > 185
@@ -66,7 +65,7 @@ export class SvgAutopilotComponent implements OnDestroy {
       }
       case "wind": {
         const awaRaw = this.appWindAngle();
-        if (awaRaw == null || !Number.isFinite(awaRaw)) return NO_READING;
+        if (awaRaw == null || !Number.isFinite(awaRaw)) return NO_READOUT;
         const awa = Math.round(awaRaw);
         // The degree sign is drawn after the value, smaller (see the template).
         return { value: String(Math.abs(awa)), unit: '', side: awa ? awa > 0 ? 'S' : 'P' : '', direction: '' };
@@ -89,7 +88,9 @@ export class SvgAutopilotComponent implements OnDestroy {
   protected lockedHdg = computed<number | null>(() => {
     const target = this.autopilotTarget();
     if (target == null || !Number.isFinite(target)) return null;
-    return Math.round(target);
+    const degrees = Math.round(target);
+    // A wind target is an angle to a side; others are directions, from 0 to 359.
+    return ['wind', 'true wind'].includes(this.apMode()) ? degrees : normalizeAngle(degrees);
   });
   protected lockedHdgAnnotation = computed(() => {
     const state = this.apMode();
@@ -124,7 +125,7 @@ export class SvgAutopilotComponent implements OnDestroy {
         });
         return;
       }
-      const next = Math.round(heading);
+      const next = normalizeAngle(Math.round(heading));
       untracked(() => {
         if (this.dialShown != null && this.compassAngle() === next) return;
         this.compassAngle.set(next);

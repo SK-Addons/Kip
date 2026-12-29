@@ -178,18 +178,23 @@ function linesOf(source: Source): { label: string; line: Line }[] {
   });
 }
 
-function sourceView(source: Source, lines: LineView[]): SourceView {
+/** A line of a source that is off: its current is 0, as the power of the source. */
+function idleLine(line: LineView, voltage: Reading<number>): LineView {
+  return { ...line, pct: 0, current: line.current.value === null ? line.current : offZero(line.current, voltage) };
+}
+
+function sourceView(source: Source, sentLines: LineView[]): SourceView {
   const { mode, total } = source;
-  const voltage = averageVoltage(lines);
-  const frequency = firstLive(lines[0].frequency, ...lines.slice(1).map(line => line.frequency));
+  const voltage = averageVoltage(sentLines);
+  const frequency = firstLive(sentLines[0].frequency, ...sentLines.slice(1).map(line => line.frequency));
 
-  const sentOrSum = firstLive(total, totalOf(lines.map(line => line.power), 'W'));
-  const off = areLinesOff(lines) && holdsFor(voltage, [sentOrSum, ...lines.map(line => line.current)]);
+  const sentOrSum = firstLive(total, totalOf(sentLines.map(line => line.power), 'W'));
+  const off = areLinesOff(sentLines) && holdsFor(voltage, [sentOrSum, ...sentLines.map(line => line.current)]);
   const power = off ? offZero(sentOrSum, voltage) : sentOrSum;
-  const state = mostSevereState([mode, total, ...lines.flatMap(line => LINE_METRIC_NAMES.map(metric => line[metric]))].map(reading => reading.state));
+  const lines = off ? sentLines.map(line => idleLine(line, voltage)) : sentLines;
+  const state = mostSevereState([mode, total, ...sentLines.flatMap(line => LINE_METRIC_NAMES.map(metric => line[metric]))].map(reading => reading.state));
 
-  const top = busiestLine(lines);
-  const busiest = { ...top, pct: off ? 0 : top.pct };
+  const busiest = busiestLine(lines);
   const { limit } = busiest;
   const details = [{ reading: voltage, decimals: 0 }, { reading: frequency, decimals: 1 }];
   const several = lines.length > 1;

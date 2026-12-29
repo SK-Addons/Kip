@@ -8,10 +8,10 @@ import { isEmpty, isStale, type StaleInput } from './stale-reading';
  * under fades, and neither moves nor changes; screen readers hear "Stale data". Inside a
  * `kipStaleGroup` whose readings are all stale, the group shows the mask instead, and the widget
  * host when all the widget's data is stale. The look is in `styles-common/_stale-data.scss`; the
- * widget only shows the last good value (`shownValue()`).
+ * widget only shows the last good value, which the reading holds.
  *
  * @example
- * <div class="tile" [kipStale]="r.staleness">
+ * <div class="tile" [kipStale]="r.reading">
  *   <span class="label">{{ r.label }}</span><span class="value">{{ r.valueText }}</span>
  * </div>
  */

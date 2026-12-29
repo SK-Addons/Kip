@@ -164,6 +164,16 @@ describe('WidgetAcComponent', () => {
     expect(row('Shore')).toMatchObject({ off: true, state: 'Off', power: '0W', fills: [0] });
   });
 
+  it('leaves no old current on the lines of a source that is off', async () => {
+    const lines = ['A', 'B'].flatMap(phase => [update(`${GEN}.phase.${phase}.lineNeutralVoltage`, 230), update(`${GEN}.phase.${phase}.current`, 10)]);
+    await create(lines);
+    push(...['A', 'B'].flatMap(phase => [
+      update(`${GEN}.phase.${phase}.lineNeutralVoltage`, 0),
+      FakeWidgetData.staleUpdate(`${GEN}.phase.${phase}.current`, 10)
+    ]));
+    expect(row('Generator')).toMatchObject({ off: true, fills: [0, 0], phases: [['L1', '0V', `${n(0, 1)}A`], ['L2', '0V', `${n(0, 1)}A`]] });
+  });
+
   it('takes the display name of Signal K from the first line that has one, then the published name', async () => {
     await create([...boat, update(`${SHORE}.name`, 'Pontoon')]);
     expect(rows().map(shown => shown.name)).toEqual(['Generator', 'Pontoon']);

@@ -478,12 +478,6 @@ export const DemoDashboardsConfig: Dashboard[] = [
                   "source": "default",
                   "convertUnitTo": "deg",
                   "sampleTime": 500
-                },
-                "windAngleTrueWater": {
-                  "path": "self.environment.wind.angleTrueWater",
-                  "source": "default",
-                  "convertUnitTo": "deg",
-                  "sampleTime": 500
                 }
               },
               "autopilot": {

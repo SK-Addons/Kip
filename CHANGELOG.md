@@ -31,6 +31,9 @@
 * Battery Monitor, Charger, Solar Charger, Simple Linear, Numeric, Position (decimal degrees), Linear, Radial, Heel gauge, Slider, Windsteer, Racesteer, Racer Start Line, Autopilot, Pitch & Heel, Data Chart and Wind Trends widgets, and the speed, distances and angles of an AIS target, write numbers as your browser's language does, as Engine and Tanks do. Battery Monitor, Charger and Solar Charger show a power in kW from 1000 W up.
 * Numeric, Text, Date & Time, Position, Compass, Linear, Radial, Classic Steel and Heel gauge widgets: a stale value stays, faded and hard to read on purpose. Position fades as soon as its latitude or its longitude is stale.
 * Pitch & Heel widget: a stale pitch or heel keeps its last value, faded, and the drawing fades as soon as one of the two is stale.
+* Wind Trends widget: when only the wind speed or only its direction is stale, that number fades and the other stays live.
+* Heel gauge widget: the side reads Level when the number shown is 0.
+* Classic Steel widget: it shows the short unit, as the other gauges do (`kn`, not `knots`).
 * AIS Radar widget: the details of a target show its speed in knots. Before, they showed metres per second under the name of knots.
 * Engine widget: a number past the end of the scale set in Signal K, or of the maximum RPM, stops at that end, like the needle or bar. On a dial with KIP's own scale, the number stays the true one.
 * Windsteer and Racesteer widgets: when data is stale, its marker or number leaves the dial, so an old direction is never shown among live ones. The readouts around the dial keep their last value, faded and hard to read on purpose.

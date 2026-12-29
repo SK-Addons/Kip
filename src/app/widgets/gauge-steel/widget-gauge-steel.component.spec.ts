@@ -64,6 +64,11 @@ describe('WidgetSteelGaugeComponent', () => {
     expect(gauge().zones()).toBe(zones);
   });
 
+  it('shows the symbol of the unit', () => {
+    show({ value: 5, unit: 'kn' });
+    expect(gauge().units()).toBe('kn');
+  });
+
   it('is under the stale mask, with its last value, while stale', () => {
     show({ value: 12, staleness: { stale: true, since: null, lastValue: 12 } });
     expect(query('.wrapper')?.classList.contains('kip-stale-mask')).toBe(true);

@@ -108,6 +108,8 @@ interface InverterView extends Pick<Inverter, 'id' | 'frequency' | 'temperature'
   charging: boolean;
   /** Power comes back from the AC output (AC-coupled PV). */
   feedingIn: boolean;
+  /** What says it: the power, else the current. */
+  outputFlow: Reading<number>;
   bars: BarView[];
   stateText: string;
   stateColor: string;
@@ -175,6 +177,7 @@ export class WidgetInverterComponent {
     const offCause = offReading(mode, voltage, total, lines);
     const off = offCause !== null;
     const power = offCause ? offZero(total, offCause) : total;
+    const amps = totalOf(currents, 'A');
     const outputState = mostSevereState([mode, ...lines.flatMap(line => [line.voltage, line.current, line.power])].map(reading => reading.state));
 
     // The battery side: of the inverter, else of its charger half.
@@ -195,7 +198,8 @@ export class WidgetInverterComponent {
         { reading: combine([batteryPower], Math.abs, 'W'), decimals: 0 }
       ],
       charging: (batteryCurrent.value ?? 0) > 0.2,
-      feedingIn: isFeedingIn(total.value, totalOf(currents, 'A').value, pv.value),
+      feedingIn: !off && isFeedingIn(total.value, amps.value, pv.value),
+      outputFlow: total.value === null ? amps : power,
       bars: [this.outputBar(lines, power, off), this.shoreBar(inverter), this.pvBar(pv)].filter(bar => bar !== null),
       stateText: modeText || (off ? 'Off' : ''),
       stateColor: modeColor(modeText),

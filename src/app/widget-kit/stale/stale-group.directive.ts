@@ -14,8 +14,8 @@ import { StaleGroup, StaleMembers, type StaleMember } from './stale-group';
  *
  * @example
  * <div class="battery-row" kipStaleGroup>
- *   <span [kipStale]="b.voltageStale">{{ b.voltageText }}</span>
- *   <span [kipStale]="b.currentStale">{{ b.currentText }}</span>
+ *   <span [kipStale]="b.voltage">{{ b.voltageText }}</span>
+ *   <span [kipStale]="b.current">{{ b.currentText }}</span>
  * </div>
  *
  * <div class="engine" kipStaleGroup #group="kipStaleGroup">
