@@ -1,4 +1,3 @@
-import type { UnitsService } from '../../core/data/units.service';
 import { zoneHighlights } from '../../core/utils/zones-highlight.util';
 import type { Reading } from '../../core/widget/widget-reading';
 
@@ -7,15 +6,6 @@ export interface ElectricalBand {
   left: number;
   width: number;
   color: string;
-}
-
-/**
- * A temperature already converted to the user's display unit (KIP's Temperature default), with
- * that unit's symbol: '21.5 °C', '70 °F', '294.6 K'. Empty when there is no reading.
- */
-export function formatTemperature(units: UnitsService, value: number | null | undefined, decimals: number): string {
-  if (value == null || !Number.isFinite(value)) return '';
-  return `${value.toFixed(decimals)} ${units.getSymbol(units.getDefaults().Temperature)}`;
 }
 
 /** An id or mode as a label: 'shorePower' -> 'Shore Power', 'gen_set' -> 'Gen set'. */

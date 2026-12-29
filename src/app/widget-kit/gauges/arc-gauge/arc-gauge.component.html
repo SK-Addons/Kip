@@ -1,0 +1,12 @@
+<div class="arc-dial" [kipStale]="reading()">
+  <svg viewBox="0 0 100 92" aria-hidden="true">
+    <path class="arc-track" pathLength="100" [attr.d]="path" />
+    @for (b of bands(); track $index) {
+      <path class="arc-band" pathLength="100" [attr.d]="path" [attr.stroke]="b.color" [attr.stroke-dasharray]="'0 ' + b.left + ' ' + b.width + ' 100'" />
+    }
+    @if (pct() > 0) {
+      <path class="arc-value" pathLength="100" [attr.d]="path" [attr.stroke]="color()" [attr.stroke-dasharray]="pct() + ' 100'" />
+    }
+  </svg>
+</div>
+<div class="arc-text"><ng-content /></div>

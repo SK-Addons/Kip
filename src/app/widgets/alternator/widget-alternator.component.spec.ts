@@ -1,294 +1,214 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
-import { WidgetAlternatorComponent } from './widget-alternator.component';
-import { PATHS } from './widget-alternator.config';
-import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
-import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
-import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
+import type { IPathUpdateWithPath } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
 import { States } from '../../core/interfaces/signalk-interfaces';
-import type { ITheme } from '../../core/theme/theme.service';
-import { getElectricalWidgetFamilyDescriptor } from '../../core/contracts/electrical-widget-family.contract';
-
-const themeMock = {
-  contrast: '#fff',
-  dim: '#ccc',
-  dimmer: '#999',
-  color: '#fff',
-  zoneNominal: '#00ff00',
-  zoneWarn: '#ffaa00',
-  zoneAlarm: '#ff0000',
-  zoneAlert: '#ff00ff'
-} as unknown as ITheme;
-
-const makeUpdate = (
-  path: string,
-  value: unknown,
-  state = States.Normal
-): IPathUpdateWithPath => ({
-  path,
-  update: {
-    data: { value, timestamp: new Date('2026-01-01T00:00:00.000Z') },
-    state,
-    staleness: FRESH_STALENESS, meta: null
-  }
-});
+import { formatNumber as n } from '../../core/utils/number-format.util';
+import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
+import { WidgetRuntimeDirective } from '../../core/widget/widget-runtime.directive';
+import { WidgetAlternatorComponent } from './widget-alternator.component';
+import { PATHS } from './widget-alternator.config';
 
 describe('WidgetAlternatorComponent', () => {
   let fixture: ComponentFixture<WidgetAlternatorComponent>;
-  let component: WidgetAlternatorComponent;
-  let liveSubject: Subject<IPathUpdateWithPath>;
+  let live: Subject<IPathUpdateWithPath>;
   let streams: FakeWidgetData;
 
-  const runtimeMock = { options: vi.fn() };
-  const unitsMock = {
-    convertToUnit: (_unit: string, value: unknown) => value,
-    getDefaults: () => ({ Temperature: 'celsius' }),
-    getSymbol: () => '°C'
+  const DEFAULTS = {
+    color: 'blue', ignoreZones: false, alternatorLayout: 'simple', alternatorRatedCurrentA: null as number | null,
+    alternator: { trackedDevices: [] as object[] } as object
   };
+  const options = signal(DEFAULTS);
+  const meta: Record<string, unknown> = {};
+  const units = {
+    convertToUnit: (unit: string, v: number) => unit === 'celsius' ? v - 273.15 : unit === 'rpm' ? v * 60 : v,
+    getDefaults: () => ({ Temperature: 'celsius' }),
+    getSymbol: (unit: string) => ({ celsius: '°C', percentraw: '%' } as Record<string, string>)[unit] ?? unit ?? ''
+  };
+  const { pathUpdate: update, staleUpdate } = FakeWidgetData;
+  const MAIN = 'self.electrical.alternators.main';
+  const boat = [
+    update(`${MAIN}.name`, 'Main alternator'),
+    update(`${MAIN}.chargingMode`, 'bulk'),
+    update(`${MAIN}.voltage`, 14.2),
+    update(`${MAIN}.current`, 60),
+    update(`${MAIN}.power`, 852),
+    update(`${MAIN}.temperature`, 345.15),
+    update(`${MAIN}.fieldDrive`, 78),
+    update(`${MAIN}.revolutions`, 100)
+  ];
+  const boatWith = (key: string, value: unknown) => [...boat.filter(({ path }) => path !== `${MAIN}.${key}`), update(`${MAIN}.${key}`, value)];
 
-  const setup = async (
-    initialUpdates: IPathUpdateWithPath[] = [],
-    options: Record<string, unknown> = {}
-  ) => {
-    liveSubject = new Subject<IPathUpdateWithPath>();
-    runtimeMock.options.mockReturnValue(options);
-    streams = new FakeWidgetData({ devices: { initial: initialUpdates, live$: liveSubject.asObservable() } });
-
+  const create = async (initial: IPathUpdateWithPath[], changed: Partial<typeof DEFAULTS> = {}) => {
+    TestBed.resetTestingModule();
+    options.set({ ...DEFAULTS, ...changed });
+    live = new Subject<IPathUpdateWithPath>();
+    streams = new FakeWidgetData({ devices: { initial, live$: live.asObservable() } }, path => meta[path] ?? null);
     await TestBed.configureTestingModule({
       imports: [WidgetAlternatorComponent],
       providers: [
         { provide: WidgetDataDirective, useValue: streams },
-        { provide: WidgetRuntimeDirective, useValue: runtimeMock },
-        { provide: UnitsService, useValue: unitsMock }
+        { provide: WidgetRuntimeDirective, useValue: { options } },
+        { provide: UnitsService, useValue: units }
       ]
     }).compileComponents();
-
     fixture = TestBed.createComponent(WidgetAlternatorComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('id', 'w-alternator-1');
+    fixture.componentRef.setInput('id', 'w-alternator');
     fixture.componentRef.setInput('type', 'widget-alternator');
-    fixture.componentRef.setInput('theme', themeMock);
+    fixture.componentRef.setInput('theme', {});
     fixture.detectChanges();
   };
-
-  afterEach(() => {
-    vi.useRealTimers();
-    TestBed.resetTestingModule();
-  });
-
-  it('observes the alternator path tree', async () => {
-    await setup();
-    const descriptor = getElectricalWidgetFamilyDescriptor('widget-alternator');
-    expect(PATHS).toMatchObject({ devices: { path: `${descriptor?.selfRootPath}.*` } });
-    expect(streams.observed).toEqual(['devices']);
-  });
-
-  it('does not process non-self electrical alternator prefix', async () => {
-    await setup([
-      makeUpdate('electrical.alternators.a1.voltage', 14.2)
-    ]);
-
-    const visible = (component as unknown as { visibleAlternatorIds: () => string[] }).visibleAlternatorIds();
-    expect(visible).toEqual([]);
-
-    const map = (component as unknown as { alternatorsById: () => Record<string, { voltage?: number | null }> }).alternatorsById();
-    expect(map.a1).toBeUndefined();
-  });
-
-
-
-  it('filters visible alternators by trackedDevices', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.alternators.a1.voltage', 14.2),
-        makeUpdate('self.electrical.alternators.a2.voltage', 14.1)
-      ],
-      { alternator: { trackedDevices: [{ id: 'a1' }] } }
-    );
-
-    const visible = (component as unknown as { visibleAlternatorIds: () => string[] }).visibleAlternatorIds();
-    expect(visible).toEqual(['a1']);
-    expect(streams.used.get('self.electrical.alternators.a1.voltage')).toBe(true);
-    expect(streams.used.get('self.electrical.alternators.a2.voltage')).toBe(false);
-  });
-
-  it('shows all discovered alternators when no trackedDevices are configured', async () => {
-    await setup([
-      makeUpdate('self.electrical.alternators.a1.voltage', 14.2),
-      makeUpdate('self.electrical.alternators.a2.voltage', 14.1)
-    ]);
-
-    const visible = (component as unknown as { visibleAlternators: () => { id: string }[] }).visibleAlternators();
-    expect(visible.map(v => v.id).sort()).toEqual(['a1', 'a2']);
-  });
-
-  it('falls back to showing all alternators when trackedDevices is cleared after being set', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.alternators.a1.voltage', 14.2),
-        makeUpdate('self.electrical.alternators.a2.voltage', 14.1)
-      ],
-      { alternator: { trackedDevices: [{ id: 'a1' }] } }
-    );
-
-    let visible = (component as unknown as { visibleAlternators: () => { id: string }[] }).visibleAlternators();
-    expect(visible.map(v => v.id)).toEqual(['a1']);
-
-    runtimeMock.options.mockReturnValue({ alternator: { trackedDevices: [] } });
-    (component as unknown as { applyConfig: (cfg: unknown) => void }).applyConfig(
-      { alternator: { trackedDevices: [] } }
-    );
-
-    visible = (component as unknown as { visibleAlternators: () => { id: string }[] }).visibleAlternators();
-    expect(visible.map(v => v.id).sort()).toEqual(['a1', 'a2']);
-  });
-
-  it('shows one card per alternator id, from a KIP 4.8 selection with one entry per source', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.alternators.a1.voltage', 14.2),
-        makeUpdate('self.electrical.alternators.a1.current', 45)
-      ],
-      {
-        alternator: {
-          trackedDevices: [
-            { id: 'a1', source: 'sourceA', key: 'a1||sourceA' },
-            { id: 'a1', source: 'sourceB', key: 'a1||sourceB' }
-          ]
-        }
-      } as never
-    );
-
-    const visible = (component as unknown as { visibleAlternators: () => { id: string; voltage?: number | null }[] }).visibleAlternators();
-    expect(visible.map(v => [v.id, v.voltage])).toEqual([['a1', 14.2]]);
-  });
-
-  it('parses alternator voltage and current keys', async () => {
-    await setup([
-      makeUpdate('self.electrical.alternators.a1.voltage', 14.2),
-      makeUpdate('self.electrical.alternators.a1.current', 45)
-    ]);
-
-    const map = (component as unknown as { alternatorsById: () => Record<string, { voltage?: number | null; current?: number | null }> }).alternatorsById();
-    expect(map.a1?.voltage).toBe(14.2);
-    expect(map.a1?.current).toBe(45);
-  });
-
-  it('derives power from voltage and current', async () => {
-    await setup();
-
-    liveSubject.next(makeUpdate('self.electrical.alternators.a1.voltage', 14.2));
-    liveSubject.next(makeUpdate('self.electrical.alternators.a1.current', 45));
-
-    const map = (component as unknown as { alternatorsById: () => Record<string, { power?: number | null }> }).alternatorsById();
-    expect(map.a1?.power).toBeCloseTo(639);
-  });
-
-  it('captures revolutions and fieldDrive', async () => {
-    await setup([
-      makeUpdate('self.electrical.alternators.a1.revolutions', 50),
-      makeUpdate('self.electrical.alternators.a1.fieldDrive', 63)
-    ]);
-
-    const map = (component as unknown as { alternatorsById: () => Record<string, { revolutions?: number | null; fieldDrive?: number | null }> }).alternatorsById();
-    expect(map.a1?.revolutions).toBe(50);
-    expect(map.a1?.fieldDrive).toBe(63);
-  });
-
-  it('applies each live update as it arrives', async () => {
-    await setup();
-    const visible = () => (component as unknown as { visibleAlternators: () => { id: string; voltage?: number | null; current?: number | null }[] }).visibleAlternators();
-
-    liveSubject.next(makeUpdate('self.electrical.alternators.a1.voltage', 14.2));
-    expect(visible()[0]).toMatchObject({ id: 'a1', voltage: 14.2 });
-    expect(visible()[0]?.current).toBeUndefined();
-
-    liveSubject.next(makeUpdate('self.electrical.alternators.a1.current', 45));
-    expect(visible()[0]).toMatchObject({ id: 'a1', voltage: 14.2, current: 45 });
-  });
-
-  it('renders after live data arrives once svg is initialized', async () => {
-    vi.useFakeTimers();
-    await setup();
-
-    liveSubject.next(makeUpdate('self.electrical.alternators.a1.name', 'Main Alternator'));
-    liveSubject.next(makeUpdate('self.electrical.alternators.a1.voltage', 14.2));
-    liveSubject.next(makeUpdate('self.electrical.alternators.a1.current', 45));
-
-    await vi.runAllTimersAsync();
+  const push = (...updates: IPathUpdateWithPath[]) => {
+    updates.forEach(item => live.next(item));
     fixture.detectChanges();
+  };
+  const host = () => fixture.nativeElement as HTMLElement;
+  const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const masked = () => [...host().querySelectorAll('.kip-stale-mask')]
+    .map(part => part.className.split(' ').find(name => !name.startsWith('kip-')) ?? text(part));
+  /** The alternators as shown, in rows or dials. */
+  const shown = () => [...host().querySelectorAll('[role=listitem]')].map(item => ({
+    name: text(item.querySelector('.name')),
+    state: text(item.querySelector('.chip')),
+    stateColor: item.querySelector<HTMLElement>('.chip')?.style.getPropertyValue('--chip-color'),
+    current: text(item.querySelector('.big')),
+    limit: text(item.querySelector('.limit')),
+    temperature: text(item.querySelector('.temperature')),
+    pct: Number.parseFloat(item.querySelector<HTMLElement>('.bar i')?.style.width ?? ''),
+    readings: Object.fromEntries([...item.querySelectorAll('.label')].map(label => [text(label), text(label.nextElementSibling)])),
+    off: item.classList.contains('off')
+  }));
+  const first = () => shown()[0];
 
-    const visible = (component as unknown as { visibleAlternators: () => { id: string; name?: string | null }[] }).visibleAlternators();
-    expect(visible).toHaveLength(1);
-    expect(visible[0]).toMatchObject({ id: 'a1', name: 'Main Alternator' });
+  beforeEach(() => {
+    for (const key of Object.keys(meta)) delete meta[key];
   });
 
-  it('uses compact mode metrics when display mode is compact', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.alternators.a1.voltage', 14.2),
-        makeUpdate('self.electrical.alternators.a1.current', 45),
-        makeUpdate('self.electrical.alternators.a1.revolutions', 50),
-        makeUpdate('self.electrical.alternators.a1.fieldDrive', 63)
-      ],
-      {
-        alternator: {
-          trackedDevices: [{ id: 'a1' }],
-          cardMode: {
-            displayMode: 'compact',
-            metrics: ['voltage', 'revolutions', 'fieldDrive']
-          }
-        }
-      }
-    );
-
-    const models = (component as unknown as { displayModels: () => Record<string, { metricsLineOne: string; metricsLineTwo: string }> }).displayModels();
-    const metricText = `${models['a1']?.metricsLineOne ?? ''} ${models['a1']?.metricsLineTwo ?? ''}`;
-    expect(metricText).toContain('V ');
-    expect(metricText).toContain('RPM ');
-    expect(metricText).toContain('FD ');
+  it('shows the current and temperature, then the voltage, power, field and speed', async () => {
+    await create(boat);
+    expect(PATHS).toMatchObject({ devices: { path: 'self.electrical.alternators.*' } });
+    expect(shown()).toEqual([{
+      name: 'Main alternator', state: 'Bulk', stateColor: 'var(--value-color)', current: `${n(60, 1)}A`, limit: '', temperature: '72°C', pct: expect.any(Number),
+      readings: { 'DC out': `${n(14.2, 1)}V`, Power: '852W', Field: '78%', Speed: `${n(6000, 0)}rpm` }, off: false
+    }]);
   });
 
-  it('uses compact mode when displayMode is compact', async () => {
-    await setup(
-      [
-        makeUpdate('self.electrical.alternators.a1.voltage', 14.2),
-        makeUpdate('self.electrical.alternators.a1.revolutions', 50)
-      ],
-      {
-        alternator: {
-          trackedDevices: [{ id: 'a1' }],
-          cardMode: {
-            displayMode: 'compact',
-            metrics: ['voltage', 'revolutions']
-          }
-        }
-      }
-    );
-
-    const compact = (component as unknown as { isCompactCardMode: () => boolean }).isCompactCardMode();
-    expect(compact).toBe(true);
+  it('shows the same on a dial', async () => {
+    await create(boat, { alternatorLayout: 'dial', alternatorRatedCurrentA: 120 });
+    expect(first()).toMatchObject({ current: `${n(60, 1)}A`, temperature: '72°C', state: 'Bulk' });
+    expect(first().readings).toHaveProperty('Speed');
+    expect(host().querySelector('.arc-value')?.getAttribute('stroke-dasharray')).toBe('50 100');
   });
 
-  it('does not create a snapshot for unrecognized path keys', async () => {
-    await setup([
-      makeUpdate('self.electrical.alternators.a1.customMetric', 12)
-    ]);
-
-    const map = (component as unknown as { alternatorsById: () => Record<string, unknown> }).alternatorsById();
-    expect(map.a1).toBeUndefined();
-    expect(streams.used.get('self.electrical.alternators.a1.customMetric')).toBe(false);
+  it('shows only what the alternator sends, with its power worked out', async () => {
+    await create([update(`${MAIN}.voltage`, 14), update(`${MAIN}.current`, 38.5)]);
+    expect(first()).toMatchObject({ name: 'Alternator main', state: '', temperature: '', readings: { 'DC out': `${n(14, 1)}V`, Power: '539W' } });
+    expect(Object.keys(first().readings)).toEqual(['DC out', 'Power']);
+    push(update(`${MAIN}.current`, null));
+    expect(first()).toMatchObject({ current: '--A', readings: { Power: '--W' } });
   });
 
-  it('does not process paths with wrong family prefix', async () => {
-    await setup([
-      makeUpdate('self.electrical.chargers.c1.voltage', 14.2)
-    ]);
+  it('names the voltage from the bus the alternator sends', async () => {
+    await create([...boat, update(`${MAIN}.associatedBus`, 'House')]);
+    expect(Object.keys(first().readings)).toEqual(['House', 'Power', 'Field', 'Speed']);
+  });
 
-    const map = (component as unknown as { alternatorsById: () => Record<string, unknown> }).alternatorsById();
-    expect(map.c1).toBeUndefined();
+  it('takes realPower for the power', async () => {
+    await create([update(`${MAIN}.voltage`, 14), update(`${MAIN}.realPower`, 1500)]);
+    expect(first().readings['Power']).toBe(`${n(1.5, 2)}kW`);
+  });
+
+  it('shows the current against the range of Signal K, else the rating of the options, else the highest seen', async () => {
+    await create(boat);
+    expect(first()).toMatchObject({ limit: '' });
+    expect(first().pct).toBeCloseTo(60 / 70 * 100);
+    options.set({ ...DEFAULTS, alternatorRatedCurrentA: 120 });
+    fixture.detectChanges();
+    expect(first()).toMatchObject({ limit: '/ 120', pct: 50 });
+    meta[`${MAIN}.current`] = { displayScale: { lower: 0, upper: 80 }, zones: [{ lower: 70, state: 'warn' }] };
+    streams.metaChanged(`${MAIN}.current`);
+    fixture.detectChanges();
+    expect(first()).toMatchObject({ limit: '/ 80', pct: 75 });
+    expect(host().querySelectorAll('.bar b')).toHaveLength(1);
+  });
+
+  it('colours only the reading in a zone', async () => {
+    await create([...boat, update(`${MAIN}.temperature`, 381.15, States.Warn)]);
+    expect([...host().querySelectorAll<HTMLElement>('widget-value')].filter(value => value.style.color).map(text)).toEqual(['108°C']);
+  });
+
+  it.each([['fault', 'var(--kip-zone-alarm-color)'], ['standby', 'var(--kip-contrast-dim-color)'], ['float', 'var(--value-color)']])(
+    'colours the stage %s', async (stage, color) => {
+      await create(boatWith('chargingMode', stage));
+      expect(first()).toMatchObject({ stateColor: color, off: false });
+    });
+
+  describe('off', () => {
+    /** The boat, its engine stopped. */
+    const stopped = [...boatWith('revolutions', 0), update(`${MAIN}.current`, 0)];
+
+    it('from its regulator, or a speed of zero', async () => {
+      await create(boatWith('chargingMode', 'off'));
+      expect(first()).toMatchObject({ off: true, state: 'Off', stateColor: 'var(--kip-contrast-dim-color)' });
+      await create(stopped);
+      expect(first()).toMatchObject({ off: true, state: 'Off', stateColor: 'var(--kip-contrast-dim-color)' });
+    });
+
+    it('not from a speed of zero while it gives a current', async () => {
+      await create(boatWith('revolutions', 0));
+      expect(first()).toMatchObject({ off: false, state: 'Bulk' });
+    });
+
+    it('still shows a fault', async () => {
+      await create([...stopped, update(`${MAIN}.chargingMode`, 'fault')]);
+      expect(first()).toMatchObject({ off: true, state: 'Fault', stateColor: 'var(--kip-zone-alarm-color)' });
+    });
+
+    it('not from a current of zero', async () => {
+      await create([update(`${MAIN}.voltage`, 12.7), update(`${MAIN}.current`, 0)]);
+      expect(first()).toMatchObject({ off: false, state: '', current: `${n(0, 1)}A` });
+    });
+
+    it('not from a stale regulator while a current comes in', async () => {
+      await create(boatWith('chargingMode', 'off'));
+      push(staleUpdate(`${MAIN}.chargingMode`, 'off'));
+      expect(first()).toMatchObject({ off: false, state: 'Off' });
+    });
+  });
+
+  it('shows the selected alternators only, and counts the staleness only of what it shows', async () => {
+    await create([...boat, update('self.electrical.alternators.b.voltage', 14), update('self.electrical.alternators.b.regulatorTemperature', 300)],
+      { alternator: { trackedDevices: [{ id: 'b' }] } });
+    expect(shown().map(({ name }) => name)).toEqual(['Alternator b']);
+    expect([...streams.used].filter(([, used]) => used).map(([path]) => path)).toEqual(['self.electrical.alternators.b.voltage']);
+  });
+
+  it('opens a KIP 4.8 configuration, with its card mode and one selection per source', async () => {
+    const trackedDevices = [{ id: 'main', source: 'a', key: 'main||a' }, { id: 'main', source: 'b', key: 'main||b' }];
+    await create(boat, { alternator: { trackedDevices, cardMode: { displayMode: 'compact', metrics: ['voltage'] } } });
+    expect(shown().map(({ name, current }) => [name, current])).toEqual([['Main alternator', `${n(60, 1)}A`]]);
+  });
+
+  it('says so without an alternator', async () => {
+    await create([update(`${MAIN}.name`, 'Main alternator')]);
+    expect(text(host().querySelector('.elec-empty-title'))).toBe('No alternators detected');
+  });
+
+  describe('stale data', () => {
+    it('masks what is stale, and the power worked out from it', async () => {
+      await create(boat.filter(({ path }) => !path.endsWith('.power')));
+      push(staleUpdate(`${MAIN}.temperature`, 345.15), staleUpdate(`${MAIN}.voltage`, 14.2));
+      expect(first().temperature).toBe('72°C');
+      expect(masked()).toEqual(['temperature', `${n(14.2, 1)}V`, '852W']);
+    });
+
+    it.each(['simple', 'dial'])('shows one mask on an alternator whose readings are all stale (%s)', async alternatorLayout => {
+      await create([...boat, update('self.electrical.alternators.b.voltage', 14)], { alternatorLayout });
+      push(...boat.filter(({ path }) => !path.endsWith('.name')).map(({ path, update: { data } }) => staleUpdate(path, data.value)));
+      expect(masked()).toEqual([alternatorLayout === 'dial' ? 'ecard' : 'erow']);
+    });
   });
 });

@@ -2,6 +2,7 @@ import { groupWidget } from '../kip-ui/widget-host/group-widget/group-widget.def
 import type { WidgetDefinition } from '../core/widget/widget-definition';
 import { acWidget } from './ac/widget-ac.definition';
 import { aisRadarWidget } from './ais-radar/widget-ais-radar.definition';
+import { alternatorWidget } from './alternator/widget-alternator.definition';
 import { anchorAlarmWidget } from './anchor-alarm/widget-anchor-alarm.definition';
 import { autopilotWidget } from './autopilot/widget-autopilot.definition';
 import { bmsWidget } from './bms/widget-bms.definition';
@@ -65,7 +66,7 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   bmsWidget,
   solarChargerWidget,
   chargerWidget,
-  // alternatorWidget: not offered yet, see `./alternator/widget-alternator.definition`.
+  alternatorWidget,
   inverterWidget,
   acWidget,
   windsteerWidget,

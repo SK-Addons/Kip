@@ -1,0 +1,51 @@
+// Tracks take the --elec-track of the surface they are on (a grey card, or the widget's card).
+:host {
+  display: block;
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 12em;
+  max-width: 100%;
+  aspect-ratio: 100 / 92;
+  margin: 0 auto;
+  container-type: size;
+}
+
+.arc-dial,
+svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+path {
+  fill: none;
+  stroke-width: 9;
+}
+
+.arc-track {
+  stroke: var(--elec-track, var(--kip-widget-track-color));
+  stroke-linecap: round;
+}
+
+.arc-band {
+  stroke-width: 4;
+  opacity: 0.7;
+}
+
+.arc-value {
+  stroke-linecap: round;
+  transition: stroke-dasharray 600ms ease-out;
+}
+
+.arc-text {
+  position: absolute;
+  inset: 0;
+  font-size: min(10cqw, 20px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1em;
+}

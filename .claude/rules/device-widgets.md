@@ -35,11 +35,9 @@ Device widgets show a set of devices discovered under a Signal K root (batteries
 
 ## Data flow
 
-- To get the devices and their readings, `deviceReadings()` (`widget-kit/devices/`), with one line per metric the widget shows. Charger is the model; Engine shows names, dial scales and zones from Signal K's metadata, Tanks a device id of two parts, Inverter a second discovery path, and AC lines that devices name differently. For a scale that follows the highest value seen, `highestSeen()`; for a bar's rating and zones, `ratingOf()` and `zoneBands()`; for a device of several AC lines, `ac-lines.ts` (total, average voltage, busiest line). `deviceReadings()` does the discovery, parsing, units, zone states, metadata (`displayName`, `range`, `zones` of the reading), staleness and selection of the points below, which hold for the widgets that still use `observe()`.
-- Discover devices with a wildcard path on the family root of the family descriptor, in `PATHS`, built with `deviceDiscoveryPath()`, observed through `WidgetDataDirective`.
-- Parse paths strictly into device + metric; ignore what does not match. Apply values through typed code, not loose property tables.
-- The directive paces the data: the known paths arrive before `observe()` returns (one first paint), then each path's latest update at most once per the path's `sampleTime` (500 ms by default), without unit conversion. Apply each update as it comes; a widget keeps no queue or timer of its own.
-- Keep the layers apart: raw snapshots → visible devices → view models → template. Templates render view models only. Combined severity is computed in the view model from per-metric states.
+- To get the devices and their readings, `deviceReadings()` (`widget-kit/devices/`), with one line per metric the widget shows. Charger is the model; Engine shows names, dial scales and zones from Signal K's metadata, Tanks a device id of two parts, Inverter a second discovery path, and AC lines that devices name differently. For a scale that follows the highest value seen, `highestSeen()`; for a bar's rating and zones, `ratingOf()` and `zoneBands()`; for a device of several AC lines, `ac-lines.ts` (total, average voltage, busiest line). `deviceReadings()` does the discovery, parsing, units, zone states, metadata (`displayName`, `range`, `zones` of the reading), staleness and selection: a device widget does not call `observe()`.
+- Discover devices with a wildcard path on the family root of the family descriptor, in `PATHS`, built with `deviceDiscoveryPath()`.
+- Keep the layers apart: devices with their readings → view models → template. Templates render view models only. Combined severity is computed in the view model from per-metric states.
 - Stale readings (`.claude/rules/widgets.md`, Stale data): the readings of `deviceReadings()` carry their staleness to `<widget-value>` and `[kipStale]`; each device's row, column or card is a `kipStaleGroup`.
 
 ## Rendering
