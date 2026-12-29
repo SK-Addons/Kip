@@ -1,6 +1,7 @@
 import { Component, OnDestroy, computed, input, output, signal } from '@angular/core';
 import type { ITheme } from '../../../core/theme/theme.service';
 import { createSwipeGuard } from '../../../core/input/pointer-swipe-guard.util';
+import { StaleReadingDirective } from '../../stale/stale-reading.directive';
 import { controlColors } from '../control-colors';
 
 /** A control as it is shown: what the user set, and its reading. */
@@ -11,6 +12,8 @@ export interface BooleanControl {
   color: string;
   /** On or off; null or undefined without a reading. */
   value?: boolean | null;
+  /** The reading is stale: its last value is under the stale mask, and the label stays readable. */
+  stale?: boolean;
 }
 
 /** Momentary buttons re-send "pressed" at this interval while held. */
@@ -27,6 +30,7 @@ const SWIPE_THRESHOLD = 30;
   selector: 'boolean-control',
   templateUrl: './boolean-control.component.html',
   styleUrl: './boolean-control.component.scss',
+  imports: [StaleReadingDirective],
 })
 export class BooleanControlComponent implements OnDestroy {
   public readonly control = input.required<BooleanControl>();

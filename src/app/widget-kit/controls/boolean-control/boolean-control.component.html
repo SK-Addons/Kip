@@ -22,10 +22,12 @@
   }
   @case ('indicator') {
     <div class="row light-row" [class.on]="isOn()" [style.--ctrl-color]="colors().color" role="status"
-      [attr.aria-label]="control().label + (hasReading() ? (isOn() ? ' on' : ' off') : ' no reading')">
+      [attr.aria-label]="control().label + (hasReading() ? (isOn() ? ' on' : ' off') : ' no reading') + (control().stale ? ', stale data' : '')">
       <span class="label">{{ control().label }}</span>
-      <span class="state">{{ hasReading() ? (isOn() ? 'On' : 'Off') : '--' }}</span>
-      <span class="led" aria-hidden="true"></span>
+      <span class="light" [kipStale]="control().stale">
+        <span class="state">{{ hasReading() ? (isOn() ? 'On' : 'Off') : '--' }}</span>
+        <span class="led" aria-hidden="true"></span>
+      </span>
     </div>
   }
   @default {
@@ -37,6 +39,7 @@
       [class.no-reading]="!hasReading()"
       [style.--ctrl-color]="colors().color"
       [attr.aria-checked]="isOn()"
+      [attr.aria-description]="control().stale ? 'Stale data' : null"
       (pointerdown)="onTogglePointerDown($event)"
       (pointermove)="onTogglePointerMove($event)"
       (pointerup)="onTogglePointerUp($event)"
@@ -44,7 +47,7 @@
       (keydown.enter)="onToggleKey($event)"
       (keydown.space)="onToggleKey($event)">
       <span class="label">{{ control().label }}</span>
-      <span class="switch" aria-hidden="true"><span class="knob"></span></span>
+      <span class="switch" [kipStale]="control().stale" aria-hidden="true"><span class="knob"></span></span>
     </button>
   }
 }

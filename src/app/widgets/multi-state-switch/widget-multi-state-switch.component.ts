@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { ITheme } from '../../core/theme/theme.service';
 import { ISkPossibleValue } from '../../core/interfaces/signalk-interfaces';
 import { controlColors } from '../../widget-kit/controls/control-colors';
@@ -47,14 +47,14 @@ export class WidgetMultiStateSwitchComponent {
   protected readonly cfg = widgetConfig(DEFAULT_CONFIG);
   protected readonly title = computed(() => this.cfg().title ?? 'Mode Switch');
   protected readonly showTitle = computed(() => this.cfg().showTitle ?? true);
-  private readonly controlPath = computed(() => this.getControlPath(this.cfg()));
 
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.cfg().color ?? 'contrast');
   /** Widget colours from the KIP theme palette: selected state and off state. */
   protected readonly colors = computed(() => controlColors(this.colorRole(), this.theme()));
 
-  protected readonly currentValue = signal<unknown>(null);
+  /** The current state, a value of any type: the last good one while stale. */
+  private readonly reading = this.streams.reading<unknown>('controlPath');
 
   protected readonly sortedOptions = computed<UiOption[]>(() => {
     const opts = this.controlMeta()?.possibleValues ?? [];
@@ -79,28 +79,12 @@ export class WidgetMultiStateSwitchComponent {
   });
 
   /** The option matching the current value, worked out once per value change. */
-  protected readonly selectedOption = computed(() => this.sortedOptions().find(o => this.matches(o.raw, this.currentValue())) ?? null);
+  protected readonly selectedOption = computed(() => this.sortedOptions().find(o => this.matches(o.raw, this.reading().value)) ?? null);
 
   protected readonly optionsCount = computed(() => this.sortedOptions().length);
   protected readonly hasOptions = computed(() => this.optionsCount() > 0);
   protected readonly canPut = computed(() => this.controlMeta()?.supportsPut === true);
   private readonly swipeGuard = createSwipeGuard();
-
-  constructor() {
-    effect(() => {
-      const path = this.controlPath();
-      if (!path) {
-        this.currentValue.set(null);
-        return;
-      }
-
-      untracked(() => {
-        this.streams.observe('controlPath', pkt => {
-          this.currentValue.set(pkt?.data?.value ?? null);
-        });
-      });
-    });
-  }
 
   protected select(option: ISkPossibleValue): void {
     const path = this.getControlPath(this.cfg());
