@@ -1,10 +1,11 @@
-import { Component, effect, inject, signal, input, computed, untracked } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
 import { ITheme } from '../../core/theme/theme.service';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { balancedLines, FIT_FONT_WEIGHT } from '../../core/utils/widget-text.util';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
 import { SYSTEM_TIME_ZONE } from './system-time-zone';
 import { DEFAULT_CONFIG } from './widget-datetime.config';
@@ -13,7 +14,7 @@ import { DEFAULT_CONFIG } from './widget-datetime.config';
   selector: 'widget-datetime',
   templateUrl: './widget-datetime.component.html',
   styleUrls: ['./widget-datetime.component.scss'],
-  imports: [WidgetLayoutComponent, WidgetFitTextComponent]
+  imports: [StaleReadingDirective, WidgetLayoutComponent, WidgetFitTextComponent]
 })
 export class WidgetDatetimeComponent {
   public id = input.required<string>();
@@ -21,9 +22,7 @@ export class WidgetDatetimeComponent {
   public theme = input.required<ITheme>();
 
   private readonly config = widgetConfig(DEFAULT_CONFIG);
-  private readonly streams = inject(WidgetDataDirective);
-
-  protected dataValue = signal<string | null>(null);
+  protected readonly reading = inject(WidgetDataDirective).reading<string>('gaugePath');
 
   protected title = computed(() => this.config().title ?? 'Date & Time');
   protected dateFormat = computed(() => this.config().dateFormat || 'dd/MM/yyyy HH:mm:ss');
@@ -35,7 +34,7 @@ export class WidgetDatetimeComponent {
 
   /** The date / time in the configured format and timezone. */
   protected readonly valueText = computed(() => {
-    const cur = this.dataValue();
+    const cur = this.reading().value;
     if (!cur || isNaN(Date.parse(cur))) return '--';
     try {
       return formatDate(cur, this.dateFormat(), 'en-US', this.timeZoneGMT());
@@ -58,18 +57,6 @@ export class WidgetDatetimeComponent {
     const split = at > 0 ? [words.slice(0, at).join(' '), words.slice(at).join(' ')] : balancedLines(text, 2, FIT_FONT_WEIGHT);
     return split.length > 1 ? [[text], split] : [[text]];
   });
-
-  constructor() {
-    effect(() => {
-      const cfg = this.config();
-      untracked(() => {
-        const pathCfg = cfg.paths?.gaugePath;
-        if (!pathCfg?.path) return; // wait for path
-        // Subscribe once per config change
-        this.streams.observe('gaugePath', pkt => this.dataValue.set(pkt?.data?.value as string ?? null));
-      });
-    });
-  }
 
   private getGMTOffset(timeZone: string): string {
     try {

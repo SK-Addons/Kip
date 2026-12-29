@@ -1,54 +1,51 @@
-import { Component, OnDestroy, AfterViewInit, inject, signal, viewChild, effect, untracked, input, computed } from '@angular/core';
-import { MinichartComponent } from '../../widget-kit/charts/minichart/minichart.component';
+import { Component, computed, effect, inject, input, linkedSignal, viewChild } from '@angular/core';
+import { DatasetStreamService } from '../../core/history/dataset-stream.service';
+import { States } from '../../core/interfaces/signalk-interfaces';
+import { paletteColorVar, zoneColorVar } from '../../core/theme/theme-colors.util';
+import { ITheme } from '../../core/theme/theme.service';
+import { fontsVersion, readingPattern, textWidthEm } from '../../core/utils/widget-text.util';
 import { widgetConfig } from '../../core/widget/widget-config';
 import { WidgetDataDirective } from '../../core/widget/widget-data.directive';
-import { IPathUpdate } from '../../core/data/data.service';
-import { DatasetStreamService } from '../../core/history/dataset-stream.service';
-import { ITheme } from '../../core/theme/theme.service';
-import { paletteColorVar, resolveZoneAwareColor } from '../../core/theme/theme-colors.util';
-import { States, TState } from '../../core/interfaces/signalk-interfaces';
-import { UnitsService } from '../../core/data/units.service';
-import { fontsVersion, readingPattern, textWidthEm } from '../../core/utils/widget-text.util';
-import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
+import { readingText } from '../../core/widget/widget-reading';
+import { MinichartComponent } from '../../widget-kit/charts/minichart/minichart.component';
+import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { WidgetFitTextComponent } from '../../widget-kit/layout/widget-fit-text/widget-fit-text.component';
+import { WidgetLayoutComponent } from '../../widget-kit/layout/widget-layout/widget-layout.component';
 import { DEFAULT_CONFIG } from './widget-numeric.config';
 
-/** Units shown without a unit label (percent values carry their own '%'). */
-const NO_UNIT_LABEL = ['unitless', 'percent', 'percentraw', 'ratio', 'latitudeSec', 'latitudeMin', 'longitudeSec', 'longitudeMin'];
-/** Units whose value arrives already formatted as text. */
-const PREFORMATTED = ['latitudeSec', 'latitudeMin', 'longitudeSec', 'longitudeMin', 'D HH:MM:SS'];
+/** The lowest and highest value seen, and the path and unit they are of. */
+interface Extremes {
+  of: string;
+  min: number | null;
+  max: number | null;
+}
 
 @Component({
   selector: 'widget-numeric',
   templateUrl: './widget-numeric.component.html',
   styleUrls: ['./widget-numeric.component.scss'],
-  imports: [MinichartComponent, WidgetLayoutComponent, WidgetFitTextComponent],
+  imports: [StaleReadingDirective, MinichartComponent, WidgetLayoutComponent, WidgetFitTextComponent],
   host: {
     '[style.--unit-em]': 'unitEm()',
     '[style.--minmax-em]': 'minMaxEm()'
   }
 })
-export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
+export class WidgetNumericComponent {
   public id = input.required<string>();
   public type = input.required<string>();
   public theme = input.required<ITheme>();
   private readonly config = widgetConfig(DEFAULT_CONFIG);
-  private readonly stream = inject(WidgetDataDirective);
+  protected readonly reading = inject(WidgetDataDirective).reading('numericPath');
   private readonly datasetStream = inject(DatasetStreamService);
-  /** The mini-chart's dataset, as `WidgetDatasetOrchestratorService` derives it while the mini-chart is shown. */
+  /**
+   * The mini-chart's dataset, as `WidgetDatasetOrchestratorService` derives it while the mini-chart is shown. It outlives
+   * the component: it keeps recording while another dashboard is shown, and is removed with the widget (dashboard) or
+   * when the mini-chart is turned off.
+   */
   private readonly miniChartDataset = computed(() => this.datasetStream.datasets().get(this.id()));
-  private readonly unitsService = inject(UnitsService);
   protected miniChart = viewChild(MinichartComponent);
 
-  private readonly dataValue = signal<number | string | null>(null);
-  private readonly minValue = signal<number | null>(null);
-  private readonly maxValue = signal<number | null>(null);
-  private readonly pathDataState = signal<TState | null>(null);
-  private streamRegistered = false;
-  private isDestroyed = false;
-  private lastSubscriptionSignature: string | null = null;
   private readonly numericPathConfig = computed(() => this.config().paths?.numericPath);
-  private readonly unitKey = computed(() => this.numericPathConfig()?.convertUnitTo ?? '');
   protected readonly showMiniChart = computed(() => !!this.config().showMiniChart);
 
   protected readonly title = computed(() => this.config().title ?? '');
@@ -56,29 +53,38 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
   /** Value: zone colour for alert states; nominal keeps the widget colour, as in KIP. */
   protected readonly valueColor = computed(() => {
-    const state = this.pathDataState();
-    return resolveZoneAwareColor(state === States.Nominal ? null : state, paletteColorVar(this.colorRole()), this.theme(), !!this.config().ignoreZones);
+    const { state } = this.reading();
+    return (state === States.Nominal ? null : zoneColorVar(state)) ?? paletteColorVar(this.colorRole());
   });
 
-  protected readonly unit = computed(() => NO_UNIT_LABEL.includes(this.unitKey()) ? '' : this.unitsService.getSymbol(this.unitKey()));
+  /** The percent sign is part of the value's text: it has no place under it. */
+  private readonly isPercent = computed(() => this.reading().unit === '%');
+  protected readonly unit = computed(() => this.isPercent() ? '' : this.reading().unit);
   /** The degree sign is shown beside the value, as in the other widgets, not under it. */
   protected readonly isDegree = computed(() => this.unit() === '°');
 
-  protected readonly valueText = computed(() => {
-    const v = this.dataValue();
-    if (v === null) return '--';
-    if (typeof v !== 'number' || PREFORMATTED.includes(this.unitKey())) return String(v);
-    return this.applyDecorations(v.toFixed(this.config().numDecimal ?? 1));
-  });
+  protected readonly valueText = computed(() => this.textOf(this.reading().value));
 
+  /** They start again with another path, source or unit. A stale value is not a new one to record. */
+  private readonly extremes = linkedSignal<{ of: string; value: number | string | null }, Extremes>({
+    source: () => {
+      const path = this.numericPathConfig();
+      const { value, staleness } = this.reading();
+      return {
+        of: [path?.path, path?.source?.trim() || 'default', path?.convertUnitTo].join('|'),
+        value: staleness.stale ? null : value
+      };
+    },
+    computation: ({ of, value }, previous) => {
+      const seen = previous?.value.of === of ? previous.value : { of, min: null, max: null };
+      if (typeof value !== 'number') return seen;
+      return { of, min: Math.min(seen.min ?? value, value), max: Math.max(seen.max ?? value, value) };
+    }
+  });
   protected readonly minMaxText = computed(() => {
-    const cfg = this.config();
-    const decimals = cfg.numDecimal ?? 1;
-    const fmt = (v: number | null) => v == null ? '--' : this.applyDecorations(v.toFixed(decimals));
-    const parts: string[] = [];
-    if (cfg.showMin) parts.push(`Min: ${fmt(this.minValue())}`);
-    if (cfg.showMax) parts.push(`Max: ${fmt(this.maxValue())}`);
-    return parts.join(' ');
+    const { showMin, showMax } = this.config();
+    const { min, max } = this.extremes();
+    return [showMin && `Min: ${this.textOf(min)}`, showMax && `Max: ${this.textOf(max)}`].filter(Boolean).join(' ');
   });
 
   /**
@@ -88,58 +94,9 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
   protected readonly unitEm = computed(() => { fontsVersion(); return textWidthEm(this.unit(), 'bold'); });
   protected readonly minMaxEm = computed(() => { fontsVersion(); return textWidthEm(readingPattern(this.minMaxText()), 'normal'); });
 
-  private subscriptionSignature = computed(() => {
-    const pathCfg = this.numericPathConfig();
-    if (!pathCfg?.path) return null;
-    const src = (pathCfg.source?.trim() || 'default');
-    return [
-      pathCfg.path,
-      pathCfg.pathType,
-      pathCfg.sampleTime,
-      pathCfg.convertUnitTo,
-      src,
-      pathCfg.suppressBootstrapNull ? '1' : '0'
-    ].join('|');
-  });
-
-  private onNumericValue = (newValue: IPathUpdate) => {
-    const value = newValue.data.value as number | string | null;
-    this.dataValue.set(value ?? null);
-    if (typeof value === 'number') {
-      const min = this.minValue();
-      const max = this.maxValue();
-      if (min === null || value < min) this.minValue.set(value);
-      if (max === null || value > max) this.maxValue.set(value);
-    }
-    if (newValue.state !== this.pathDataState()) {
-      this.pathDataState.set((newValue.state as TState) ?? null);
-    }
-  };
-
   constructor() {
-    effect(() => {
-      const sig = this.subscriptionSignature();
-      untracked(() => {
-        if (this.isDestroyed) return;
-
-        // Guard: if subscription signature unchanged and already subscribed, skip
-        if (sig === this.lastSubscriptionSignature && this.streamRegistered) {
-          return;
-        }
-
-        // Subscription changed: reset state and subscribe
-        this.minValue.set(null);
-        this.maxValue.set(null);
-        this.dataValue.set(null);
-        this.pathDataState.set(null);
-        this.lastSubscriptionSignature = sig;
-
-        if (sig) {
-          this.stream?.observe('numericPath', this.onNumericValue);
-          this.streamRegistered = true;
-        }
-      });
-    });
+    // Recorded even while they are not shown.
+    effect(() => void this.extremes());
 
     // The chart starts once its dataset records, and again when it starts again.
     effect(() => {
@@ -168,17 +125,6 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  ngAfterViewInit(): void {
-    if (this.isDestroyed) return;
-
-    // Effects will auto-run when subscriptionSignature is first accessed
-    // This is a sanity check in case subscription effect hasn't fired yet
-    if (!this.streamRegistered && this.subscriptionSignature()) {
-      this.stream?.observe('numericPath', this.onNumericValue);
-      this.streamRegistered = true;
-    }
-  }
-
   private setMiniChart(): void {
     const chart = this.miniChart();
     const cfg = this.config();
@@ -197,19 +143,8 @@ export class WidgetNumericComponent implements AfterViewInit, OnDestroy {
     chart.datasetUUID = this.id();
   }
 
-  private applyDecorations(txtValue: string): string {
-    switch (this.unitKey()) {
-      case 'percent':
-      case 'percentraw':
-        txtValue += '%';
-        break;
-    }
-    return txtValue;
-  }
-
-  // The mini-chart dataset outlives the component: it keeps recording while another dashboard is
-  // shown, and is removed with the widget (dashboard) or when the mini-chart is turned off.
-  ngOnDestroy(): void {
-    this.isDestroyed = true;
+  private textOf(value: number | string | null): string {
+    const text = readingText(value, this.config().numDecimal ?? 1);
+    return typeof value === 'number' && this.isPercent() ? `${text}%` : text;
   }
 }

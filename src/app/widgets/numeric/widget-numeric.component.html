@@ -2,7 +2,7 @@
   @if (showMiniChart()) {
     <minichart [theme]="theme()" />
   }
-  <widget-fit-text [candidates]="[[valueText()]]" [unit]="isDegree() ? unit() : ''" [color]="valueColor()" />
+  <widget-fit-text [kipStale]="reading()" [candidates]="[[valueText()]]" [unit]="isDegree() ? unit() : ''" [color]="valueColor()" />
   @if (unit() || minMaxText()) {
     <div class="foot">
       <span class="minmax">{{ minMaxText() }}</span>
