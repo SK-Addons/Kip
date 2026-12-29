@@ -35,15 +35,15 @@ export class WidgetWindComponent implements OnDestroy {
 
   private readonly heading = this.data.reading<number>('headingPath');
   private readonly appWind = this.data.reading<number>('appWindAngle');
-  private readonly trueWind = this.data.reading<number>('trueWindAngle');
-  private readonly course = this.data.reading<number>('courseOverGround');
-  private readonly waypoint = this.data.reading<number>('nextWaypointBearing');
-  private readonly set = this.data.reading<number>('set');
-  protected readonly drift = this.data.reading<number>('drift');
-  protected readonly appWindSpeed = this.data.reading<number>('appWindSpeed');
-  protected readonly trueWindSpeed = this.data.reading<number>('trueWindSpeed');
-  protected readonly depth = this.data.reading<number>('depthPath');
-  protected readonly speed = this.data.reading<number>('speedPath');
+  private readonly trueWind = this.data.reading<number>('trueWindAngle', () => this.twaEnabledValue());
+  private readonly course = this.data.reading<number>('courseOverGround', () => this.compassModeEnabledValue() && this.courseOverGroundEnabledValue());
+  private readonly waypoint = this.data.reading<number>('nextWaypointBearing', () => this.compassModeEnabledValue() && this.waypointEnabledValue());
+  private readonly set = this.data.reading<number>('set', () => this.compassModeEnabledValue() && this.driftEnabledValue());
+  protected readonly drift = this.data.reading<number>('drift', () => this.compassModeEnabledValue() && this.driftEnabledValue());
+  protected readonly appWindSpeed = this.data.reading<number>('appWindSpeed', () => this.awsEnabledValue());
+  protected readonly trueWindSpeed = this.data.reading<number>('trueWindSpeed', () => this.twsEnabledValue());
+  protected readonly depth = this.data.reading<number>('depthPath', () => this.depthEnabledValue());
+  protected readonly speed = this.data.reading<number>('speedPath', () => this.speedEnabledValue());
 
   // What is on the dial shows live data only: an old marker among live ones gives a wrong direction to steer by.
   protected readonly currentHeading = computed(() => wholeDegrees(liveValue(this.heading())));

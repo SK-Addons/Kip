@@ -30,21 +30,21 @@ export class WidgetRacesteerComponent implements OnDestroy {
 
   // The heading, the corners: a stale one keeps its last value, under the mask.
   protected readonly heading = this.data.reading<number>('headingPath');
-  protected readonly trueWindSpeed = this.data.reading<number>('trueWindSpeed');
-  protected readonly boatSpeed = this.data.reading<number>('boatSpeed');
-  protected readonly tackTrue = this.data.reading<number>('tackTrue');
-  protected readonly vmgToWaypoint = this.data.reading<number>('vmgToWaypoint');
-  protected readonly waypointBearing = this.data.reading<number>('nextWaypointBearing');
+  protected readonly trueWindSpeed = this.data.reading<number>('trueWindSpeed', () => this.twsEnabledValue());
+  protected readonly boatSpeed = this.data.reading<number>('boatSpeed', () => this.speedEnabledValue());
+  protected readonly tackTrue = this.data.reading<number>('tackTrue', () => this.tackEnabledValue());
+  protected readonly vmgToWaypoint = this.data.reading<number>('vmgToWaypoint', () => this.waypointEnabledValue() && this.waypointVmgEnabledValue());
+  protected readonly waypointBearing = this.data.reading<number>('nextWaypointBearing', () => this.waypointEnabledValue());
 
   // What is on the dial shows live data only: an old marker among live ones gives a wrong direction to steer by.
   private readonly trueWind = this.data.reading<number>('trueWindAngle');
-  private readonly set = this.data.reading<number>('set');
+  private readonly set = this.data.reading<number>('set', () => this.driftEnabledValue());
   private readonly target = this.data.reading<number>('targetAngle');
   private readonly optimal = this.data.reading<number>('optimalWindAngle');
   private readonly polarRatio = this.data.reading<number>('polarSpeedRatio');
   private readonly made = this.data.reading<number>('VMG');
   protected readonly targetMade = this.data.reading<number>('targetVMG');
-  protected readonly drift = this.data.reading<number>('drift');
+  protected readonly drift = this.data.reading<number>('drift', () => this.driftEnabledValue());
   private readonly liveHeading = computed(() => liveValue(this.heading()));
   protected readonly driftFlow = computed(() => liveValue(this.drift()));
   protected readonly driftSet = computed(() => roundOrNull(liveValue(this.set())));
@@ -96,12 +96,14 @@ export class WidgetRacesteerComponent implements OnDestroy {
     // the wind angle plus the heading, and needs both. Observed: each update is a sample, the same angle included.
     effect(() => {
       const cfg = this.normalizedConfig();
-      if (!cfg.windSectorEnable || !cfg.paths?.appWindAngle?.path) return;
+      if (!cfg.paths?.appWindAngle?.path) return;
       untracked(() => this.data.observe('appWindAngle', update => {
+        if (!cfg.windSectorEnable) return false;
         const angle = update.data.value as number | null;
         const heading = this.liveHeading();
         if (angle == null) this.clearWindHistory();
         else if (heading !== null) this.addHistoricalWindDirection(normalizeAngle(heading + angle));
+        return true;
       }));
     });
     effect(() => {

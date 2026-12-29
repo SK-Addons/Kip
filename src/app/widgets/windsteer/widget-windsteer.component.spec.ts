@@ -51,6 +51,7 @@ describe('WidgetWindComponent', () => {
     fixture.detectChanges();
     const dial = fixture.debugElement.query(By.directive(SvgWindsteerComponent)).componentInstance as unknown as Record<string, () => number | boolean | null | undefined>;
     return {
+      data,
       options,
       element: fixture.nativeElement as HTMLElement,
       send: (key: string, value: number | null) => {
@@ -113,6 +114,15 @@ describe('WidgetWindComponent', () => {
     for (const corner of Object.values(corners)) {
       expect(element.querySelector(`${corner}.kip-stale-mask .c-value`)?.textContent).toBe(formatNumber(7, 1));
     }
+  });
+
+  it('counts the staleness of what its options show only', () => {
+    const { data, options } = create(ANGLE, { compassModeEnabled: false, depthEnable: false, twsEnable: false });
+    expect(data.usedReadings().sort()).toEqual(['appWindAngle', 'appWindSpeed', 'headingPath', 'speedPath', 'trueWindAngle']);
+
+    options.update(config => ({ ...config, compassModeEnabled: true, twaEnable: false }));
+    expect(data.usedReadings().sort()).toEqual(
+      ['appWindAngle', 'appWindSpeed', 'courseOverGround', 'drift', 'headingPath', 'nextWaypointBearing', 'set', 'speedPath']);
   });
 
   it('gives the dial angles to the degree, 0 to 359', () => {

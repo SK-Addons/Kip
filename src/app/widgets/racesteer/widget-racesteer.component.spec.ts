@@ -48,6 +48,7 @@ describe('WidgetRacesteerComponent', () => {
       return dial[name]();
     };
     return {
+      data,
       options,
       dialInput,
       send: (key: string, value: number | null) => {
@@ -93,6 +94,27 @@ describe('WidgetRacesteerComponent', () => {
     onDial.forEach(key => goStale(key, 1));
 
     expect(inputs.map(dialInput)).toEqual(inputs.map(() => null));
+  });
+
+  it('counts the staleness of what its options show only', () => {
+    const optional = ['boatSpeed', 'drift', 'nextWaypointBearing', 'set', 'tackTrue', 'trueWindSpeed', 'vmgToWaypoint'];
+    const { data, options } = create();
+    expect(data.usedReadings()).toEqual(expect.arrayContaining(optional));
+
+    options.update(config => ({ ...config, speedEnable: false, driftEnable: false, waypointEnable: false, tackEnable: false, twsEnable: false }));
+    expect(data.usedReadings().filter(key => optional.includes(key))).toEqual([]);
+    expect(data.usedReadings()).toContain('trueWindAngle');
+  });
+
+  it('counts the staleness of the apparent wind only while it draws the wind sectors', () => {
+    const { data, send, options } = create();
+    send('appWindAngle', 30);
+    expect(data.used.get(APP_WIND)).toBe(true);
+
+    options.update(config => ({ ...config, windSectorEnable: false }));
+    TestBed.tick();
+    send('appWindAngle', 40);
+    expect(data.used.get(APP_WIND)).toBe(false);
   });
 
   it('gives the marker angles to the degree, so that a smaller change does not move them', () => {

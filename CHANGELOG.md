@@ -32,6 +32,7 @@
 * Numeric, Text, Date & Time, Position, Compass, Linear, Radial, Classic Steel and Heel gauge widgets: a stale value stays, faded and hard to read on purpose. Position fades as soon as its latitude or its longitude is stale.
 * Engine widget: a number past the end of the scale set in Signal K, or of the maximum RPM, stops at that end, like the needle or bar. On a dial with KIP's own scale, the number stays the true one.
 * Windsteer and Racesteer widgets: when data is stale, its marker or number leaves the dial, so an old direction is never shown among live ones. The readouts around the dial keep their last value, faded and hard to read on purpose.
+* Windsteer and Racesteer widgets: data that an option hides no longer keeps the widget from showing "No data" when all it shows is stale.
 * Racesteer widget: without a target angle, the target laylines and the wind sectors are hidden: they are placed from it.
 * Switch Panel, Slider and Multi-State Switch widgets: a stale control keeps its last known state, faded with a red line beside it in a Switch Panel, and its label stays readable. A tap on a stale switch asks for the opposite of that state.
 * Classic Steel gauge: it shows zones that have only a lower or an upper limit, and its needle is right as soon as it shows, even when the value does not change.

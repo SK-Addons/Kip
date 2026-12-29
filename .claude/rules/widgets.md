@@ -22,7 +22,7 @@ To create a widget: skill `kip-widget-creation`. To add a piece to the kit: skil
   - On a steering dial (Windsteer, Racesteer), what is stale is not drawn, or shows `--`: an old marker among live ones gives a wrong direction to steer by. `liveValue(reading())` gives null then. The readouts around the dial keep their last value, under the mask. Not a rule for other gauges.
   - A widget the user acts through (buttons, switches) says `hasControls: true` in its definition, so its card's mask leaves them readable. A group that shows an active alarm sets `[kipStaleGroupLive]`: an alarm is never masked.
   - A value worked out from others (a total, a volume from a level) is as stale as its sources: `combine()` does it.
-  - Return `false` from an `observe()` callback for a path the widget does not use (a device it does not show) or a value that never changes (a name, a rating), so its staleness does not count.
+  - Return `false` from an `observe()` callback for a path the widget does not use (a device it does not show) or a value that never changes (a name, a rating), so its staleness does not count. For a reading that an option shows or hides, the second argument says when it counts: `reading('depthPath', () => this.cfg().depthEnable)`.
   - The mask does the whole look: no stale colour, marker or room for one in the widget.
   - A lost connection is shown once, on the dashboard.
 - No REST call in a widget: use a `core/` API client (e.g. `AutopilotApiClientService`).

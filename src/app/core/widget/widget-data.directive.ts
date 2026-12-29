@@ -1,4 +1,4 @@
-import { computed, Directive, DestroyRef, inject, Injector, OnDestroy, Signal, signal, untracked, WritableSignal } from '@angular/core';
+import { computed, Directive, DestroyRef, effect, inject, Injector, OnDestroy, Signal, signal, untracked, WritableSignal } from '@angular/core';
 import { DatasetStreamService, IDatasetServiceDatapoint } from '../history/dataset-stream.service';
 import { IWidgetStaleness, WidgetStalenessTracker } from './widget-staleness-tracker.util';
 import { isWildcardPath } from '../utils/wildcard-path.util';
@@ -47,6 +47,10 @@ interface IOpenPath {
 interface IOpenReading {
   latest: WritableSignal<IPathUpdate | null>;
   reading: Signal<Reading<unknown>>;
+  /** Whether the widget shows it now (`usedWhen`). */
+  used: boolean;
+  /** Whether the callback of the same path, if any, used the latest update. */
+  usedByCallback: boolean;
 }
 
 const NOT_STALE: IWidgetStaleness = Object.freeze({ level: 'none', lastUpdate: null });
@@ -90,7 +94,7 @@ export class WidgetDataDirective implements OnDestroy {
   private readonly dataService = inject(DataService);
   private readonly unitsService = inject(UnitsService);
   private readonly destroyRef = inject(DestroyRef);
-  /** Resolves the dataset service on first use: most widgets show no chart. */
+  /** For the effects of the readings; resolves the dataset service on first use: most widgets show no chart. */
   private readonly injector = inject(Injector);
   /** Per exact path key, the latest Signal K metadata delivered. */
   private readonly metaSignals = new Map<string, WritableSignal<Readonly<ISkMetadata> | null>>();
@@ -124,28 +128,53 @@ export class WidgetDataDirective implements OnDestroy {
    * The data of an exact path, ready to show: value in the path's unit, zone state, zones and staleness
    * together, in one signal. The first choice to show a value. Call it once per path, in a field; it
    * follows the path, unit and `ignoreZones` the user sets, and is `received: false` while there is no
-   * path. A path can be read and observed (`observe()`) at once. Its staleness counts for the widget's.
+   * path. A path can be read and observed (`observe()`) at once. Its staleness counts for the widget's,
+   * while `usedWhen` holds.
    *
    * @typeParam T The type of the value. By default a number, or a text in the units that are texts
    * (see `Reading`); `number` when the code sets the unit.
    * @param pathKey Path key in the widget config (`config.paths[pathKey]`); not a wildcard one.
+   * @param usedWhen For what an option shows or hides: whether the widget shows it. It reads signals. Without
+   * it, always. Only the one of the first call for a path key counts.
    * @returns A read-only signal of the reading, the same for each call.
    *
    * @example
    * protected readonly speed = this.data.reading('speedPath');
    * protected readonly heading = this.data.reading<number>('headingPath'); // always in degrees
    * protected readonly mode = this.data.reading<string>('modePath');
+   * protected readonly depth = this.data.reading<number>('depthPath', () => this.cfg().depthEnable);
    */
-  public reading<T = number | string>(pathKey: string): Signal<Reading<T>> {
+  public reading<T = number | string>(pathKey: string, usedWhen?: () => boolean): Signal<Reading<T>> {
     let open = this.readings.get(pathKey);
     if (!open) {
       open = this.createReading(pathKey);
       this.readings.set(pathKey, open);
       this.follow(pathKey);
       // Observed before: the path now counts for the staleness, even if the callback does not use it.
-      if (untracked(open.latest)) this.staleTracker.delivered(pathKey, this.openPaths.get(pathKey)?.base?.path ?? '', true);
+      this.countReading(pathKey, open);
+      if (usedWhen) this.followUse(pathKey, open, usedWhen);
     }
     return open.reading as Signal<Reading<T>>;
+  }
+
+  /**
+   * Counts the path of a reading for the staleness while the widget shows it. In an effect, never at once:
+   * `usedWhen` may read fields of the widget that come after the reading.
+   */
+  private followUse(pathKey: string, open: IOpenReading, usedWhen: () => boolean): void {
+    effect(() => {
+      const used = usedWhen();
+      untracked(() => {
+        open.used = used;
+        this.countReading(pathKey, open);
+      });
+    }, { injector: this.injector });
+  }
+
+  /** Tells the staleness whether the path of a reading counts, once it delivered something. */
+  private countReading(pathKey: string, open: IOpenReading): void {
+    const path = this.openPaths.get(pathKey)?.base?.path;
+    if (path && untracked(open.latest)) this.staleTracker.delivered(pathKey, path, open.used || open.usedByCallback);
   }
 
   private createReading(pathKey: string): IOpenReading {
@@ -158,7 +187,7 @@ export class WidgetDataDirective implements OnDestroy {
       return path?.pathType === 'number' ? path.convertUnitTo || null : null;
     });
     const reading = readingOf({ latest, unit, ignoreZones }, this.unitsService);
-    return { latest, reading };
+    return { latest, reading, used: true, usedByCallback: false };
   }
 
   /** Subscribes a path key that has a reading to its path in the config, unless it already is. */
@@ -225,8 +254,9 @@ export class WidgetDataDirective implements OnDestroy {
         if (v?.staleness) this.staleTracker.arrive(pathKey, path, v);
         const reading = this.readings.get(pathKey);
         reading?.latest.set(v);
-        const used = next?.(v, path) !== false;
-        this.staleTracker.delivered(pathKey, path, used || !!reading);
+        const usedByCallback = !!next && next(v, path) !== false;
+        if (reading) reading.usedByCallback = usedByCallback;
+        this.staleTracker.delivered(pathKey, path, usedByCallback || !!reading?.used);
       },
       error: err => console.error('[Widget] Observer got an error: ' + err),
       complete: () => { }

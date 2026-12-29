@@ -28,6 +28,7 @@ export class FakeWidgetData {
   /** Per path, whether the widget's callback last said it uses it (anything but `false`). */
   public readonly used = new Map<string, boolean>();
   private readonly readings = new Map<string, WritableSignal<Reading<unknown>>>();
+  private readonly usedWhen = new Map<string, () => boolean>();
   private readonly callbacks = new Map<string, PathUpdateCallback>();
   private readonly subscriptions = new Map<string, Subscription>();
   private readonly last = new Map<string, { key: string; update: IPathUpdate }>();
@@ -64,8 +65,14 @@ export class FakeWidgetData {
   }
 
   /** The reading of an exact path: not received until `setReading()`. */
-  public reading<T>(key: string): Signal<Reading<T>> {
+  public reading<T>(key: string, usedWhen: () => boolean = () => true): Signal<Reading<T>> {
+    if (!this.usedWhen.has(key)) this.usedWhen.set(key, usedWhen);
     return this.readingOf(key) as Signal<Reading<T>>;
+  }
+
+  /** The path keys whose staleness counts for the widget's: those of the readings it shows now. */
+  public usedReadings(): string[] {
+    return [...this.usedWhen].filter(([, isUsed]) => isUsed()).map(([key]) => key);
   }
 
   /** Changes what `reading()` gives for a path key; what is left out is as for a live value without zone. */
