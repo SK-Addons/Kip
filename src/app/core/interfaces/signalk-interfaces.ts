@@ -118,10 +118,13 @@ export interface ISkMetadata {
   properties: object; // Not defined by Kip. Used by GPS and Ship details and other complex data types
   method?: TMethod[];
   displayScale?: ISkDisplayScale
-  alertMethod?: TMethod[];
-  warnMethod?: TMethod[];
-  alarmMethod?: TMethod[];
-  emergencyMethod?: TMethod[];
+  /** `<level>Method`: how a zone of that level calls the user. Without it, the zone only colours the gauges; Signal K may send `null` for none. */
+  normalMethod?: TMethod[] | null;
+  nominalMethod?: TMethod[] | null;
+  alertMethod?: TMethod[] | null;
+  warnMethod?: TMethod[] | null;
+  alarmMethod?: TMethod[] | null;
+  emergencyMethod?: TMethod[] | null;
   zones?: ISkZone[];
 }
 

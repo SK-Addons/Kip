@@ -1,14 +1,12 @@
 import { DatePipe, SlicePipe } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { NotificationsService } from '../../../core/notifications/notifications.service';
-import { Methods, States } from '../../../core/interfaces/signalk-interfaces';
 import { ConfigService } from '../../../core/config/config.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import isEqual from 'lodash-es/isEqual';
 import { INotification } from '../../../core/notifications/notifications.service';
 import { NotificationsApiClientService, notificationActions } from '../../../core/notifications/notifications-api-client.service';
 import { ToastService } from '../../../core/ui/toast.service';
@@ -30,14 +28,7 @@ export class MenuNotificationsComponent {
   protected readonly canWrite = inject(AuthenticationService).canWrite;
   protected readonly notificationConfig = inject(ConfigService).settings.notificationConfig;
 
-  /** The notifications to show: those with a visual or sound method, the normal and nominal ones only when the settings show them. */
-  protected readonly menuNotifications = computed<INotification[]>(() => {
-    const { showNormalState, showNominalState } = this.notificationConfig().devices;
-    return this._notificationsService.notifications().filter(({ value }) => {
-      if (!value?.state || (value.state === States.Normal && !showNormalState) || (value.state === States.Nominal && !showNominalState)) return false;
-      return !!value.method?.some(method => method === Methods.Visual || method === Methods.Sound);
-    });
-  }, { equal: isEqual });
+  protected readonly menuNotifications = this._notificationsService.shown;
   /** Material icon shown on each notification card, by state; other states show 'info'. */
   protected readonly stateIcons: Record<string, string> = {
     alert: 'report',

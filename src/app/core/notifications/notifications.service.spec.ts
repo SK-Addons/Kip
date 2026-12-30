@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Subject } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
 import { NotificationsService } from './notifications.service';
 import { SoundService } from '../platform/sound.service';
 import { DataService } from '../data/data.service';
@@ -77,6 +77,7 @@ describe('NotificationsService', () => {
     beforeEach(() => {
       messages = new Subject();
       TestBed.overrideProvider(DataService, { useValue: {
+        observePathUpdates: () => NEVER,
         getNotificationMsgObservable: () => messages.asObservable(),
         getNotificationMetaObservable: () => new Subject().asObservable()
       } });
@@ -168,16 +169,23 @@ describe('NotificationsService', () => {
   });
 
   describe('settings changes', () => {
-    let messages: Subject<{ context: string; path: string; value: unknown; timestamp?: string }>;
+    let messages: Subject<{ context: string; path: string; value: unknown; timestamp?: string; source?: string }>;
+    let pathUpdates: Subject<{ fullPath: string; kind: string }>;
+    let meta: Record<string, object>;
     let config: IFakeConfigService;
+    let shown: NotificationsService['shown'];
     let list: NotificationsService['notifications'];
     let info: NotificationsService['info'];
 
     beforeEach(() => {
       messages = new Subject();
+      pathUpdates = new Subject();
+      meta = {};
       config = fakeConfigService();
       TestBed.overrideProvider(ConfigService, { useValue: config });
       TestBed.overrideProvider(DataService, { useValue: {
+        observePathUpdates: () => pathUpdates.asObservable(),
+        getPathMeta: (path: string) => meta[path] ?? null,
         getNotificationMsgObservable: () => messages.asObservable(),
         getNotificationMetaObservable: () => new Subject().asObservable()
       } });
@@ -193,7 +201,7 @@ describe('NotificationsService', () => {
     };
     const start = (): void => {
       const service = TestBed.inject(NotificationsService);
-      ({ notifications: list, info } = service);
+      ({ notifications: list, info, shown } = service);
       TestBed.tick();
     };
     const receive = (path: string, state: string): void =>
@@ -269,6 +277,75 @@ describe('NotificationsService', () => {
       change({ devices: { showNormalState: false, showNominalState: false } });
       expect(info().alarmCount).toBe(0);
       expect(list()).toHaveLength(2);
+    });
+
+    it('shows the normal and nominal notifications as the settings say', () => {
+      start();
+      ['normal', 'nominal', 'alarm'].forEach(state => receive(state, state));
+      const paths = (): string[] => shown().map(({ path }) => path.replace('notifications.', ''));
+      expect(paths()).toEqual(['alarm']);
+
+      change({ devices: { showNormalState: true } });
+      expect(paths()).toEqual(['normal', 'alarm']);
+      change({ devices: { showNormalState: false, showNominalState: true } });
+      expect(paths()).toEqual(['nominal', 'alarm']);
+    });
+
+    it('sounds a notification without the visual method, and does not show or count it', () => {
+      start();
+      messages.next({ context: 'self', path: 'notifications.engine', value: { state: 'alarm', method: ['sound'], message: '' } });
+
+      expect(playing()).toEqual(['alarm']);
+      expect(shown()).toEqual([]);
+      expect(info()).toMatchObject({ alarmCount: 0, visualSev: 0 });
+    });
+
+    describe('from a zone', () => {
+      const zone = (state: string, method = ['visual']): void =>
+        messages.next({ context: 'self', path: 'notifications.battery.voltage', source: 'self.notificationhandler', value: { state, method, message: '' } });
+      const setMeta = (value: object): void => {
+        meta['self.battery.voltage'] = value;
+        pathUpdates.next({ fullPath: 'self.battery.voltage', kind: 'meta' });
+      };
+
+      it.each(['alert', 'warn', 'alarm', 'emergency'])('only colours the gauges when the metadata has no method for %s', state => {
+        start();
+        setMeta({ zones: [] });
+        zone(state);
+
+        expect(list()).toHaveLength(1);
+        expect(shown()).toEqual([]);
+        expect(info()).toMatchObject({ alarmCount: 0, visualSev: 0, audioSev: 0 });
+      });
+
+      it('shows when the metadata has the method of its level, not of another', () => {
+        start();
+        setMeta({ alarmMethod: ['visual', 'sound'] });
+        zone('warn');
+        expect(shown()).toEqual([]);
+
+        zone('alarm', ['visual', 'sound']);
+        expect(shown()).toHaveLength(1);
+        expect(info().alarmCount).toBe(1);
+        expect(playing()).toEqual(['alarm']);
+      });
+
+      it('follows the metadata when it comes after the notification', () => {
+        start();
+        zone('alarm');
+        expect(info().alarmCount).toBe(0);
+
+        setMeta({ alarmMethod: ['visual'] });
+        expect(info().alarmCount).toBe(1);
+      });
+
+      it('shows what a device or a plugin raises on the same path, without a method in the metadata', () => {
+        start();
+        setMeta({ zones: [] });
+        zone('alarm');
+        messages.next({ context: 'self', path: 'notifications.battery.voltage', source: 'can0.12', value: { state: 'alarm', method: ['visual'], message: '' } });
+        expect(shown()).toHaveLength(1);
+      });
     });
 
     it('sounds and counts only the emergencies of other vessels, and lists all their notifications', () => {
