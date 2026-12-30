@@ -38,9 +38,9 @@ To place a card or an idea: which family (NT-1), which vessel, which step (NT-2)
   and so does a widget that reads the notifications: the lamps of the Engine widget, and the Zones State Panel, which
   empties. Turned on again, an alert shows at its next message. **[ok]**
 - **The time of a notification** is `createdAt` when it has one, else when it came to its level. A later message of the
-  same level keeps it. **[ok]** One that rises to a higher level starts again from there, `createdAt` or not. **[to do]**
+  same level keeps it. **[ok]** One that rises to a higher level starts again from there, `createdAt` or not. **[ok]**
 - **An acknowledged notification** (`status.acknowledged`): somebody takes care of it, and it is not over. It stays, and
-  counts, at every level, until the problem ends. **[to do]** Signal K empties its method, but for an emergency, which keeps
+  counts, at every level, until the problem ends. **[ok]** Signal K empties its method, but for an emergency, which keeps
   `visual`: so KIP follows the status here, not the method. A zone without a method in the metadata stays out. Signal K
   takes the acknowledgement back when the level rises, or when the problem ends and returns. **[ok]**
 - **Actions** go through `NotificationsApiClientService`, by the notification's id. The server says which ones it allows
@@ -276,8 +276,8 @@ Each button has one condition, the same for an emergency and a notification. Not
 - What sounds: our boat's notifications whose `method` has `sound`, as the settings of each level say, and the
   emergencies of the other vessels. **[ok]**
 - **Sound off** and **Snooze** (5 minutes) are this device's. A new emergency ends a Snooze and sounds; only Sound off
-  keeps it silent. Both end when KIP reloads: a sound cut and forgotten is a danger. **[to do]**
-- While the sound is cut, it shows: in the panel, and on the floating button when there is one. **[to do]**
+  keeps it silent. Both end when KIP reloads: a sound cut and forgotten is a danger. **[ok]**
+- While the sound is cut, it shows: in the panel **[ok]**, and on the floating button when there is one **[to do]**.
 
 ### NT-8 Writing and style, on every card [to do]
 

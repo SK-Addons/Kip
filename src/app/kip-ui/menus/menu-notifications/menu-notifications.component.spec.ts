@@ -3,7 +3,7 @@ import { signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MenuNotificationsComponent } from './menu-notifications.component';
-import { INotification, NotificationsService } from '../../../core/notifications/notifications.service';
+import { INotification, NotificationsService, type TAlarmSound } from '../../../core/notifications/notifications.service';
 import { NotificationsApiClientService } from '../../../core/notifications/notifications-api-client.service';
 import { ToastService } from '../../../core/ui/toast.service';
 import { ConfigService } from '../../../core/config/config.service';
@@ -19,6 +19,8 @@ describe('MenuNotificationsComponent', () => {
   let notifications: WritableSignal<INotification[]>;
   let config: IFakeConfigService;
   const canWrite = signal(true);
+  const alarmSound = signal<TAlarmSound>('on');
+  const setAlarmSound = vi.fn((sound: TAlarmSound) => alarmSound.set(sound));
   const api = {
     silence: vi.fn(() => Promise.resolve({ ok: true as const, statusCode: 200, data: null })),
     acknowledge: vi.fn(() => Promise.resolve({ ok: true as const, statusCode: 200, data: null })),
@@ -47,6 +49,7 @@ describe('MenuNotificationsComponent', () => {
   beforeEach(async () => {
     config = fakeConfigService();
     canWrite.set(true);
+    alarmSound.set('on');
     notifications = signal<INotification[]>([]);
     Object.values(api).forEach(mock => mock.mockClear());
     toast.show.mockClear();
@@ -57,7 +60,7 @@ describe('MenuNotificationsComponent', () => {
         { provide: AuthenticationService, useValue: { canWrite } },
         { provide: NotificationsService, useValue: {
           shown: notifications,
-          mutePlayer: vi.fn()
+          alarmSound, snoozeLeft: signal(252), setAlarmSound
         } },
         { provide: NotificationsApiClientService, useValue: api },
         { provide: ToastService, useValue: toast }
@@ -121,6 +124,26 @@ describe('MenuNotificationsComponent', () => {
     expect(api.acknowledge).toHaveBeenCalledWith(ID);
     expect(api.clear).toHaveBeenCalledWith(ID);
     expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('Alarm cannot be cleared!'), 5000, true, 'problem');
+  });
+
+  it('cuts the sound, or snoozes it, and says how to bring it back', () => {
+    const keys = () => Array.from(fixture.nativeElement.querySelectorAll('.action-button')) as HTMLButtonElement[];
+    const label = (key: HTMLButtonElement): string => key.querySelector('.mdc-button__label')!.textContent!.trim();
+    fixture.detectChanges();
+    expect(keys().map(label)).toEqual(['Sound off', 'Snooze 5 min']);
+
+    keys()[1].click();
+    fixture.detectChanges();
+    expect(alarmSound()).toBe('snooze');
+    expect(keys().map(label)).toEqual(['Sound off', 'Resume 4:12']);
+
+    keys()[0].click();
+    fixture.detectChanges();
+    expect(keys().map(label)).toEqual(['Sound on', 'Snooze 5 min']);
+    expect(keys()[1].disabled).toBe(true);
+
+    keys()[0].click();
+    expect(alarmSound()).toBe('on');
   });
 
   it('says that notifications are disabled, without the button for their sound', () => {

@@ -15,8 +15,6 @@ export type TSoundSettings = Pick<INotificationConfig['sound'], 'disableSound' |
 
 /** A sound that repeats until it is stopped. */
 export interface ISoundLoop {
-  /** Silences the sound, or brings it back, without stopping it. */
-  setMuted(muted: boolean): void;
   /** Stops the sound for good. */
   stop(): void;
 }
@@ -171,16 +169,15 @@ export class SoundService {
    *
    * @param name The sound file.
    * @param volume From 0 to 1.
-   * @returns The loop, to mute or stop it.
+   * @returns The loop, to stop it.
    *
    * @example
    * const alarm = sound.loop('emergency');
-   * alarm.setMuted(true);
    * alarm.stop();
    */
   public loop(name: TSoundName, volume = 1): ISoundLoop {
     const context = this.getContext();
-    if (!context) return { setMuted: () => undefined, stop: () => undefined };
+    if (!context) return { stop: () => undefined };
 
     this.loopCount++;
     this.updateAudioSession();
@@ -201,7 +198,6 @@ export class SoundService {
     if (context.state !== 'running') void this.start(context);
 
     return {
-      setMuted: muted => { gain.gain.value = muted ? 0 : volume; },
       stop: () => {
         if (stopped) return;
         stopped = true;

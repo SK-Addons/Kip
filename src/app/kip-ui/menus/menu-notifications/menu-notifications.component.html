@@ -1,7 +1,7 @@
 <div class="notif-list">
   @for (menuItem of menuNotifications(); track menuItem.context + menuItem.path) {
     @let state = menuItem.value.state;
-    <div [class]="'notif-card state-' + state">
+    <div [class]="'notif-card state-' + state" [class.acknowledged]="menuItem.value.status?.acknowledged">
       <div class="notif-head">
         <mat-icon>{{ stateIcons[state] ?? 'info' }}</mat-icon>
         <span class="notif-state">{{ state }}</span>
@@ -48,24 +48,12 @@
 </div>
 <div class="actions-container">
   @if (!notificationConfig().disableNotifications) {
-    @if (isMuted) {
-    <button
-      mat-flat-button
-      class="action-button"
-      matTooltip="Temporally toggle all notification audio. To permanently disable/enable notification audio, use the configuration settings option"
-      (click)="mutePlayer(isMuted ? false : true)"
-    >
-      <span class="material-symbols-outlined" aria-hidden="true">volume_up</span> Unmute Audio
+    @let sound = alarmSound();
+    <button mat-flat-button class="action-button" (click)="toggleSound('off')">
+      <mat-icon>{{ sound === 'off' ? 'volume_up' : 'volume_off' }}</mat-icon>{{ sound === 'off' ? 'Sound on' : 'Sound off' }}
     </button>
-    } @else {
-    <button
-      mat-flat-button
-      class="action-button"
-      matTooltip="Temporally toggle all notification audio. To permanently disable/enable notification audio, use the configuration settings option"
-      (click)="mutePlayer(isMuted ? false : true)"
-    >
-      <span class="material-symbols-outlined" aria-hidden="true">volume_off</span> Mute Audio
+    <button mat-flat-button class="action-button" [disabled]="sound === 'off'" (click)="toggleSound('snooze')">
+      <mat-icon>{{ sound === 'snooze' ? 'volume_up' : 'snooze' }}</mat-icon>{{ sound === 'snooze' ? 'Resume ' + snoozeLeft() : 'Snooze ' + snoozeMinutes + ' min' }}
     </button>
-    }
   }
 </div>

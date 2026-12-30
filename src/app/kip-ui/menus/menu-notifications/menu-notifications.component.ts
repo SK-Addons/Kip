@@ -1,9 +1,8 @@
 import { DatePipe, SlicePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
-import { NotificationsService } from '../../../core/notifications/notifications.service';
+import { Component, computed, inject } from '@angular/core';
+import { NotificationsService, SNOOZE_MINUTES } from '../../../core/notifications/notifications.service';
 import { ConfigService } from '../../../core/config/config.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,7 +15,7 @@ import type { ISkHttpResult } from '../../../core/interfaces/signalk-http.interf
   selector: 'menu-notifications',
   templateUrl: './menu-notifications.component.html',
   styleUrls: ['./menu-notifications.component.scss'],
-  imports: [MatButtonModule, MatBadgeModule, MatTooltipModule, MatIconModule, SlicePipe, DatePipe],
+  imports: [MatButtonModule, MatBadgeModule, MatIconModule, SlicePipe, DatePipe],
 })
 export class MenuNotificationsComponent {
   private readonly _notificationsService = inject(NotificationsService);
@@ -36,16 +35,22 @@ export class MenuNotificationsComponent {
     alarm: 'error',
     emergency: 'emergency_home'
   };
-  protected isMuted = false;
+  protected readonly alarmSound = this._notificationsService.alarmSound;
+  /** What is left of a Snooze, as minutes and seconds: "4:12". */
+  protected readonly snoozeLeft = computed(() => {
+    const left = this._notificationsService.snoozeLeft();
+    return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  });
+  protected readonly snoozeMinutes = SNOOZE_MINUTES;
 
   /** The format of a card's time: the date too, when it is not today's. */
   protected timeFormat(time: string): 'shortTime' | 'short' {
     return new Date(time).toDateString() === new Date().toDateString() ? 'shortTime' : 'short';
   }
 
-  protected mutePlayer(state: boolean): void {
-    this.isMuted = state;
-    this._notificationsService.mutePlayer(state);
+  /** Cuts the alarm sounds that way, or brings them back when they are. */
+  protected toggleSound(cut: 'off' | 'snooze'): void {
+    this._notificationsService.setAlarmSound(this.alarmSound() === cut ? 'on' : cut);
   }
 
   protected silence(item: INotification): void {
