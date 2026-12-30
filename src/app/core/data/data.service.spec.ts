@@ -92,6 +92,23 @@ describe('DataService', () => {
     expect(release).toHaveBeenCalledExactlyOnceWith('self.navigation.speedOverGround', 'default');
   });
 
+  it('readObject gives the fields of an object value, and nothing for a path that only has paths under it', () => {
+    const send = (path: string, value: number, objectRoot?: string) => dataPathUpdates$.next({
+      context: 'self', path, source: 'test-source', timestamp: '2026-01-01T00:00:01.000Z', value, objectRoot
+    });
+    const last: Record<string, Record<string, unknown>> = {};
+    for (const path of ['self.navigation.attitude', 'self.navigation']) {
+      service.readObject(path).subscribe(fields => last[path] = Object.fromEntries(Object.entries(fields).map(([name, { data }]) => [name, data.value])));
+    }
+    send('navigation.attitude.roll', 0.1, 'navigation.attitude');
+    send('navigation.attitude.pitch', 0.2, 'navigation.attitude');
+    send('navigation.speedOverGround', 3);
+    send('navigation.attitude.roll', 0.3, 'navigation.attitude');
+
+    expect(last['self.navigation.attitude']).toEqual({ roll: 0.3, pitch: 0.2 });
+    expect(last['self.navigation']).toEqual({});
+  });
+
   it('unsubscribePath matches by path AND source, leaving other sources on the same path untouched', () => {
     let completedDefault = false;
     let completedOther = false;

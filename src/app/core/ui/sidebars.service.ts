@@ -20,6 +20,8 @@ export class SidebarsService {
   private readonly _drag = inject(DragStateService);
   private readonly _config = inject(ConfigService);
   private readonly _phonePortrait = toSignal(inject(BreakpointObserver).observe(Breakpoints.HandsetPortrait));
+  /** A phone is held upright: the notifications fill its screen. */
+  public readonly phoneUpright = computed(() => !!this._phonePortrait()?.matches);
   private readonly _notificationsDisabled = computed(() => this._config.settings.notificationConfig().disableNotifications);
 
   public readonly actionsOpen = signal(false);
@@ -45,7 +47,7 @@ export class SidebarsService {
 
   /** A swipe to the left: opens or closes the actions, but on a phone held upright it only closes the notifications, which fill the screen. */
   public swipeLeft(): void {
-    if (this.notificationsOpen() && this._phonePortrait()?.matches) this.notificationsOpen.set(false);
+    if (this.notificationsOpen() && this.phoneUpright()) this.notificationsOpen.set(false);
     else this.toggleActions();
   }
 
@@ -57,6 +59,6 @@ export class SidebarsService {
   private toggle(bar: WritableSignal<boolean>, other: WritableSignal<boolean>): void {
     if (this._dashboard.isEditMode() || this._drag.isDragging()) return;
     other.set(false);
-    bar.update(isOpen => !isOpen || !!this._phonePortrait()?.matches);
+    bar.update(isOpen => !isOpen || this.phoneUpright());
   }
 }

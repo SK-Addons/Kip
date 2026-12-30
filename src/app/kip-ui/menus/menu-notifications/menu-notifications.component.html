@@ -16,7 +16,7 @@
 @if (disabled()) {
   <p class="off">Notifications disabled</p>
 } @else if (shown()) {
-  <notification-list [sort]="sort()" />
+  <notification-list [sort]="sort()" [(wide)]="wide" />
   @let sound = alarmSound();
   <div class="keys">
     <button matButton="filled" type="button" class="key" (click)="toggleSound('off')">

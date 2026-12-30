@@ -30,7 +30,7 @@ describe('MenuNotificationsComponent', () => {
     TestBed.overrideProvider(AisProcessingService, { useValue: { targets: signal([]) } });
     TestBed.configureTestingModule({ providers: [
       { provide: ConfigService, useValue: config },
-      { provide: SidebarsService, useValue: { close } }
+      { provide: SidebarsService, useValue: { close, phoneUpright: signal(false) } }
     ] });
     fixture = TestBed.createComponent(MenuNotificationsComponent);
     fixture.componentRef.setInput('shown', true);
@@ -45,10 +45,11 @@ describe('MenuNotificationsComponent', () => {
     fixture.detectChanges();
   };
 
-  it('sorts by severity at first, and remembers the sort chosen while it is closed', () => {
+  it('sorts by severity at first, and remembers the sort and the width while it is closed', () => {
     expect(titles()).toEqual(['new', 'old']);
     press(all('mat-button-toggle button')[1]);
     expect(titles()).toEqual(['old', 'new']);
+    press(all('.details')[0]);
 
     fixture.componentRef.setInput('shown', false);
     fixture.detectChanges();
@@ -56,6 +57,7 @@ describe('MenuNotificationsComponent', () => {
     fixture.componentRef.setInput('shown', true);
     fixture.detectChanges();
     expect(titles()).toEqual(['old', 'new']);
+    expect(all('.large')).toHaveLength(2);
   });
 
   it('writes the word of the chosen sort only, and names them all to the screen readers', () => {

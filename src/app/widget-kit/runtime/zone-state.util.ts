@@ -3,8 +3,9 @@ import { States, TState } from '../../core/interfaces/signalk-interfaces';
 /** Alerting states from least to most severe. */
 const SEVERITY: TState[] = [States.Alert, States.Warn, States.Alarm, States.Emergency];
 
-function severity(state: TState | string | null | undefined): number {
-  return SEVERITY.indexOf(state as TState) + 1; // 0 = not alerting
+/** The rank of a state, from 1 (alert) to 4 (emergency); 0 when it is not alerting. */
+export function severity(state: TState | string | null | undefined): number {
+  return SEVERITY.indexOf(state as TState) + 1;
 }
 
 /** The most severe alerting state in a list, or null when none is alerting. */

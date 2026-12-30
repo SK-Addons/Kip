@@ -325,10 +325,10 @@ function isDate(value: unknown): value is string {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value));
 }
 
-/** Any app can raise a notification: its method may be missing, and its texts may be anything. */
+/** Any app can raise a notification: its method may be missing or a text, and its texts may be anything. */
 function readNotification(sent: ISignalKNotification): ISignalKNotification {
   const text = (value: unknown): string => typeof value === 'string' || typeof value === 'number' ? String(value) : '';
-  return { ...sent, method: sent.method ?? [], message: text(sent.message), location: text(sent.location) || undefined };
+  return { ...sent, method: sent.method ? [sent.method].flat() : [], message: text(sent.message), location: text(sent.location) || undefined };
 }
 
 /** A notification value carries `state` and `method`; anything else on a notification path is ignored. */

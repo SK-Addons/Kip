@@ -6,6 +6,7 @@ import { AisProcessingService } from '../../../../core/data/ais-processing.servi
 import { NotificationsService, type INotification } from '../../../../core/notifications/notifications.service';
 import { NotificationsApiClientService } from '../../../../core/notifications/notifications-api-client.service';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
+import { SidebarsService } from '../../../../core/ui/sidebars.service';
 import { fakeConfigService } from '../../../../../test-helpers/config.test-helper';
 import { fakeNotification, NOTIFICATION_STATUS } from '../../../../../test-helpers/notification.test-helper';
 import { NotificationListComponent } from './notification-list.component';
@@ -16,6 +17,7 @@ describe('NotificationListComponent', () => {
   let fixture: ComponentFixture<NotificationListComponent>;
   const shown = signal<INotification[]>([]);
   const canWrite = signal(true);
+  const phoneUpright = signal(false);
   const silence = vi.fn(() => Promise.resolve({ ok: true as const, statusCode: 200, data: null }));
 
   beforeEach(() => {
@@ -23,8 +25,10 @@ describe('NotificationListComponent', () => {
     canWrite.set(true);
     shown.set([]);
     TestBed.overrideProvider(NotificationsService, { useValue: { shown } });
-    TestBed.overrideProvider(AisProcessingService, { useValue: { targets: signal([{ context: HERON, name: 'Blue Heron' }]) } });
+    TestBed.overrideProvider(AisProcessingService, { useValue: { targets: signal([{ context: HERON, name: 'Blue Heron', type: 'vessel', ais: {} }]), ownShip: signal({}) } });
+    phoneUpright.set(false);
     TestBed.configureTestingModule({ providers: [
+      { provide: SidebarsService, useValue: { phoneUpright } },
       { provide: ConfigService, useValue: fakeConfigService() },
       { provide: AuthenticationService, useValue: { canWrite } },
       { provide: NotificationsApiClientService, useValue: { silence } }
@@ -81,6 +85,34 @@ describe('NotificationListComponent', () => {
     expect(silenceAll()!.disabled).toBe(true);
     show({ ...own('gearbox'), context: HERON });
     expect(silenceAll()).toBeNull();
+  });
+
+  const details = (index: number) => {
+    (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.details')[index].click();
+    fixture.detectChanges();
+  };
+  const large = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.large .title')).map(title => title.textContent);
+
+  it('makes all the cards large with the panel, and small again', () => {
+    show(own('engine'), own('battery'), own('fire', { state: 'emergency' }));
+    details(1);
+    expect(fixture.componentInstance.wide()).toBe(true);
+    expect(large()).toHaveLength(3);
+    details(0);
+    expect(fixture.componentInstance.wide()).toBe(false);
+    expect(large()).toEqual([]);
+  });
+
+  it('opens one card at a time, in place, on a phone held upright', () => {
+    phoneUpright.set(true);
+    show(own('battery'), own('engine'), own('fire', { state: 'emergency' }));
+    details(0);
+    expect(large()).toEqual(['fire']);
+    details(1);
+    expect(large()).toEqual(['battery']);
+    details(1);
+    expect(large()).toEqual([]);
+    expect(fixture.componentInstance.wide()).toBe(false);
   });
 
   it('keeps the durations up to date', () => {

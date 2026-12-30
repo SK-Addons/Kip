@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, DestroyRef, inject, Injector, input, signal, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, input, model, signal, untracked } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
@@ -10,6 +10,7 @@ import { NotificationActionsService } from '../../../../core/notifications/notif
 import { isOwn, NotificationsService, type INotification } from '../../../../core/notifications/notifications.service';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { notificationButtons } from '../notification-actions/notification-buttons';
+import { SidebarsService } from '../../../../core/ui/sidebars.service';
 import { NotificationCardComponent } from '../notification-card/notification-card.component';
 import { orderNotifications, type TNotificationSort } from '../notification-order';
 
@@ -20,7 +21,7 @@ const CLOCK_MS = 10_000;
  * The cards of the notifications panel, in order (NT-5): the emergencies, the notifications of our boat, then those of the
  * other vessels. It works only while it is there: the panel draws it when it is open.
  *
- * @example <notification-list [sort]="sort()" />
+ * @example <notification-list [sort]="sort()" [(wide)]="wide" />
  */
 @Component({
   selector: 'notification-list',
@@ -30,6 +31,8 @@ const CLOCK_MS = 10_000;
 })
 export class NotificationListComponent {
   public readonly sort = input.required<TNotificationSort>();
+  /** The panel is wide, and all its cards are large. */
+  public readonly wide = model(false);
 
   private readonly shown = inject(NotificationsService).shown;
   private readonly actions = inject(NotificationActionsService);
@@ -43,6 +46,11 @@ export class NotificationListComponent {
     const targets = untracked(() => this.injector.get(AisProcessingService)).targets();
     return Object.fromEntries([...contexts].map(context => [context, vesselName(context, targets)]));
   }, { equal: isEqual });
+
+  /** On a phone held upright, which has one width, a card opens in place, one at a time. */
+  protected readonly inPlace = inject(SidebarsService).phoneUpright;
+  private readonly opened = signal<string | null>(null);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   protected readonly now = signal(Date.now());
   protected readonly empty = computed(() => this.shown().length === 0);
@@ -60,7 +68,24 @@ export class NotificationListComponent {
     return this.names()[item.context] ?? '';
   }
 
+  protected isLarge(item: INotification): boolean {
+    return this.inPlace() ? this.opened() === keyOf(item) : this.wide();
+  }
+
+  /** Changes the size of a card, or of all of them with the panel. The one that was touched stays under the finger. */
+  protected toggleDetails(item: INotification, card: HTMLElement): void {
+    const top = card.getBoundingClientRect().top;
+    if (this.inPlace()) this.opened.update(key => key === keyOf(item) ? null : keyOf(item));
+    else this.wide.update(wide => !wide);
+    afterNextRender(() => { this.host.scrollTop += card.getBoundingClientRect().top - top; }, { injector: this.injector });
+  }
+
   protected silenceAll(): void {
     void this.actions.run('Silence all', 'silence', this.toSilence());
   }
+}
+
+/** One notification per vessel and path. */
+function keyOf({ context, path }: INotification): string {
+  return `${context} ${path}`;
 }

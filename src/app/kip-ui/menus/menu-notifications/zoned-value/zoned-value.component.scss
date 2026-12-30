@@ -1,0 +1,97 @@
+// The space between its parts is measured from their letters, where the browser can.
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 240px;
+  max-width: 100%;
+}
+
+.label,
+.value,
+.mark {
+  text-box: trim-both cap alphabetic;
+}
+
+.label {
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+  color: var(--mat-sys-on-surface-variant);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.value {
+  font: var(--mat-sys-display-medium);
+  letter-spacing: var(--mat-sys-display-medium-tracking);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  overflow-wrap: anywhere;
+
+  &.text {
+    font: var(--mat-sys-headline-small);
+    letter-spacing: var(--mat-sys-headline-small-tracking);
+  }
+}
+
+.unit {
+  margin-inline-start: 0.3em;
+  font: var(--mat-sys-title-large);
+  letter-spacing: var(--mat-sys-title-large-tracking);
+}
+
+.zones {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bar {
+  position: relative;
+  height: 6px;
+}
+
+.bands {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--mat-sys-corner-full);
+  background: var(--mat-sys-outline-variant);
+}
+
+.band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.marker {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--mat-sys-on-surface);
+  box-shadow: 0 0 0 2px var(--mat-sys-surface-container);
+}
+
+.marks {
+  position: relative;
+  height: 8px;
+}
+
+.mark {
+  position: absolute;
+  top: 0;
+  font: var(--mat-sys-label-small);
+  letter-spacing: var(--mat-sys-label-small-tracking);
+  font-variant-numeric: tabular-nums;
+  color: var(--mat-sys-on-surface-variant);
+
+  &.crossed {
+    color: var(--mat-sys-on-surface);
+  }
+}

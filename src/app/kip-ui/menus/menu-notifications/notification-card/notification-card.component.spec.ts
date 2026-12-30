@@ -1,19 +1,25 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DataService } from '../../../../core/data/data.service';
+import { AisProcessingService } from '../../../../core/data/ais-processing.service';
+import { DataService, FRESH_STALENESS } from '../../../../core/data/data.service';
 import { fakeNotification, type FakeNotification } from '../../../../../test-helpers/notification.test-helper';
 import { NotificationCardComponent } from './notification-card.component';
 
 describe('NotificationCardComponent (NT-4)', () => {
   let fixture: ComponentFixture<NotificationCardComponent>;
   let update: BehaviorSubject<unknown>;
-  const data = { readPath: vi.fn(() => update) };
-  const reading = (value: unknown, displayName?: string) => ({ data: { value, timestamp: null }, state: 'normal', meta: displayName ? { displayName } : null });
+  let object: BehaviorSubject<unknown>;
+  const data = { readPath: vi.fn(() => update), readObject: vi.fn(() => object), getPathUnitType: (path: string) => path.endsWith('temperature') ? 'K' : null };
+  const reading = (value: unknown, displayName?: string, meta: object = {}, state = 'normal') =>
+    ({ data: { value, timestamp: null }, state, staleness: FRESH_STALENESS, meta: { displayName, ...meta } });
 
   beforeEach(() => {
     vi.clearAllMocks();
     update = new BehaviorSubject<unknown>(reading(null));
+    object = new BehaviorSubject<unknown>({});
+    TestBed.overrideProvider(AisProcessingService, { useValue: { targets: signal([]), ownShip: signal({}) } });
     TestBed.overrideProvider(DataService, { useValue: data });
     fixture = TestBed.createComponent(NotificationCardComponent);
   });
@@ -70,5 +76,69 @@ describe('NotificationCardComponent (NT-4)', () => {
     show({ value: { message: '' } });
     expect(text('.title')).toBe('propulsion.port.temperature');
     expect(text('.where')).toBeUndefined();
+  });
+
+  describe('large', () => {
+    const showLarge = (change: FakeNotification = {}, vessel = '') => {
+      fixture.componentRef.setInput('large', true);
+      show({ ...change, value: { message: 'Too hot', ...change.value } }, vessel);
+    };
+    const next = (value: unknown, displayName?: string, meta?: object, state?: string) => {
+      update.next(reading(value, displayName, meta, state));
+      fixture.detectChanges();
+    };
+    const names = (selector: string) => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(`${selector} dt`)).map(name => name.textContent);
+
+    it('shows the value in the unit of the user, over its zones, with its name', () => {
+      showLarge();
+      next(373.15, 'Port engine', { units: 'K', zones: [{ state: 'alarm', lower: 368.15 }] }, 'alarm');
+      expect(text('zoned-value .label')).toBe('Port engine');
+      expect(text('zoned-value .value')).toBe('100°C');
+      expect(text('zoned-value .crossed')).toBe('95');
+      expect(text('.where')).toBeUndefined();
+    });
+
+    it('shows On or Off, or a text as it is, without a bar', () => {
+      showLarge();
+      next(true);
+      expect(text('zoned-value .value')).toBe('On');
+      next('standby');
+      expect(text('zoned-value .value')).toBe('standby');
+      expect(fixture.nativeElement.querySelector('.zones')).toBeNull();
+    });
+
+    it('shows no value that Signal K timed out', () => {
+      showLarge();
+      update.next({ ...reading(null), staleness: { stale: true, since: new Date(), lastValue: 373 } });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.content')).toBeNull();
+    });
+
+    it('shows the fields of an object, and what came with the notification, in one table', () => {
+      showLarge({ value: { data: { cpa: 111 } } });
+      object.next({ latitude: reading(45.465), mode: reading('auto'), gone: reading(null) });
+      fixture.detectChanges();
+      expect(names('.content')).toEqual(['Latitude', 'Mode', 'Cpa']);
+      expect(text('.content dd')).toBe("45° 27.90' N");
+    });
+
+    it('shows the other vessel, and always the alarm itself', () => {
+      showLarge({ context: 'vessels.urn:mrn:imo:mmsi:123456789', value: { location: 'Engine room' } }, 'Blue Heron');
+      expect(text('vessel-facts .name')).toBe('Blue Heron');
+      expect(text('.place')).toBeUndefined();
+      expect(names('.alarm')).toEqual(['Triggered', 'Method', 'Location', 'Path']);
+    });
+
+    it('asks for the other size, and says which one', () => {
+      const details = vi.fn();
+      fixture.componentInstance.details.subscribe(details);
+      show({});
+      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.details')!;
+      expect(button.getAttribute('aria-label')).toBe('Details: Engine hot');
+      button.click();
+      expect(details).toHaveBeenCalledWith(fixture.nativeElement);
+      showLarge();
+      expect(button.getAttribute('aria-label')).toBe('Fewer details: Too hot');
+    });
   });
 });

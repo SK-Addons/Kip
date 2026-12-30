@@ -1,6 +1,6 @@
 import { DestroyRef, inject, OnDestroy, Service } from '@angular/core';
 import type { PathValue } from '@signalk/server-api';
-import { Observable, BehaviorSubject, Subject, map, combineLatest, Subscription, filter, skip, defer, finalize } from 'rxjs';
+import { Observable, BehaviorSubject, Subject, map, combineLatest, Subscription, filter, skip, defer, finalize, scan, startWith } from 'rxjs';
 import { ISkPathData, IPathValueData, IPathMetaData, IMeta, IPathUpdateEvent } from "../interfaces/app-interfaces";
 import { ISkMetadata, ISignalKNotification, States, TState } from '../interfaces/signalk-interfaces'
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
@@ -418,6 +418,22 @@ export class DataService implements OnDestroy {
    */
   public readPath(path: string, source = 'default'): Observable<IPathUpdate> {
     return defer(() => this.subscribePath(path, source)).pipe(finalize(() => this.unsubscribePath(path, source)));
+  }
+
+  /**
+   * The fields of an object value, which Signal K sends whole and KIP keeps as one path each: `navigation.attitude` is
+   * roll, pitch and yaw. A path that only has other paths under it is no object.
+   *
+   * @param path Full Signal K path of the object.
+   * @returns The present update of each field by its name, then all of them again when one changes; empty when it is no object.
+   * @example data.readObject('self.navigation.attitude') // { roll: …, pitch: …, yaw: … }
+   */
+  public readObject(path: string): Observable<Readonly<Record<string, IPathUpdate>>> {
+    return this.subscribePathTree(path).pipe(
+      filter(field => this._objectLeaves.get(path)?.has(field.path) ?? false),
+      scan((fields, field) => ({ ...fields, [field.path.slice(path.length + 1)]: field.update }), {}),
+      startWith({})
+    );
   }
 
   /**

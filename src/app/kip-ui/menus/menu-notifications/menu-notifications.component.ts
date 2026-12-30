@@ -17,7 +17,7 @@ const SORTS: readonly { value: TNotificationSort; icon: string; text: string; la
 
 /**
  * The notifications panel (`core/notifications/notifications-scenarios.md`): the sort, the cards, and the keys of the sound
- * of this device. It lives as long as the session, and so remembers the sort; its cards and keys are there only while it is shown.
+ * of this device. It lives as long as the session, and so remembers the sort and the width; its cards and keys are there only while it is shown.
  *
  * @example <menu-notifications [shown]="notificationsShown()" />
  */
@@ -38,6 +38,9 @@ export class MenuNotificationsComponent {
 
   protected readonly sorts = SORTS;
   protected readonly sort = signal<TNotificationSort>('severity');
+
+  /** Wide, the panel has large cards. */
+  public readonly wide = signal(false);
 
   protected readonly alarmSound = this.notifications.alarmSound;
   /** What is left of a Snooze, as minutes and seconds: "4:12". */
