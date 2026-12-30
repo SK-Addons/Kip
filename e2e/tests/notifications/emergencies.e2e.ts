@@ -58,7 +58,7 @@ test('NT-6 clearing an emergency asks first', async ({ page, signals }) => {
   await expect(fire).toHaveCount(0);
 });
 
-test('a man overboard of our boat keeps the place of the call, with the way back', async ({ page, signals }) => {
+test('NT-3 a man overboard of our boat keeps the place of the call, with the way back', async ({ page, signals }) => {
   test.setTimeout(90_000);
   await openBoat(page);
   await signals.manOverboard();
@@ -100,7 +100,7 @@ test('NT-2 another vessel: the essentials, then the detail with the wide panel',
   await expect(factOf(star, 'Last known')).toHaveText(/37° 48\.00' N.*ago$/s);
 });
 
-test('a beacon has its own position; an EPIRB is not called a man overboard', async ({ page, signals }) => {
+test('NT-3 a beacon has its own position; an EPIRB is not called a man overboard', async ({ page, signals }) => {
   await openBoat(page);
   for (const [mmsi, message] of [['972123456', 'MOB beacon detected'], ['974123456', 'EPIRB detected']]) {
     signals.notify(`mob.${mmsi}`, { state: 'emergency', message });

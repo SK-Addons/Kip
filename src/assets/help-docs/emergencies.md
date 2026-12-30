@@ -51,9 +51,11 @@ An emergency has no **Silence** button. A stopped alarm can sound again if the e
 
 An emergency sounds on every page of KIP, for your boat and for the others, unless it was set up without a sound. It stays silent on a device where:
 - **Sound off** is on, at the bottom of the sidebar,
-- **Play sounds**, or **Emergency** under **Notification sounds**, is turned off in **Options › Notifications & Sounds**,
-- **Show notifications** is turned off: the emergency does not show either,
+- **Mute emergency sounds** is on in **Options › Alerts & Sounds**,
+- **Disable emergencies** is on, in the same place: the emergency does not show either,
 - nobody has touched KIP since it started: browsers then block the sounds.
+
+The settings of the ordinary notifications do not act on emergencies: with the notifications disabled, an emergency still shows and sounds.
 
 Test it on each device you rely on.
 

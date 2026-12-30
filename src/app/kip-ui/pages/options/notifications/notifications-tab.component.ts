@@ -8,56 +8,24 @@ import { SettingsSectionComponent } from '../shared/settings-section/settings-se
 import { SettingsItemComponent } from '../shared/settings-item/settings-item.component';
 import { SettingsDependentComponent } from '../shared/settings-dependent/settings-dependent.component';
 
-/** The notification settings as the user sees them: what shows, and what plays, said in the positive. */
-interface INotificationsForm {
-  showNotifications: boolean;
-  showNormal: boolean;
-  showNominal: boolean;
-  playSounds: boolean;
-  systemSounds: boolean;
-  alert: boolean;
-  warn: boolean;
-  alarm: boolean;
-  emergency: boolean;
-}
+/** The settings as the user sees them, in one list: everything is on, and each switch turns something off. */
+type TNotificationsForm = Omit<INotificationConfig, 'sound'> & INotificationConfig['sound'];
 
 /** The form's values of a notification configuration. */
-function formOf(config: INotificationConfig): INotificationsForm {
-  return {
-    showNotifications: !config.disableNotifications,
-    showNormal: config.devices.showNormalState,
-    showNominal: config.devices.showNominalState,
-    playSounds: !config.sound.disableSound,
-    systemSounds: !config.sound.muteApp,
-    alert: !config.sound.muteAlert,
-    warn: !config.sound.muteWarn,
-    alarm: !config.sound.muteAlarm,
-    emergency: !config.sound.muteEmergency
-  };
+function formOf({ disableEmergencies, disableNotifications, sound }: INotificationConfig): TNotificationsForm {
+  return { disableEmergencies, disableNotifications, ...sound };
 }
 
 /** The notification configuration with the form's changes, in a new object. */
-function withChanges(config: INotificationConfig, changes: Partial<INotificationsForm>): INotificationConfig {
-  const values = { ...formOf(config), ...changes };
-  return {
-    ...config,
-    disableNotifications: !values.showNotifications,
-    devices: { ...config.devices, showNormalState: values.showNormal, showNominalState: values.showNominal },
-    sound: {
-      ...config.sound,
-      disableSound: !values.playSounds,
-      muteApp: !values.systemSounds,
-      muteAlert: !values.alert,
-      muteWarn: !values.warn,
-      muteAlarm: !values.alarm,
-      muteEmergency: !values.emergency
-    }
-  };
+function withChanges(config: INotificationConfig, changes: Partial<TNotificationsForm>): INotificationConfig {
+  const { disableEmergencies, disableNotifications, ...mutes } = { ...formOf(config), ...changes };
+  return { ...config, disableEmergencies, disableNotifications, sound: { ...config.sound, ...mutes } };
 }
 
 /**
- * Options › Notifications & Sounds: which notifications KIP shows, and which sounds it plays. Each change applies and
- * is saved at once. With notifications off, nothing shows and no notification plays; with sounds off, nothing plays.
+ * Options › Alerts & Sounds: the emergencies, the notifications and the sounds of KIP itself, one section each. A
+ * section turns off its own messages and sounds, and never acts on another one: disabling the notifications leaves the
+ * emergencies on. Each change applies and is saved at once.
  */
 @Component({
   selector: 'notifications-tab',
@@ -68,16 +36,13 @@ export class NotificationsTabComponent {
   private readonly config = inject(ConfigService);
   private readonly notificationConfig = this.config.settings.notificationConfig;
 
-  protected readonly form = liveForm<INotificationsForm>(
+  protected readonly form = liveForm<TNotificationsForm>(
     computed(() => formOf(this.notificationConfig())),
     changes => this.config.setSettings({ notificationConfig: withChanges(this.notificationConfig(), changes) }),
     path => {
-      disabled(path.showNormal, { when: ({ valueOf }) => !valueOf(path.showNotifications) });
-      disabled(path.showNominal, { when: ({ valueOf }) => !valueOf(path.showNotifications) });
-      disabled(path.systemSounds, { when: ({ valueOf }) => !valueOf(path.playSounds) });
-      // A notification's sound needs both: notifications that show, and sounds that play.
-      for (const level of [path.alert, path.warn, path.alarm, path.emergency]) {
-        disabled(level, { when: ({ valueOf }) => !valueOf(path.showNotifications) || !valueOf(path.playSounds) });
+      disabled(path.muteEmergency, { when: ({ valueOf }) => valueOf(path.disableEmergencies) });
+      for (const level of [path.muteAlert, path.muteWarn, path.muteAlarm]) {
+        disabled(level, { when: ({ valueOf }) => valueOf(path.disableNotifications) });
       }
     }
   );

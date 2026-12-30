@@ -1,5 +1,5 @@
 <header class="bar">
-  @if (!disabled()) {
+  @if (!onlyEmergencies()) {
     <div class="sort">
       <mat-icon class="sort-icon">sort</mat-icon>
       <mat-button-toggle-group hideSingleSelectionIndicator aria-label="Sort the notifications" [value]="sort()" (change)="sort.set($event.value)">
@@ -16,7 +16,8 @@
 @if (disabled()) {
   <p class="off">Notifications disabled</p>
 } @else if (shown()) {
-  <notification-list [sort]="sort()" [(wide)]="wide" />
+  <notification-list [sort]="sort()" [(wide)]="wide" [emptyText]="onlyEmergencies() ? 'Notifications disabled' : 'No notifications'" />
+  @if (emergencyMuted()) { <p class="muted"><mat-icon>notifications_off</mat-icon>Emergency sounds are muted in the options</p> }
   @let sound = alarmSound();
   <div class="keys">
     <button matButton="filled" type="button" class="key" (click)="toggleSound('off')">

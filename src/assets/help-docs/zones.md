@@ -36,4 +36,4 @@ The Zones State Panel widget is a status board: one line per value you choose, w
 2. In its options, open the **Controls** tab and add a control for each value to watch. Only values with zones in Signal K change state.
 3. Optionally hide the widget label, for a compact status strip.
 
-The panel is empty while **Show notifications** is turned off in **Options › Notifications & Sounds**. The colors of the other widgets stay.
+The panel is empty while **Disable notifications** is on in **Options › Alerts & Sounds**. The colors of the other widgets stay.

@@ -1,7 +1,6 @@
 import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppLifecycleService } from './app-lifecycle.service';
-import type { INotificationConfig } from '../interfaces/app-settings.interfaces';
 import { UserActivationService } from './user-activation.service';
 
 /** A sound file of KIP: `src/assets/<name>.mp3`. */
@@ -10,8 +9,13 @@ export type TSoundName = 'notification' | 'alert' | 'warn' | 'alarm' | 'emergenc
 /** A short synthesized sound of KIP: a few notes, played one after the other. */
 export type TChimeName = 'connected' | 'disconnected';
 
-/** The settings the sounds follow: all sounds off, app sounds muted. */
-export type TSoundSettings = Pick<INotificationConfig['sound'], 'disableSound' | 'muteApp'>;
+/** The settings the sounds follow. */
+export interface ISoundSettings {
+  /** The app sounds are muted. */
+  muteApp: boolean;
+  /** No alarm can sound: the emergencies and every level of the notifications are muted or disabled. */
+  muteAlarms: boolean;
+}
 
 /** A sound that repeats until it is stopped. */
 export interface ISoundLoop {
@@ -48,8 +52,7 @@ type NavigatorWithAudioSession = Navigator & { audioSession?: { type: string } }
 /**
  * Plays KIP's sounds, all through one Web Audio context: one place starts the audio, volumes work on iOS too, and loops
  * play without a gap.
- * - App sounds (`beep()`, `chime()`, `play()`): toasts, connection chimes and widget beeps. Silent when the user
- *   disables all sounds or mutes the app sounds.
+ * - App sounds (`beep()`, `chime()`, `play()`): toasts, connection chimes and widget beeps. Silent when the user mutes them.
  * - Alarm sounds (`loop()`): the caller decides when they play.
  *
  * The service outlives the user's session: the session hands it its settings (`applySettings()`). Until then, it
@@ -69,11 +72,11 @@ type NavigatorWithAudioSession = Navigator & { audioSession?: { type: string } }
 export class SoundService {
   private readonly activation = inject(UserActivationService);
   /** The user's settings, unknown until the session hands them. */
-  private readonly settings = signal<TSoundSettings | null>(null);
-  /** True once the user's settings are known, unless they disabled all sounds. */
-  public readonly soundOn = computed(() => this.settings()?.disableSound === false);
-  /** True when the app sounds play: sounds on, and app sounds not muted. */
-  public readonly appSoundsOn = computed(() => this.soundOn() && !this.settings()?.muteApp);
+  private readonly settings = signal<ISoundSettings | null>(null);
+  /** True when the app sounds play: the user's settings are known, and do not mute them. */
+  public readonly appSoundsOn = computed(() => this.settings()?.muteApp === false);
+  /** True when KIP may play a sound, now or later: the app sounds, or an alarm. */
+  public readonly soundOn = computed(() => this.appSoundsOn() || this.settings()?.muteAlarms === false);
 
   private context: AudioContext | null = null;
   private readonly buffers = new Map<TSoundName, Promise<AudioBuffer | null>>();
@@ -95,11 +98,11 @@ export class SoundService {
   /**
    * Follows the user's sound settings.
    *
-   * @param settings All sounds off, app sounds muted.
-   * @example sound.applySettings({ disableSound: false, muteApp: true });
+   * @param settings What is muted.
+   * @example sound.applySettings({ muteApp: true, muteAlarms: false });
    */
-  public applySettings(settings: TSoundSettings): void {
-    this.settings.set({ disableSound: settings.disableSound, muteApp: settings.muteApp });
+  public applySettings(settings: ISoundSettings): void {
+    this.settings.set(settings);
   }
 
   /**
@@ -164,7 +167,7 @@ export class SoundService {
 
   /**
    * Plays a sound file over and over until `stop()`: an alarm sound. Muting the app sounds does not silence it; the
-   * caller checks whether sounds are disabled. When the browser holds the audio back, the sound starts at the user's
+   * caller checks whether the alarm is muted. When the browser holds the audio back, the sound starts at the user's
    * next touch. On iOS it plays as media while it lasts: through the silent switch.
    *
    * @param name The sound file.
@@ -213,7 +216,7 @@ export class SoundService {
   /**
    * Starts the audio during the user's touch, which Safari requires: a sound asked for later, outside a touch, then
    * plays. Any touch does it while the audio does not run: the first one can come before the settings are known, or
-   * while the user disabled all sounds, and then starts nothing. A silent sound plays too: some iOS
+   * while the user muted every sound, and then starts nothing. A silent sound plays too: some iOS
    * versions start the audio only when a sound plays during the touch. Refused during a touch, the audio is refused for
    * another reason: no new ask.
    */

@@ -13,7 +13,7 @@ To place a card or an idea: which family (NT-1), which vessel, which step (NT-2)
 
 | Word | Meaning |
 |------|---------|
-| Level | The `state` of a notification: `emergency`, `alarm`, `warn`, `alert`; `normal` and `nominal` show only when the settings say so |
+| Level | The `state` of a notification: `emergency`, `alarm`, `warn`, `alert`; `normal` and `nominal` say that all is well, and never show |
 | Emergency | A notification at the `emergency` level, whatever its path |
 | Type | What an emergency is. Ten are defined by Signal K: Man overboard, Fire, Flooding, Sinking, Listing, Grounding, Adrift, Collision, Piracy, Abandon ship |
 | Notification | In the rules below, any other level |
@@ -36,9 +36,19 @@ To place a card or an idea: which family (NT-1), which vessel, which step (NT-2)
   without a card. **[ok]**
 - **The state of a value is not an alert.** `DataService` takes it from every notification of our boat, with or without a
   method, for the colours of the gauges, and never stops. **[ok]**
-- **Turned off in the settings,** `NotificationsService` receives nothing. The panel, the floating button and the sound stop,
-  and so does a widget that reads the notifications: the lamps of the Engine widget, and the Zones State Panel, which
-  empties. Turned on again, an alert shows at its next message. **[ok]**
+- **The settings** (Options › Alerts & Sounds) have one section per subject, and none acts on another one. Everything
+  is on until the user turns it off. **[ok]**
+
+  | Setting | What it turns off | What it leaves |
+  |---|---|---|
+  | Disable emergencies | The cards, the floating button and the sound of the emergencies, ours and the others' | The notifications, and all the widgets |
+  | Mute emergency sounds | Their sound | Their cards, and the floating button |
+  | Disable notifications | The cards, the floating button and the sound of every other level. A widget that reads the notifications too: the lamps of the Engine widget go out, and the Zones State Panel empties, whatever the level | The emergencies in the panel, on the floating button and by their sound |
+  | Mute the sound of Alert, Warn, Alarm | The sound of that level | Its cards |
+  | Mute sound effects | KIP's own sounds: messages, connection chimes, widget beeps | Every alarm |
+
+  An emergency is a matter of safety: only its own settings turn it off. `NotificationsService` keeps what arrives whatever
+  the settings: turned on again, what is still active shows and sounds at once. **[ok]**
 - **The time of a notification** is `createdAt` when it has one, else when it came to its level. A later message of the
   same level keeps it. **[ok]** One that rises to a higher level starts again from there, `createdAt` or not. **[ok]**
 - **An acknowledged notification** (`status.acknowledged`): somebody takes care of it, and it is not over. It stays, and
@@ -170,8 +180,7 @@ One card in two sizes. NT-2 and NT-3 do not apply to it.
   acknowledged (section 2).
 - **An NMEA 2000 alert** (PGN 126983) is raised by Signal K itself, with the text and the `location` the device wrote. Its
   other fields are codes: they are not shown. At the level `emergency`, it is an emergency of no known type (NT-3).
-- **Normal and nominal** are not alerts: they have a card only when the settings show them. It is the same card, without a
-  level colour (its bar takes the text's) and without Silence.
+- **Normal and nominal** are not alerts: they say that all is well, and have no card.
 - **Small, in the narrow panel:** only what the notification gives. Its message, how long, and its place under the time;
   then the vessel when it is not ours, else the position when there is no place.
 - **Large, in the wide panel:** the same title and duration, then two sides. A phone has no wide panel: its card opens in
@@ -235,8 +244,9 @@ One card in two sizes. NT-2 and NT-3 do not apply to it.
 - **The sort buttons** and their icon are centred on the width of the panel, at every width. On a phone, the X is in the
   corner, right above the Details arrows of the cards, and never moves. The bar has no button for the width: the cards have
   it (NT-6).
-- **Nothing to show:** the panel says "No notifications"; turned off in the settings, "Notifications disabled", without the keys
-  of the sound.
+- **Nothing to show:** the panel says "No notifications", or "Notifications disabled" when the settings disable them. It then
+  has no sort, which is only for them, and keeps the keys of the sound for the emergencies. With the emergencies disabled
+  too, it does not open. **[ok]**
 - **To open it:** the floating button, a swipe to the right on a dashboard, or the keyboard shortcut. **[ok]** It opens at its
   last width, narrow the first time, and keeps its sort: KIP remembers both until it reloads or the user changes, without a
   setting. **[ok]**
@@ -258,8 +268,8 @@ notification that Signal K does not manage (without `id` or `status`) has only D
 
 - **A session that cannot write** has its buttons disabled, as the server refuses them (`canWrite`). Details, the sort, Sound off
   and Snooze still work. A refused action says why in a toast. **[ok]**
-- **Silence** is not on another vessel's notification: KIP does not sound it. A normal or nominal one never
-  sounds, so it has no Silence either, nor does an acknowledged one.
+- **Silence** is not on another vessel's notification: KIP does not sound it. An acknowledged one
+  has none either.
 - **Stop alarm** is Signal K's acknowledge: the sound, and the blinking of the card, stop on every screen of the boat, and cannot
   come back on request. The floating button keeps its wave, outlined (NT-9). It then reads "Alarm stopped". On the radio, to acknowledge is to answer a distress call: the word would
   let a sailor think that the other vessel got an answer.
@@ -292,10 +302,13 @@ notification that Signal K does not manage (without `id` or `status`) has only D
 ### NT-7 Sound
 
 - What sounds: our boat's notifications whose `method` has `sound`, as the settings of each level say, and the
-  emergencies of the other vessels. **[ok]**
+  emergencies of the other vessels. The emergencies have their own mute (section 2). **[ok]**
 - **Sound off** and **Snooze** (5 minutes) are this device's. A new emergency ends a Snooze and sounds; only Sound off
   keeps it silent. Both end when KIP reloads or the user changes: a sound cut and forgotten is a danger. **[ok]**
 - While the sound is cut, it shows: in the panel, and on the floating button when there is one. **[ok]**
+- **An emergency muted in the settings** shows it too, as the user may have forgotten: the crossed bell on the floating
+  button, and "Emergency sounds are muted in the options" over the keys of the panel. Only while there is an emergency. The mutes
+  of the other levels show nothing: they are a choice of comfort. **[ok]**
 
 ### NT-8 Writing and style, on every card [ok]
 
@@ -340,11 +353,10 @@ notification that Signal K does not manage (without `id` or `status`) has only D
 | Outlined, with the tint of the cards | All those of that level are acknowledged |
 | Count | How many. Always neutral: the button has the colour. A thin ring of the dashboard's background sets it apart from the button |
 | Wave | Slow for an alarm (2s), fast and wide for an emergency (0.7s), acknowledged or not |
-| Icon | A bell, crossed when the sound is off, paused in a Snooze; the emergency icon for an emergency, with that bell beside it when the sound is cut |
+| Icon | A bell, crossed when the sound is off, paused in a Snooze; the emergency icon for an emergency, with that bell beside it when the sound is cut, or crossed when the settings mute the emergencies (NT-7) |
 
 - **What counts:** our boat's, and the emergencies of the other vessels.
-- **Normal and nominal:** a grey button, only when the settings show them and nothing else is active. Nothing at all: no
-  button.
+- **Nothing active:** no button.
 - **Reduced motion:** a still ring in place of the wave.
 - **Where:** on the dashboards only, out of edit mode. On the other pages the sound calls the user: it plays on all of them.
 - **Place:** 20px from the left and the bottom, on every screen, clear of the edges where phones and tablets have their own

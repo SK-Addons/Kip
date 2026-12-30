@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IConfig } from '../../interfaces/app-settings.interfaces';
+import { DEFAULT_SETTINGS, settingsOf } from '../config-settings';
 import { deviceSettingsOf, upgradeConfig } from './upgrade-config.util';
 
 const widget = (id: string, grid: Record<string, unknown>, config: Record<string, unknown> = {}) => ({
@@ -111,6 +112,60 @@ describe('upgradeConfig', () => {
     expect(widgets[1]['subGridOpts']['children'][0]['props']['widgetProperties']['config']).toEqual({
       controls: [{ id: 'z', label: 'Oil', color: 'blue', path: { path: 'self.oil', source: 'n2k.1', sampleTime: 500 } }]
     });
+  });
+});
+
+describe('the notification settings of KIP 4', () => {
+  /** As KIP 4 saves them, with what the user changed. */
+  const upgradedFrom = (sound: Record<string, boolean>, disableNotifications = false, configVersion = 12) => {
+    const config = version11([], {
+      configVersion,
+      notificationConfig: {
+        disableNotifications, menuGrouping: true, security: { disableSecurity: true },
+        devices: { disableDevices: false, showNormalState: true, showNominalState: true },
+        sound: { disableSound: false, muteNormal: true, muteNominal: true, muteWarn: true, muteAlert: false, muteAlarm: false, muteEmergency: false, ...sound }
+      }
+    });
+    const { app, theme } = upgradeConfig(config);
+    return { saved: app!.notificationConfig, read: settingsOf(app, theme).notificationConfig };
+  };
+
+  it.each([11, 12])('keeps what each level was, and leaves out what KIP 5 has no more, from version %s', configVersion => {
+    expect(upgradedFrom({}, false, configVersion).saved).toEqual({
+      disableNotifications: false, disableEmergencies: false, sound: { muteWarn: true, muteAlert: false, muteAlarm: false, muteEmergency: false }
+    });
+  });
+
+  it('drops the normal and nominal notifications the user had turned on: KIP 5 has no option for them', () => {
+    const { saved, read } = upgradedFrom({ muteNormal: false, muteNominal: false });
+    for (const config of [saved, read]) {
+      expect(config).not.toHaveProperty('devices');
+      expect(config.sound).not.toHaveProperty('muteNormal');
+      expect(config.sound).not.toHaveProperty('muteNominal');
+    }
+  });
+
+  it('turns all the sounds off into the mutes of each, but for the emergencies: they sound', () => {
+    expect(upgradedFrom({ disableSound: true }).read).toEqual({
+      disableNotifications: false, disableEmergencies: false,
+      sound: { muteApp: true, muteAlert: true, muteWarn: true, muteAlarm: true, muteEmergency: false }
+    });
+  });
+
+  it.each([11, 12])('makes the emergencies show and sound, even when they were muted, from version %s', configVersion => {
+    for (const disableSound of [true, false]) {
+      expect(upgradedFrom({ disableSound, muteEmergency: true }, true, configVersion).read).toMatchObject({ disableEmergencies: false, sound: { muteEmergency: false } });
+    }
+    expect(upgradedFrom({ muteEmergency: true }, false, configVersion).read.sound).toMatchObject({ muteAlarm: false, muteApp: false });
+  });
+
+  it('keeps the notifications disabled, and enables the emergencies', () => {
+    expect(upgradedFrom({}, true).read).toMatchObject({ disableNotifications: true, disableEmergencies: false });
+  });
+
+  it.each([[undefined], [null], ['none'], [{}], [{ sound: null }]])('takes a configuration whose notification settings are %j', notificationConfig => {
+    const { app, theme } = upgradeConfig(version11([], { configVersion: 12, notificationConfig }));
+    expect(settingsOf(app, theme).notificationConfig).toEqual(DEFAULT_SETTINGS.notificationConfig);
   });
 });
 

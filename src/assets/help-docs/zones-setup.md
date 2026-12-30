@@ -32,7 +32,7 @@ A method is set once per state and per path, not per zone: two Warn zones on the
 | **Alarm** | alarmMethod | Act now |
 | **Emergency** | emergencyMethod | Life or the boat is in danger. Avoid it for a sensor: KIP then shows an [emergency](#/help/emergencies.md), above everything else, not an ordinary notification |
 
-Normal and Nominal never sound in KIP, whatever their method.
+Normal and Nominal never show a notification or sound in KIP, whatever their method.
 
 ## Example: Coolant Temperature
 
@@ -73,7 +73,7 @@ A device, a plugin or an app can raise a notification itself. It chooses its lev
 
 ## What Each Device Can Change
 
-In **Options › Notifications & Sounds**, each KIP can show or sound **less** than Signal K asks, never more: see [Notifications Sidebar](#/help/notifications-sidebar.md). Each widget can also ignore the zones, in its options.
+In **Options › Alerts & Sounds**, each KIP can show or sound **less** than Signal K asks, never more: see [Notifications Sidebar](#/help/notifications-sidebar.md). Each widget can also ignore the zones, in its options.
 
 ## Troubleshooting
 

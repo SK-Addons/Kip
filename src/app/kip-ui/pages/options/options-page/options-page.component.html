@@ -6,7 +6,7 @@
         @switch (tab.key) {
           @case ('display') { <display-tab class="settings-tab" /> }
           @case ('units') { <units-tab class="settings-tab" /> }
-          @case ('notifications') { <notifications-tab class="settings-tab" /> }
+          @case ('alerts') { <notifications-tab class="settings-tab" /> }
           @case ('connection') { <connection-tab class="settings-tab" [active]="selectedIndex() === index" /> }
           @case ('configurations') { <configurations-tab class="settings-tab" [active]="selectedIndex() === index" /> }
         }

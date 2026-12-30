@@ -5,7 +5,7 @@ import { ConfigService } from '../../../core/config/config.service';
 import { AisProcessingService } from '../../../core/data/ais-processing.service';
 import { NotificationsService, type INotification, type TAlarmSound } from '../../../core/notifications/notifications.service';
 import { SidebarsService } from '../../../core/ui/sidebars.service';
-import { fakeConfigService, type IFakeConfigService } from '../../../../test-helpers/config.test-helper';
+import { changeNotificationConfig, fakeConfigService, type IFakeConfigService } from '../../../../test-helpers/config.test-helper';
 import { fakeNotification } from '../../../../test-helpers/notification.test-helper';
 import { MenuNotificationsComponent } from './menu-notifications.component';
 
@@ -14,23 +14,27 @@ describe('MenuNotificationsComponent', () => {
   let config: IFakeConfigService;
   const shown = signal<INotification[]>([]);
   const alarmSound = signal<TAlarmSound>('on');
+  const emergencyMuted = signal(false);
+  const notificationsDisabled = signal(false);
   const close = vi.fn();
 
   beforeEach(() => {
     config = fakeConfigService();
     alarmSound.set('on');
+    emergencyMuted.set(false);
+    notificationsDisabled.set(false);
     shown.set([
       fakeNotification({ path: 'notifications.old', since: '2026-01-01T00:00:00.000Z', value: { state: 'warn', message: 'old' } }),
       fakeNotification({ path: 'notifications.new', since: '2026-01-01T01:00:00.000Z', value: { state: 'alarm', message: 'new' } })
     ]);
     close.mockClear();
     TestBed.overrideProvider(NotificationsService, { useValue: {
-      shown, alarmSound, snoozeLeft: signal(252), setAlarmSound: (sound: TAlarmSound) => alarmSound.set(sound)
+      shown, receivedEmergencies: signal([]), emergencyMuted, alarmSound, snoozeLeft: signal(252), setAlarmSound: (sound: TAlarmSound) => alarmSound.set(sound)
     } });
-    TestBed.overrideProvider(AisProcessingService, { useValue: { targets: signal([]) } });
+    TestBed.overrideProvider(AisProcessingService, { useValue: { targets: signal([]), ownShip: signal({}) } });
     TestBed.configureTestingModule({ providers: [
       { provide: ConfigService, useValue: config },
-      { provide: SidebarsService, useValue: { close, phoneUpright: signal(false) } }
+      { provide: SidebarsService, useValue: { close, notificationsDisabled, phoneUpright: signal(false) } }
     ] });
     fixture = TestBed.createComponent(MenuNotificationsComponent);
     fixture.componentRef.setInput('shown', true);
@@ -86,10 +90,27 @@ describe('MenuNotificationsComponent', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
-  it('says that the notifications are disabled, without the sort nor the keys of the sound', () => {
-    config.setSettings({ notificationConfig: { ...config.settings.notificationConfig(), disableNotifications: true } });
+  it('NT-5 with the notifications disabled, has no sort, and keeps the keys of the sound for the emergencies', () => {
+    shown.set([]);
+    changeNotificationConfig(config, { disableNotifications: true });
+    fixture.detectChanges();
+    expect(all('.empty').map(({ textContent }) => textContent)).toEqual(['Notifications disabled']);
+    expect(all('.sort')).toEqual([]);
+    expect(labels()).toEqual(['Sound off', 'Snooze 5 min']);
+  });
+
+  it('NT-5 with the emergencies disabled too, has nothing but that', () => {
+    notificationsDisabled.set(true);
+    changeNotificationConfig(config, { disableNotifications: true, disableEmergencies: true });
     fixture.detectChanges();
     expect(all('.off').map(({ textContent }) => textContent)).toEqual(['Notifications disabled']);
     expect(all('.key, .sort, notification-list')).toEqual([]);
+  });
+
+  it('NT-7 says why an emergency is silent when the settings mute it', () => {
+    expect(all('.muted')).toEqual([]);
+    emergencyMuted.set(true);
+    fixture.detectChanges();
+    expect(all('.muted')[0].textContent).toContain('Emergency sounds are muted in the options');
   });
 });

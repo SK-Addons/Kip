@@ -32,10 +32,10 @@ describe('config settings', () => {
 
   it.each([
     ['empty', {}],
-    ['without sound and devices', { disableNotifications: false }],
-    ['with parts that are not objects', { sound: null, devices: 'none' }],
-    ['with empty parts', { sound: {}, devices: {} }],
-    ['with values of another type', { disableNotifications: 'no', sound: { disableSound: 1 } }]
+    ['without sound', { disableNotifications: false }],
+    ['with parts that are not objects', { sound: null }],
+    ['with empty parts', { sound: {} }],
+    ['with values of another type', { disableNotifications: 'no', sound: { muteAlarm: 1 } }]
   ])('completes a notification configuration %s', (_case, notificationConfig) => {
     expect(settingsOf({ configVersion: 13, notificationConfig } as never, null).notificationConfig).toEqual(DEFAULT_SETTINGS.notificationConfig);
   });
@@ -56,11 +56,10 @@ describe('config settings', () => {
     expect(unitDefaults).toEqual({ ...DEFAULT_SETTINGS.unitDefaults, Speed: 'kph', Depth: 'feet' });
   });
 
-  it('mutes only the normal and nominal notifications by default', () => {
-    const { muteNormal, muteNominal, muteAlert, muteWarn, muteAlarm, muteEmergency } = DEFAULT_SETTINGS.notificationConfig.sound;
+  it('disables and mutes nothing by default', () => {
+    const { sound, ...disabled } = DEFAULT_SETTINGS.notificationConfig;
 
-    expect({ muteNormal, muteNominal, muteAlert, muteWarn, muteAlarm, muteEmergency })
-      .toEqual({ muteNormal: true, muteNominal: true, muteAlert: false, muteWarn: false, muteAlarm: false, muteEmergency: false });
+    expect(Object.values({ ...disabled, ...sound })).toEqual(Array(7).fill(false));
   });
 
   it('changes only what it is given', () => {

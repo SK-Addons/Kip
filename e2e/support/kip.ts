@@ -14,6 +14,17 @@ export function action(page: Page, name: string): Locator {
 }
 
 /**
+ * A switch of the Options page, by the start of its name: its hint is part of it.
+ *
+ * @param page The KIP page.
+ * @param name Its label, such as `Disable notifications`.
+ * @returns The switch.
+ */
+export function optionSwitch(page: Page, name: string): Locator {
+  return page.getByRole('switch', { name: new RegExp(`^${name}`) });
+}
+
+/**
  * Opens KIP from the bench's Signal K.
  *
  * @param page The page to use.

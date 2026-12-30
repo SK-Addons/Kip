@@ -94,16 +94,6 @@ test('NT-7 a new emergency ends a Snooze, but not Sound off; the button says tha
   await expect(floatingButton(page)).toHaveAccessibleName(/\. Sound off$/);
 });
 
-test('turned off in the settings, no notification shows', async ({ page, signals }) => {
-  // The page receives the alarm all the same.
-  const arrived = page.waitForEvent('websocket').then(socket => socket.waitForEvent('framereceived', ({ payload }) => String(payload).includes('Engine hot')));
-  await openBoat(page, { notificationConfig: { disableNotifications: true, menuGrouping: true, security: { disableSecurity: true }, devices: { disableDevices: false, showNormalState: false, showNominalState: false }, sound: { disableSound: false, muteNormal: true, muteNominal: true, muteAlert: true, muteWarn: true, muteAlarm: false, muteEmergency: false } } });
-  await signals.raise('propulsion.port', { state: 'alarm', message: 'Engine hot' });
-  await arrived;
-  await expect(panel(page)).toContainText('Notifications disabled');
-  await expect(floatingButton(page)).toHaveCount(0);
-});
-
 test.describe('on a phone held upright', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

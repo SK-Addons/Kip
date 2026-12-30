@@ -51,7 +51,7 @@ The tests share the servers, so they run one at a time. They are not part of CI:
   - `session/`: who is signed in, sign-in and sign-out, device access, SSO, the rights KIP shows and follows.
   - `storage/`: where the configuration is read and saved, and what happens to a save.
   - `dashboards/`: dashboards and their edit, the history series of their widgets, replacing the whole configuration. These tests put a configuration in the browser, on the server without security.
-  - `notifications/`: the notifications panel, its emergencies and the floating button, on the server without security. Its `test` comes from `support/notifications.ts`: `signals` raises notifications, and ends them after the test.
+  - `notifications/`: the notifications panel, its emergencies, the floating button and their settings, on the server without security. Its `test` comes from `support/notifications.ts`: `signals` raises notifications, and ends them after the test.
 - A session or storage test starts its name with the ids it covers in `src/app/core/session/session-scenarios.md` (`D12 E7 …`), and changes in the same commit as the scenario. A notifications test does the same with the rules of `src/app/core/notifications/notifications-scenarios.md` (`NT-6 …`).
 - Click buttons by `data-action` (`action(page, 'sign-in')`), never by label. Find form fields by `formcontrolname`. Outside the session UI, controls have no `data-action`: use roles and names (`getByRole('tab', { name: 'Units' })`).
 - What an administrator does goes through `SignalKAdmin`, not the Admin UI. `restartSignalK()` restarts a server; `context.setOffline()` cuts the browser's connection.

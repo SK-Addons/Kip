@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeConfigService, IFakeConfigService } from '../../../test-helpers/config.test-helper';
+import { changeNotificationConfig, fakeConfigService, IFakeConfigService } from '../../../test-helpers/config.test-helper';
 import { ScreenService } from '../platform/screen.service';
 import { SoundService } from '../platform/sound.service';
 import { ConfigService } from './config.service';
@@ -13,9 +13,9 @@ describe('SettingsSyncService', () => {
   let localConfig: { setLightTheme: ReturnType<typeof vi.fn> };
   let screen: { setWakeLockDisabled: ReturnType<typeof vi.fn> };
 
-  const setSound = (changes: { disableSound?: boolean; muteApp?: boolean }) => {
-    const current = config.settings.notificationConfig();
-    config.setSettings({ notificationConfig: { ...current, sound: { ...current.sound, ...changes } } });
+  const change = (changes: Parameters<typeof changeNotificationConfig>[1]) => {
+    changeNotificationConfig(config, changes);
+    TestBed.tick();
   };
 
   beforeEach(() => {
@@ -40,13 +40,20 @@ describe('SettingsSyncService', () => {
   });
 
   it('hands the sound settings to the sounds, as plain values, and follows their changes', () => {
-    setSound({ disableSound: false, muteApp: false });
-    TestBed.tick();
-    expect(sound.applySettings).toHaveBeenLastCalledWith({ disableSound: false, muteApp: false });
+    change({ sound: { muteApp: true } });
+    expect(sound.applySettings).toHaveBeenLastCalledWith({ muteApp: true, muteAlarms: false });
+  });
 
-    setSound({ muteApp: true });
-    TestBed.tick();
-    expect(sound.applySettings).toHaveBeenLastCalledWith({ disableSound: false, muteApp: true });
+  it('says that no alarm can sound only when the emergencies and every level are silent', () => {
+    const muteAlarms = () => sound.applySettings.mock.lastCall![0].muteAlarms;
+    change({ disableNotifications: true });
+    expect(muteAlarms()).toBe(false);
+    change({ sound: { muteEmergency: true } });
+    expect(muteAlarms()).toBe(true);
+    change({ disableNotifications: false, disableEmergencies: true, sound: { muteEmergency: false, muteAlert: true, muteWarn: true } });
+    expect(muteAlarms()).toBe(false);
+    change({ sound: { muteAlarm: true } });
+    expect(muteAlarms()).toBe(true);
   });
 
   it('hands the wake lock setting to the screen, and follows its changes', () => {

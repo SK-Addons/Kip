@@ -7,7 +7,7 @@ $badge-out: 8px;
   display: block;
 }
 
-// Normal and nominal: neutral, outlined.
+// Without a level, as for normal and nominal: neutral, outlined.
 .badge {
   --level-color: var(--mat-sys-outline-variant);
   --level-ink: var(--mat-sys-on-surface);

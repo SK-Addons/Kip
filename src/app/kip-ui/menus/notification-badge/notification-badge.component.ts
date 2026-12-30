@@ -23,7 +23,7 @@ export class NotificationBadgeComponent {
   private readonly injector = inject(Injector);
   private readonly notifications = inject(NotificationsService);
   protected readonly sidebars = inject(SidebarsService);
-  protected readonly view = computed(() => badgeView(this.notifications.counted(), this.notifications.alarmSound()));
+  protected readonly view = computed(() => badgeView(this.notifications.counted(), this.notifications.alarmSound(), this.notifications.emergencyMuted()));
 
   /** Gives the keyboard focus to the button, once it is on screen. It shows only to who uses a keyboard: an alarm appears alone. */
   public focus(): void {

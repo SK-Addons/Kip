@@ -24,7 +24,7 @@
   <h2 class="vessels"><mat-icon>directions_boat</mat-icon>Other vessels</h2>
   <ng-container [ngTemplateOutlet]="groups" [ngTemplateOutletContext]="{ $implicit: all.others }" />
 }
-@if (empty()) { <p class="empty">No notifications</p> }
+@if (empty()) { <p class="empty">{{ emptyText() }}</p> }
 
 <ng-template #groups let-list>
   @for (group of list; track group.title) {

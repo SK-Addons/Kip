@@ -8,11 +8,11 @@ import { SignalKSubscriptionService } from '../signalk/signalk-subscription.serv
 import { filter } from 'rxjs';
 import { ConfigService } from '../config/config.service';
 import { ISoundLoop, SoundService, TSoundName } from '../platform/sound.service';
-import { INotificationConfig } from '../interfaces/app-settings.interfaces';
 import { DataService } from '../data/data.service';
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { isEqual } from 'lodash-es';
 import { ISignalKNotification, Methods, severity, States } from '../interfaces/signalk-interfaces';
+import { isDisabled, isMuted } from './notification-settings';
 import { INotificationDelta } from '../interfaces/app-interfaces';
 
 /** The looping sound of each alarm track. Track 1000 is silence. */
@@ -21,16 +21,6 @@ const alarmTrack: Record<number, TSoundName> = {
   1002: 'warn',
   1003: 'alarm',
   1004: 'emergency',
-};
-
-type SoundMuteKey = keyof INotificationConfig['sound'];
-const stateToMuteKey: Record<States, SoundMuteKey> = {
-  [States.Normal]: 'muteNormal',
-  [States.Nominal]: 'muteNominal',
-  [States.Alert]: 'muteAlert',
-  [States.Warn]: 'muteWarn',
-  [States.Alarm]: 'muteAlarm',
-  [States.Emergency]: 'muteEmergency',
 };
 
 /** The `$source` of the notifications Signal K raises itself, from the zones of a path. */
@@ -67,29 +57,31 @@ export class NotificationsService {
   private readonly sound = inject(SoundService);
   private readonly data = inject(DataService);
 
-  private readonly _notifications = signal<INotification[]>([]);
+  /** All that arrived, whatever the settings: what is turned on again shows at once, an emergency above all. */
+  private readonly received = signal<INotification[]>([]);
   /**
-   * The present notifications, one per vessel and Signal K path; replaced at each change, never changed in place. Empty while
-   * they are turned off in the settings.
+   * The present notifications, one per vessel and Signal K path, for the widgets; replaced at each change, never changed in
+   * place. Empty while the notifications are disabled in the settings. The setting of the emergencies does not act on it.
    */
-  public readonly notifications = this._notifications.asReadonly();
+  public readonly notifications = computed<INotification[]>(() => this.config().disableNotifications ? [] : this.received());
+  /** The emergencies that arrived, disabled in the settings or not: for what must be kept from the moment they arrive. */
+  public readonly receivedEmergencies = computed(() => this.received().filter(isEmergency), { equal: isEqual });
   /** Grows when the metadata of a zone's path changes: `DataService` keeps the metadata, without a signal. */
   private readonly zonesMeta = signal(0);
-  /** Those that call the user, by a card or a sound. */
+  /** Those that call the user, by a card or a sound. The emergencies have their own setting: a notification's never acts on them. */
   private readonly alerts = computed(() => {
     this.zonesMeta();
-    return this._notifications().filter(item => (isAcknowledged(item) || item.value.method.length > 0) && !this.onlyColours(item));
+    const config = this.config();
+    return this.received().filter(item => !isDisabled(config, item.value.state)
+      && (isAcknowledged(item) || item.value.method.length > 0) && !this.onlyColours(item));
   });
   /**
-   * The notifications to show in the panel, those of other vessels too: their method has `visual`, and the settings show
-   * their state. An acknowledged one stays, whatever its method: Signal K empties it, but the problem is not over. A zone whose level has no method in the metadata only colours the gauges: it is not here.
+   * The notifications to show in the panel, those of other vessels too: their method has `visual`. Normal and nominal say that
+   * all is well: they never show. An acknowledged one stays, whatever its method: Signal K empties it, but the problem is not
+   * over. A zone whose level has no method in the metadata only colours the gauges: it is not here.
    */
-  public readonly shown = computed(() => this.alerts().filter(item => {
-    const { value } = item;
-    const { showNormalState, showNominalState } = this.config().devices;
-    if (!value.state || (value.state === States.Normal && !showNormalState) || (value.state === States.Nominal && !showNominalState)) return false;
-    return isAcknowledged(item) || value.method.includes(Methods.Visual);
-  }), { equal: isEqual });
+  public readonly shown = computed(() => this.alerts().filter(item =>
+    isAcknowledged(item) || (!isAllWell(item) && item.value.method.includes(Methods.Visual))), { equal: isEqual });
   private readonly _alarmSound = signal<TAlarmSound>('on');
   /** Whether the alarm sounds play on this device, as the user last chose, until KIP reloads or the user changes. */
   public readonly alarmSound = this._alarmSound.asReadonly();
@@ -101,28 +93,25 @@ export class NotificationsService {
   private knownEmergencies: ReadonlySet<string> = new Set();
   /** Those shown that count for the floating button: this vessel's, and the emergencies of the others. */
   public readonly counted = computed(() => this.shown().filter(concernsUs));
+  /** An emergency shows, and the settings mute it: the panel and the floating button say that it is silent (NT-7). */
+  public readonly emergencyMuted = computed(() => isMuted(this.config(), States.Emergency) && this.shown().some(isEmergency));
   /** The most severe level that sounds. */
   private readonly loudest = computed(() => Math.max(0, ...this.alerts().filter(concernsUs).map(({ value }) => this.soundOf(value))));
   /** The alarm track to play now: 1000 is silence. */
-  private readonly track = computed(() => this.config().sound.disableSound || this._alarmSound() !== 'on' ? 1000 : 1000 + this.loudest());
+  private readonly track = computed(() => this._alarmSound() !== 'on' ? 1000 : 1000 + this.loudest());
 
   /** The alarm sound playing, if any. */
   private _alarm: { track: number; loop: ISoundLoop } | null = null;
 
   constructor() {
-    // Turned off in the settings, what arrives is ignored.
-    const enabled = (): boolean => !this.config().disableNotifications;
-    inject(SignalKDeltaService).subscribeNotificationsUpdates().pipe(filter(enabled), takeUntilDestroyed()).subscribe(msg => {
+    inject(SignalKDeltaService).subscribeNotificationsUpdates().pipe(takeUntilDestroyed()).subscribe(msg => {
       this.processNotificationDeltaMsg(msg);
       this.endSnoozeForNewEmergency();
       // At once: a browser delays effects while KIP is hidden, and an alarm must not wait.
       this.playAlarm(this.track());
     });
     this.data.observePathUpdates().pipe(filter(({ kind }) => kind === 'meta'), takeUntilDestroyed()).subscribe(({ fullPath }) => {
-      if (this._notifications().some(item => item.fromZone && isOwn(item) && dataPathOf(item) === fullPath)) this.zonesMeta.update(count => count + 1);
-    });
-    effect(() => {
-      if (this.config().disableNotifications) this._notifications.set([]);
+      if (this.received().some(item => item.fromZone && isOwn(item) && dataPathOf(item) === fullPath)) this.zonesMeta.update(count => count + 1);
     });
     // The settings, the metadata and the vessels received change them too.
     effect(() => {
@@ -136,7 +125,7 @@ export class NotificationsService {
     const { subscription } = inject(SignalKSubscriptionService);
     effect(() => {
       // Other vessels are no longer received: nothing would clear their notifications.
-      if (subscription() === 'self') this._notifications.update(all => all.every(isOwn) ? all : all.filter(isOwn));
+      if (subscription() === 'self') this.received.update(all => all.every(isOwn) ? all : all.filter(isOwn));
     });
     inject(DestroyRef).onDestroy(() => {
       clearInterval(this.snoozeTimer);
@@ -145,13 +134,13 @@ export class NotificationsService {
   }
 
   private find({ context, path }: { context: string; path: string }): INotification | undefined {
-    return this._notifications().find(item => item.context === context && item.path === path);
+    return this.received().find(item => item.context === context && item.path === path);
   }
 
   /** Changes a notification, or adds it. */
   private change({ context, path }: { context: string; path: string }, change: Omit<INotification, 'context' | 'path'>): void {
     const existing = this.find({ context, path });
-    this._notifications.update(all => existing
+    this.received.update(all => existing
       ? all.map(item => item === existing ? { ...item, ...change } : item)
       : [...all, { context, path, ...change }]);
   }
@@ -170,7 +159,7 @@ export class NotificationsService {
 
     const existing = this.find(delta);
     if (delta.value === null) {
-      if (existing) this._notifications.update(all => all.filter(item => item !== existing));
+      if (existing) this.received.update(all => all.filter(item => item !== existing));
       return;
     }
     if (!isNotificationValue(delta.value) && !(existing && isEnd(delta.value))) return;
@@ -183,8 +172,7 @@ export class NotificationsService {
 
   /** How severe the level of a notification is when it sounds; 0 when it does not, or when the settings mute it. */
   private soundOf(value: ISignalKNotification): number {
-    const muteKey = stateToMuteKey[value.state as States];
-    return value.method.includes(Methods.Sound) && !this.config().sound[muteKey] ? levelOf(value) : 0;
+    return value.method.includes(Methods.Sound) && !isMuted(this.config(), value.state) ? levelOf(value) : 0;
   }
 
   /**
@@ -245,6 +233,14 @@ export class NotificationsService {
     }
     this._alarm = { track: trackId, loop: this.sound.loop(name) };
   }
+}
+
+/**
+ * Normal, nominal or no level at all: nothing to tell. A level that Signal K does not define still calls the user. This filter
+ * alone keeps normal and nominal out of the panel and the floating button, which can still draw them.
+ */
+function isAllWell({ value: { state } }: INotification): boolean {
+  return !state || state === States.Normal || state === States.Nominal;
 }
 
 /** A notification of this vessel. */

@@ -11,7 +11,10 @@ import { injectFields, injectReading } from '../notification-reading';
 import { VesselFactsComponent } from '../vessel-facts/vessel-facts.component';
 import { ZonedValueComponent } from '../zoned-value/zoned-value.component';
 
-/** The icon of each level, and how the screen readers say it. The others have the last ones; an emergency has its own card. */
+/**
+ * The icon of each level, and how the screen readers say it. An unknown level has the last ones; an emergency has its own card.
+ * Normal and nominal do not show today: `NotificationsService.shown` leaves them out.
+ */
 const LEVELS: Record<string, { icon: string; label: string }> = {
   alarm: { icon: 'error', label: 'Alarm' },
   warn: { icon: 'warning', label: 'Warning' },
