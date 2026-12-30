@@ -1,30 +1,44 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { NotificationsService, type INotification, type TAlarmSound } from '../../../core/notifications/notifications.service';
 import { SidebarsService } from '../../../core/ui/sidebars.service';
+import { fakeNotification } from '../../../../test-helpers/notification.test-helper';
 import { NotificationBadgeComponent } from './notification-badge.component';
 
-describe('NotificationBadgeComponent', () => {
-  let component: NotificationBadgeComponent;
+describe('NotificationBadgeComponent (NT-9)', () => {
   let fixture: ComponentFixture<NotificationBadgeComponent>;
+  const counted = signal<INotification[]>([]);
+  const alarmSound = signal<TAlarmSound>('on');
+  const button = (): HTMLButtonElement => fixture.nativeElement.querySelector('button');
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [NotificationBadgeComponent]
-    })
-    .compileComponents();
-
+  beforeEach(() => {
+    counted.set([fakeNotification()]);
+    alarmSound.set('on');
+    TestBed.overrideProvider(NotificationsService, { useValue: { counted, alarmSound } });
     fixture = TestBed.createComponent(NotificationBadgeComponent);
-    component = fixture.componentInstance;
+    document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('opens the notifications side bar', () => {
+    button().click();
+    expect(TestBed.inject(SidebarsService).notificationsOpen()).toBe(true);
   });
 
-  it('opens the notifications side bar', () => {
-    fixture.nativeElement.querySelector('button').click();
+  it('shows the level, the count and the sound that is cut', () => {
+    expect(fixture.nativeElement.querySelector('.level-alarm .mat-badge-content').textContent).toBe('1');
+    expect(fixture.nativeElement.querySelector('.sound')).toBeNull();
+    counted.set([fakeNotification({ value: { state: 'emergency' } }), fakeNotification({ path: 'notifications.depth' })]);
+    alarmSound.set('off');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.level-emergency .mat-badge-content').textContent).toBe('2');
+    expect(fixture.nativeElement.querySelector('.sound').textContent).toContain('notifications_off');
+    expect(button().getAttribute('aria-label')).toBe('Open the notifications. 2 active, highest level emergency. Sound off');
+  });
 
-    expect(TestBed.inject(SidebarsService).notificationsOpen()).toBe(true);
+  it('takes the focus when asked', () => {
+    fixture.componentInstance.focus();
+    expect(document.activeElement).toBe(button());
   });
 });

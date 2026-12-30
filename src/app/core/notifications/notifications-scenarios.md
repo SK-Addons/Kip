@@ -292,7 +292,7 @@ Each button has one condition, the same for an emergency and a notification. Not
   emergencies of the other vessels. **[ok]**
 - **Sound off** and **Snooze** (5 minutes) are this device's. A new emergency ends a Snooze and sounds; only Sound off
   keeps it silent. Both end when KIP reloads: a sound cut and forgotten is a danger. **[ok]**
-- While the sound is cut, it shows: in the panel **[ok]**, and on the floating button when there is one **[to do]**.
+- While the sound is cut, it shows: in the panel, and on the floating button when there is one. **[ok]**
 
 ### NT-8 Writing and style, on every card [ok]
 
@@ -324,7 +324,7 @@ Each button has one condition, the same for an emergency and a notification. Not
 
 - The title of an emergency is Headline Small, a notification's Title Medium: always smaller.
 
-### NT-9 The floating button [to do]
+### NT-9 The floating button [ok]
 
 - **It shows the most severe alert,** and how many there are in all. The order: the level first; at the same level, one not
   acknowledged before an acknowledged one. An acknowledgement never lowers the level: an acknowledged emergency stays above an
@@ -337,7 +337,7 @@ Each button has one condition, the same for an emergency and a notification. Not
 | Outlined, with the tint of the cards | All those of that level are acknowledged |
 | Count | How many. Always neutral: the button has the colour. A thin ring of the dashboard's background sets it apart from the button |
 | Wave | Slow for an alarm (2s), fast and wide for an emergency (0.7s), acknowledged or not |
-| Icon | A bell, crossed when the sound is off, paused in a Snooze; the emergency icon for an emergency |
+| Icon | A bell, crossed when the sound is off, paused in a Snooze; the emergency icon for an emergency, with that bell beside it when the sound is cut |
 
 - **What counts:** our boat's, and the emergencies of the other vessels.
 - **Normal and nominal:** a grey button, only when the settings show them and nothing else is active. Nothing at all: no
@@ -347,7 +347,7 @@ Each button has one condition, the same for an emergency and a notification. Not
 - **Place:** 20px from the left and the bottom, on every screen, clear of the edges where phones and tablets have their own
   gestures.
 
-## 5. Controls and styles [to do]
+## 5. Controls and styles [ok]
 
 Angular Material's controls and tokens, then KIP's shared pieces (`docs/app-styling.md`). A difference needs a practical reason
 for the user.

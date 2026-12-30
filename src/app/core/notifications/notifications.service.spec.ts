@@ -189,7 +189,7 @@ describe('NotificationsService', () => {
       const service = TestBed.inject(NotificationsService);
       messages.next({ context: 'self', path: 'notifications.engine.temp', value: { ...alarm, method: null, status: { ...alarm.status, acknowledged: true } } });
       expect(service.shown()).toHaveLength(1);
-      expect(service.info()).toMatchObject({ alarmCount: 1, audioSev: 0 });
+      expect(service.counted()).toHaveLength(1);
     });
 
     it('takes texts that are no texts, and follows a position that comes later', () => {
@@ -222,7 +222,7 @@ describe('NotificationsService', () => {
     let config: IFakeConfigService;
     let shown: NotificationsService['shown'];
     let list: NotificationsService['notifications'];
-    let info: NotificationsService['info'];
+    let counted: NotificationsService['counted'];
 
     beforeEach(() => {
       messages = new Subject();
@@ -247,7 +247,7 @@ describe('NotificationsService', () => {
     };
     const start = (): void => {
       const service = TestBed.inject(NotificationsService);
-      ({ notifications: list, info, shown } = service);
+      ({ notifications: list, counted, shown } = service);
       TestBed.tick();
     };
     const receive = (path: string, state: string): void =>
@@ -264,7 +264,7 @@ describe('NotificationsService', () => {
       receive('depth', 'emergency');
 
       expect(list()).toEqual([]);
-      expect(info()).toMatchObject({ alarmCount: 0, audioSev: 0, visualSev: 0, isAlarmEmergency: false });
+      expect(counted()).toHaveLength(0);
       expect(playing()).toEqual([]);
     });
 
@@ -279,7 +279,7 @@ describe('NotificationsService', () => {
       receive('depth', 'alarm');
 
       expect(list().map(item => item.path)).toEqual(['notifications.depth']);
-      expect(info().alarmCount).toBe(1);
+      expect(counted()).toHaveLength(1);
       expect(playing()).toEqual(['alarm']);
     });
 
@@ -289,7 +289,7 @@ describe('NotificationsService', () => {
 
       change({ sound: { disableSound: true } });
       expect(playing()).toEqual([]);
-      expect(info()).toMatchObject({ alarmCount: 1, isAlarmEmergency: true });
+      expect(counted()).toHaveLength(1);
       receive('depth', 'emergency');
       expect(playing()).toEqual([]);
 
@@ -304,7 +304,7 @@ describe('NotificationsService', () => {
 
       change({ sound: { muteAlarm: true } });
       expect(playing()).toEqual(['alert']);
-      expect(info()).toMatchObject({ alarmCount: 2, isAlarmEmergency: true });
+      expect(counted()).toHaveLength(2);
 
       change({ sound: { muteAlarm: false } });
       expect(playing()).toEqual(['alarm']);
@@ -314,14 +314,14 @@ describe('NotificationsService', () => {
       start();
       receive('engine', 'normal');
       receive('depth', 'nominal');
-      expect(info().alarmCount).toBe(0);
+      expect(counted()).toHaveLength(0);
 
       change({ devices: { showNormalState: true } });
-      expect(info().alarmCount).toBe(1);
+      expect(counted()).toHaveLength(1);
       change({ devices: { showNominalState: true } });
-      expect(info().alarmCount).toBe(2);
+      expect(counted()).toHaveLength(2);
       change({ devices: { showNormalState: false, showNominalState: false } });
-      expect(info().alarmCount).toBe(0);
+      expect(counted()).toHaveLength(0);
       expect(list()).toHaveLength(2);
     });
 
@@ -343,7 +343,7 @@ describe('NotificationsService', () => {
 
       expect(playing()).toEqual(['alarm']);
       expect(shown()).toEqual([]);
-      expect(info()).toMatchObject({ alarmCount: 0, visualSev: 0 });
+      expect(counted()).toHaveLength(0);
     });
 
     describe('acknowledged', () => {
@@ -359,14 +359,14 @@ describe('NotificationsService', () => {
         send(state, true, state === 'emergency' ? ['visual'] : []);
 
         expect(shown()).toHaveLength(1);
-        expect(info().alarmCount).toBe(1);
+        expect(counted()).toHaveLength(1);
         expect(playing()).toEqual([]);
 
         // Signal K may leave the status on it.
         change({ devices: { showNormalState: true } });
         send('normal', true, []);
         expect(shown()).toEqual([]);
-        expect(info().alarmCount).toBe(0);
+        expect(counted()).toHaveLength(0);
       });
 
       it('stays out when it comes from a zone without a method in the metadata', () => {
@@ -441,7 +441,7 @@ describe('NotificationsService', () => {
         receive('fire', 'emergency');
         vi.advanceTimersByTime(600_000);
         expect(playing()).toEqual([]);
-        expect(info().alarmCount).toBe(1);
+        expect(counted()).toHaveLength(1);
 
         service().setAlarmSound('on');
         expect(playing()).toEqual(['emergency']);
@@ -463,7 +463,7 @@ describe('NotificationsService', () => {
 
         expect(list()).toHaveLength(1);
         expect(shown()).toEqual([]);
-        expect(info()).toMatchObject({ alarmCount: 0, visualSev: 0, audioSev: 0 });
+        expect(counted()).toHaveLength(0);
       });
 
       it('shows when the metadata has the method of its level, not of another', () => {
@@ -474,17 +474,17 @@ describe('NotificationsService', () => {
 
         zone('alarm', ['visual', 'sound']);
         expect(shown()).toHaveLength(1);
-        expect(info().alarmCount).toBe(1);
+        expect(counted()).toHaveLength(1);
         expect(playing()).toEqual(['alarm']);
       });
 
       it('follows the metadata when it comes after the notification', () => {
         start();
         zone('alarm');
-        expect(info().alarmCount).toBe(0);
+        expect(counted()).toHaveLength(0);
 
         setMeta({ alarmMethod: ['visual'] });
-        expect(info().alarmCount).toBe(1);
+        expect(counted()).toHaveLength(1);
       });
 
       it('shows what a device or a plugin raises on the same path, without a method in the metadata', () => {
@@ -503,11 +503,11 @@ describe('NotificationsService', () => {
 
       other('alarm');
       expect(list()).toHaveLength(1);
-      expect(info()).toMatchObject({ alarmCount: 0, isAlarmEmergency: false });
+      expect(counted()).toHaveLength(0);
       expect(playing()).toEqual([]);
 
       other('emergency');
-      expect(info()).toMatchObject({ alarmCount: 1, isAlarmEmergency: true });
+      expect(counted()).toHaveLength(1);
       expect(playing()).toEqual(['emergency']);
     });
 

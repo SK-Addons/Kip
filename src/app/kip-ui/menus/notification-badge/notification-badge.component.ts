@@ -1,42 +1,29 @@
-import { MatIconModule } from '@angular/material/icon';
-import { Component, inject, ElementRef, viewChild } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatBadgeModule } from '@angular/material/badge';
+import { Component, computed, ElementRef, inject, viewChild } from '@angular/core';
+import { MatBadge } from '@angular/material/badge';
+import { MatFabButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
 import { NotificationsService } from '../../../core/notifications/notifications.service';
 import { SidebarsService } from '../../../core/ui/sidebars.service';
+import { badgeView } from './badge-view';
 
+/**
+ * The floating button of the dashboards (NT-9): the most severe alert by its colour, how many there are, and whether the sound
+ * is cut. It opens the notifications panel.
+ */
 @Component({
   selector: 'notification-badge',
-  imports: [MatButtonModule, MatIconModule, MatBadgeModule],
   templateUrl: './notification-badge.component.html',
-  styleUrls: ['./notification-badge.component.scss'],
+  styleUrl: './notification-badge.component.scss',
+  imports: [MatBadge, MatFabButton, MatIcon]
 })
 export class NotificationBadgeComponent {
-  protected badgeButton = viewChild.required<ElementRef<HTMLButtonElement>>('badgeButton');
-  private readonly _sidebars = inject(SidebarsService);
-  protected readonly notificationsInfo = inject(NotificationsService).info;
+  private readonly button = viewChild.required('button', { read: ElementRef<HTMLButtonElement> });
+  private readonly notifications = inject(NotificationsService);
+  protected readonly sidebars = inject(SidebarsService);
+  protected readonly view = computed(() => badgeView(this.notifications.counted(), this.notifications.alarmSound()));
 
-  protected openNotificationMenu(): void {
-    this._sidebars.toggleNotifications();
-  }
-
-  protected onKeyDown(e: KeyboardEvent): void {
-    const k = e.key?.toLowerCase();
-    if (k === 'enter' || k === ' ' || k === 'spacebar') {
-      e.preventDefault();
-      this.openNotificationMenu();
-    }
-  }
-
-  /**
-   * Focus the badge button. Called by consumers (for example the overlay service)
-   * to move keyboard focus into the badge after it is attached.
-   */
+  /** Gives the keyboard focus to the button, once it is on screen. */
   public focus(): void {
-    try {
-      const btnRef = this.badgeButton && this.badgeButton();
-      const native = btnRef && (btnRef as ElementRef<HTMLButtonElement>).nativeElement;
-      if (native && typeof native.focus === 'function') native.focus();
-    } catch { /* ignore */ }
+    this.button().nativeElement.focus();
   }
 }
