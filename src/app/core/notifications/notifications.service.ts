@@ -200,11 +200,9 @@ export class NotificationsService {
       return;
     }
     if (!isNotificationValue(delta.value)) return;
-    // Any app can raise a notification: its method may be null.
-    const sent: ISignalKNotification = delta.value;
-    const value = { ...sent, method: sent.method ?? [] };
+    const value = readNotification(delta.value);
     const fromZone = delta.source === ZONES_SOURCE;
-    if (existing && existing.fromZone === fromZone && !hasChanged(existing.value, value)) return;
+    if (existing && existing.fromZone === fromZone && isEqual(existing.value, value)) return;
     this.change(delta, { value, since: sinceOf(value, delta.timestamp, existing), fromZone });
   }
 
@@ -281,23 +279,28 @@ export class NotificationsService {
 }
 
 /** A notification of this vessel. */
-function isOwn({ context }: INotification): boolean {
+export function isOwn({ context }: INotification): boolean {
   return context === 'self';
 }
 
+/** A notification at the emergency level, whatever its path. */
+export function isEmergency({ value }: INotification): boolean {
+  return value.state === States.Emergency;
+}
+
 /** Somebody takes care of it, and it is not over: Signal K can leave the status on one that is back to normal. */
-function isAcknowledged({ value }: INotification): boolean {
+export function isAcknowledged({ value }: INotification): boolean {
   return value.status?.acknowledged === true && levelOf(value) > 0;
 }
 
 /** The path whose value a notification of this vessel is about, as `DataService` names it. */
-function dataPathOf({ path }: INotification): string {
+export function dataPathOf({ path }: INotification): string {
   return path.replace('notifications.', 'self.');
 }
 
 /** Whether a notification counts for the badge and the sound. Another vessel's shows in the list, but only its emergency calls. */
 function concernsUs(notification: INotification): boolean {
-  return isOwn(notification) || notification.value.state === States.Emergency;
+  return isOwn(notification) || isEmergency(notification);
 }
 
 /**
@@ -312,8 +315,8 @@ function sinceOf(value: ISignalKNotification, received: string | undefined, exis
   return isDate(received) ? received : new Date().toISOString();
 }
 
-/** The rank of a notification's level: 0 when it is no alert. */
-function levelOf({ state }: ISignalKNotification): number {
+/** The rank of a notification's level, up to 4 for an emergency: 0 when it is no alert. */
+export function levelOf({ state }: ISignalKNotification): number {
   return ALARM_SEVERITIES[state]?.sound ?? 0;
 }
 
@@ -322,18 +325,13 @@ function isDate(value: unknown): value is string {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value));
 }
 
+/** Any app can raise a notification: its method may be missing, and its texts may be anything. */
+function readNotification(sent: ISignalKNotification): ISignalKNotification {
+  const text = (value: unknown): string => typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  return { ...sent, method: sent.method ?? [], message: text(sent.message), location: text(sent.location) || undefined };
+}
+
 /** A notification value carries `state` and `method`; anything else on a notification path is ignored. */
 function isNotificationValue(value: PathValue['value']): value is PathValue['value'] & ISignalKNotification {
   return typeof value === 'object' && value !== null && 'state' in value && 'method' in value;
-}
-
-/** What the panel shows or acts on changed. */
-function hasChanged(previous: ISignalKNotification, next: ISignalKNotification): boolean {
-  return previous.state !== next.state ||
-    previous.message !== next.message ||
-    previous.location !== next.location ||
-    previous.id !== next.id ||
-    previous.createdAt !== next.createdAt ||
-    !isEqual(previous.method, next.method) ||
-    !isEqual(previous.status, next.status);
 }

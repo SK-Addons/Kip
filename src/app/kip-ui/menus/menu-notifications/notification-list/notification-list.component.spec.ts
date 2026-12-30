@@ -1,0 +1,100 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConfigService } from '../../../../core/config/config.service';
+import { AisProcessingService } from '../../../../core/data/ais-processing.service';
+import { NotificationsService, type INotification } from '../../../../core/notifications/notifications.service';
+import { NotificationsApiClientService } from '../../../../core/notifications/notifications-api-client.service';
+import { AuthenticationService } from '../../../../core/session/authentication.service';
+import { fakeConfigService } from '../../../../../test-helpers/config.test-helper';
+import { fakeNotification, NOTIFICATION_STATUS } from '../../../../../test-helpers/notification.test-helper';
+import { NotificationListComponent } from './notification-list.component';
+
+const HERON = 'vessels.urn:mrn:imo:mmsi:316000002';
+
+describe('NotificationListComponent', () => {
+  let fixture: ComponentFixture<NotificationListComponent>;
+  const shown = signal<INotification[]>([]);
+  const canWrite = signal(true);
+  const silence = vi.fn(() => Promise.resolve({ ok: true as const, statusCode: 200, data: null }));
+
+  beforeEach(() => {
+    silence.mockClear();
+    canWrite.set(true);
+    shown.set([]);
+    TestBed.overrideProvider(NotificationsService, { useValue: { shown } });
+    TestBed.overrideProvider(AisProcessingService, { useValue: { targets: signal([{ context: HERON, name: 'Blue Heron' }]) } });
+    TestBed.configureTestingModule({ providers: [
+      { provide: ConfigService, useValue: fakeConfigService() },
+      { provide: AuthenticationService, useValue: { canWrite } },
+      { provide: NotificationsApiClientService, useValue: { silence } }
+    ] });
+    fixture = TestBed.createComponent(NotificationListComponent);
+    fixture.componentRef.setInput('sort', 'severity');
+  });
+
+  const show = (...items: INotification[]): HTMLElement => {
+    shown.set(items);
+    fixture.detectChanges();
+    return fixture.nativeElement;
+  };
+  const texts = (selector: string) => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(selector)).map(element => element.textContent!.trim());
+  const own = (message: string, value: object = {}) => fakeNotification({ path: `notifications.${message}`, value: { message, id: message, ...value } });
+  const silenceAll = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.silence-all');
+
+  it('says that there is nothing', () => {
+    show();
+    expect(texts('.empty')).toEqual(['No notifications']);
+    show(own('engine'));
+    expect(texts('.empty')).toEqual([]);
+  });
+
+  it('shows the emergencies, ours, then those of the other vessels under their title, each with its vessel', () => {
+    show({ ...own('gearbox'), context: HERON }, own('engine'), own('fire', { state: 'emergency' }));
+    expect(texts('.title')).toEqual(['fire', 'engine', 'gearbox']);
+    expect(texts('.vessels')).toEqual([expect.stringContaining('Other vessels')]);
+    expect(texts('.where')).toEqual(['Blue Heron']);
+  });
+
+  it('puts the groups under their titles', () => {
+    fixture.componentRef.setInput('sort', 'group');
+    show(own('engine', { location: 'Engine room' }), { ...own('gearbox'), context: HERON });
+    expect(texts('.group')).toEqual(['Engine room', 'Blue Heron']);
+  });
+
+  it('silences all that sounds on our boat, and nothing else', () => {
+    show(
+      own('engine'), own('battery'), own('quiet', { method: ['visual'] }), own('done', { method: [], status: { ...NOTIFICATION_STATUS, acknowledged: true } }),
+      own('fire', { state: 'emergency' }), { ...own('gearbox'), context: HERON }
+    );
+    silenceAll()!.click();
+    expect(silence.mock.calls).toEqual([['engine'], ['battery']]);
+  });
+
+  it('disables Silence all when nothing sounds, or for a session that cannot write', () => {
+    show(own('quiet', { method: ['visual'] }));
+    expect(silenceAll()!.disabled).toBe(true);
+    show(own('engine'));
+    expect(silenceAll()!.disabled).toBe(false);
+    canWrite.set(false);
+    fixture.detectChanges();
+    expect(silenceAll()!.disabled).toBe(true);
+    show({ ...own('gearbox'), context: HERON });
+    expect(silenceAll()).toBeNull();
+  });
+
+  it('keeps the durations up to date', () => {
+    vi.useFakeTimers({ now: Date.parse('2026-01-01T00:05:00.000Z') });
+    try {
+      fixture = TestBed.createComponent(NotificationListComponent);
+      fixture.componentRef.setInput('sort', 'severity');
+      show(own('engine'));
+      expect(texts('.duration')).toEqual(['5 min']);
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(texts('.duration')).toEqual(['6 min']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

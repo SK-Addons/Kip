@@ -21,7 +21,7 @@ const HEIGHT = 600;
 
 describe('EmbeddedPageDirective', () => {
   const actions = {
-    toggleActions: vi.fn(),
+    swipeLeft: vi.fn(),
     toggleNotifications: vi.fn(),
     navigateToPreviousDashboard: vi.fn(),
     navigateToNextDashboard: vi.fn()
@@ -36,10 +36,10 @@ describe('EmbeddedPageDirective', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     handle.mockReturnValue(false);
-    const { toggleActions, toggleNotifications, ...dashboard } = actions;
+    const { swipeLeft, toggleNotifications, ...dashboard } = actions;
     TestBed.configureTestingModule({
       providers: [
-        { provide: SidebarsService, useValue: { toggleActions, toggleNotifications } },
+        { provide: SidebarsService, useValue: { swipeLeft, toggleNotifications } },
         { provide: DashboardService, useValue: dashboard },
         { provide: ShortcutsService, useValue: { handle } }
       ]
@@ -81,12 +81,12 @@ describe('EmbeddedPageDirective', () => {
   describe('swipes', () => {
     it.each([
       ['right', [10, 300], [60, 10], 'toggleNotifications'],
-      ['left', [790, 300], [-60, 10], 'toggleActions'],
+      ['left', [790, 300], [-60, 10], 'swipeLeft'],
       ['bottom', [400, 590], [10, -60], 'navigateToPreviousDashboard'],
       ['top', [400, 10], [10, 60], 'navigateToNextDashboard'],
       ['up, along the right edge', [790, 300], [-5, -60], 'navigateToPreviousDashboard'],
       ['down, along the left edge', [10, 300], [5, 60], 'navigateToNextDashboard'],
-      ['left, along the top edge', [400, 10], [-60, 5], 'toggleActions']
+      ['left, along the top edge', [400, 10], [-60, 5], 'swipeLeft']
     ])('is short from an edge, in any direction (%s)', (_, start, move, action) => {
       drag(start, move, 500);
       expect(asked()).toEqual([action]);

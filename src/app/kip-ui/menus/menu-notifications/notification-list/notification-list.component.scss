@@ -1,0 +1,46 @@
+@use '../../../../../styles-common/side-bar' as *;
+
+:host {
+  @include side-bar-list;
+  padding-top: 0;
+
+  > * {
+    flex: none;
+  }
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kip-widget-card-gap);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.silence-all {
+  align-self: center;
+}
+
+.vessels {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 8px;
+  font: var(--mat-sys-title-medium);
+  letter-spacing: var(--mat-sys-title-medium-tracking);
+}
+
+.group {
+  margin: 8px 8px 0;
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
+  color: var(--mat-sys-primary);
+}
+
+.empty {
+  margin: auto;
+  font: var(--mat-sys-title-medium);
+  letter-spacing: var(--mat-sys-title-medium-tracking);
+}

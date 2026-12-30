@@ -1,59 +1,29 @@
-<div class="notif-list">
-  @for (menuItem of menuNotifications(); track menuItem.context + menuItem.path) {
-    @let state = menuItem.value.state;
-    <div [class]="'notif-card state-' + state" [class.acknowledged]="menuItem.value.status?.acknowledged">
-      <div class="notif-head">
-        <mat-icon>{{ stateIcons[state] ?? 'info' }}</mat-icon>
-        <span class="notif-state">{{ state }}</span>
-        @if (menuItem.since; as since) {
-          <time class="notif-time" [attr.datetime]="since">Since {{ since | date : timeFormat(since) }}</time>
+<header class="bar">
+  @if (!disabled()) {
+    <div class="sort">
+      <mat-icon class="sort-icon">sort</mat-icon>
+      <mat-button-toggle-group hideSingleSelectionIndicator aria-label="Sort the notifications" [value]="sort()" (change)="sort.set($event.value)">
+        @for (choice of sorts; track choice.value) {
+          <mat-button-toggle [value]="choice.value" [aria-label]="choice.label">
+            <span class="choice"><mat-icon>{{ choice.icon }}</mat-icon>@if (sort() === choice.value) {{{ choice.text }}}</span>
+          </mat-button-toggle>
         }
-      </div>
-      @if (menuItem.value.message) {
-        <div class="notif-text">{{ menuItem.value.message }}@if (menuItem.value.location) { · {{ menuItem.value.location }}}</div>
-      }
-      <div class="notif-path">{{ menuItem.path | slice : 14 }}</div>
-      @if (menuItem.value.status?.acknowledgedAt; as acknowledgedAt) {
-        <div class="notif-path">Acknowledged {{ acknowledgedAt | date : 'shortTime' }}</div>
-      }
-      @let allowed = actions(menuItem.value);
-      <div class="notif-keys">
-        <button mat-flat-button class="notif-key" title="Silence" aria-label="Silence"
-          [disabled]="!canWrite() || !allowed.silence"
-          (click)="silence(menuItem)">
-          <mat-icon>music_off</mat-icon>
-        </button>
-        <button mat-flat-button class="notif-key" title="Acknowledge" aria-label="Acknowledge"
-          [disabled]="!canWrite() || !allowed.acknowledge"
-          (click)="acknowledge(menuItem)">
-          <mat-icon>done_all</mat-icon>
-        </button>
-        <button mat-flat-button class="notif-key" title="Clear" aria-label="Clear"
-          [disabled]="!canWrite() || !allowed.clear"
-          (click)="clear(menuItem)">
-          <mat-icon>published_with_changes</mat-icon>
-        </button>
-      </div>
-    </div>
-  } @empty {
-    <div class="notif-empty">
-      @if (notificationConfig().disableNotifications) {
-        <span class="notif-empty-title">Notifications disabled</span>
-        <span>Enable notifications in Settings.</span>
-      } @else {
-        <span class="notif-empty-title">No notifications</span>
-      }
+      </mat-button-toggle-group>
     </div>
   }
-</div>
-<div class="actions-container">
-  @if (!notificationConfig().disableNotifications) {
-    @let sound = alarmSound();
-    <button mat-flat-button class="action-button" (click)="toggleSound('off')">
+  <button matIconButton type="button" class="close" aria-label="Close" (click)="sidebars.close()"><mat-icon>close</mat-icon></button>
+</header>
+@if (disabled()) {
+  <p class="off">Notifications disabled</p>
+} @else if (shown()) {
+  <notification-list [sort]="sort()" />
+  @let sound = alarmSound();
+  <div class="keys">
+    <button matButton="filled" type="button" class="key" (click)="toggleSound('off')">
       <mat-icon>{{ sound === 'off' ? 'volume_up' : 'volume_off' }}</mat-icon>{{ sound === 'off' ? 'Sound on' : 'Sound off' }}
     </button>
-    <button mat-flat-button class="action-button" [disabled]="sound === 'off'" (click)="toggleSound('snooze')">
+    <button matButton="filled" type="button" class="key" [disabled]="sound === 'off'" (click)="toggleSound('snooze')">
       <mat-icon>{{ sound === 'snooze' ? 'volume_up' : 'snooze' }}</mat-icon>{{ sound === 'snooze' ? 'Resume ' + snoozeLeft() : 'Snooze ' + snoozeMinutes + ' min' }}
     </button>
-  }
-</div>
+  </div>
+}

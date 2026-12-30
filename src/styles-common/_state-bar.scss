@@ -27,24 +27,34 @@ $state-bar-width: 7px;
   &.state-emergency { --state-color: var(--kip-zone-emergency-color); }
 }
 
-// Tint in place of the card's own background, and a thin border in the zone colour, in the states that
+// A thin border over the card, so that it does not move the content: in the zone colour in the states that need
+// attention, else in the given one.
+// Include in the same rule as `state-bar`.
+@mixin state-border($calm) {
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid #{$calm};
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  &:is(.state-alert, .state-warn, .state-alarm, .state-emergency)::after {
+    border-color: var(--state-color);
+  }
+}
+
+// Tint in place of the card's own background, and the border of `state-border`, in the states that
 // need attention. All the text then takes the theme's text colour, also the given parts, which have their
 // own colour in the other states: neither the zone colours nor the dim text are readable on every tint.
 // Include in the same rule as `state-bar`.
 @mixin state-tint($parts) {
+  @include state-border(transparent);
+
   &:is(.state-alert, .state-warn, .state-alarm, .state-emergency) {
     background-color: color-mix(in srgb, var(--state-color) var(--kip-state-tint-strength), transparent);
     color: var(--mat-sys-on-surface);
-
-    // The border, over the card so that it blinks with the bar and does not move the content.
-    &::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      border: 1px solid var(--state-color);
-      border-radius: inherit;
-      pointer-events: none;
-    }
 
     :is(#{$parts}) {
       color: inherit;

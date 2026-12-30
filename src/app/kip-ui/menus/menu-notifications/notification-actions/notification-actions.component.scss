@@ -1,0 +1,52 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+}
+
+.keys {
+  --key-padding: 12px;
+  display: flex;
+  gap: 8px;
+
+  // They share the row equally, whatever their words: less space at their ends than Material's.
+  @include mat.button-overrides((
+    filled-horizontal-padding: var(--key-padding),
+    tonal-horizontal-padding: var(--key-padding),
+    outlined-horizontal-padding: var(--key-padding),
+    text-with-icon-horizontal-padding: var(--key-padding),
+    filled-icon-offset: 0,
+    tonal-icon-offset: 0,
+    outlined-icon-offset: 0,
+    text-icon-offset: 0,
+  ));
+
+  .mat-mdc-button-base:not(.mat-mdc-icon-button) {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  &.three {
+    --key-padding: 4px;
+  }
+}
+
+// What is done is said as clearly as the rest: only the button is grey.
+.done {
+  @include mat.button-overrides((
+    filled-disabled-label-text-color: var(--mat-sys-on-surface),
+    tonal-disabled-label-text-color: var(--mat-sys-on-surface),
+  ));
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.question {
+  font: var(--mat-sys-title-medium);
+  letter-spacing: var(--mat-sys-title-medium-tracking);
+}
