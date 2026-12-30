@@ -128,47 +128,28 @@ describe('DataService', () => {
     expect(latest!.state).toBe(States.Warn);
   });
 
-  it('passes on a cleared (null) notification, and its path is normal again', () => {
-    const received: unknown[] = [];
+  it('gives a path its normal state again once its notification is cleared (null)', () => {
     let latest: IPathUpdate | undefined;
-    service.getNotificationMsgObservable().subscribe(message => received.push(message.value));
     service.subscribePath('self.electrical.batteries.10.voltage', 'default').subscribe(update => (latest = update));
     dataPathUpdates$.next({ context: 'self', path: 'electrical.batteries.10.voltage', source: 'test-source', timestamp: '2026-01-01T00:00:01.000Z', value: 11 });
 
-    const alarm = { method: ['visual'], state: States.Alarm, message: 'Low voltage' };
-    notificationUpdates$.next({ context: 'self', path: 'notifications.electrical.batteries.10.voltage', value: alarm });
+    notificationUpdates$.next({ context: 'self', path: 'notifications.electrical.batteries.10.voltage', value: { method: ['visual'], state: States.Alarm, message: 'Low voltage' } });
     expect(latest!.state).toBe(States.Alarm);
     notificationUpdates$.next({ context: 'self', path: 'notifications.electrical.batteries.10.voltage', value: null });
 
     expect(latest!.state).toBe(States.Normal);
-    expect(received).toEqual([alarm, null]);
-  });
-
-  it('knows a notification of this vessel under vessels.self too', () => {
-    const service = TestBed.inject(DataService);
-    const received: string[] = [];
-    service.getNotificationMsgObservable().subscribe(({ context }) => received.push(context));
-
-    notificationUpdates$.next({ context: 'vessels.self', path: 'notifications.mob', value: null });
-
-    expect(received).toEqual(['self']);
   });
 
   it('keeps the state of our path when another vessel has a notification of the same name', () => {
-    const received: unknown[] = [];
     let latest: IPathUpdate | undefined;
-    service.getNotificationMsgObservable().subscribe(message => received.push(message.value));
     service.subscribePath('self.navigation.speedOverGround', 'default').subscribe(update => (latest = update));
 
-    const alarm = { method: ['visual'], state: States.Alarm, message: 'Too fast' };
-    const theirs = { context: 'vessels.urn:mrn:imo:mmsi:123456789', path: 'notifications.navigation.speedOverGround', value: alarm };
+    const theirs = { context: 'vessels.urn:mrn:imo:mmsi:123456789', path: 'notifications.navigation.speedOverGround', value: { method: ['visual'], state: States.Alarm, message: 'Too fast' } };
     notificationUpdates$.next(theirs);
     dataPathUpdates$.next({ context: 'self', path: 'navigation.speedOverGround', source: 'test-source', timestamp: '2026-01-01T00:00:01.000Z', value: 3 });
     notificationUpdates$.next(theirs);
 
     expect(latest!.state).toBe(States.Normal);
-    // It still reaches the list of notifications.
-    expect(received).toEqual([alarm, alarm]);
   });
 
   it('applies state when metadata is received before value and value arrives later', () => {

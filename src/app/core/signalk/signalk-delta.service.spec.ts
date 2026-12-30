@@ -3,7 +3,7 @@ import { TestBed, inject } from '@angular/core/testing';
 import type { PathValue, SourceRef, Timestamp } from '@signalk/server-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IPathValueData } from '../interfaces/app-interfaces';
-import { ISignalKDeltaMessage } from '../interfaces/signalk-interfaces';
+import { ISignalKDeltaMessage, ISkMetadata } from '../interfaces/signalk-interfaces';
 import { SignalKDeltaService } from './signalk-delta.service';
 import { ConnectionStateMachine } from './connection-state-machine.service';
 import { SignalKConnectionService } from './signalk-connection.service';
@@ -64,6 +64,25 @@ describe('SignalkDeltaService', () => {
         receive(service, delta([{ path: 'notifications.mob', value: null }], LAST_READING_AT));
 
         expect(received).toEqual([{ context: SELF, source: 'n2k.1', path: 'notifications.mob', value: null, timestamp: LAST_READING_AT }]);
+      }));
+
+    it('names this vessel self in its notifications, by its id, as vessels.self or without a context, and leaves out their metadata',
+      inject([SignalKDeltaService], (service: SignalKDeltaService) => {
+        const contexts: string[] = [], metadata: string[] = [];
+        service.subscribeNotificationsUpdates().subscribe(({ context }) => contexts.push(context));
+        service.subscribeMetadataUpdates().subscribe(({ path }) => metadata.push(path));
+        const other = 'vessels.urn:mrn:imo:mmsi:123456789';
+
+        receive(service, { self: SELF } as ISignalKDeltaMessage);
+        for (const context of [SELF, 'vessels.self', undefined, other]) {
+          receive(service, { ...delta([{ path: 'notifications.mob', value: null }]), context } as ISignalKDeltaMessage);
+        }
+        const meta = ['notifications.mob', 'navigation.speedOverGround'].map(path => ({ path, value: { description: '', units: 'm/s' } as ISkMetadata }));
+        receive(service, { context: SELF, updates: [{ $source: 'n2k.1' as SourceRef, timestamp: DECLARED_AT as Timestamp, meta }] });
+
+        expect(contexts).toEqual(['self', 'self', 'self', other]);
+        expect(metadata.some(path => path.startsWith('notifications.'))).toBe(false);
+        expect(metadata.some(path => path.startsWith('navigation.speedOverGround'))).toBe(true);
       }));
 
     it('emits a timed-out value as null, stale since the update, with the last good reading timestamp',

@@ -1,7 +1,7 @@
 import { DestroyRef, inject, OnDestroy, Service } from '@angular/core';
 import type { PathValue } from '@signalk/server-api';
 import { Observable, BehaviorSubject, Subject, map, combineLatest, Subscription, filter, skip } from 'rxjs';
-import { ISkPathData, IPathValueData, IPathMetaData, IMeta, IPathUpdateEvent, INotificationDelta } from "../interfaces/app-interfaces";
+import { ISkPathData, IPathValueData, IPathMetaData, IMeta, IPathUpdateEvent } from "../interfaces/app-interfaces";
 import { ISkMetadata, ISignalKNotification, States, TState } from '../interfaces/signalk-interfaces'
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { ConnectionStateMachine } from '../signalk/connection-state-machine.service';
@@ -173,9 +173,6 @@ export class DataService implements OnDestroy {
   private _skDataEmitTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly _skDataEmitIntervalMs = 200;
 
-  // Notifications
-  private _skNotificationMsg$ = new Subject<INotificationDelta>();
-  private _skNotificationMeta$ = new Subject<IMeta>();
   private _pathUpdates$ = new Subject<IPathUpdateEvent>();
   private readonly _pathsRemoved$ = new Subject<readonly string[]>();
 
@@ -213,12 +210,9 @@ export class DataService implements OnDestroy {
       this.setMeta(deltaMeta);
     })
 
-    // Observer router of Delta service Notification updates
+    // The state of a value, for its colour, comes in its path's notification. Another vessel's says nothing of our paths.
     this.delta.subscribeNotificationsUpdates().pipe(takeUntilDestroyed(this._destroyRef)).subscribe(msg => {
-      // Another vessel's notification says nothing of this vessel's paths.
-      const context = this.appContext(msg.context);
-      if (context === SELFROOTDEF) this.applyNotificationState(msg);
-      this._skNotificationMsg$.next({ ...msg, context });
+      if (msg.context === SELFROOTDEF) this.applyNotificationState(msg);
     });
 
     // Observer of vessel Self URN updates
@@ -668,62 +662,54 @@ export class DataService implements OnDestroy {
   }
 
   private setMeta(meta: IMeta): void {
-    if (meta.path.startsWith("notifications.")) {
-      this._skNotificationMeta$.next({ ...meta, context: this.appContext(meta.context) });
-    } else {
-      const metaPath = this.setPathContext(meta.context, meta.path);
-      const pendingState = this._pendingPathStates.get(metaPath);
-      let pathObject = this._skData.get(metaPath);
+    const metaPath = this.setPathContext(meta.context, meta.path);
+    const pendingState = this._pendingPathStates.get(metaPath);
+    let pathObject = this._skData.get(metaPath);
 
-      if (!pathObject) { // not in our list yet. The Meta update came before the Source update.
-        pathObject = {
-          path: metaPath,
-          pathValue: undefined,
-          pathTimestamp: undefined,
-          type: typeFromUnits(meta.meta.units),
-          state: pendingState ?? States.Normal,
-          defaultSource: undefined,
-          sources: {},
-          meta: meta.meta ? cloneDeep(meta.meta) : undefined,
-        };
-        this._skData.set(metaPath, pathObject);
-        if (pendingState !== undefined) {
-          this._pendingPathStates.delete(metaPath);
-        }
-        if (this._isSkDataFullTreeActive) {
-          this.upsertSkDataCache(pathObject);
-          this.scheduleSkDataFullTreeEmit();
-        }
-      } else {
-        if (pathObject.type === 'object' && meta.meta.units) {
-          pathObject.type = typeFromUnits(meta.meta.units);
-        }
-        // IMPORTANT: Avoid in-place mutation of the meta object. Consumers using Angular
-        // signals depend on reference changes to trigger recomputation.
-        const merged = merge({}, pathObject.meta, meta.meta);
-        // Signal K resends metadata (sendMeta=all, reconnects): only a real change is news.
-        if (isEqual(merged, pathObject.meta)) {
-          return;
-        }
-        pathObject.meta = merged;
+    if (!pathObject) { // not in our list yet. The Meta update came before the Source update.
+      pathObject = {
+        path: metaPath,
+        pathValue: undefined,
+        pathTimestamp: undefined,
+        type: typeFromUnits(meta.meta.units),
+        state: pendingState ?? States.Normal,
+        defaultSource: undefined,
+        sources: {},
+        meta: meta.meta ? cloneDeep(meta.meta) : undefined,
+      };
+      this._skData.set(metaPath, pathObject);
+      if (pendingState !== undefined) {
+        this._pendingPathStates.delete(metaPath);
       }
-
-      if (!pathObject) {
+      if (this._isSkDataFullTreeActive) {
+        this.upsertSkDataCache(pathObject);
+        this.scheduleSkDataFullTreeEmit();
+      }
+    } else {
+      if (pathObject.type === 'object' && meta.meta.units) {
+        pathObject.type = typeFromUnits(meta.meta.units);
+      }
+      // IMPORTANT: Avoid in-place mutation of the meta object. Consumers using Angular
+      // signals depend on reference changes to trigger recomputation.
+      const merged = merge({}, pathObject.meta, meta.meta);
+      // Signal K resends metadata (sendMeta=all, reconnects): only a real change is news.
+      if (isEqual(merged, pathObject.meta)) {
         return;
       }
-
-      const entries = this._pathRegisterByPath.get(metaPath);
-      if (entries?.length) {
-        const meta = pathObject.meta ?? null;
-        for (const entry of entries) {
-          // Same value and staleness, new metadata: `pathObject.meta` is a new object on each change.
-          entry._pathData$.next({ ...entry._pathData$.value, meta });
-        }
-      }
-
-      // Event for path-tree subscribers: subscribePathTreeWithMeta emits the path's update again.
-      this._pathUpdates$.next({ fullPath: metaPath, kind: 'meta' });
+      pathObject.meta = merged;
     }
+
+    const entries = this._pathRegisterByPath.get(metaPath);
+    if (entries?.length) {
+      const meta = pathObject.meta ?? null;
+      for (const entry of entries) {
+        // Same value and staleness, new metadata: `pathObject.meta` is a new object on each change.
+        entry._pathData$.next({ ...entry._pathData$.value, meta });
+      }
+    }
+
+    // Event for path-tree subscribers: subscribePathTreeWithMeta emits the path's update again.
+    this._pathUpdates$.next({ fullPath: metaPath, kind: 'meta' });
   }
 
   public startSkDataFullTree(): Observable<ISkPathData[]> {
@@ -891,15 +877,6 @@ export class DataService implements OnDestroy {
     return this._skData.get(path)?.meta?.units || null;
   }
 
-  /** The notifications of every vessel, with `self` as the context of this one. */
-  public getNotificationMsgObservable(): Observable<INotificationDelta> {
-    return this._skNotificationMsg$.asObservable();
-  }
-
-  public getNotificationMetaObservable(): Observable<IMeta> {
-    return this._skNotificationMeta$.asObservable();
-  }
-
   /**
    * Fetches the metadata for a given path from the _skData array.
    *
@@ -916,8 +893,6 @@ export class DataService implements OnDestroy {
       clearTimeout(this._skDataEmitTimer);
       this._skDataEmitTimer = null;
     }
-    this._skNotificationMsg$?.complete();
-    this._skNotificationMeta$?.complete();
     this._skDataSubject$?.complete();
     this._pathUpdates$?.complete();
     this._pathsRemoved$.complete();

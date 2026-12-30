@@ -38,5 +38,9 @@ describe('WidgetZonesStatePanelComponent', () => {
       notification('notifications.environment.depth.belowKeel', 'emergency', 'Aground', 'vessels.other')
     ]);
     expect(rows()).toEqual(['Depth: Normal, Deep', 'Oil: --']);
+
+    // Turned off in the settings, there are no notifications: no old level stays.
+    notifications.set([]);
+    expect(rows()).toEqual(['Depth: --', 'Oil: --']);
   });
 });

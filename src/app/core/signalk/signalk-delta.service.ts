@@ -286,14 +286,15 @@ export class SignalKDeltaService implements OnDestroy {
 
     updates.forEach(update => {
       if (update.meta !== undefined) {
-        update.meta.forEach(meta => this.parseSkMeta(meta, context));
+        // What describes a notification, not a value, is of no use to KIP.
+        update.meta.filter(meta => !isNotification(meta.path)).forEach(meta => this.parseSkMeta(meta, context));
       }
 
       if (update.values !== undefined) {
         const resolvedContext = this.resolveContext(context);
         update.values.forEach(item => {
-          if (item.path.startsWith("notifications.")) {  // It's a notification message, pass to notification service
-            this._skNotificationsMsg$.next({ ...item, context: resolvedContext, timestamp: update.timestamp, source: update.$source });
+          if (isNotification(item.path)) {
+            this._skNotificationsMsg$.next({ ...item, context: this.isSelf(context) ? 'self' : resolvedContext, timestamp: update.timestamp, source: update.$source });
             return;
           }
 
@@ -466,6 +467,7 @@ export class SignalKDeltaService implements OnDestroy {
     return this._skRequests$.asObservable();
   }
 
+  /** The notifications of every vessel, with `self` as the context of this one. */
   public subscribeNotificationsUpdates(): Observable<INotificationDelta> {
     return this._skNotificationsMsg$.asObservable();
   }
@@ -503,4 +505,8 @@ export class SignalKDeltaService implements OnDestroy {
     this._vesselSelfUrn$.complete();
     this.socketWS$?.complete();
   }
+}
+
+function isNotification(path: string): boolean {
+  return path.startsWith('notifications.');
 }

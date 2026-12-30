@@ -62,7 +62,7 @@ export class MenuNotificationsComponent {
 
   /** Sends one action by the notification's id; the new state comes back on the WebSocket. */
   private async run(label: string, item: INotification, action: (id: string) => Promise<ISkHttpResult<unknown>>): Promise<void> {
-    const id = item.value?.id;
+    const id = item.value.id;
     if (!id) return;
     const result = await action(id);
     if (!result.ok) {
