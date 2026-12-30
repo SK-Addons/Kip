@@ -105,7 +105,7 @@ describe('EmergenciesService', () => {
     expect(first().position).toEqual(at(45, -71));
   });
 
-  it('says that the position of a vessel or a beacon that went silent is the last known, and its time', () => {
+  it('gives the time of the position of a vessel or a beacon, and says that it is the last known once it went silent', () => {
     const heardAt = '2026-01-01T00:30:00.000Z';
     const setStatus = (status: 'lost' | 'confirmed') => {
       targets.update(([track]) => [{ ...track, ais: { status } }]);
@@ -113,16 +113,16 @@ describe('EmergenciesService', () => {
     };
     raise({ context: HERON, path: 'notifications.sinking' });
     target(HERON, at(46), heardAt);
-    expect(first()).toMatchObject({ lastKnown: false, lastHeardAt: null });
+    expect(first()).toMatchObject({ lastKnown: false, positionAt: Date.parse(heardAt) });
     setStatus('lost');
-    expect(first()).toMatchObject({ lastKnown: true, lastHeardAt: Date.parse(heardAt), position: at(46), bearing: expect.closeTo(0) });
+    expect(first()).toMatchObject({ lastKnown: true, positionAt: Date.parse(heardAt), position: at(46), bearing: expect.closeTo(0) });
     setStatus('confirmed');
-    expect(first()).toMatchObject({ lastKnown: false, lastHeardAt: null });
+    expect(first()).toMatchObject({ lastKnown: false, positionAt: Date.parse(heardAt) });
 
     raise({ path: 'notifications.mob.972123456' });
     target(BEACON, at(44), heardAt);
     setStatus('lost');
-    expect(first()).toMatchObject({ source: 'beacon', lastKnown: true, lastHeardAt: Date.parse(heardAt), position: at(44) });
+    expect(first()).toMatchObject({ source: 'beacon', lastKnown: true, positionAt: Date.parse(heardAt), position: at(44) });
   });
 
   describe('a vessel that lost someone', () => {
@@ -131,7 +131,7 @@ describe('EmergenciesService', () => {
       target(HERON, at(46));
       target(HERON, at(47), '2026-01-01T00:10:20.000Z');
       targets.update(([track]) => [{ ...track, ais: { status: 'lost' } }]);
-      expect(first()).toMatchObject({ lastKnown: true, lastHeardAt: null, position: at(46), bearing: expect.closeTo(0) });
+      expect(first()).toMatchObject({ lastKnown: true, positionAt: null, position: at(46), bearing: expect.closeTo(0) });
     });
 
     it('has no position when none dates from the call, as after KIP reloads', () => {

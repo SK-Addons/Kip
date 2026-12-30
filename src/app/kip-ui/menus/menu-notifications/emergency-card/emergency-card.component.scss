@@ -246,6 +246,15 @@ h3 {
   margin-right: 0.5em;
 }
 
+// How old the position is, under what comes from it.
+.age {
+  margin: 0;
+  text-align: center;
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+  color: var(--mat-sys-on-surface-variant);
+}
+
 .eta {
   display: flex;
   align-items: baseline;

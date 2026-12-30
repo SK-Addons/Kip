@@ -85,12 +85,13 @@ test('NT-2 another vessel: the essentials, then the detail with the wide panel',
   await expect(star).toContainText('Sinking');
   await expect(star.locator('.figures')).toContainText(/Bearing\s*\d{3}/);
   await expect(factOf(star, 'MMSI')).toHaveCount(0);
+  await expect(star).toContainText('Position, < 1 min ago');
   // A plugin raised it: Signal K does not let the user clear it.
   await expect(star.getByRole('button', { name: /^Clear/ })).toHaveCount(0);
 
   await star.getByRole('button', { name: 'Details: Northern Star, Sinking' }).click();
   await expect(factOf(star, 'MMSI')).toHaveText('316 000 001');
-  await expect(factOf(star, 'Position')).toHaveText(/37° 54\.00' N\s*023° 24\.00' E/);
+  await expect(factOf(star, 'Position')).toHaveText(/37° 54\.00' N\s*023° 24\.00' E\s*< 1 min ago/);
 
   // It moves: the card follows.
   signals.send(STAR, { 'navigation.position': { latitude: 37.8, longitude: 23.4 } });
@@ -98,6 +99,30 @@ test('NT-2 another vessel: the essentials, then the detail with the wide panel',
   // The AIS lost it: its last position stays, and says so.
   signals.send(STAR, { 'sensors.ais.status': 'lost' });
   await expect(factOf(star, 'Last known')).toHaveText(/37° 48\.00' N.*ago$/s);
+});
+
+test('NT-3 the card is complete at once, without an AIS Radar, with what came before the emergency', async ({ page, signals }) => {
+  const heron = 'vessels.urn:mrn:imo:mmsi:316000004';
+  signals.send(heron, { '': { name: 'Grey Heron', mmsi: '316000004' }, 'navigation.position': NEAR });
+  await openBoat(page);
+  signals.notify('sinking', { state: 'emergency', message: 'Sinking' }, heron);
+  await openPanel(page);
+  const card = cardOf(page, 'Grey Heron');
+  await expect(card.locator('.figures')).toContainText(/Bearing\s*\d{3}/);
+  await expect(card.locator('.figures')).toContainText('Distance');
+});
+
+test('NT-8 a silent vessel that nobody says lost shows how old its position is', async ({ page, signals }) => {
+  const tern = 'vessels.urn:mrn:imo:mmsi:316000005';
+  await openBoat(page);
+  signals.send(tern, { '': { name: 'Arctic Tern' }, 'navigation.position': NEAR }, 40);
+  signals.notify('fire', { state: 'emergency', message: 'Fire' }, tern);
+  await openPanel(page);
+  const card = cardOf(page, 'Arctic Tern');
+  await expect(card).toContainText(/Position, 4[01] min ago/);
+  await card.getByRole('button', { name: /^Details/ }).click();
+  await expect(factOf(card, 'Position')).toHaveText(/37° 54\.00' N.*4[01] min ago$/s);
+  await expect(factOf(card, 'Last known')).toHaveCount(0);
 });
 
 test('NT-3 a beacon has its own position; an EPIRB is not called a man overboard', async ({ page, signals }) => {

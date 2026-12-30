@@ -34,6 +34,6 @@ export const NO_SITUATION: IOwnSituation = { course: null, speed: null, heel: nu
 export function fakeEmergency({ item, ...rest }: Partial<IEmergency> & Pick<IEmergency, 'item'>): IEmergency {
   return {
     item, type: emergencyType(item), source: emergencySource(item), vessel: { name: null, callsign: null, mmsi: null, type: null, length: null },
-    position: null, lastKnown: false, lastHeardAt: null, bearing: null, distance: null, turn: null, eta: null, ...rest
+    position: null, lastKnown: false, positionAt: null, bearing: null, distance: null, turn: null, eta: null, ...rest
   };
 }

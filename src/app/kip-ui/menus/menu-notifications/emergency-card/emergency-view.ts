@@ -34,6 +34,8 @@ export interface IEmergencyView {
   /** The way to turn to go there: an angle, to port when it is negative. */
   turn: { angle: number; text: string } | null;
   eta: { time: string; speed: string } | null;
+  /** How old the position is that the bearing and the distance come from, where the box does not say it. */
+  age: string;
   /** The smaller measurements. */
   others: readonly IFact[];
   /** The box: what is said on the radio, in the order of a Mayday. */
@@ -100,10 +102,12 @@ export function emergencyView(source: IEmergencySource, units: UnitsService): IE
     turn: hasDetail && emergency.turn !== null ? { angle: emergency.turn, text: sideText(emergency.turn) } : null,
     eta: emergency.eta === null ? null
       : { time: formatDuration(emergency.eta), speed: hasDetail && situation.speed !== null ? `at ${inKnots(situation.speed, units)} kn` : '' },
+    age: hasDetail || emergency.positionAt === null || emergency.distance === null ? ''
+      : `${emergency.lastKnown ? 'Last known position' : 'Position'}, ${ageText(emergency.positionAt, now)}`,
     others: present(others),
     facts: !hasDetail ? [] : present([
       ...identityFacts(emergency, vessel),
-      { name: emergency.lastKnown ? 'Last known' : 'Position', value: !updates && position && positionText(position, emergency.lastHeardAt, now) },
+      { name: emergency.lastKnown ? 'Last known' : 'Position', value: !updates && position && positionText(position, emergency.positionAt, now) },
       { name: 'Since', value: formatTime(item.since, now, 'UTC') },
       { name: 'Type', value: (emergency.source === 'vessel' || !goesThere) && kindText(emergency) },
       { name: 'Where', value: readOut && place },
@@ -129,9 +133,13 @@ function kindText({ vessel: { type, length } }: IEmergency): string {
   return [type, length !== null && `${Math.round(length)} m`].filter(Boolean).join(', ');
 }
 
-/** On two lines, with its age when the vessel or the beacon went silent. */
-function positionText(position: readonly string[], heardAt: number | null, now: number): string {
-  return [...position, ...(heardAt === null ? [] : [`${formatDuration(now - heardAt)} ago`])].join('\n');
+/** On two lines, with its age when it is another vessel's or a beacon's. */
+function positionText(position: readonly string[], positionAt: number | null, now: number): string {
+  return [...position, ...(positionAt === null ? [] : [ageText(positionAt, now)])].join('\n');
+}
+
+function ageText(at: number, now: number): string {
+  return `${formatDuration(now - at)} ago`;
 }
 
 function wayFigures({ bearing, distance }: IEmergency, units: UnitsService): (IFigure | null)[] {

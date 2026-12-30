@@ -61,10 +61,20 @@ describe('emergencyView', () => {
       expect(shows).toMatchObject({ figures: [], turn: null, eta: null });
     });
 
+    it('NT-8 always says how old the position is, silent or not', () => {
+      const positionAt = Date.parse(SINCE) - 9 * MINUTE;
+      expect(facts(show({}, { positionAt }, { large: true }))).toContain(`Position: ${POSITION.join('\n')}\n12 min ago`);
+      expect(show({}, { positionAt }, { large: true }).age).toBe('');
+      expect(show({}, { positionAt }).age).toBe('Position, 12 min ago');
+      expect(show({}, { positionAt, lastKnown: true }).age).toBe('Last known position, 12 min ago');
+      expect(show({}, { positionAt, bearing: null, distance: null }).age).toBe('');
+      expect(show({ path: 'notifications.mob' }, { lastKnown: true }).age).toBe('');
+    });
+
     it('says "Last known" for a man overboard, and with its age once it went silent', () => {
       expect(facts(show({ path: 'notifications.mob' }, { lastKnown: true }, { large: true }))).toContain(`Last known: ${POSITION.join('\n')}`);
-      const lastHeardAt = Date.parse(SINCE) - 9 * MINUTE;
-      expect(facts(show({}, { lastKnown: true, lastHeardAt }, { large: true }))).toContain(`Last known: ${POSITION.join('\n')}\n12 min ago`);
+      const positionAt = Date.parse(SINCE) - 9 * MINUTE;
+      expect(facts(show({}, { lastKnown: true, positionAt }, { large: true }))).toContain(`Last known: ${POSITION.join('\n')}\n12 min ago`);
     });
 
     it('has its message as its title when it is none of the known types', () => {

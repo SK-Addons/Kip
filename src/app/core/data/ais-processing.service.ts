@@ -195,6 +195,10 @@ export class AisProcessingService {
     this.ownShipDirty$
       .pipe(throttleTime(THROTTLE_MS, undefined, { leading: true, trailing: true }), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.flushOwnShip());
+
+    // What DataService had already came above, before anything followed it: shown at once, and not with the next message.
+    this.flushTargetsSignal();
+    this.flushOwnShip();
   }
 
   private handleAisTreeUpdate(event: IPathUpdateWithPath): void {

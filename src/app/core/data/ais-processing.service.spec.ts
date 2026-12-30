@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { from, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -8,6 +8,7 @@ import {
   AisAton,
   AisTrack
 } from './ais-processing.service';
+import { States } from '../interfaces/signalk-interfaces';
 import { DataService, FRESH_STALENESS, IPathUpdateWithPath } from './data.service';
 
 /**
@@ -89,6 +90,22 @@ describe('AisProcessingService applyAisUpdate dispatch', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('has at once the targets and our position that DataService had before it started', () => {
+    const at = (path: string, value: unknown) => ({ path, update: { data: { value, timestamp: new Date() }, state: States.Normal, staleness: FRESH_STALENESS, meta: null } });
+    const known = [
+      at(`${VESSEL_CONTEXT}.name`, 'Blue Heron'), at(`${VESSEL_CONTEXT}.navigation.position.latitude`, 45), at(`${VESSEL_CONTEXT}.navigation.position.longitude`, -73),
+      at('self.navigation.position.latitude', 46), at('self.navigation.position.longitude', -72)
+    ] as IPathUpdateWithPath[];
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [AisProcessingService, { provide: DataService, useValue: {
+      subscribePathTree: (prefix: string) => from(known.filter(({ path }) => path.startsWith(prefix.replace('*', '')))), removePathsForContext: vi.fn(), pathsRemoved$
+    } }] });
+    service = TestBed.inject(AisProcessingService);
+
+    expect(service.targets()).toMatchObject([{ name: 'Blue Heron', position: { latitude: 45, longitude: -73 } }]);
+    expect(service.ownShip().position).toEqual({ latitude: 46, longitude: -72 });
   });
 
   it('drops a target once DataService removed its data', () => {
