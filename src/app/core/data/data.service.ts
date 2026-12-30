@@ -1,6 +1,6 @@
 import { DestroyRef, inject, OnDestroy, Service } from '@angular/core';
 import type { PathValue } from '@signalk/server-api';
-import { Observable, BehaviorSubject, Subject, map, combineLatest, Subscription, filter, skip } from 'rxjs';
+import { Observable, BehaviorSubject, Subject, map, combineLatest, Subscription, filter, skip, defer, finalize } from 'rxjs';
 import { ISkPathData, IPathValueData, IPathMetaData, IMeta, IPathUpdateEvent } from "../interfaces/app-interfaces";
 import { ISkMetadata, ISignalKNotification, States, TState } from '../interfaces/signalk-interfaces'
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
@@ -406,6 +406,18 @@ export class DataService implements OnDestroy {
       this._pathRegisterByPath.set(path, [newPathSubject]);
     }
     return newPathSubject.pathDataUpdate$;
+  }
+
+  /**
+   * A path's updates for as long as something is subscribed to them: `subscribePath()`, which it releases by itself.
+   *
+   * @param path Full Signal K path, e.g. "self.navigation.speedOverGround".
+   * @param source The path's source; 'default' follows the server's priority.
+   * @returns The present update, then each new one.
+   * @example toSignal(data.readPath('self.navigation.speedOverGround'), { initialValue: null })
+   */
+  public readPath(path: string, source = 'default'): Observable<IPathUpdate> {
+    return defer(() => this.subscribePath(path, source)).pipe(finalize(() => this.unsubscribePath(path, source)));
   }
 
   /**

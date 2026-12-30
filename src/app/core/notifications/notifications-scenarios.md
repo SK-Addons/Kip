@@ -202,7 +202,7 @@ One card in two sizes. NT-2 and NT-3 do not apply to it.
   numbers and short texts only, eight at most.
 - KIP looks at no neighbouring path, and at no plugin's name.
 
-### NT-5 Order [to do]
+### NT-5 Order [ok]
 
 - Our boat first, the other vessels after, in each family.
 - **Emergencies:** the oldest first, acknowledged or not: it has waited the longest. The sort does not touch them, so the
@@ -226,7 +226,7 @@ One card in two sizes. NT-2 and NT-3 do not apply to it.
 - **To close it on a phone held upright:** the X at the top right, or a swipe to the left. That swipe only closes it; a second
   one opens the actions. The panel fills the screen: there is no backdrop to touch.
 
-### NT-6 Buttons, on every card [to do]
+### NT-6 Buttons, on every card [ok, but for Details and the blinking of an emergency: to do]
 
 Each button has one condition, the same for an emergency and a notification. Not met: no button.
 

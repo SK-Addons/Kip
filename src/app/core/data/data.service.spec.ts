@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IMeta, IPathValueData, ISkPathData } from '../interfaces/app-interfaces';
 import { States } from '../interfaces/signalk-interfaces';
 import { DataService, FRESH_STALENESS, IPathUpdate, IPathUpdateWithPath } from './data.service';
@@ -76,6 +76,20 @@ describe('DataService', () => {
     service.unsubscribePath('self.navigation.speedOverGround', 'default');
     expect(completedA).toBe(true);
     expect(completedB).toBe(true);
+  });
+
+  it('readPath gives the updates of a path, and releases it when the subscription ends', () => {
+    const release = vi.spyOn(service, 'unsubscribePath');
+    const values: unknown[] = [];
+    const subscription = service.readPath('self.navigation.speedOverGround').subscribe(({ data }) => values.push(data.value));
+    dataPathUpdates$.next({
+      context: 'self', path: 'navigation.speedOverGround', source: 'test-source', timestamp: '2026-01-01T00:00:01.000Z', value: 3
+    });
+    expect(values.at(-1)).toBe(3);
+    expect(release).not.toHaveBeenCalled();
+
+    subscription.unsubscribe();
+    expect(release).toHaveBeenCalledExactlyOnceWith('self.navigation.speedOverGround', 'default');
   });
 
   it('unsubscribePath matches by path AND source, leaving other sources on the same path untouched', () => {

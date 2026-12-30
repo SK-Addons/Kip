@@ -1,0 +1,10 @@
+<article class="card" [class]="'state-' + item().value.state">
+  <mat-icon class="icon" role="img" aria-hidden="false" [attr.aria-label]="level().label">{{ level().icon }}</mat-icon>
+  <h3 class="title">{{ title() }}</h3>
+  <div class="aside">
+    <time class="duration" [attr.datetime]="item().since">{{ duration() }}</time>
+    @if (place(); as text) { <span class="place">{{ text }}</span> }
+  </div>
+  @if (where(); as text) { <span class="where">{{ text }}</span> }
+  <notification-actions class="actions" [class.after-where]="where() || place()" [item]="item()" [name]="title()" />
+</article>

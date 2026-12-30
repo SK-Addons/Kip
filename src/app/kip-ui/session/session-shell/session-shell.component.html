@@ -1,7 +1,7 @@
 <kip-template-banner />
-<mat-sidenav-container kipGestures mode="horizontal" [enableSwipes]="sidebars.swipesEnabled()" class="sidenav-container" (swipeleft)="sidebars.toggleActions()" (swiperight)="sidebars.toggleNotifications()" (backdropClick)="sidebars.close()">
-  <mat-sidenav class="sidenav-notifications" [(opened)]="sidebars.notificationsOpen" (keydown.escape)="sidebars.close()" mode="over" position="start" autoFocus="true" disableClose>
-    <menu-notifications />
+<mat-sidenav-container kipGestures mode="horizontal" [enableSwipes]="sidebars.swipesEnabled()" class="sidenav-container" (swipeleft)="sidebars.swipeLeft()" (swiperight)="sidebars.toggleNotifications()" (backdropClick)="sidebars.close()">
+  <mat-sidenav class="sidenav-notifications" [(opened)]="sidebars.notificationsOpen" (openedStart)="notificationsShown.set(true)" (closed)="notificationsShown.set(false)" (keydown.escape)="sidebars.close()" mode="over" position="start" autoFocus="true" disableClose>
+    <menu-notifications [shown]="notificationsShown()" />
   </mat-sidenav>
   <mat-sidenav class="sidenav-actions" [(opened)]="sidebars.actionsOpen" (openedStart)="menuActions.centerActiveTile()" (keydown.escape)="sidebars.close()" mode="over" position="end" autoFocus="true" disableClose>
     <menu-actions #menuActions />

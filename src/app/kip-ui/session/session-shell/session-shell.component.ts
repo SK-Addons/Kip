@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, effect, inject, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -43,6 +43,8 @@ export class SessionShellComponent {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly sidebars = inject(SidebarsService);
   protected readonly upgrade = inject(ConfigurationUpgradeService);
+  /** The notifications side bar is on screen, its opening and closing included: it draws nothing the rest of the time. */
+  protected readonly notificationsShown = signal(false);
 
   private readonly upgradeMessagesRef = viewChild<ElementRef<HTMLUListElement> | undefined>('upgradeMessages');
   private readonly notificationsInfo = inject(NotificationsService).info;

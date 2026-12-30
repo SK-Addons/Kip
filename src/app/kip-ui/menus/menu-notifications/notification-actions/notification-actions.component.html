@@ -1,0 +1,34 @@
+@let shows = buttons();
+@if (asking()) {
+  <div class="confirm" role="alertdialog" aria-label="Clear this emergency?">
+    <span class="question">Clear this emergency for the whole boat?</span>
+    <div class="keys">
+      <button matButton="text" type="button" (click)="asking.set(false)"><mat-icon>close</mat-icon>Cancel</button>
+      <button matButton="filled" type="button" [disabled]="!canWrite()" [attr.aria-label]="'Confirm: clear ' + name()" (click)="confirm()">
+        <mat-icon>published_with_changes</mat-icon>Confirm
+      </button>
+    </div>
+  </div>
+} @else {
+  <div class="keys" [class.three]="three()">
+    @if (shows.clear !== 'none') {
+      <button matButton="outlined" type="button" data-action="clear" [disabled]="!canWrite()" [attr.aria-label]="'Clear: ' + name()" (click)="clear()">
+        @if (!three()) { <mat-icon>published_with_changes</mat-icon> }Clear
+      </button>
+    }
+    @if (shows.silence !== 'none') {
+      @let silenced = shows.silence === 'done';
+      <button matButton="tonal" type="button" data-action="silence" [class.done]="silenced" [disabled]="!canWrite() || shows.silence !== 'ready'"
+        [attr.aria-label]="(silenced ? 'Silenced: ' : 'Silence: ') + name()" (click)="run('Silence', 'silence')">
+        @if (!three()) { <mat-icon>music_off</mat-icon> }{{ silenced ? 'Silenced' : 'Silence' }}
+      </button>
+    }
+    @if (shows.acknowledge !== 'none') {
+      <button [matButton]="emergency() ? 'tonal' : 'filled'" type="button" data-action="acknowledge" [class.done]="shows.acknowledge === 'done'"
+        [disabled]="!canWrite() || shows.acknowledge !== 'ready'" [attr.aria-label]="acknowledgeName() + ': ' + name()" (click)="acknowledge()">
+        @if (!three()) { <mat-icon>{{ emergency() ? 'alarm_off' : 'done_all' }}</mat-icon> }{{ acknowledgeText() }}
+      </button>
+    }
+    <ng-content />
+  </div>
+}

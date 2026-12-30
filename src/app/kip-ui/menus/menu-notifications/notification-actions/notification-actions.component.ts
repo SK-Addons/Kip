@@ -1,0 +1,67 @@
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
+import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
+import { NotificationActionsService, type TNotificationAction } from '../../../../core/notifications/notification-actions.service';
+import { isEmergency, type INotification } from '../../../../core/notifications/notifications.service';
+import { AuthenticationService } from '../../../../core/session/authentication.service';
+import { notificationButtons } from './notification-buttons';
+
+/**
+ * The buttons of a card, the same for an emergency and a notification (NT-6): the rarest on the left, the main one on the
+ * right, and what the card projects at the end. Clearing an emergency asks for a confirmation.
+ *
+ * @example <notification-actions [item]="item()" [name]="title()" />
+ */
+@Component({
+  selector: 'notification-actions',
+  templateUrl: './notification-actions.component.html',
+  styleUrl: './notification-actions.component.scss',
+  imports: [MatButton, MatIcon]
+})
+export class NotificationActionsComponent {
+  public readonly item = input.required<INotification>();
+  /** What the notification is, for the screen readers: several cards have the same buttons. */
+  public readonly name = input.required<string>();
+
+  /** The server refuses the actions of a session that cannot write. */
+  protected readonly canWrite = inject(AuthenticationService).canWrite;
+  private readonly actions = inject(NotificationActionsService);
+  private readonly phone = toSignal(inject(BreakpointObserver).observe(Breakpoints.XSmall));
+
+  protected readonly buttons = computed(() => notificationButtons(this.item()));
+  protected readonly emergency = computed(() => isEmergency(this.item()));
+  /** Three buttons share the row without their icons. */
+  protected readonly three = computed(() => Object.values(this.buttons()).every(button => button !== 'none'));
+  protected readonly acknowledgeName = computed(() => {
+    const done = this.buttons().acknowledge === 'done';
+    if (this.emergency()) return done ? 'Alarm stopped' : 'Stop alarm';
+    return done ? 'Acknowledged' : 'Acknowledge';
+  });
+  /** The word is shortened where there is no room for it. */
+  protected readonly acknowledgeText = computed(() =>
+    this.acknowledgeName() === 'Acknowledge' && (this.three() || this.phone()?.matches) ? 'Ack' : this.acknowledgeName());
+  /** The emergency that Clear would clear, by its id. */
+  private readonly clearable = computed(() => this.emergency() && this.buttons().clear === 'ready' ? this.item().value.id : undefined);
+  /** Asks before it clears an emergency. Another one in this card, or one that can no longer be cleared, asks nothing. */
+  protected readonly asking = linkedSignal({ source: this.clearable, computation: () => false });
+
+  protected clear(): void {
+    if (this.emergency()) this.asking.set(true);
+    else this.run('Clear', 'clear');
+  }
+
+  protected confirm(): void {
+    this.asking.set(false);
+    this.run('Clear', 'clear');
+  }
+
+  protected acknowledge(): void {
+    this.run(this.emergency() ? 'Stop alarm' : 'Acknowledge', 'acknowledge');
+  }
+
+  protected run(label: string, action: TNotificationAction): void {
+    void this.actions.run(label, action, [this.item()]);
+  }
+}

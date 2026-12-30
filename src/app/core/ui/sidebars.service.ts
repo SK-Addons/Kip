@@ -43,6 +43,12 @@ export class SidebarsService {
     this.toggle(this.notificationsOpen, this.actionsOpen);
   }
 
+  /** A swipe to the left: opens or closes the actions, but on a phone held upright it only closes the notifications, which fill the screen. */
+  public swipeLeft(): void {
+    if (this.notificationsOpen() && this._phonePortrait()?.matches) this.notificationsOpen.set(false);
+    else this.toggleActions();
+  }
+
   public close(): void {
     this.actionsOpen.set(false);
     this.notificationsOpen.set(false);

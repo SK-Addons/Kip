@@ -176,6 +176,17 @@ describe('NotificationsService', () => {
       expect(service.info()).toMatchObject({ alarmCount: 1, audioSev: 0 });
     });
 
+    it('takes texts that are no texts, and follows a position that comes later', () => {
+      const service = TestBed.inject(NotificationsService);
+      const send = (change: object) => messages.next({ context: 'self', path: 'notifications.engine.temp', value: { ...alarm, ...change } });
+      send({ message: 42, location: { deck: 1 } });
+      expect(service.shown()[0].value).toMatchObject({ message: '42', location: undefined });
+
+      const position = { latitude: 45, longitude: -73 };
+      send({ message: 42, position });
+      expect(service.shown()[0].value.position).toEqual(position);
+    });
+
     it('ignores a value on a notification path that is not a notification', () => {
       const service = TestBed.inject(NotificationsService);
       const latest = service.notifications;

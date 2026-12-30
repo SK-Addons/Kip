@@ -64,6 +64,22 @@ describe('SidebarsService', () => {
     expect(open()).toEqual({ actions: false, notifications: true });
   });
 
+  it('only closes the notifications with a swipe to the left on a phone held upright', () => {
+    phonePortrait.next({ matches: true, breakpoints: {} });
+    service.toggleNotifications();
+
+    service.swipeLeft();
+    expect(open()).toEqual({ actions: false, notifications: false });
+    service.swipeLeft();
+    expect(open()).toEqual({ actions: true, notifications: false });
+  });
+
+  it('opens the actions in place of the notifications with a swipe to the left elsewhere', () => {
+    service.toggleNotifications();
+    service.swipeLeft();
+    expect(open()).toEqual({ actions: true, notifications: false });
+  });
+
   it('changes nothing in edit mode, nor during a drag', () => {
     isEditMode.set(true);
     service.toggleActions();
