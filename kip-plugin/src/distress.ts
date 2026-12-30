@@ -19,9 +19,10 @@ export function isInDistress(server: Pick<ServerAPI, 'getPath' | 'getSelfPath'>,
   return mmsi !== undefined && hasEmergency(server.getSelfPath('notifications'), mmsi);
 }
 
-/** Whether a node, or one under it, is an active emergency; with `below`, only from the node of that name down. */
-function hasEmergency(node: unknown, below?: string): boolean {
+/** Whether a node, or one under it, is an active emergency; with `mmsi`, only from the node named by it down: `972123456`, or a URN that ends with it. */
+function hasEmergency(node: unknown, mmsi?: string): boolean {
   if (typeof node !== 'object' || node === null) return false;
-  if (below === undefined && (node as { value?: { state?: unknown } | null }).value?.state === 'emergency') return true;
-  return Object.entries(node).some(([key, child]) => !NODE_KEYS.has(key) && hasEmergency(child, key === below ? undefined : below));
+  if (mmsi === undefined && (node as { value?: { state?: unknown } | null }).value?.state === 'emergency') return true;
+  const names = (key: string): boolean => key === mmsi || key.endsWith(`:${mmsi}`);
+  return Object.entries(node).some(([key, child]) => !NODE_KEYS.has(key) && hasEmergency(child, names(key) ? undefined : mmsi));
 }

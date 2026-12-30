@@ -32,6 +32,10 @@ test('a beacon is in distress when our boat has the emergency, with its MMSI in 
   const own = { mob: { 972123456: notification('emergency') } };
   assert.equal(isInDistress(serverWith({}, own), BEACON), true);
   assert.equal(isInDistress(serverWith({}, own), VESSEL), false);
+
+  const urn = { mob: { 'urn:mrn:imo:mmsi:972123456': notification('emergency') } };
+  assert.equal(isInDistress(serverWith({}, urn), BEACON), true);
+  assert.equal(isInDistress(serverWith({}, urn), VESSEL), false);
 });
 
 test('an emergency of our boat alone keeps no other vessel', () => {
