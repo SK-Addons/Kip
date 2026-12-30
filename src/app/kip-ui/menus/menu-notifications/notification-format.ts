@@ -73,3 +73,8 @@ export function formatMeasure(value: number): string {
 export function formatDirection(degrees: number): string {
   return formatNumber(Math.round(degrees) % 360, 0, { integers: 3 });
 }
+
+/** A direction with its sign, "048°"; null for none. */
+export function directionText(degrees: number | null): string | null {
+  return degrees === null ? null : `${formatDirection(degrees)}°`;
+}

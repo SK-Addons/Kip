@@ -9,7 +9,7 @@ import { vesselName } from '../../../../core/data/vessel-name';
 import { EmergenciesService } from '../../../../core/notifications/emergencies.service';
 import { EMERGENCY_NAMES, type IEmergency } from '../../../../core/notifications/emergency';
 import { NotificationActionsService } from '../../../../core/notifications/notification-actions.service';
-import { isOwn, NotificationsService, type INotification } from '../../../../core/notifications/notifications.service';
+import { isOwn, keyOf, NotificationsService, shortPathOf, type INotification } from '../../../../core/notifications/notifications.service';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { EmergencyCardComponent } from '../emergency-card/emergency-card.component';
 import { notificationButtons } from '../notification-actions/notification-buttons';
@@ -63,6 +63,7 @@ export class NotificationListComponent {
   private readonly opened = signal<string | null>(null);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
+  protected readonly keyOf = keyOf;
   protected readonly now = signal(Date.now());
   protected readonly empty = computed(() => this.shown().length === 0);
   protected readonly sections = computed(() => orderNotifications(this.shown(), this.sort(), context => this.names()[context]));
@@ -79,7 +80,7 @@ export class NotificationListComponent {
   /** In the wide panel, the emergencies stay in place while the list scrolls; only when they all fit, as none may be hidden. */
   protected readonly pinned = computed(() => {
     const { room, urgent } = this.heights();
-    return this.wide() && !this.inPlace() && urgent + (this.hasOthers() ? LIST_ROOM : 0) <= room;
+    return this.wide() && !this.inPlace() && this.emergencies().length > 0 && urgent + (this.hasOthers() ? LIST_ROOM : 0) <= room;
   });
 
   /** What Silence all silences: our boat's only, as the server's own `silenceAll` acts on every vessel. */
@@ -105,7 +106,7 @@ export class NotificationListComponent {
 
   /** What a screen reader says of a new emergency: what it is, and of which vessel when it is not ours. */
   protected announcementOf({ type, item }: IEmergency): string {
-    return [type ? EMERGENCY_NAMES[type] : item.value.message || item.path.replace('notifications.', ''), this.vesselOf(item)].filter(Boolean).join(', ');
+    return [type ? EMERGENCY_NAMES[type] : item.value.message || shortPathOf(item), this.vesselOf(item)].filter(Boolean).join(', ');
   }
 
   protected isLarge(item: INotification): boolean {
@@ -140,9 +141,4 @@ export class NotificationListComponent {
   protected silenceAll(): void {
     void this.actions.run('Silence all', 'silence', this.toSilence());
   }
-}
-
-/** One notification per vessel and path. */
-function keyOf({ context, path }: INotification): string {
-  return `${context} ${path}`;
 }

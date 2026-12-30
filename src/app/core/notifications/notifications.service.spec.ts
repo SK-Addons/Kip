@@ -192,6 +192,19 @@ describe('NotificationsService', () => {
       expect(service.counted()).toHaveLength(1);
     });
 
+    it('ends an alarm whose end comes without a method, and ignores any other message without one', () => {
+      const service = TestBed.inject(NotificationsService);
+      const send = (value: object) => messages.next({ context: 'self', path: 'notifications.engine.temp', value });
+      send({ state: 'normal', message: '' });
+      expect(service.notifications()).toEqual([]);
+      send(alarm);
+      send({ state: 'warn', message: '' });
+      expect(service.shown()[0].value.state).toBe('alarm');
+      send({ state: 'normal', message: '' });
+      expect(service.shown()).toEqual([]);
+      expect(service.counted()).toEqual([]);
+    });
+
     it('takes texts that are no texts, and follows a position that comes later', () => {
       const service = TestBed.inject(NotificationsService);
       const send = (change: object) => messages.next({ context: 'self', path: 'notifications.engine.temp', value: { ...alarm, ...change } });

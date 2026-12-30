@@ -22,12 +22,12 @@ import { MenuActionsComponent } from '../../menus/menu-actions/menu-actions.comp
 import { MenuNotificationsComponent } from '../../menus/menu-notifications/menu-notifications.component';
 import { TemplateBannerComponent } from '../template-banner/template-banner.component';
 
-/** Time the notifications side bar takes to close: the alarm badge opens after it. */
+/** Time the notifications side bar takes to close: the floating button opens after it. */
 const BADGE_OPEN_DELAY_MS = 300;
 
 /**
  * What KIP shows for the user's session: the side bars, the pages and dashboards, the configuration upgrade and
- * the alarm badge. It starts the session's services that always run (datasets, history
+ * the floating button. It starts the session's services that always run (datasets, history
  * series, remote control, notifications, emergencies, shortcuts).
  */
 @Component({
@@ -84,7 +84,7 @@ export class SessionShellComponent {
       if (this.upgrade.upgrading() && messages.length && list) list.scrollTop = list.scrollHeight;
     });
 
-    // The alarm badge shows on a dashboard out of edit mode while alarms are active, and never over the
+    // The floating button shows on a dashboard out of edit mode while alarms are active, and never over the
     // notifications side bar: it opens once the bar has finished closing.
     effect(() => {
       const showBadge = this.dashboard.isDashboardPage() && !this.dashboard.isEditMode() && this.countedNotifications().length > 0;

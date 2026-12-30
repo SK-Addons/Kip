@@ -54,7 +54,7 @@ describe('SessionShellComponent', () => {
     expect(show.mock.calls.filter(call => call[3] === 'issue')).toHaveLength(toasts);
   });
 
-  it('takes the alarm badge away when the session ends', () => {
+  it('takes the floating button away when the session ends', () => {
     const close = vi.spyOn(TestBed.inject(NotificationOverlayService), 'close');
     const fixture = TestBed.createComponent(SessionShellComponent);
     fixture.detectChanges();

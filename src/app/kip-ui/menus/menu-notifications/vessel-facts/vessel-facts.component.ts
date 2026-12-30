@@ -1,4 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
+import { isEqual } from 'lodash-es';
 import { AisProcessingService } from '../../../../core/data/ais-processing.service';
 import { UnitsService } from '../../../../core/data/units.service';
 import { FactTableComponent } from '../fact-table/fact-table.component';
@@ -23,11 +24,12 @@ export class VesselFactsComponent {
 
   private readonly ais = inject(AisProcessingService);
   private readonly units = inject(UnitsService);
-  private readonly target = computed(() => this.ais.targets().find(target => target.context === this.context()));
+  /** The AIS service changes a target in place: each time it says so, it is read again. */
+  private readonly target = computed(() => this.ais.targets().find(target => target.context === this.context()), { equal: () => false });
 
   protected readonly aisClass = computed(() => this.target()?.ais.class);
   protected readonly facts = computed(() => {
     this.now();
     return vesselFacts(this.context(), this.target(), this.ais.ownShip(), this.units, Date.now());
-  });
+  }, { equal: isEqual });
 }

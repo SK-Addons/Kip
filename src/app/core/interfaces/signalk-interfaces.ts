@@ -23,6 +23,14 @@ export enum States {
   Emergency = "emergency"
 }
 
+/** Alerting states from least to most severe. */
+const SEVERITY: readonly TState[] = [States.Alert, States.Warn, States.Alarm, States.Emergency];
+
+/** The rank of a state, from 1 (alert) to 4 (emergency); 0 when it is not alerting. */
+export function severity(state: TState | null | undefined): number {
+  return state ? SEVERITY.indexOf(state) + 1 : 0;
+}
+
 export type TScaleType = "linear" | "logarithmic" | "squareroot" | "power";
 
 type methods = ["visual", "sound"];

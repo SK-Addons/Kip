@@ -25,7 +25,7 @@ export class NotificationsApiClientService {
     return this.v2.post(notification(id, 'silence'));
   }
 
-  /** Acknowledges the alarm: no more sound or display, except an `emergency`, which stays visible. */
+  /** Acknowledges the alarm: Signal K empties its method, but for the `visual` of an `emergency`. */
   public acknowledge(id: string): Promise<ISkHttpResult<unknown>> {
     return this.v2.post(notification(id, 'acknowledge'));
   }
@@ -49,8 +49,8 @@ export interface INotificationActions {
 }
 
 /**
- * Reads the actions a notification allows from its `status`. A notification without `id` (server older
- * than 2.21.1, or its notification management turned off) allows none.
+ * Reads the actions a notification allows from its `status`. A notification without `id` (the
+ * server's notification management is turned off) allows none.
  *
  * @param notification The notification value.
  * @returns The allowed actions.

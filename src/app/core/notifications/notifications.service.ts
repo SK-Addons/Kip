@@ -12,7 +12,7 @@ import { INotificationConfig } from '../interfaces/app-settings.interfaces';
 import { DataService } from '../data/data.service';
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { isEqual } from 'lodash-es';
-import { ISignalKNotification, States, Methods, TState } from '../interfaces/signalk-interfaces';
+import { ISignalKNotification, Methods, severity, States } from '../interfaces/signalk-interfaces';
 import { INotificationDelta } from '../interfaces/app-interfaces';
 
 /** The looping sound of each alarm track. Track 1000 is silence. */
@@ -33,9 +33,6 @@ const stateToMuteKey: Record<States, SoundMuteKey> = {
   [States.Emergency]: 'muteEmergency',
 };
 
-/** How severe each level is, from 0 for no alert. */
-const SEVERITIES: Record<TState, number> = { normal: 0, nominal: 0, alert: 1, warn: 2, alarm: 3, emergency: 4 };
-
 /** The `$source` of the notifications Signal K raises itself, from the zones of a path. */
 const ZONES_SOURCE = 'self.notificationhandler';
 
@@ -44,7 +41,7 @@ export interface INotification {
   context: string;
   path: string;
   value: ISignalKNotification;
-  /** When it was raised, else when it came to its present state. */
+  /** When it was raised, else when it came to its present state. A rise to a higher level starts it again. */
   since: string;
   /** KIP was there when it came to its present state: `since` is that time. Else it may be the one of a later message. */
   live: boolean;
@@ -94,7 +91,7 @@ export class NotificationsService {
     return isAcknowledged(item) || value.method.includes(Methods.Visual);
   }), { equal: isEqual });
   private readonly _alarmSound = signal<TAlarmSound>('on');
-  /** Whether the alarm sounds play on this device, as the user last chose, until KIP reloads. */
+  /** Whether the alarm sounds play on this device, as the user last chose, until KIP reloads or the user changes. */
   public readonly alarmSound = this._alarmSound.asReadonly();
   private readonly _snoozeLeft = signal(0);
   /** The seconds left to a Snooze; 0 out of one. */
@@ -176,7 +173,7 @@ export class NotificationsService {
       if (existing) this._notifications.update(all => all.filter(item => item !== existing));
       return;
     }
-    if (!isNotificationValue(delta.value)) return;
+    if (!isNotificationValue(delta.value) && !(existing && isEnd(delta.value))) return;
     const value = readNotification(delta.value);
     const fromZone = delta.source === ZONES_SOURCE;
     if (existing && existing.fromZone === fromZone && isEqual(existing.value, value)) return;
@@ -224,7 +221,7 @@ export class NotificationsService {
   /** An emergency that sounds, and that was not there before, ends a Snooze. One raised again is another one. */
   private endSnoozeForNewEmergency(): void {
     const emergencies = this.alerts()
-      .filter(({ value }) => this.soundOf(value) === SEVERITIES.emergency)
+      .filter(({ value }) => this.soundOf(value) === severity(States.Emergency))
       .map(({ context, path, value }) => [context, path, value.id, value.createdAt].join(' '));
     const isNew = emergencies.some(key => !this.knownEmergencies.has(key));
     this.knownEmergencies = new Set(emergencies);
@@ -270,6 +267,16 @@ export function dataPathOf({ path }: INotification): string {
   return path.replace('notifications.', 'self.');
 }
 
+/** The path of a notification without its first part, which all have: for what the user reads. */
+export function shortPathOf({ path }: INotification): string {
+  return path.replace('notifications.', '');
+}
+
+/** Tells a notification from the others: there is one per vessel and path. */
+export function keyOf({ context, path }: INotification): string {
+  return `${context} ${path}`;
+}
+
 /** Whether a notification counts for the floating button and the sound. Another vessel's shows in the list, but only its emergency calls. */
 function concernsUs(notification: INotification): boolean {
   return isOwn(notification) || isEmergency(notification);
@@ -289,7 +296,7 @@ function sinceOf(value: ISignalKNotification, received: string | undefined, exis
 
 /** The rank of a notification's level, up to 4 for an emergency: 0 when it is no alert. */
 export function levelOf({ state }: ISignalKNotification): number {
-  return SEVERITIES[state] ?? 0;
+  return severity(state);
 }
 
 /** Any app can raise a notification: its date may be anything. */
@@ -301,6 +308,11 @@ function isDate(value: unknown): value is string {
 function readNotification(sent: ISignalKNotification): ISignalKNotification {
   const text = (value: unknown): string => typeof value === 'string' || typeof value === 'number' ? String(value) : '';
   return { ...sent, method: sent.method ? [sent.method].flat() : [], message: text(sent.message), location: text(sent.location) || undefined };
+}
+
+/** The problem is over: some apps say so without a method. */
+function isEnd(value: PathValue['value']): value is PathValue['value'] & ISignalKNotification {
+  return typeof value === 'object' && value !== null && 'state' in value && ['normal', 'nominal'].includes(String(value.state));
 }
 
 /** A notification value carries `state` and `method`; anything else on a notification path is ignored. */

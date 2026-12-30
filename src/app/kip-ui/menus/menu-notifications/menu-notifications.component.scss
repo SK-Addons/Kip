@@ -5,6 +5,8 @@
   display: flex;
   flex-direction: column;
   height: 100%;
+  // The side bar's own is dim.
+  color: var(--mat-sys-on-surface);
 }
 
 // The sort is centred on the width of the panel, whatever the X beside it.
@@ -30,6 +32,8 @@
 .choice {
   display: flex;
   align-items: center;
+  // As high as with a text, which only the chosen one has.
+  min-height: 1lh;
   gap: 6px;
 }
 

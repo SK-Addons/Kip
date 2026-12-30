@@ -1,11 +1,11 @@
 @let all = sections();
 <!-- Only what a new emergency is: the cards change each minute. -->
 <div class="cdk-visually-hidden" aria-live="assertive">
-  @for (emergency of emergencies(); track emergency.item.context + emergency.item.path) { <span>Emergency: {{ announcementOf(emergency) }}. </span> }
+  @for (emergency of emergencies(); track keyOf(emergency.item)) { <span>Emergency: {{ announcementOf(emergency) }}. </span> }
 </div>
 @if (all.emergencies.length) {
   <div #urgent class="cards emergencies" [class.pinned]="pinned()">
-    @for (emergency of emergencies(); track emergency.item.context + emergency.item.path) {
+    @for (emergency of emergencies(); track keyOf(emergency.item)) {
       @let item = emergency.item;
       <emergency-card [emergency]="emergency" [situation]="situation()" [now]="now()" [vessel]="vesselOf(item)" [large]="isLarge(item)"
           [inPlace]="inPlace()" (details)="toggleDetails(item, $event)" />
@@ -30,7 +30,7 @@
   @for (group of list; track group.title) {
     <div class="cards">
       @if (group.title) { <h3 class="group">{{ group.title }}</h3> }
-      @for (item of group.items; track item.context + item.path) {
+      @for (item of group.items; track keyOf(item)) {
         <notification-card [item]="item" [now]="now()" [vessel]="vesselOf(item)" [large]="isLarge(item)" [inPlace]="inPlace()"
         (details)="toggleDetails(item, $event)" />
       }

@@ -1,9 +1,9 @@
-import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, output } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { UnitsService } from '../../../../core/data/units.service';
 import type { IOwnSituation } from '../../../../core/notifications/emergencies.service';
 import type { IEmergency } from '../../../../core/notifications/emergency';
-import { dataPathOf, isAcknowledged } from '../../../../core/notifications/notifications.service';
+import { dataPathOf, isAcknowledged, shortPathOf } from '../../../../core/notifications/notifications.service';
 import { DetailsButtonComponent } from '../details-button/details-button.component';
 import { FactTableComponent } from '../fact-table/fact-table.component';
 import { NotificationActionsComponent } from '../notification-actions/notification-actions.component';
@@ -47,8 +47,8 @@ export class EmergencyCardComponent {
     const { type, source, item } = this.emergency();
     return !type && source === 'own' ? dataPathOf(item) : null;
   });
-  private readonly reading = injectReading(this.path, signal(false)).value;
-  private readonly pathName = computed(() => this.reading()?.displayName || this.item().path.replace('notifications.', ''));
+  private readonly reading = injectReading(this.path);
+  private readonly pathName = computed(() => this.reading()?.displayName || shortPathOf(this.item()));
 
   protected readonly view = computed(() => emergencyView({
     emergency: this.emergency(), vessel: this.vessel(), situation: this.situation(), reading: this.reading(), pathName: this.pathName(), large: this.large(), now: this.now()

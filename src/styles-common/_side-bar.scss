@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use 'state-bar' as *;
 
 // Look shared by the two side bars, notifications and actions: the bar itself, its scrolling list,
 // the notification cards in it and the full-width keys above or below it. Dashboards are tiles: _tile.scss.
@@ -29,9 +30,22 @@
   scrollbar-width: none;
 }
 
+// With the two spaces of the cards, as Material has no token for spacing: around the card, beside its state bar
+// (_state-bar.scss), and under its title. They are measured from the letters: each text takes off what its line leaves
+// under them.
 @mixin side-bar-card {
+  --kip-card-padding: 16px;
+  --kip-card-title-gap: 24px;
+  padding: var(--kip-card-padding) var(--kip-card-padding) var(--kip-card-padding) calc(var(--kip-card-padding) + #{$state-bar-width});
   border-radius: var(--mat-sys-corner-medium);
   background-color: var(--mat-sys-surface-container);
+}
+
+// The box of a card, on the given colour.
+@mixin side-bar-card-box($background) {
+  padding: 10px 12px;
+  border-radius: var(--mat-sys-corner-medium);
+  background: $background;
 }
 
 // Row of keys: the space is only between them, they reach the edges of the bar.
@@ -42,7 +56,7 @@
   gap: 2px;
 }
 
-// On a mat-flat-button.
+// On a filled button.
 @mixin side-bar-key {
   @include mat.button-overrides((
     filled-container-height: 48px,

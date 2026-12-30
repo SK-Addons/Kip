@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { NotificationOverlayService } from '../../../core/notifications/notification-overlay.service';
 import { NotificationsService, type INotification, type TAlarmSound } from '../../../core/notifications/notifications.service';
 import { SidebarsService } from '../../../core/ui/sidebars.service';
 import { fakeNotification } from '../../../../test-helpers/notification.test-helper';
@@ -37,8 +38,15 @@ describe('NotificationBadgeComponent (NT-9)', () => {
     expect(button().getAttribute('aria-label')).toBe('Open the notifications. 2 active, highest level emergency. Sound off');
   });
 
-  it('takes the focus when asked', () => {
-    fixture.componentInstance.focus();
-    expect(document.activeElement).toBe(button());
+  it.each([['keydown', true], ['mousedown', false]])('takes the focus when it appears, and shows it after a %s: %s', (last, shows) => {
+    fixture.destroy();
+    document.dispatchEvent(last === 'keydown' ? new KeyboardEvent(last, { key: 'Escape' }) : new MouseEvent(last, { buttons: 1, detail: 1 }));
+    const overlay = TestBed.inject(NotificationOverlayService);
+    overlay.open();
+    TestBed.tick();
+    const shown = document.querySelector('.cdk-overlay-container button')!;
+    expect(document.activeElement).toBe(shown);
+    expect(shown.classList.contains('cdk-keyboard-focused')).toBe(shows);
+    overlay.close();
   });
 });
