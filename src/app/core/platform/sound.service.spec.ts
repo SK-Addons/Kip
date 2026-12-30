@@ -220,14 +220,4 @@ describe('SoundService', () => {
 
     expect(context().sources).toHaveLength(0);
   });
-
-  it('mutes an alarm and brings it back at its volume', () => {
-    const alarm = service.loop('warn', 0.5);
-    const gain = context().gains[0].gain;
-
-    alarm.setMuted(true);
-    expect(gain.value).toBe(0);
-    alarm.setMuted(false);
-    expect(gain.value).toBe(0.5);
-  });
 });

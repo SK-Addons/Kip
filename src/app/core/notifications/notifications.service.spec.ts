@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NEVER, Subject } from 'rxjs';
 import { NotificationsService } from './notifications.service';
 import { SoundService } from '../platform/sound.service';
@@ -13,14 +13,14 @@ import { SignalKSubscriptionService, type TSignalKSubscription } from '../signal
 
 describe('NotificationsService', () => {
   const subscription = signal<TSignalKSubscription>('all');
-  let loops: { name: string; setMuted: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }[];
+  let loops: { name: string; stop: ReturnType<typeof vi.fn> }[];
 
   beforeEach(() => {
     loops = [];
     subscription.set('all');
     const sound = {
       loop: vi.fn((name: string) => {
-        const loop = { name, setMuted: vi.fn(), stop: vi.fn() };
+        const loop = { name, stop: vi.fn() };
         loops.push(loop);
         return loop;
       })
@@ -57,17 +57,6 @@ describe('NotificationsService', () => {
       expect(loops.map(loop => loop.name)).toEqual(['warn', 'emergency']);
       expect(loops[0].stop).toHaveBeenCalledOnce();
       expect(loops[1].stop).not.toHaveBeenCalled();
-    });
-
-    it('mutes the sound playing, and the next one', () => {
-      const service = TestBed.inject(NotificationsService);
-      service.playAlarm(1001);
-
-      service.mutePlayer(true);
-      service.playAlarm(1003);
-
-      expect(loops[0].setMuted).toHaveBeenLastCalledWith(true);
-      expect(loops[1].setMuted).toHaveBeenLastCalledWith(true);
     });
   });
 
@@ -156,6 +145,35 @@ describe('NotificationsService', () => {
         send({ ...alarm, state: 'warn', createdAt: 'yesterday' }, T3);
         expect(service.notifications()[0].since).toBe(T3);
       });
+
+      it('starts again when it rises to a higher level, not when it falls', () => {
+        const service = TestBed.inject(NotificationsService);
+        const raised = { ...alarm, createdAt: T1 };
+
+        send({ ...raised, state: 'warn' }, T1);
+        send(raised, T2);
+        expect(service.notifications()[0].since).toBe(T2);
+        send({ ...raised, message: 'Hotter' }, T3);
+        expect(service.notifications()[0].since).toBe(T2);
+
+        send({ ...raised, state: 'warn' }, T3);
+        expect(service.notifications()[0].since).toBe(T1);
+      });
+
+      it('takes the new time when it is raised again', () => {
+        const service = TestBed.inject(NotificationsService);
+
+        send({ ...alarm, createdAt: T1 }, T1);
+        send({ ...alarm, createdAt: T2 }, T3);
+        expect(service.notifications()[0].since).toBe(T2);
+      });
+    });
+
+    it('takes an acknowledged notification whose method is null', () => {
+      const service = TestBed.inject(NotificationsService);
+      messages.next({ context: 'self', path: 'notifications.engine.temp', value: { ...alarm, method: null, status: { ...alarm.status, acknowledged: true } } });
+      expect(service.shown()).toHaveLength(1);
+      expect(service.info()).toMatchObject({ alarmCount: 1, audioSev: 0 });
     });
 
     it('ignores a value on a notification path that is not a notification', () => {
@@ -297,6 +315,108 @@ describe('NotificationsService', () => {
       expect(playing()).toEqual(['alarm']);
       expect(shown()).toEqual([]);
       expect(info()).toMatchObject({ alarmCount: 0, visualSev: 0 });
+    });
+
+    describe('acknowledged', () => {
+      const send = (state: string, acknowledged: boolean, method: string[], source?: string): void => messages.next({
+        context: 'self', path: 'notifications.engine', source,
+        value: { state, method, message: '', id: 'a', status: { silenced: false, acknowledged, canSilence: true, canAcknowledge: true, canClear: false } }
+      });
+
+      it.each(['alert', 'warn', 'alarm', 'emergency'])('stays and counts at the level %s, without a sound', state => {
+        start();
+        send(state, false, ['visual', 'sound']);
+        // Signal K empties the method, but for an emergency.
+        send(state, true, state === 'emergency' ? ['visual'] : []);
+
+        expect(shown()).toHaveLength(1);
+        expect(info().alarmCount).toBe(1);
+        expect(playing()).toEqual([]);
+
+        // Signal K may leave the status on it.
+        change({ devices: { showNormalState: true } });
+        send('normal', true, []);
+        expect(shown()).toEqual([]);
+        expect(info().alarmCount).toBe(0);
+      });
+
+      it('stays out when it comes from a zone without a method in the metadata', () => {
+        start();
+        send('alarm', true, [], 'self.notificationhandler');
+        expect(shown()).toEqual([]);
+      });
+    });
+
+    describe('sound cut on this device (NT-7)', () => {
+      beforeEach(() => { vi.useFakeTimers(); });
+      afterEach(() => { vi.useRealTimers(); });
+      const service = (): NotificationsService => TestBed.inject(NotificationsService);
+
+      it('snoozes for five minutes, then sounds again', () => {
+        start();
+        receive('engine', 'alarm');
+        service().setAlarmSound('snooze');
+        expect(playing()).toEqual([]);
+        expect(service().snoozeLeft()).toBe(300);
+        receive('depth', 'alarm');
+        expect(playing()).toEqual([]);
+
+        vi.advanceTimersByTime(299_000);
+        expect(service().alarmSound()).toBe('snooze');
+        expect(service().snoozeLeft()).toBe(1);
+        vi.advanceTimersByTime(1_000);
+        expect(service().alarmSound()).toBe('on');
+        expect(playing()).toEqual(['alarm']);
+      });
+
+      it('ends a Snooze for a new emergency, not for one that was there or is acknowledged', () => {
+        start();
+        receive('fire', 'emergency');
+        service().setAlarmSound('snooze');
+        receive('fire', 'emergency');
+        messages.next({ context: 'self', path: 'notifications.mob', value: { state: 'emergency', method: ['visual'], message: '', status: { acknowledged: true } } });
+        TestBed.tick();
+        expect(service().alarmSound()).toBe('snooze');
+
+        messages.next({ context: 'vessels.urn:mrn:imo:mmsi:123456789', path: 'notifications.fire', value: { state: 'emergency', method: ['visual', 'sound'], message: '' } });
+        expect(service().alarmSound()).toBe('on');
+        expect(playing()).toEqual(['emergency']);
+      });
+
+      it('ends a Snooze for an emergency raised again, not for one that makes no sound', () => {
+        start();
+        const mob = (createdAt: string, method: string[]): void =>
+          messages.next({ context: 'self', path: 'notifications.mob', value: { state: 'emergency', method, message: '', createdAt } });
+        service().setAlarmSound('snooze');
+        mob('2026-12-20T10:00:00.000Z', ['visual']);
+        expect(service().alarmSound()).toBe('snooze');
+
+        mob('2026-12-20T10:01:00.000Z', ['visual', 'sound']);
+        expect(service().alarmSound()).toBe('on');
+        service().setAlarmSound('snooze');
+        mob('2026-12-20T10:02:00.000Z', ['visual', 'sound']);
+        expect(service().alarmSound()).toBe('on');
+      });
+
+      it('ends a Snooze on time when the system clock is set back', () => {
+        start();
+        service().setAlarmSound('snooze');
+        vi.setSystemTime(Date.now() - 7_200_000);
+        vi.advanceTimersByTime(300_000);
+        expect(service().alarmSound()).toBe('on');
+      });
+
+      it('stays off for a new emergency, and beyond five minutes, until the user ends it', () => {
+        start();
+        service().setAlarmSound('off');
+        receive('fire', 'emergency');
+        vi.advanceTimersByTime(600_000);
+        expect(playing()).toEqual([]);
+        expect(info().alarmCount).toBe(1);
+
+        service().setAlarmSound('on');
+        expect(playing()).toEqual(['emergency']);
+      });
     });
 
     describe('from a zone', () => {

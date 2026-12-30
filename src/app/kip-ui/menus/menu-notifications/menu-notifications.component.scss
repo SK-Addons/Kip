@@ -18,8 +18,11 @@
   @include side-bar-card;
   @include state-bar;
   @include state-tint('.notif-path');
-  // Alarm and emergency blink the bar, the icon and the state name.
-  @include state-bar-blink('.notif-head');
+  // Alarm and emergency blink the bar, the icon and the state name, until somebody takes care of it.
+  &:not(.acknowledged) {
+    @include state-bar-blink('.notif-head');
+  }
+
   flex: none;
   display: flex;
   flex-direction: column;
