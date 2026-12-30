@@ -39,6 +39,8 @@ const LIST_ROOM = 165;
 })
 export class NotificationListComponent {
   public readonly sort = input.required<TNotificationSort>();
+  /** What it says when it has nothing to show. */
+  public readonly emptyText = input('No notifications');
   /** The panel is wide, and all its cards are large. */
   public readonly wide = model(false);
 

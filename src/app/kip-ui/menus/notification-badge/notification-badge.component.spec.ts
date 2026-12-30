@@ -16,7 +16,7 @@ describe('NotificationBadgeComponent (NT-9)', () => {
   beforeEach(() => {
     counted.set([fakeNotification()]);
     alarmSound.set('on');
-    TestBed.overrideProvider(NotificationsService, { useValue: { counted, alarmSound } });
+    TestBed.overrideProvider(NotificationsService, { useValue: { counted, alarmSound, emergencyMuted: signal(false) } });
     fixture = TestBed.createComponent(NotificationBadgeComponent);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();

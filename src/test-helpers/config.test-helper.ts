@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { DEFAULT_SETTINGS, IKipSettings, TSettingKey } from '../app/core/config/config-settings';
 import { ConfigService, type TConfigStatus } from '../app/core/config/config.service';
 import { LATEST_CONFIG_VERSION } from '../app/core/config/config-file';
-import type { IAppConfig } from '../app/core/interfaces/app-settings.interfaces';
+import type { IAppConfig, INotificationConfig } from '../app/core/interfaces/app-settings.interfaces';
 import type { Dashboard } from '../app/core/dashboard/dashboard.service';
 import { BROWSER_PROFILE_PREFIX, BROWSER_PROFILES_KEY } from '../app/core/config/config-entries';
 
@@ -43,6 +43,20 @@ export function fakeConfigService(initial: Partial<IKipSettings> = {}): IFakeCon
     setDisablePathValidation: vi.fn((disable: boolean) => disablePathValidation.set(disable)),
     setSettings: vi.fn((changes: Partial<IKipSettings>) => state.update(current => ({ ...current, ...changes })))
   };
+}
+
+/**
+ * Changes notification settings, as the Options page does: the others stay.
+ *
+ * @param config The fake of the test.
+ * @param changes The settings to change, those of `sound` one by one too.
+ * @example changeNotificationConfig(config, { disableNotifications: true, sound: { muteEmergency: true } });
+ */
+export function changeNotificationConfig(
+  config: IFakeConfigService, { sound, ...rest }: Partial<Omit<INotificationConfig, 'sound'>> & { sound?: Partial<INotificationConfig['sound']> }
+): void {
+  const current = config.settings.notificationConfig();
+  config.setSettings({ notificationConfig: { ...current, ...rest, sound: { ...current.sound, ...sound } } });
 }
 
 /**

@@ -1,4 +1,5 @@
 import { effect, inject, Service, untracked } from '@angular/core';
+import { canAlarm } from '../notifications/notification-settings';
 import { ScreenService } from '../platform/screen.service';
 import { SoundService } from '../platform/sound.service';
 import { ConfigService } from './config.service';
@@ -22,8 +23,8 @@ export class SettingsSyncService {
     const screen = inject(ScreenService);
     const localConfig = inject(LocalConfigService);
     const applySound = (): void => {
-      const { disableSound, muteApp } = settings.notificationConfig().sound;
-      untracked(() => sound.applySettings({ disableSound, muteApp }));
+      const config = settings.notificationConfig();
+      untracked(() => sound.applySettings({ muteApp: config.sound.muteApp, muteAlarms: !canAlarm(config) }));
     };
     const applyWakeLock = (): void => {
       const disabled = settings.wakeLockDisabled();

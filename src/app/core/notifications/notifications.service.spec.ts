@@ -7,8 +7,7 @@ import { SoundService } from '../platform/sound.service';
 import { DataService } from '../data/data.service';
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { ConfigService } from '../config/config.service';
-import type { INotificationConfig } from '../interfaces/app-settings.interfaces';
-import { fakeConfigService, type IFakeConfigService } from '../../../test-helpers/config.test-helper';
+import { changeNotificationConfig, fakeConfigService, type IFakeConfigService } from '../../../test-helpers/config.test-helper';
 import { SignalKSubscriptionService, type TSignalKSubscription } from '../signalk/signalk-subscription.service';
 
 describe('NotificationsService', () => {
@@ -250,12 +249,8 @@ describe('NotificationsService', () => {
       TestBed.overrideProvider(SignalKDeltaService, { useValue: { subscribeNotificationsUpdates: () => messages.asObservable() } });
     });
 
-    /** Changes notification settings, as the Options page does. */
-    const change = ({ sound, devices, ...rest }: { [K in keyof INotificationConfig]?: Partial<INotificationConfig[K]> }): void => {
-      const current = config.settings.notificationConfig();
-      config.setSettings({ notificationConfig: {
-        ...current, ...rest as Partial<INotificationConfig>, sound: { ...current.sound, ...sound }, devices: { ...current.devices, ...devices }
-      } });
+    const change = (changes: Parameters<typeof changeNotificationConfig>[1]): void => {
+      changeNotificationConfig(config, changes);
       TestBed.tick();
     };
     const start = (): void => {
@@ -268,46 +263,67 @@ describe('NotificationsService', () => {
     /** The sounds playing now. */
     const playing = (): string[] => loops.filter(loop => loop.stop.mock.calls.length === 0).map(loop => loop.name);
 
-    it('empties the list and stops the sound when notifications are turned off, and ignores what comes meanwhile', () => {
+    it('NT-1 disabled, the notifications neither show nor sound, and the emergencies stay', () => {
       start();
       receive('engine', 'alarm');
-      expect(playing()).toEqual(['alarm']);
-
       change({ disableNotifications: true });
-      receive('depth', 'emergency');
-
       expect(list()).toEqual([]);
-      expect(counted()).toHaveLength(0);
+      expect(shown()).toEqual([]);
       expect(playing()).toEqual([]);
+
+      receive('fire', 'emergency');
+      expect(shown().map(item => item.path)).toEqual(['notifications.fire']);
+      expect(counted()).toHaveLength(1);
+      expect(playing()).toEqual(['emergency']);
+      // The widgets follow the notifications only.
+      expect(list()).toEqual([]);
+
+      receive('fire', 'alarm');
+      expect(shown()).toEqual([]);
+      expect(playing()).toEqual([]);
+      receive('engine', 'emergency');
+      expect(shown().map(item => item.path)).toEqual(['notifications.engine']);
     });
 
-    it('receives notifications again once they are turned on', () => {
-      config.setSettings({ notificationConfig: { ...config.settings.notificationConfig(), disableNotifications: true } });
+    it('NT-1 disabled, the emergencies neither show nor sound, and the notifications stay', () => {
       start();
       receive('engine', 'alarm');
-      expect(list()).toEqual([]);
-
-      change({ disableNotifications: false });
-      receive('depth', 'warn');
-      receive('depth', 'alarm');
-
-      expect(list().map(item => item.path)).toEqual(['notifications.depth']);
+      receive('fire', 'emergency');
+      change({ disableEmergencies: true });
+      expect(shown().map(item => item.path)).toEqual(['notifications.engine']);
       expect(counted()).toHaveLength(1);
       expect(playing()).toEqual(['alarm']);
+      expect(list()).toHaveLength(2);
     });
 
-    it('stops the sound of an alarm when sounds are turned off, keeps it listed, and plays it again after', () => {
+    it('NT-1 enabled again, shows and sounds at once what is still active', () => {
+      start();
+      change({ disableEmergencies: true, disableNotifications: true });
+      receive('fire', 'emergency');
+      receive('engine', 'alarm');
+      receive('depth', 'alarm');
+      messages.next({ context: 'self', path: 'notifications.depth', value: null });
+      expect(shown()).toEqual([]);
+      expect(playing()).toEqual([]);
+
+      change({ disableEmergencies: false });
+      expect(shown().map(item => item.path)).toEqual(['notifications.fire']);
+      expect(playing()).toEqual(['emergency']);
+      change({ disableNotifications: false });
+      expect(shown().map(item => item.path)).toEqual(['notifications.fire', 'notifications.engine']);
+    });
+
+    it('NT-7 mutes the emergencies alone, or all but them', () => {
       start();
       receive('engine', 'alarm');
+      receive('fire', 'emergency');
+      change({ sound: { muteEmergency: true } });
+      expect(playing()).toEqual(['alarm']);
+      expect(shown()).toHaveLength(2);
 
-      change({ sound: { disableSound: true } });
-      expect(playing()).toEqual([]);
-      expect(counted()).toHaveLength(1);
-      receive('depth', 'emergency');
-      expect(playing()).toEqual([]);
-
-      change({ sound: { disableSound: false } });
+      change({ sound: { muteApp: true, muteAlert: true, muteWarn: true, muteAlarm: true, muteEmergency: false } });
       expect(playing()).toEqual(['emergency']);
+      expect(counted()).toHaveLength(2);
     });
 
     it('plays the loudest level that is not muted', () => {
@@ -323,31 +339,32 @@ describe('NotificationsService', () => {
       expect(playing()).toEqual(['alarm']);
     });
 
-    it('counts the normal and nominal notifications only when they are shown', () => {
+    it('NT-7 says that an emergency is muted only while one shows', () => {
       start();
-      receive('engine', 'normal');
-      receive('depth', 'nominal');
-      expect(counted()).toHaveLength(0);
-
-      change({ devices: { showNormalState: true } });
-      expect(counted()).toHaveLength(1);
-      change({ devices: { showNominalState: true } });
-      expect(counted()).toHaveLength(2);
-      change({ devices: { showNormalState: false, showNominalState: false } });
-      expect(counted()).toHaveLength(0);
-      expect(list()).toHaveLength(2);
+      const { emergencyMuted } = TestBed.inject(NotificationsService);
+      change({ sound: { muteEmergency: true } });
+      receive('engine', 'alarm');
+      expect(emergencyMuted()).toBe(false);
+      receive('fire', 'emergency');
+      expect(emergencyMuted()).toBe(true);
+      change({ sound: { muteEmergency: false } });
+      expect(emergencyMuted()).toBe(false);
     });
 
-    it('shows the normal and nominal notifications as the settings say', () => {
+    it('never shows, counts nor sounds the normal and nominal notifications: all is well', () => {
       start();
       ['normal', 'nominal', 'alarm'].forEach(state => receive(state, state));
-      const paths = (): string[] => shown().map(({ path }) => path.replace('notifications.', ''));
-      expect(paths()).toEqual(['alarm']);
+      expect(shown().map(({ path }) => path)).toEqual(['notifications.alarm']);
+      expect(counted()).toHaveLength(1);
+      expect(list()).toHaveLength(3);
+      expect(playing()).toEqual(['alarm']);
+    });
 
-      change({ devices: { showNormalState: true } });
-      expect(paths()).toEqual(['normal', 'alarm']);
-      change({ devices: { showNormalState: false, showNominalState: true } });
-      expect(paths()).toEqual(['nominal', 'alarm']);
+    it('shows a notification whose level Signal K does not define', () => {
+      start();
+      receive('bilge', 'critical');
+      expect(shown()).toHaveLength(1);
+      expect(counted()).toHaveLength(1);
     });
 
     it('sounds a notification without the visual method, and does not show or count it', () => {
@@ -376,7 +393,6 @@ describe('NotificationsService', () => {
         expect(playing()).toEqual([]);
 
         // Signal K may leave the status on it.
-        change({ devices: { showNormalState: true } });
         send('normal', true, []);
         expect(shown()).toEqual([]);
         expect(counted()).toHaveLength(0);
@@ -537,7 +553,7 @@ describe('NotificationsService', () => {
       start();
       receive('engine', 'alarm');
 
-      change({ sound: { muteWarn: true }, devices: { showNormalState: true } });
+      change({ sound: { muteWarn: true } });
 
       expect(loops).toHaveLength(1);
       expect(playing()).toEqual(['alarm']);

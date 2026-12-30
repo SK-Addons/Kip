@@ -13,7 +13,7 @@ When a notification is active, a round button appears in the lower-left corner o
 | Filled button | At least one notification of that level is not acknowledged |
 | Outlined button | All those of that level are acknowledged |
 | Waves around it | An alarm (slow) or an emergency (fast) |
-| Crossed or paused bell | **Sound off** or **Snooze** is on, on this device |
+| Crossed or paused bell | **Sound off** or **Snooze** is on, on this device. On an emergency, a crossed bell can also mean that the emergency sounds are muted in the options |
 
 The button counts the notifications of your boat and the emergencies of other vessels. The other notifications of other vessels are in the list, but do not count.
 
@@ -53,11 +53,17 @@ To stop a sound on every device on board, use the buttons of the cards.
 
 ## Settings
 
-In **Options › Notifications & Sounds**:
-- **Show notifications:** turned off, KIP ignores all notifications, **emergencies included**. The sidebar, the floating button and the alarm sounds go away, and the widgets that show notifications, such as the Zones State Panel, are empty.
-- **Show Normal state** and **Show Nominal state:** also list the notifications that say all is well.
-- **Play sounds:** turned off, KIP plays no sound at all, **not even for an emergency**.
-- **System sounds:** the messages, the connection chimes (a falling pair of notes when KIP loses its connection to Signal K, a rising pair when it is back) and the widget beeps, such as the race timer countdown. Turned off, the alarms still sound.
-- **Notification sounds:** which levels may sound. A level turned off still shows. **Emergency** covers the emergencies of the other vessels too.
+Everything is on until you turn it off, in **Options › Alerts & Sounds**. Each section stands alone: turning the notifications off does not touch the emergencies.
+
+**Emergencies**
+- **Disable emergencies:** emergencies no longer show or sound, not even a person overboard, for your boat and for the others. **Leave it off, unless another device on board alerts you.**
+- **Mute emergency sounds:** emergencies still show, without a sound. The floating button then has a crossed bell, and the sidebar says why.
+
+**Notifications**
+- **Disable notifications:** all the levels but Emergency no longer show or sound. The widgets that show notifications, such as the Zones State Panel, are empty.
+- **Mute the sound of** Alert, Warn or Alarm: that level still shows, without a sound.
+
+**Interface**
+- **Mute sound effects:** no more message tones, connection chimes (a falling pair of notes when KIP loses its connection to Signal K, a rising pair when it is back) or widget beeps, such as the race timer countdown. The alarms still sound.
 
 Browsers play no sound until you have touched the page. After KIP starts, tap anywhere once.

@@ -54,7 +54,7 @@ class FakeAudioContext {
 
 
 describe('SoundService', () => {
-  const setSound = (sound: { disableSound: boolean; muteApp?: boolean }) => service.applySettings({ muteApp: false, ...sound });
+  const setSound = (muteApp: boolean, muteAlarms: boolean) => service.applySettings({ muteApp, muteAlarms });
   let service: SoundService;
   let activation: UserActivationService;
 
@@ -68,7 +68,7 @@ describe('SoundService', () => {
     vi.stubGlobal('AudioContext', FakeAudioContext);
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) })));
     service = TestBed.inject(SoundService);
-    setSound({ disableSound: false, muteApp: false });
+    setSound(false, false);
     activation = TestBed.inject(UserActivationService);
   });
 
@@ -118,15 +118,13 @@ describe('SoundService', () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
-  it('keeps the app sounds silent when the user mutes them or disables all sounds', async () => {
+  it('keeps the app sounds silent when the user mutes them', async () => {
     activation.hasBeenActive.set(true);
 
-    setSound({ disableSound: false, muteApp: true });
+    setSound(true, false);
     service.beep();
     service.chime('disconnected');
     service.play('notification');
-    setSound({ disableSound: true, muteApp: false });
-    service.beep();
     await flush();
 
     expect(FakeAudioContext.made).toHaveLength(0);
@@ -151,7 +149,7 @@ describe('SoundService', () => {
   });
 
   it('loops an alarm, even with the app sounds muted, from the touch on and until it stops', async () => {
-    setSound({ disableSound: false, muteApp: true });
+    setSound(true, false);
     browser.allowsAudio = false;
 
     const alarm = service.loop('alarm');
@@ -180,9 +178,9 @@ describe('SoundService', () => {
   });
 
   it('starts the audio at a later touch when the sounds were off at the first one', () => {
-    setSound({ disableSound: true });
+    setSound(true, true);
     touch();
-    setSound({ disableSound: false });
+    setSound(false, false);
 
     touch();
     expect(context().state).toBe('running');
@@ -191,8 +189,15 @@ describe('SoundService', () => {
     expect(context().resume).toHaveBeenCalledTimes(1);
   });
 
-  it('makes no audio at the first touch when the user disabled all sounds', () => {
-    setSound({ disableSound: true });
+  it('NT-7 starts the audio at a touch for an alarm that comes later, with the app sounds muted', () => {
+    setSound(true, false);
+    expect(service.soundOn()).toBe(true);
+    touch();
+    expect(context().state).toBe('running');
+  });
+
+  it('makes no audio at the first touch when the user muted every sound', () => {
+    setSound(true, true);
 
     touch();
 
@@ -204,7 +209,7 @@ describe('SoundService', () => {
     vi.stubGlobal('navigator', { audioSession });
     TestBed.resetTestingModule();
     service = TestBed.inject(SoundService);
-    setSound({ disableSound: true });
+    setSound(true, true);
     expect(audioSession.type).toBe('ambient');
 
     const alarm = service.loop('alarm');

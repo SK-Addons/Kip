@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,8 @@ const at = (latitude: number, longitude = -73) => ({ latitude, longitude });
 
 describe('EmergenciesService', () => {
   const shown = signal<INotification[]>([]);
+  /** The settings do not disable the emergencies. */
+  const enabled = signal(true);
   const targets = signal<AisTrack[]>([]);
   const ownShip = signal<OwnShipState>({});
   let paths: Record<string, BehaviorSubject<unknown>>;
@@ -47,9 +49,10 @@ describe('EmergenciesService', () => {
     paths = {};
     readPath.mockClear();
     shown.set([]);
+    enabled.set(true);
     targets.set([]);
     ownShip.set({ position: at(45), headingTrue: 0, courseOverGroundTrue: Math.PI, speedOverGround: 3 });
-    TestBed.overrideProvider(NotificationsService, { useValue: { shown } });
+    TestBed.overrideProvider(NotificationsService, { useValue: { receivedEmergencies: shown, shown: computed(() => enabled() ? shown() : []) } });
     TestBed.overrideProvider(AisProcessingService, { useValue: { targets, ownShip } });
     messages = new Subject<void>();
     TestBed.overrideProvider(SignalKDeltaService, { useValue: { subscribeNotificationsUpdates: () => messages } });
@@ -181,6 +184,17 @@ describe('EmergenciesService', () => {
       messages.next();
       targets.set([{ ...targets()[0], position: at(47), lastPositionAt: Date.parse('2026-01-01T01:00:00.000Z') }]);
       expect(first().position).toEqual(at(46));
+    });
+
+    it('keeps the place of a call that came while the emergencies were disabled', () => {
+      enabled.set(false);
+      raise({ path: 'notifications.mob' });
+      expect(service.emergencies()).toEqual([]);
+      ownShip.set({ position: at(46) });
+      TestBed.tick();
+      enabled.set(true);
+      TestBed.tick();
+      expect(first()).toMatchObject({ type: 'mob', lastKnown: true, position: at(45) });
     });
 
     it('is ours: the position of the notification, else ours when it arrived', () => {

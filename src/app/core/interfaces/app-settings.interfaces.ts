@@ -68,22 +68,19 @@ export interface IThemeConfig {
   themeName: string;
 }
 
+/** The emergencies, the notifications and KIP's own sounds are three subjects: none of these settings acts on another one. */
 export interface INotificationConfig {
+  /** No notification shows or sounds. The emergencies still do. */
   disableNotifications: boolean;
-  devices: {
-    showNormalState: boolean;
-    showNominalState: boolean;
-  },
+  /** No emergency shows or sounds. */
+  disableEmergencies: boolean;
   sound: {
-    disableSound: boolean;
-    /** Mutes the app sounds: toasts, connection chimes and widget beeps. A missing value counts as false. */
-    muteApp?: boolean;
-    muteNormal: boolean;
-    muteNominal: boolean;
-    muteWarn: boolean;
+    /** Mutes the app sounds: toasts, connection chimes and widget beeps. */
+    muteApp: boolean;
     muteAlert: boolean;
+    muteWarn: boolean;
     muteAlarm: boolean;
     muteEmergency: boolean;
-  },
+  };
 }
 

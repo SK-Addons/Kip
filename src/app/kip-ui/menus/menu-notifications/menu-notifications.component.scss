@@ -1,4 +1,5 @@
 @use '../../../../styles-common/breakpoints';
+@use '../../../../styles-common/options';
 @use '../../../../styles-common/side-bar' as *;
 
 :host {
@@ -52,6 +53,20 @@
   margin: auto;
   font: var(--mat-sys-title-medium);
   letter-spacing: var(--mat-sys-title-medium-tracking);
+}
+
+// Why an emergency is silent, over the keys of the sound.
+.muted {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px 16px 0;
+  @include options.item-name;
+
+  mat-icon {
+    @include options.text-icon;
+  }
 }
 
 .keys {

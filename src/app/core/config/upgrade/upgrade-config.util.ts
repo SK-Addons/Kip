@@ -1,5 +1,5 @@
 import type { NgGridStackWidget } from 'gridstack/dist/angular';
-import type { IAppConfig, IConfig } from '../../interfaces/app-settings.interfaces';
+import type { IAppConfig, IConfig, INotificationConfig } from '../../interfaces/app-settings.interfaces';
 import type { TDeviceSettings } from '../local-config.service';
 import { normalizeDeviceSelections } from '../../utils/tracked-devices.util';
 import { LATEST_CONFIG_VERSION } from '../config-file';
@@ -21,6 +21,8 @@ const SPLIT_SHELL_DEFAULTS: Partial<IAppConfig> = {
  *   controls of the Switch and Zones State panels hold their path, a widget's `displayName` and `showLabel`
  *   become `title` and `showTitle`, a gauge's `highlightsWidth` and `barStartPosition` become `zoneWidth` and
  *   `startPosition`, and the Label's `noBgColor` turns into `showBgColor`
+ * - the notification settings: `disableSound` becomes the mutes of what it silenced, but the emergencies always show and sound;
+ *   what KIP 5 has no more goes (`convertNotifications()`)
  * - the name and the Remote Control of the device leave the user's configuration (`instanceName`,
  *   `isRemoteControl`): they belong to the device now (D20, `deviceSettingsOf()`)
  *
@@ -38,6 +40,7 @@ export function upgradeConfig(config: IConfig, log: (message: string) => void = 
   }
   if (upgraded.app) {
     upgraded.app.configVersion = LATEST_CONFIG_VERSION;
+    convertNotifications(upgraded.app);
     delete upgraded.app.instanceName;
     delete upgraded.app.isRemoteControl;
   }
@@ -56,6 +59,29 @@ export function deviceSettingsOf(config: IConfig): TDeviceSettings | null {
   const name = config.app?.instanceName;
   if (typeof name !== 'string' || !name.trim()) return null;
   return { deviceName: name.trim(), remoteControl: config.app?.isRemoteControl === true };
+}
+
+/** The notification settings as KIP 4 and older saved them. */
+interface ILegacyNotificationConfig {
+  disableNotifications?: boolean;
+  sound?: Partial<Record<'disableSound' | 'muteAlert' | 'muteWarn' | 'muteAlarm', boolean>>;
+}
+
+/**
+ * KIP 4 kept the emergencies among the notifications, and one setting turned off all its sounds. They are apart now, and a matter
+ * of safety: whatever was saved, they show and sound, `muteEmergency` included. Only the user turns them off, in KIP 5. A
+ * missing value gets its default when the settings are read.
+ */
+function convertNotifications(app: IAppConfig): void {
+  const saved = app.notificationConfig as unknown as ILegacyNotificationConfig | null | undefined;
+  if (!saved || typeof saved !== 'object') return;
+  const { disableSound, muteAlert, muteWarn, muteAlarm } = saved.sound ?? {};
+  const sound = disableSound === true
+    ? { muteApp: true, muteAlert: true, muteWarn: true, muteAlarm: true }
+    : { muteAlert, muteWarn, muteAlarm };
+  app.notificationConfig = {
+    disableNotifications: saved.disableNotifications, disableEmergencies: false, sound: { ...sound, muteEmergency: false }
+  } as INotificationConfig;
 }
 
 /** Version 11 has no groups: all its widgets are at the top level. */

@@ -7,9 +7,9 @@ import { ConfigService } from '../config/config.service';
 
 /**
  * The two side bars: actions on the right, notifications on the left. At most one is open, and neither opens while the
- * dashboard is edited or something is dragged. The notifications do not open while they are disabled in the settings:
- * every way to open them (swipe, keyboard shortcut, floating button) comes through here. Swipes only work where
- * `swipesEnabled` says so.
+ * dashboard is edited or something is dragged. The notifications do not open while they and the
+ * emergencies are both disabled in the settings: every way to open them (swipe, keyboard shortcut, floating button) comes
+ * through here. Swipes only work where `swipesEnabled` says so.
  *
  * @example
  * inject(SidebarsService).toggleNotifications();
@@ -22,7 +22,11 @@ export class SidebarsService {
   private readonly _phonePortrait = toSignal(inject(BreakpointObserver).observe(Breakpoints.HandsetPortrait));
   /** A phone is held upright: the notifications fill its screen. */
   public readonly phoneUpright = computed(() => !!this._phonePortrait()?.matches);
-  private readonly _notificationsDisabled = computed(() => this._config.settings.notificationConfig().disableNotifications);
+  /** The notifications and the emergencies are both disabled in the settings: their side bar has nothing to show. */
+  public readonly notificationsDisabled = computed(() => {
+    const { disableEmergencies, disableNotifications } = this._config.settings.notificationConfig();
+    return disableEmergencies && disableNotifications;
+  });
 
   public readonly actionsOpen = signal(false);
   public readonly notificationsOpen = signal(false);
@@ -39,9 +43,9 @@ export class SidebarsService {
     this.toggle(this.actionsOpen, this.notificationsOpen);
   }
 
-  /** Opens or closes the notifications. On a phone held upright, only opens them. Never while they are disabled. */
+  /** Opens or closes the notifications. On a phone held upright, only opens them. Never while they and the emergencies are disabled. */
   public toggleNotifications(): void {
-    if (this._notificationsDisabled()) return;
+    if (this.notificationsDisabled()) return;
     this.toggle(this.notificationsOpen, this.actionsOpen);
   }
 

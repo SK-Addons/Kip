@@ -34,7 +34,10 @@ export class MenuNotificationsComponent {
   private readonly notifications = inject(NotificationsService);
   protected readonly sidebars = inject(SidebarsService);
   private readonly settings = inject(ConfigService).settings.notificationConfig;
-  protected readonly disabled = computed(() => this.settings().disableNotifications);
+  /** Only the emergencies can show: they have no sort. */
+  protected readonly onlyEmergencies = computed(() => this.settings().disableNotifications);
+  protected readonly disabled = this.sidebars.notificationsDisabled;
+  protected readonly emergencyMuted = this.notifications.emergencyMuted;
 
   protected readonly sorts = SORTS;
   protected readonly sort = signal<TNotificationSort>('severity');

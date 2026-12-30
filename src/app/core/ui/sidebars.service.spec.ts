@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
 import { ConfigService } from '../config/config.service';
-import { fakeConfigService, IFakeConfigService } from '../../../test-helpers/config.test-helper';
+import { changeNotificationConfig, fakeConfigService, IFakeConfigService } from '../../../test-helpers/config.test-helper';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { SidebarsService } from './sidebars.service';
@@ -15,8 +15,6 @@ describe('SidebarsService', () => {
   const isDragging = signal(false);
   let phonePortrait: BehaviorSubject<BreakpointState>;
   let config: IFakeConfigService;
-  const setNotificationsDisabled = (disableNotifications: boolean) =>
-    config.setSettings({ notificationConfig: { ...config.settings.notificationConfig(), disableNotifications } });
   let service: SidebarsService;
   const open = () => ({ actions: service.actionsOpen(), notifications: service.notificationsOpen() });
 
@@ -26,7 +24,6 @@ describe('SidebarsService', () => {
     isDragging.set(false);
     phonePortrait = new BehaviorSubject<BreakpointState>({ matches: false, breakpoints: {} });
     config = fakeConfigService();
-    setNotificationsDisabled(false);
     TestBed.configureTestingModule({
       providers: [
         { provide: DashboardService, useValue: { isEditMode, isDashboardPage } },
@@ -90,14 +87,14 @@ describe('SidebarsService', () => {
     expect(open()).toEqual({ actions: false, notifications: false });
   });
 
-  it('does not open the notifications while they are disabled in the settings', () => {
-    setNotificationsDisabled(true);
+  it('does not open the notifications while they and the emergencies are disabled in the settings', () => {
+    changeNotificationConfig(config, { disableNotifications: true, disableEmergencies: true });
     service.toggleActions();
     service.toggleNotifications();
 
     expect(open()).toEqual({ actions: true, notifications: false });
 
-    setNotificationsDisabled(false);
+    changeNotificationConfig(config, { disableEmergencies: false });
     service.toggleNotifications();
 
     expect(open()).toEqual({ actions: false, notifications: true });

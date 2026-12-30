@@ -2,8 +2,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NotificationsTabComponent } from './notifications-tab.component';
 import { ConfigService } from '../../../../core/config/config.service';
-import type { INotificationConfig } from '../../../../core/interfaces/app-settings.interfaces';
 import { fakeConfigService, type IFakeConfigService } from '../../../../../test-helpers/config.test-helper';
+
+const LABELS = ['Disable emergencies', 'Mute emergency sounds', 'Disable notifications', 'Alert', 'Warn', 'Alarm', 'Mute sound effects'];
 
 describe('NotificationsTabComponent', () => {
   let fixture: ComponentFixture<NotificationsTabComponent>;
@@ -13,66 +14,45 @@ describe('NotificationsTabComponent', () => {
     .find(toggle => toggle.textContent?.trim().startsWith(label))!
     .querySelector('button[role="switch"]') as HTMLButtonElement;
 
-  async function open(changes: (config: INotificationConfig) => INotificationConfig = config => config) {
+  beforeEach(async () => {
     config = fakeConfigService();
-    config.setSettings({ notificationConfig: changes(config.settings.notificationConfig()) });
-    config.setSettings.mockClear();
     TestBed.configureTestingModule({ providers: [{ provide: ConfigService, useValue: config }] });
     fixture = TestBed.createComponent(NotificationsTabComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-  }
-
-  const shown = (config: INotificationConfig): INotificationConfig =>
-    ({ ...config, disableNotifications: false, sound: { ...config.sound, disableSound: false, muteWarn: false } });
-
-  beforeEach(() => TestBed.resetTestingModule());
-
-  it('saves a notification sound turned off as its mute, keeping the other settings', async () => {
-    await open(shown);
-    const before = config.settings.notificationConfig();
-
-    switchNamed('Warn').click();
-    await fixture.whenStable();
-
-    expect(config.setSettings).toHaveBeenCalledExactlyOnceWith({
-      notificationConfig: { ...before, sound: { ...before.sound, muteApp: !!before.sound.muteApp, muteWarn: true } }
-    });
   });
 
-  it('saves which states show as soon as one is changed', async () => {
-    await open(shown);
-    const before = config.settings.notificationConfig();
-
-    switchNamed('Show Nominal').click();
-    await fixture.whenStable();
-
-    expect(config.settings.notificationConfig().devices.showNominalState).toBe(!before.devices.showNominalState);
-  });
-
-  it('turned off, saves notifications disabled and greys their states and their sounds', async () => {
-    await open(shown);
-
-    switchNamed('Show notifications').click();
+  const press = async (label: string): Promise<void> => {
+    switchNamed(label).click();
     await fixture.whenStable();
     fixture.detectChanges();
+  };
+  const greyed = (): string[] => LABELS.filter(label => switchNamed(label).disabled);
 
-    expect(config.settings.notificationConfig().disableNotifications).toBe(true);
-    expect(switchNamed('Show Normal').disabled).toBe(true);
-    expect(switchNamed('Alert').disabled).toBe(true);
-    expect(switchNamed('System sounds').disabled).toBe(false);
+  it('has every switch off: nothing is disabled nor muted', () => {
+    expect(LABELS.map(label => switchNamed(label).getAttribute('aria-checked'))).toEqual(LABELS.map(() => 'false'));
+    expect(greyed()).toEqual([]);
   });
 
-  it('with sounds off, greys the system and the notification sounds; the states stay usable', async () => {
-    await open(shown);
+  it.each([
+    ['Mute emergency sounds', 'muteEmergency'], ['Alert', 'muteAlert'], ['Warn', 'muteWarn'], ['Alarm', 'muteAlarm'], ['Mute sound effects', 'muteApp']
+  ])('saves %s at once, keeping the other settings', async (label, key) => {
+    const before = config.settings.notificationConfig();
+    await press(label);
+    expect(config.setSettings).toHaveBeenCalledExactlyOnceWith({ notificationConfig: { ...before, sound: { ...before.sound, [key]: true } } });
+  });
 
-    switchNamed('Play sounds').click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+  it('NT-1 disabling the notifications greys their sounds, and leaves the emergencies as they are', async () => {
+    const before = config.settings.notificationConfig();
+    await press('Disable notifications');
+    expect(config.settings.notificationConfig()).toEqual({ ...before, disableNotifications: true });
+    expect(greyed()).toEqual(['Alert', 'Warn', 'Alarm']);
+  });
 
-    expect(config.settings.notificationConfig().sound.disableSound).toBe(true);
-    expect(switchNamed('System sounds').disabled).toBe(true);
-    expect(switchNamed('Emergency').disabled).toBe(true);
-    expect(switchNamed('Show Normal').disabled).toBe(false);
+  it('NT-1 disabling the emergencies greys their sound only', async () => {
+    const before = config.settings.notificationConfig();
+    await press('Disable emergencies');
+    expect(config.settings.notificationConfig()).toEqual({ ...before, disableEmergencies: true });
+    expect(greyed()).toEqual(['Mute emergency sounds']);
   });
 });

@@ -39,17 +39,11 @@ export const DemoAppConfig: IAppConfig = {
   },
   "notificationConfig": {
     "disableNotifications": false,
-    "devices": {
-      "showNormalState": false,
-      "showNominalState": false
-    },
+    "disableEmergencies": false,
     "sound": {
-      "disableSound": false,
       "muteApp": false,
-      "muteNormal": true,
-      "muteNominal": true,
-      "muteWarn": false,
       "muteAlert": false,
+      "muteWarn": false,
       "muteAlarm": false,
       "muteEmergency": false
     }

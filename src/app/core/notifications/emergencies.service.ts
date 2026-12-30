@@ -44,13 +44,15 @@ const THROTTLE_MS = 250;
 export class EmergenciesService {
   private readonly injector = inject(Injector);
   private readonly data = inject(DataService);
-  private readonly shown = inject(NotificationsService).shown;
+  private readonly notifications = inject(NotificationsService);
 
-  private readonly items = computed(() => this.shown().filter(isEmergency), { equal: isEqual });
+  private readonly items = computed(() => this.notifications.shown().filter(isEmergency), { equal: isEqual });
   private readonly active = computed(() => this.items().length > 0);
   private readonly active$ = toObservable(this.active);
+  /** A vessel lost someone, even while the emergencies are disabled: where it was must be known. */
+  private readonly hasCall = computed(() => this.notifications.receivedEmergencies().some(isCallOfVessel));
   /** The AIS data starts to be read with the first emergency: it takes work on a boat that shows no radar. */
-  private readonly ais = computed(() => this.active() ? untracked(() => this.injector.get(AisProcessingService)) : null);
+  private readonly ais = computed(() => this.active() || this.hasCall() ? untracked(() => this.injector.get(AisProcessingService)) : null);
   private readonly targets = computed(() => this.ais()?.targets() ?? NO_TARGETS);
   private readonly ownShip = computed(() => this.ais()?.ownShip() ?? {});
 
@@ -123,9 +125,13 @@ export class EmergenciesService {
     return beacon ? this.targets().find(({ context }) => context.endsWith(`:${beacon}`)) : this.targets().find(({ context }) => context === item.context);
   }
 
+  /**
+   * A call is known from its arrival, with its position, even while the emergencies are disabled in the settings: enabled
+   * later, it must not take the present position for the one of the call.
+   */
   private keepCalls(): void {
     const known = untracked(this.calls);
-    this.calls.set(Object.fromEntries(this.items().filter(isCallOfVessel).map(item => {
+    this.calls.set(Object.fromEntries(this.notifications.receivedEmergencies().filter(isCallOfVessel).map(item => {
       const key = callKey(item);
       const call = known[key] ?? { position: null, gap: Infinity, seenAt: performance.now() };
       return [key, isOwn(item) ? this.withOwnPosition(call, item) : this.withTargetPosition(call, item)];
