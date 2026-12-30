@@ -106,7 +106,7 @@ The margin around a page's content, under its header, depends on what the user d
 | ------ | ----- |
 | Something to click, hold or drag: a dashboard, a large icon button | `_tile.scss` |
 | A side bar, its scrolling list, its cards and its full-width keys | `_side-bar.scss` |
-| A card in the colour of its alarm state, blinking if needed | `_state-bar.scss` |
+| A card or row with the bar and the border of its alarm state, tinted or blinking if needed | `_state-bar.scss` |
 | Widgets and containers in edit mode, over gridstack | `_grid-edit.scss` |
 | The header of a page or a dialog: its title, back and close buttons, its height | `_header-bar.scss` |
 | Filter chips on one row that scrolls, with arrows and a fade | `chip-row` (`kip-ui/shared/chip-row/`) |
