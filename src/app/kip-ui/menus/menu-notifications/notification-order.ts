@@ -1,3 +1,4 @@
+import { emergencySource } from '../../../core/notifications/emergency';
 import { isEmergency, isOwn, levelOf, type INotification } from '../../../core/notifications/notifications.service';
 import { titleCase } from '../../../widget-kit/devices/electrical-format';
 
@@ -37,13 +38,18 @@ const byOldest: TCompare = (a, b) => byAge(a, b) || byLevel(a, b) || byPath(a, b
  * @example orderNotifications(service.shown(), 'severity', context => vesselName(context, targets))
  */
 export function orderNotifications(items: readonly INotification[], sort: TNotificationSort, nameOf: (context: string) => string): INotificationSections {
-  const emergencies = items.filter(isEmergency).sort((a, b) => Number(isOwn(b)) - Number(isOwn(a)) || byOldest(a, b));
+  const emergencies = items.filter(isEmergency).sort((a, b) => Number(isAnotherVessel(a)) - Number(isAnotherVessel(b)) || byOldest(a, b));
   const rest = items.filter(item => !isEmergency(item));
   return {
     emergencies,
     own: inGroups(rest.filter(isOwn), sort, placeOf),
     others: inGroups(rest.filter(item => !isOwn(item)), sort, ({ context }) => nameOf(context))
   };
+}
+
+/** A beacon goes with our boat's emergencies: it may be one of the crew. */
+function isAnotherVessel(item: INotification): boolean {
+  return emergencySource(item) === 'vessel';
 }
 
 /** One group without a title, or one per title: the group with the most serious notification first. */

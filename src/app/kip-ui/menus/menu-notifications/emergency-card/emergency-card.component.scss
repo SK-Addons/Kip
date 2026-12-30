@@ -1,0 +1,274 @@
+@use '../../../../../styles-common/side-bar' as *;
+@use '../../../../../styles-common/state-bar' as *;
+
+// The two spaces of the cards, measured from the letters: see notification-card.component.scss.
+:host {
+  --kip-card-padding: 16px;
+  --kip-card-title-gap: 24px;
+  --box-strength: 12%;
+  display: block;
+}
+
+:host-context(.light-theme) {
+  --box-strength: 7%;
+}
+
+.card {
+  @include side-bar-card;
+  @include state-bar;
+  @include state-tint;
+  display: flex;
+  flex-direction: column;
+  padding: var(--kip-card-padding) var(--kip-card-padding) var(--kip-card-padding) calc(var(--kip-card-padding) + #{$state-bar-width});
+  border-radius: var(--mat-sys-corner-large);
+}
+
+p,
+h3 {
+  margin: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: calc(var(--kip-card-title-gap) - 8px);
+  font: var(--mat-sys-headline-small);
+  letter-spacing: var(--mat-sys-headline-small-tracking);
+
+  // A message in the place of the type: all of it, on several lines.
+  &.wraps {
+    &,
+    .who {
+      align-items: flex-start;
+    }
+
+    .icon {
+      margin-top: 4px;
+    }
+
+    .heading {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.who {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon {
+  flex: none;
+}
+
+.heading {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.duration {
+  flex: none;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+// It waits for someone.
+@keyframes emergency-blink {
+  0%, 60% { opacity: 1; }
+  61%, 100% { opacity: 0.65; }
+}
+
+.blink {
+  animation: emergency-blink 1s step-end infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.lead {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.title {
+  text-box: trim-start cap alphabetic;
+  font: var(--mat-sys-headline-large);
+  letter-spacing: var(--mat-sys-headline-large-tracking);
+  overflow-wrap: anywhere;
+
+  &.untyped {
+    font: var(--mat-sys-headline-small);
+    letter-spacing: var(--mat-sys-headline-small-tracking);
+  }
+}
+
+.message {
+  font: var(--mat-sys-title-large);
+  letter-spacing: var(--mat-sys-title-large-tracking);
+  overflow-wrap: anywhere;
+
+  // With the essentials only, it comes after them.
+  &.last {
+    order: 1;
+  }
+}
+
+.label,
+.dim {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.label {
+  font: var(--mat-sys-body-large);
+  letter-spacing: var(--mat-sys-body-large-tracking);
+}
+
+// Larger than any token: to be read from afar.
+.figures {
+  --figure-size: 64px;
+  --first-figure-width: 151px;
+  display: flex;
+  flex-wrap: wrap;
+
+  .phone & {
+    --figure-size: 56px;
+    --first-figure-width: 137px;
+  }
+
+  .phone &.long {
+    --figure-size: 46px;
+  }
+
+  &.updates,
+  .phone &.updates {
+    --figure-size: 48px;
+  }
+
+  // Right under the header: its space is measured from the letters.
+  &:first-child .label {
+    text-box: trim-start cap alphabetic;
+  }
+
+  // The second one always starts at the same place.
+  .figure:first-child:not(:last-child) {
+    min-width: var(--first-figure-width);
+  }
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+}
+
+.number {
+  font-size: var(--figure-size);
+  line-height: 1.05;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.position {
+  --figure-size: 52px;
+
+  .number {
+    line-height: 1.1;
+  }
+}
+
+.degree {
+  position: relative;
+  top: -0.474em;
+  font-size: 0.6em;
+  font-weight: 700;
+}
+
+.unit {
+  margin-left: 0.3em;
+  font-size: 0.4em;
+}
+
+.zones {
+  width: 256px;
+  max-width: 100%;
+}
+
+.turn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--mat-sys-headline-small);
+  letter-spacing: var(--mat-sys-headline-small-tracking);
+  white-space: nowrap;
+}
+
+.arrow {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  font-size: 40px;
+  color: var(--kip-starboard-color);
+  -webkit-text-stroke: 1.5px var(--mat-sys-on-surface);
+
+  &.port {
+    color: var(--kip-port-color);
+  }
+}
+
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  font: var(--mat-sys-title-large);
+  letter-spacing: var(--mat-sys-title-large-tracking);
+}
+
+.other {
+  white-space: nowrap;
+}
+
+.dim {
+  margin-right: 0.5em;
+}
+
+.eta {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+
+  > * {
+    text-box: trim-end cap alphabetic;
+  }
+
+  .time {
+    font: var(--mat-sys-headline-small);
+    letter-spacing: var(--mat-sys-headline-small-tracking);
+  }
+}
+
+// The step of `surface-container-highest`, within the tint of the card.
+.box {
+  padding: 10px 12px;
+  border-radius: var(--mat-sys-corner-medium);
+  background: color-mix(in srgb, var(--mat-sys-on-surface) var(--box-strength), transparent);
+
+  .lead + & {
+    margin-top: 10px;
+  }
+}
+
+.actions {
+  margin-top: var(--kip-card-padding);
+}

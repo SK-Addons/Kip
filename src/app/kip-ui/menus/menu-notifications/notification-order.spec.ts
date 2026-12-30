@@ -30,6 +30,13 @@ describe('orderNotifications (NT-5)', () => {
     expect(order(items).own).toEqual([['', 'engine']]);
   });
 
+  it('puts a beacon with our emergencies, even one raised for itself', () => {
+    const items = [
+      at('theirs', 'emergency', 1, { context: 'v' }), at('fire', 'emergency', 2), at('beacon', 'emergency', 3, { context: 'vessels.urn:mrn:imo:mmsi:972123456' })
+    ];
+    expect(order(items).emergencies).toEqual(['fire', 'beacon', 'theirs']);
+  });
+
   it('sorts by level then the oldest, or the oldest then the level, each vessel section on its own', () => {
     const items = [
       at('warn-old', 'warn', 1), at('alarm-new', 'alarm', 8), at('alarm-old', 'alarm', 5, { acknowledged: true }), at('alert', 'alert', 1),

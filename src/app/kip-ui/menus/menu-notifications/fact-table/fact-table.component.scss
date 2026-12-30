@@ -1,6 +1,14 @@
 :host {
   display: block;
   min-width: 0;
+
+  &.medium {
+    --fact-name-width: 88px;
+  }
+
+  &.large {
+    --fact-name-width: 92px;
+  }
 }
 
 dl {
@@ -11,6 +19,11 @@ dl {
   font: var(--mat-sys-body-medium);
   letter-spacing: var(--mat-sys-body-medium-tracking);
   font-variant-numeric: tabular-nums;
+
+  :host(:is(.medium, .large)) & {
+    font: var(--mat-sys-body-large);
+    letter-spacing: var(--mat-sys-body-large-tracking);
+  }
 }
 
 .fact {
@@ -20,7 +33,7 @@ dl {
 }
 
 dt {
-  flex: 0 0 72px;
+  flex: 0 0 var(--fact-name-width, 76px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -32,4 +45,9 @@ dd {
   margin: 0;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+:host(.large) dd {
+  font: var(--mat-sys-title-large);
+  letter-spacing: var(--mat-sys-title-large-tracking);
 }

@@ -1,0 +1,4 @@
+@let hint = large() ? 'Fewer details' : 'Details';
+<button matIconButton type="button" class="details" [matTooltip]="hint" [attr.aria-label]="hint + ': ' + name()" [attr.aria-expanded]="large()" (click)="pressed.emit()">
+  <mat-icon>{{ icon() }}</mat-icon>
+</button>

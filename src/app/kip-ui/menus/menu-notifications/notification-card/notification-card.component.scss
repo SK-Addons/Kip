@@ -80,11 +80,6 @@
   }
 }
 
-.details {
-  flex: none;
-  color: var(--mat-sys-on-surface);
-}
-
 // Large, one side under the other: what KIP finds, then the alarm itself in its box.
 .content {
   grid-row: 3;

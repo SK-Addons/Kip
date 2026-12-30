@@ -14,8 +14,11 @@ export interface IFact {
 @Component({
   selector: 'fact-table',
   templateUrl: './fact-table.component.html',
-  styleUrl: './fact-table.component.scss'
+  styleUrl: './fact-table.component.scss',
+  host: { '[class]': 'size()' }
 })
 export class FactTableComponent {
   public readonly facts = input.required<readonly IFact[]>();
+  /** Large, to be read out on the radio. */
+  public readonly size = input<'small' | 'medium' | 'large'>('small');
 }

@@ -47,17 +47,20 @@ $state-bar-width: 7px;
 
 // Tint in place of the card's own background, and the border of `state-border`, in the states that
 // need attention. All the text then takes the theme's text colour, also the given parts, which have their
-// own colour in the other states: neither the zone colours nor the dim text are readable on every tint.
+// own colour in the other states: neither the zone colours nor the dim text are readable on every tint. An
+// emergency card gives none: its dim labels are readable on its own.
 // Include in the same rule as `state-bar`.
-@mixin state-tint($parts) {
+@mixin state-tint($parts: null) {
   @include state-border(transparent);
 
   &:is(.state-alert, .state-warn, .state-alarm, .state-emergency) {
     background-color: color-mix(in srgb, var(--state-color) var(--kip-state-tint-strength), transparent);
     color: var(--mat-sys-on-surface);
 
-    :is(#{$parts}) {
-      color: inherit;
+    @if $parts {
+      :is(#{$parts}) {
+        color: inherit;
+      }
     }
   }
 }

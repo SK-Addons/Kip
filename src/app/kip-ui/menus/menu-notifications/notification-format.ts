@@ -38,16 +38,19 @@ export function formatPosition(position: GeoPosition | null | undefined, units: 
 }
 
 /**
- * A time of the boat, with its date when it is not today's.
+ * A time, with its date when it is not today's.
  *
  * @param time The time, as Signal K sends it.
  * @param now The present time, in ms.
- * @returns "01:50", or "Dec 29, 23:40".
+ * @param zone The boat's time, or UTC, as on the radio.
+ * @returns "01:50", "Dec 29, 23:40" or "07:21 UTC".
  * @example formatTime(notification.since, Date.now())
  */
-export function formatTime(time: string, now: number): string {
-  const today = new Date(time).toDateString() === new Date(now).toDateString();
-  return formatDate(time, today ? 'HH:mm' : 'MMM d, HH:mm', 'en-US');
+export function formatTime(time: string, now: number, zone: 'boat' | 'UTC' = 'boat'): string {
+  const utc = zone === 'UTC' ? 'UTC' : undefined;
+  const dayOf = (date: string | number): string => formatDate(date, 'yyyy-MM-dd', 'en-US', utc);
+  const text = formatDate(time, dayOf(time) === dayOf(now) ? 'HH:mm' : 'MMM d, HH:mm', 'en-US', utc);
+  return utc ? `${text} UTC` : text;
 }
 
 /**
