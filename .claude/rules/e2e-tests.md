@@ -10,7 +10,7 @@ Playwright drives KIP in Chromium against real Signal K servers, in Docker. Thes
 | Where | What |
 | --- | --- |
 | `e2e/tests/` | The tests, `*.e2e.ts`, one folder per domain |
-| `e2e/support/` | `bench.ts`: the addresses and accounts of the servers. `kip.ts`: what a test does in KIP. `dashboards.ts`: dashboards put in the browser, their edit and a widget's options. `signalk-admin.ts`: what an administrator does in Signal K |
+| `e2e/support/` | `bench.ts`: the addresses and accounts of the servers. `kip.ts`: what a test does in KIP. `dashboards.ts`: dashboards put in the browser, their edit and a widget's options. `notifications.ts`: what an app, a plugin or another vessel sends (`Signals`), and the notifications panel. `signalk-admin.ts`: what an administrator does in Signal K |
 | `e2e/bench/docker-compose.yml` | The bench: the Docker servers. Its comments say what each one is |
 | `e2e/playwright.config.ts`, `global-setup.ts`, `global-teardown.ts` | Start the bench, run the tests, remove the bench |
 
@@ -51,7 +51,8 @@ The tests share the servers, so they run one at a time. They are not part of CI:
   - `session/`: who is signed in, sign-in and sign-out, device access, SSO, the rights KIP shows and follows.
   - `storage/`: where the configuration is read and saved, and what happens to a save.
   - `dashboards/`: dashboards and their edit, the history series of their widgets, replacing the whole configuration. These tests put a configuration in the browser, on the server without security.
-- A session or storage test starts its name with the ids it covers in `src/app/core/session/session-scenarios.md` (`D12 E7 …`), and changes in the same commit as the scenario.
+  - `notifications/`: the notifications panel, its emergencies and the floating button, on the server without security. Its `test` comes from `support/notifications.ts`: `signals` raises notifications, and ends them after the test.
+- A session or storage test starts its name with the ids it covers in `src/app/core/session/session-scenarios.md` (`D12 E7 …`), and changes in the same commit as the scenario. A notifications test does the same with the rules of `src/app/core/notifications/notifications-scenarios.md` (`NT-6 …`).
 - Click buttons by `data-action` (`action(page, 'sign-in')`), never by label. Find form fields by `formcontrolname`. Outside the session UI, controls have no `data-action`: use roles and names (`getByRole('tab', { name: 'Units' })`).
 - What an administrator does goes through `SignalKAdmin`, not the Admin UI. `restartSignalK()` restarts a server; `context.setOffline()` cuts the browser's connection.
 - Another tab of the same browser: `signInInAnotherTab()`, then `returnToKip()`, because a headless tab is always visible and KIP checks the session when its tab comes back.
