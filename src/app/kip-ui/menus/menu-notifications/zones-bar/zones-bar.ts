@@ -1,7 +1,6 @@
-import type { ISkZone, TState } from '../../../../core/interfaces/signalk-interfaces';
+import { severity, type ISkZone, type TState } from '../../../../core/interfaces/signalk-interfaces';
 import { zoneHighlights } from '../../../../widget-kit/gauges/zones-highlight.util';
 import type { ReadingRange } from '../../../../widget-kit/runtime/widget-reading';
-import { severity } from '../../../../widget-kit/runtime/zone-state.util';
 import { formatNumber } from '../../../../widget-kit/text/number-format.util';
 
 /** How much of the span of the limits is shown on each side of them, when Signal K gives no scale. */

@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, Subject } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AisProcessingService, type AisTrack, type OwnShipState } from '../data/ais-processing.service';
 import { DataService, FRESH_STALENESS } from '../data/data.service';
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
@@ -11,6 +11,7 @@ import { NotificationsService, type INotification } from './notifications.servic
 
 const SINCE = '2026-01-01T00:10:00.000Z';
 const HERON = 'vessels.urn:mrn:imo:mmsi:316000002';
+const STAR = 'vessels.urn:mrn:imo:mmsi:316000001';
 const BEACON = 'vessels.urn:mrn:imo:mmsi:972123456';
 const at = (latitude: number, longitude = -73) => ({ latitude, longitude });
 
@@ -27,6 +28,8 @@ describe('EmergenciesService', () => {
   const readPath = vi.fn((path: string) => paths[path] ??= new BehaviorSubject<unknown>(update(null)));
   const receive = (path: string, value: unknown, time?: string, stale?: boolean) => {
     readPath(path).next(update(value, time, stale));
+    // The sensors are read a few times a second.
+    vi.advanceTimersByTime(250);
     TestBed.tick();
   };
   const raise = (...changes: FakeNotification[]) => {
@@ -40,6 +43,7 @@ describe('EmergenciesService', () => {
   const first = () => service.emergencies()[0];
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     paths = {};
     readPath.mockClear();
     shown.set([]);
@@ -53,6 +57,8 @@ describe('EmergenciesService', () => {
     service = TestBed.inject(EmergenciesService);
     TestBed.tick();
   });
+
+  afterEach(() => vi.useRealTimers());
 
   it('reads the live data only while there is an emergency', () => {
     shown.set([fakeNotification()]);
@@ -147,6 +153,18 @@ describe('EmergenciesService', () => {
       target(HERON, at(47));
       target(HERON, at(48), '2026-01-01T00:10:20.000Z');
       expect(first().position).toEqual(at(47));
+    });
+
+    it('takes a position that comes late, up to two minutes after the call', () => {
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(1_000);
+      raise({ context: HERON, path: 'notifications.mob' }, { context: STAR, path: 'notifications.mob' });
+      clock.mockReturnValue(91_000);
+      target(HERON, at(46));
+      expect(first().position).toEqual(at(46));
+      clock.mockReturnValue(122_000);
+      target(STAR, at(47));
+      expect(service.emergencies()[1].position).toBeNull();
+      clock.mockRestore();
     });
 
     it('has no position when KIP cannot know when the call came', () => {

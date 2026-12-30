@@ -6,7 +6,8 @@
   display: flex;
   align-items: baseline;
   gap: 10px;
-  margin-bottom: 8px;
+  // Out of the column of the facts, under the icon of the card.
+  margin: 0 0 8px var(--vessel-name-offset, 0);
 }
 
 .name {

@@ -43,7 +43,7 @@ describe('NotificationActionsComponent (NT-6)', () => {
   const keys = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
   const text = (key: HTMLButtonElement) => key.querySelector('.mdc-button__label')!.textContent!.trim();
   /** The words of the buttons, those that cannot be pressed in brackets. */
-  const words = () => keys().map(key => key.disabled ? `[${text(key)}]` : text(key));
+  const words = () => keys().map(key => key.disabled || key.getAttribute('aria-disabled') === 'true' ? `[${text(key)}]` : text(key));
   const press = (word: string) => {
     keys().find(key => text(key) === word)!.click();
     fixture.detectChanges();
@@ -119,6 +119,30 @@ describe('NotificationActionsComponent (NT-6)', () => {
     press('Confirm');
     expect(api.clear).toHaveBeenCalledTimes(2);
     expect(words()).toEqual(['Clear', 'Stop alarm']);
+  });
+
+  it('keeps the keyboard focus on a button when others take its place', () => {
+    document.body.appendChild(fixture.nativeElement);
+    show(EMERGENCY);
+    const focused = () => document.activeElement?.getAttribute('data-action');
+    press('Clear');
+    TestBed.tick();
+    expect(focused()).toBe('cancel');
+    press('Cancel');
+    TestBed.tick();
+    expect(focused()).toBe('clear');
+
+    press('Clear');
+    press('Confirm');
+    TestBed.tick();
+    expect(focused()).toBe('clear');
+
+    const stop = keys().at(-1)!;
+    stop.focus();
+    show({ ...EMERGENCY, value: { ...EMERGENCY.value, status: status({ acknowledged: true }) } });
+    expect(document.activeElement).toBe(stop);
+    stop.click();
+    expect(api.acknowledge).not.toHaveBeenCalled();
   });
 
   it('keeps asking when the emergency is updated, not once another one takes its place', () => {

@@ -20,7 +20,7 @@ The services of `core/` are in one folder per subject, with their directives, gu
 | `dashboard/` | Dashboards, widget editing, remote control of dashboards |
 | `widget/` | What KIP must know of a widget: what it declares (`WidgetDefinition`, options, paths), the type of its config, the service that lists and loads the widgets. What gives a widget its config and data is in `widget-kit/runtime/` |
 | `history/` | History API, series reconciliation, datasets |
-| `notifications/` | Signal K notifications and the alarm badge |
+| `notifications/` | Signal K notifications, the emergencies and the floating button |
 | `plugin/` | Configuration of the server's plugins, and what KIP needs from one of them (Derived Data) |
 | `input/` | What the user does: gestures, keyboard shortcuts, the browser's own swipes |
 | `ui/` | What opens or drives KIP's interface: dialogs, toasts, side bars |

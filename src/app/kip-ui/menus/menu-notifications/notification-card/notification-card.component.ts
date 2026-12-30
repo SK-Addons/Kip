@@ -1,19 +1,18 @@
 import { Component, computed, ElementRef, inject, input, output } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { UnitsService } from '../../../../core/data/units.service';
-import { dataPathOf, isOwn, type INotification } from '../../../../core/notifications/notifications.service';
+import { dataPathOf, isOwn, shortPathOf, type INotification } from '../../../../core/notifications/notifications.service';
 import { DetailsButtonComponent } from '../details-button/details-button.component';
 import { FactTableComponent } from '../fact-table/fact-table.component';
 import { NotificationActionsComponent } from '../notification-actions/notification-actions.component';
 import { alarmFacts, joinedFacts } from '../notification-facts';
 import { formatDuration, formatPosition } from '../notification-format';
-import { injectReading } from '../notification-reading';
+import { injectFields, injectReading } from '../notification-reading';
 import { VesselFactsComponent } from '../vessel-facts/vessel-facts.component';
 import { ZonedValueComponent } from '../zoned-value/zoned-value.component';
 
-/** The icon of each level, and how the screen readers say it. The others have the last ones. */
+/** The icon of each level, and how the screen readers say it. The others have the last ones; an emergency has its own card. */
 const LEVELS: Record<string, { icon: string; label: string }> = {
-  emergency: { icon: 'emergency_home', label: 'Emergency' },
   alarm: { icon: 'error', label: 'Alarm' },
   warn: { icon: 'warning', label: 'Warning' },
   alert: { icon: 'report', label: 'Alert' },
@@ -53,14 +52,15 @@ export class NotificationCardComponent {
 
   /** The path whose value the notification is about; null for another vessel. */
   private readonly path = computed(() => isOwn(this.item()) ? dataPathOf(this.item()) : null);
-  private readonly reading = injectReading(this.path, this.large);
-  protected readonly value = this.reading.value;
+  protected readonly value = injectReading(this.path);
+  /** A small card does not show them. */
+  private readonly fields = injectFields(computed(() => this.large() ? this.path() : null));
   /** What its value is: the display name of its path, else the path; null when the path has no value. */
   private readonly valueName = computed(() => this.value() && (this.value()!.displayName || this.path()!.replace('self.', '')));
 
   protected readonly level = computed(() => LEVELS[this.item().value.state] ?? LEVELS['normal']);
   /** The message as Signal K writes it. Any app can raise a notification without one: its path then says what it is. */
-  protected readonly title = computed(() => this.item().value.message || this.valueName() || this.item().path.replace('notifications.', ''));
+  protected readonly title = computed(() => this.item().value.message || this.valueName() || shortPathOf(this.item()));
   protected readonly duration = computed(() => formatDuration(this.now() - Date.parse(this.item().since)));
   protected readonly place = computed(() => this.item().value.location ?? '');
   /** What the value is, unless the title says it already: nothing is written twice. */
@@ -76,7 +76,7 @@ export class NotificationCardComponent {
 
   protected readonly alarm = computed(() => alarmFacts(this.item(), this.now()));
   /** The fields of the path's object, then what came with the notification. */
-  protected readonly facts = computed(() => [...this.reading.fields(), ...joinedFacts(this.item(), this.units)]);
+  protected readonly facts = computed(() => [...this.fields(), ...joinedFacts(this.item(), this.units)]);
 
   protected askDetails(): void {
     this.details.emit(this.host);

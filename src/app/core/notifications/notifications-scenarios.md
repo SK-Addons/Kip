@@ -5,7 +5,7 @@ them in the notifications panel. Code in `core/notifications/` (the service, the
 `kip-ui/menus/` (`menu-notifications/`, the panel; `notification-badge/`, the button that opens it) follows this file.
 Who may act on a notification is `core/session/session-scenarios.md`. Each rule has an id (`NT-2`) that its test names.
 
-> Status tags: **[ok]** implemented; **[to do]** agreed, not implemented (#1216).
+> Status tags: **[ok]** implemented; what is not names its task.
 
 To place a card or an idea: which family (NT-1), which vessel, which step (NT-2)? The rest follows.
 
@@ -24,8 +24,10 @@ To place a card or an idea: which family (NT-1), which vessel, which step (NT-2)
 
 ## 2. What arrives: the notifications service
 
-- **One notification per vessel and path.** They arrive on the WebSocket, those of other vessels too. One without a
-  level or a method is ignored, but for an acknowledged one (below). **[ok]**
+- **One notification per vessel and path.** They arrive on the WebSocket, those of other vessels too when this device receives
+  them: when it no longer does, KIP forgets theirs. One without a
+  level or a method is ignored, but for an acknowledged one (below), and for the end of a present one: `normal` or `nominal`
+  ends it, method or not. **[ok]**
 - **A zone calls the user only when its level has a method in the path's metadata** (`alarmMethod` for an alarm zone, and so
   on, `emergencyMethod` too). Without it, the zone only colours the gauges: no card, no count, no sound. Signal K
   gives `visual` to such a zone, so KIP reads the metadata. What a device, the server or a plugin raises has no such
@@ -52,7 +54,7 @@ To place a card or an idea: which family (NT-1), which vessel, which step (NT-2)
 ## 3. What KIP adds to an emergency [ok]
 
 A notification says little: its type, its time, often a position. KIP works out the rest from the live data, in one place,
-`EmergenciesService` (`core/notifications/`), for the panel, the floating button and the Assist step.
+`EmergenciesService` (`core/notifications/`), for the panel.
 
 It is apart from `NotificationsService`, which only keeps what arrived and sounds it: a bearing changes each second, a
 notification does not, and the alarm must never wait for a calculation. The calculations are pure functions; the boat's
@@ -86,8 +88,8 @@ A value of our boat that Signal K timed out counts as missing. The boat is stopp
 | Our boat (a button, through Signal K) or another (a DSC call) | I lost someone | Where that vessel was then. It does not move after | That vessel |
 | An AIS beacon (MMSI in `972…`), with a plugin that raises it | I am here | The beacon's, live by AIS | Not known |
 
-KIP keeps the position of a call when it arrives: the vessel's next reports then replace it in Signal K. For another vessel,
-it is the one with the nearest time, a minute from the call at most. When none is, or when KIP cannot know the time of the
+KIP keeps the position of a call when it arrives: the vessel's next reports then replace it in Signal K. For our boat, it is
+the one in the notification, else ours when it arrived. For another vessel, it is the one with the nearest time, a minute from the call at most. When none is, or when KIP cannot know the time of the
 call (it was already there when KIP connected, without `createdAt`), there is no position, no bearing and no distance: a later position under "Last known" would send the search to the
 wrong place.
 
@@ -171,7 +173,7 @@ One card in two sizes. NT-2 and NT-3 do not apply to it.
 - **Normal and nominal** are not alerts: they have a card only when the settings show them. It is the same card, without a
   level colour (its bar takes the text's) and without Silence.
 - **Small, in the narrow panel:** only what the notification gives. Its message, how long, and its place under the time;
-  then the vessel when it is not ours, or the position.
+  then the vessel when it is not ours, else the position when there is no place.
 - **Large, in the wide panel:** the same title and duration, then two sides. A phone has no wide panel: its card opens in
   place, one side under the other. One card is open at a time, emergencies included: opening one closes the other, and
   the one that was touched stays under the finger. Details stays at the end of the buttons, open or not.
@@ -243,12 +245,13 @@ One card in two sizes. NT-2 and NT-3 do not apply to it.
 
 ### NT-6 Buttons, on every card [ok]
 
-Each button has one condition, the same for an emergency and a notification. Not met: no button.
+Each button has one condition, the same for an emergency and a notification. Not met: no button. A
+notification that Signal K does not manage (without `id` or `status`) has only Details.
 
 | Button | When | On an emergency |
 |---|---|---|
 | Clear | Signal K allows it (`status.canClear`) | Asks for a confirmation |
-| Silence | It sounds, on our boat: `method` has `sound`, or `status.silenced` is true | Never: Signal K refuses it |
+| Silence | It sounds, on our boat: `method` has `sound`, or `status.silenced` is true. Disabled when Signal K refuses it | Never: Signal K refuses it |
 | Acknowledge | Signal K allows it (`status.canAcknowledge`): always, but for a device that refuses it | Reads "Stop alarm" |
 | Assist (later, #1432) | Another vessel or a beacon, at the Decide step | Only there |
 | Details | Always: a larger card, or the small one back | The same; not on a phone for a man overboard of our boat or a beacon, all shown at once |
@@ -291,14 +294,14 @@ Each button has one condition, the same for an emergency and a notification. Not
 - What sounds: our boat's notifications whose `method` has `sound`, as the settings of each level say, and the
   emergencies of the other vessels. **[ok]**
 - **Sound off** and **Snooze** (5 minutes) are this device's. A new emergency ends a Snooze and sounds; only Sound off
-  keeps it silent. Both end when KIP reloads: a sound cut and forgotten is a danger. **[ok]**
+  keeps it silent. Both end when KIP reloads or the user changes: a sound cut and forgotten is a danger. **[ok]**
 - While the sound is cut, it shows: in the panel, and on the floating button when there is one. **[ok]**
 
 ### NT-8 Writing and style, on every card [ok]
 
 - Data that is missing has no line. Nothing is written twice, and no title is made up.
 - **The time:** "Since", in UTC, on an emergency, as on the radio; "Triggered", in the boat's time, on a notification.
-- **A table:** the name, dim, then the value, one line each. The same style everywhere.
+- **A table:** the name, dim, then the value, one line each. The same layout everywhere.
 - **The box** stands a tone apart from its card: `surface-container-highest` on a notification; on an emergency, the same
   step within its tint.
 - **A position says what it is:**
@@ -369,8 +372,8 @@ for the user.
 | Title of a notification, its time | Title Medium |
 | Title of an emergency, its time | Headline Small; Headline Large for the type under a vessel's name |
 | Value | Display Medium; Headline Small for a text |
-| Name of another vessel; values to read out on the radio | Title Large |
-| Table, place, position | Body Medium |
+| Name of another vessel; values to read out on the radio; message and smaller measurements of an emergency | Title Large |
+| Table, place, position | Body Medium; Body Large on an emergency in the wide panel, and for the names of what is read out |
 | Labels of the large measurements | Body Large |
 | Numbers of the zones bar | Label Small |
 
@@ -381,7 +384,7 @@ Corners: `corner-medium` on a notification and the boxes, `corner-large` on an e
 
 | Style | Why |
 |---|---|
-| The large measurements of an emergency, 48 to 64px, and their units | Larger than any token, to be read from afar |
+| The large measurements of an emergency, 46 to 64px, less when the wide panel is narrower, and their units | Larger than any token, to be read from afar |
 | `--kip-card-padding`, `--kip-card-title-gap` (NT-8) | Material has no token for spacing |
 | The zones bar: 6px, with its marker | Not a gauge |
 | The box on an emergency: `on-surface` at 12% (7% in the light theme) over the tint | The step of `surface-container-highest`, in the card's colour |

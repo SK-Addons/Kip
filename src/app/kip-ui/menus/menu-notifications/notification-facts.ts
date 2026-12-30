@@ -1,5 +1,5 @@
 import type { UnitsService } from '../../../core/data/units.service';
-import { isAcknowledged, type INotification } from '../../../core/notifications/notifications.service';
+import { isAcknowledged, shortPathOf, type INotification } from '../../../core/notifications/notifications.service';
 import { formatNumber } from '../../../widget-kit/text/number-format.util';
 import type { IFact } from './fact-table/fact-table.component';
 import { formatPosition, formatTime } from './notification-format';
@@ -21,7 +21,7 @@ export function present(facts: readonly { name: string; value: string | null | u
  * @example <fact-table [facts]="alarmFacts(item(), now())" />
  */
 export function alarmFacts(item: INotification, now: number): IFact[] {
-  const { value, since, path } = item;
+  const { value, since } = item;
   const acknowledgedAt = value.status?.acknowledgedAt;
   return present([
     { name: 'Triggered', value: formatTime(since, now) },
@@ -29,7 +29,7 @@ export function alarmFacts(item: INotification, now: number): IFact[] {
       : { name: 'Method', value: capitalized(value.method.join(', ')) },
     { name: 'Location', value: value.location },
     // It may be cut after a dot or a colon.
-    { name: 'Path', value: path.replace('notifications.', '').replace(/[.:]/g, end => `${end}\u200b`) }
+    { name: 'Path', value: shortPathOf(item).replace(/[.:]/g, end => `${end}\u200b`) }
   ]);
 }
 

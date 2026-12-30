@@ -8,7 +8,7 @@ import { ConfigService } from '../config/config.service';
 /**
  * The two side bars: actions on the right, notifications on the left. At most one is open, and neither opens while the
  * dashboard is edited or something is dragged. The notifications do not open while they are disabled in the settings:
- * every way to open them (swipe, keyboard shortcut, alarm button) comes through here. Swipes only work where
+ * every way to open them (swipe, keyboard shortcut, floating button) comes through here. Swipes only work where
  * `swipesEnabled` says so.
  *
  * @example

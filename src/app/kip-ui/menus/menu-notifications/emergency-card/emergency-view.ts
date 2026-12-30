@@ -5,7 +5,7 @@ import { EMERGENCY_NAMES, type IEmergency } from '../../../../core/notifications
 import type { Reading } from '../../../../widget-kit/runtime/widget-reading';
 import type { IFact } from '../fact-table/fact-table.component';
 import { present } from '../notification-facts';
-import { formatDirection, formatDuration, formatMeasure, formatPosition, formatTime } from '../notification-format';
+import { directionText, formatDirection, formatDuration, formatMeasure, formatPosition, formatTime } from '../notification-format';
 
 /** A large measurement. */
 export interface IFigure {
@@ -166,11 +166,11 @@ function ownMeasures(situation: IOwnSituation, units: UnitsService) {
       switch (type) {
         case 'flooding': return [way, [{ name: 'Heel', value: heel === null ? null : sideText(heel) }]];
         case 'listing': return [[heelFigure], [
-          { name: 'Course', value: course === null ? null : directionText(course) }, { name: 'Speed', value: speedText && `${speedText} kn` }
+          { name: 'Course', value: directionText(course) }, { name: 'Speed', value: speedText && `${speedText} kn` }
         ]];
         case 'grounding': return [[depthFigure], []];
         case 'adrift': return [drift, [{
-          name: 'Wind', value: [windDirection !== null && directionText(windDirection), windSpeed !== null && `${inKnots(windSpeed, units)} kn`].filter(Boolean).join(', ')
+          name: 'Wind', value: [directionText(windDirection), windSpeed !== null && `${inKnots(windSpeed, units)} kn`].filter(Boolean).join(', ')
         }]];
         default: return [!type && value ? [value] : way, []];
       }
@@ -192,10 +192,6 @@ function numberFigure(reading: Reading<unknown> | null, label: string): IFigure 
 
 function directionFigure(label: string, degrees: number | null): IFigure | null {
   return degrees === null ? null : { label, value: formatDirection(degrees), unit: '', degree: true };
-}
-
-function directionText(degrees: number): string {
-  return `${formatDirection(degrees)}°`;
 }
 
 /** An angle to a side: "22° to port". */

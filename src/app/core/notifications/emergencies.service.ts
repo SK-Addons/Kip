@@ -1,15 +1,15 @@
 import { computed, effect, inject, Injector, Service, signal, untracked, type Signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { isEqual } from 'lodash-es';
-import { of, switchMap } from 'rxjs';
+import { of, switchMap, throttleTime } from 'rxjs';
 import { AisProcessingService, type AisTrack } from '../data/ais-processing.service';
 import { DataService } from '../data/data.service';
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { isPosition, type GeoPosition } from '../utils/geo.util';
 import {
-  beaconOf, CALL_TOLERANCE_MS, emergencySource, emergencyType, identityOf, ownPosition, timeFromCall, wayTo, type IEmergency, type IVesselIdentity
+  beaconOf, CALL_TOLERANCE_MS, emergencySource, emergencyType, ownPosition, timeFromCall, vesselIdentity, wayTo, type IEmergency, type IVesselIdentity
 } from './emergency';
-import { isEmergency, isOwn, NotificationsService, type INotification } from './notifications.service';
+import { isEmergency, isOwn, keyOf, NotificationsService, type INotification } from './notifications.service';
 
 /** What our boat's sensors say, for its own emergencies. Null for what it does not have, or that Signal K timed out. */
 export interface IOwnSituation {
@@ -27,6 +27,8 @@ export interface IOwnSituation {
 
 const NO_TARGETS: readonly AisTrack[] = [];
 const DEGREES = 180 / Math.PI;
+/** How often a measurement may change what the cards show, as for the AIS data: a sensor can send tens of values a second. */
+const THROTTLE_MS = 250;
 
 /**
  * The emergencies, with what KIP adds to them from the live data (`notifications-scenarios.md`, section 3): where, which
@@ -46,6 +48,7 @@ export class EmergenciesService {
 
   private readonly items = computed(() => this.shown().filter(isEmergency), { equal: isEqual });
   private readonly active = computed(() => this.items().length > 0);
+  private readonly active$ = toObservable(this.active);
   /** The AIS data starts to be read with the first emergency: it takes work on a boat that shows no radar. */
   private readonly ais = computed(() => this.active() ? untracked(() => this.injector.get(AisProcessingService)) : null);
   private readonly targets = computed(() => this.ais()?.targets() ?? NO_TARGETS);
@@ -84,7 +87,7 @@ export class EmergenciesService {
   }));
 
   /** The emergencies the panel shows, those of the other vessels too, in the order they came. */
-  public readonly emergencies = computed<readonly IEmergency[]>(() => this.items().map(item => this.describe(item)));
+  public readonly emergencies = computed<readonly IEmergency[]>(() => this.items().map(item => this.describe(item)), { equal: isEqual });
 
   constructor() {
     // At once: a browser delays effects while KIP is hidden, and the vessel's next position replaces the one of the call.
@@ -107,15 +110,16 @@ export class EmergenciesService {
     return {
       item, type, source, position, lastKnown,
       lastHeardAt: isSilent ? target.lastPositionAt ?? null : null,
-      vessel: source === 'own' ? this.ownIdentity() : { ...identityOf(item.context, target), ...(source === 'beacon' && { mmsi: beaconOf(item) }) },
+      vessel: source === 'own' ? this.ownIdentity() : { ...vesselIdentity(item.context, target), ...(source === 'beacon' && { mmsi: beaconOf(item) }) },
       // Our own boat is where we are.
       ...wayTo(this.ownShip(), source === 'own' && !lastKnown ? null : position)
     };
   }
 
-  /** The other vessel, or the beacon, in the AIS data. */
+  /** The other vessel, or the beacon, in the AIS data; undefined for our boat. */
   private targetOf(item: INotification): AisTrack | undefined {
     const beacon = beaconOf(item);
+    if (!beacon && isOwn(item)) return undefined;
     return beacon ? this.targets().find(({ context }) => context.endsWith(`:${beacon}`)) : this.targets().find(({ context }) => context === item.context);
   }
 
@@ -137,6 +141,8 @@ export class EmergenciesService {
 
   /** Another vessel's call: its position with the nearest time. The time of the call must be sure. */
   private withTargetPosition(call: ICall, item: INotification): ICall {
+    // The AIS data can come late, but not that late: it is no longer followed.
+    if (performance.now() - call.seenAt > 2 * CALL_TOLERANCE_MS) return call;
     const target = this.targetOf(item);
     const gap = item.live || item.since === item.value.createdAt ? timeFromCall(target?.lastPositionAt, item.since) : null;
     return gap !== null && gap < call.gap && isPosition(target?.position) ? { ...call, position: coordinates(target.position), gap } : call;
@@ -144,8 +150,8 @@ export class EmergenciesService {
 
   /** The value of a path of our boat while there is an emergency; null for none, or once Signal K timed it out. */
   private live(path: string): Signal<unknown> {
-    const update = toSignal(toObservable(this.active).pipe(
-      switchMap(active => active ? this.data.readPath(`self.${path}`) : of(null))
+    const update = toSignal(this.active$.pipe(
+      switchMap(active => active ? this.data.readPath(`self.${path}`).pipe(throttleTime(THROTTLE_MS, undefined, { leading: true, trailing: true })) : of(null))
     ), { initialValue: null });
     return computed(() => {
       const latest = update();
@@ -170,8 +176,8 @@ function isCallOfVessel(item: INotification): boolean {
 }
 
 /** A call: the same path raised again later is another one. */
-function callKey({ context, path, since }: INotification): string {
-  return `${context} ${path} ${since}`;
+function callKey(item: INotification): string {
+  return `${keyOf(item)} ${item.since}`;
 }
 
 function coordinates({ latitude, longitude }: Required<GeoPosition>): Required<GeoPosition> {

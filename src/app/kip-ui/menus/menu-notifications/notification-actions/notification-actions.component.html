@@ -1,9 +1,9 @@
 @let shows = buttons();
 @if (asking()) {
-  <div class="confirm" role="alertdialog" aria-label="Clear this emergency?">
-    <span class="question">Clear this emergency for the whole boat?</span>
+  <div class="confirm" role="alertdialog" aria-labelledby="clear-question">
+    <span class="question" id="clear-question">Clear this emergency for the whole boat?</span>
     <div class="keys">
-      <button matButton="text" type="button" (click)="asking.set(false)"><mat-icon>close</mat-icon>Cancel</button>
+      <button matButton="text" type="button" data-action="cancel" (click)="cancel()"><mat-icon>close</mat-icon>Cancel</button>
       <button matButton="filled" type="button" [disabled]="!canWrite()" [attr.aria-label]="'Confirm: clear ' + name()" (click)="confirm()">
         <mat-icon>published_with_changes</mat-icon>Confirm
       </button>
@@ -18,14 +18,14 @@
     }
     @if (shows.silence !== 'none') {
       @let silenced = shows.silence === 'done';
-      <button matButton="tonal" type="button" data-action="silence" [class.done]="silenced" [disabled]="!canWrite() || shows.silence !== 'ready'"
+      <button matButton="tonal" type="button" data-action="silence" [class.done]="silenced" [disabled]="!canWrite() || shows.silence !== 'ready'" [disabledInteractive]="silenced"
         [attr.aria-label]="(silenced ? 'Silenced: ' : 'Silence: ') + name()" (click)="run('Silence', 'silence')">
         @if (!three()) { <mat-icon>music_off</mat-icon> }{{ silenced ? 'Silenced' : 'Silence' }}
       </button>
     }
     @if (shows.acknowledge !== 'none') {
       <button [matButton]="emergency() ? 'tonal' : 'filled'" type="button" data-action="acknowledge" [class.done]="shows.acknowledge === 'done'"
-        [disabled]="!canWrite() || shows.acknowledge !== 'ready'" [attr.aria-label]="acknowledgeName() + ': ' + name()" (click)="acknowledge()">
+        [disabled]="!canWrite() || shows.acknowledge !== 'ready'" [disabledInteractive]="shows.acknowledge === 'done'" [attr.aria-label]="acknowledgeName() + ': ' + name()" (click)="acknowledge()">
         @if (!three()) { <mat-icon>{{ emergency() ? 'alarm_off' : 'done_all' }}</mat-icon> }{{ acknowledgeText() }}
       </button>
     }

@@ -4,7 +4,7 @@ import { ComponentPortal } from '@angular/cdk/portal';
 import { NotificationBadgeComponent } from '../../kip-ui/menus/notification-badge/notification-badge.component';
 
 /**
- * Service that manages the floating notification badge overlay.
+ * Service that manages the floating button of the notifications, an overlay.
  *
  * Implementation notes:
  * - The badge is rendered in a CDK Overlay as a ComponentPortal so it is not

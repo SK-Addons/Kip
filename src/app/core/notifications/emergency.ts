@@ -59,7 +59,7 @@ export interface IEmergency {
 }
 
 /** A speed under this one, in m/s, is no movement: half a knot. */
-export const STOPPED_UNDER = 0.5 * 1852 / 3600;
+const STOPPED_UNDER = 0.5 * 1852 / 3600;
 
 /** How far apart a position and a call may be, in ms, for the position to be the one of the call. */
 export const CALL_TOLERANCE_MS = 60_000;
@@ -106,7 +106,7 @@ export function timeFromCall(positionAt: number | undefined, since: string): num
 }
 
 /** What the AIS says of a vessel. Its Signal K context has its MMSI too. */
-export function identityOf(context: string, target: AisTrack | undefined): IVesselIdentity {
+export function vesselIdentity(context: string, target: AisTrack | undefined): IVesselIdentity {
   const vessel = target?.type === 'vessel' || target?.type === 'sar' ? target : undefined;
   return {
     name: target?.name?.trim() || null,
@@ -118,7 +118,7 @@ export function identityOf(context: string, target: AisTrack | undefined): IVess
 }
 
 /** Whether our boat moves: its course then says something, and so does a time to arrive. */
-export function isMoving({ speedOverGround }: OwnShipState): boolean {
+function isMoving({ speedOverGround }: OwnShipState): boolean {
   return (speedOverGround ?? 0) >= STOPPED_UNDER;
 }
 

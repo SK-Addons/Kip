@@ -12,44 +12,44 @@ export const MAX_FACTS = 8;
 
 const NEVER_IGNORED = signal(false).asReadonly();
 
-/** The value of a notification's path. */
-export interface INotificationReading {
-  /** The value now, with its unit and zones, in the unit chosen in KIP; null when the path has none, or Signal K timed it out. */
-  value: Signal<Reading<unknown> | null>;
-  /** The fields of an object, in a table; empty when the path has no object. */
-  fields: Signal<IFact[]>;
-}
-
 /**
  * Reads the value of a path for a card, in the unit the user chose for it. Call it where `inject()` works.
  *
  * @param path Full Signal K path; null for none.
- * @param withFields Whether the fields of an object are wanted now: a small card does not show them.
- * @returns The value, or the fields of an object.
- * @example private readonly reading = injectReading(this.path, this.large);
+ * @returns The value now, with its unit and zones; null when the path has none, or when Signal K timed it out.
+ * @example private readonly value = injectReading(this.path);
  */
-export function injectReading(path: Signal<string | null>, withFields: Signal<boolean>): INotificationReading {
+export function injectReading(path: Signal<string | null>): Signal<Reading<unknown> | null> {
   const data = inject(DataService);
   const units = inject(UnitsService);
   const latest = toSignal(toObservable(path).pipe(switchMap(name => name === null ? of(null) : data.readPath(name))), { initialValue: null });
-  const objectPath = computed(() => withFields() ? path() : null);
-  const object = toSignal(toObservable(objectPath).pipe(switchMap(name => name === null ? of({}) : data.readObject(name))), { initialValue: {} });
 
   const isNumber = computed(() => typeof latest()?.data.value === 'number');
   const skUnit = computed(() => latest()?.meta?.units);
   const unit = computed(() => {
     skUnit();
-    return isNumber() ? unitOf(path()!, units) : null;
+    const name = path();
+    return isNumber() && name !== null ? unitOf(name, units) : null;
   });
   const reading = readingOf({
     latest, unit, ignoreZones: NEVER_IGNORED, toValue: value => typeof value === 'number' && unit() ? units.convertToUnit(unit()!, value) : value
   }, units);
+  return computed(() => isPresent(latest()) ? reading() : null);
+}
 
-  return {
-    value: computed(() => isPresent(latest()) ? reading() : null),
-    fields: computed(() => Object.entries<IPathUpdate>(object()).filter(([, update]) => isPresent(update)).slice(0, MAX_FACTS)
-      .map(([name, update]) => ({ name: capitalized(name), value: fieldText(update.data.value, `${path()}.${name}`, units) })))
-  };
+/**
+ * Reads the fields of the object of a path, for a table. Call it where `inject()` works.
+ *
+ * @param path Full Signal K path; null for none.
+ * @returns The fields; empty when the path has no object.
+ * @example private readonly fields = injectFields(this.path);
+ */
+export function injectFields(path: Signal<string | null>): Signal<IFact[]> {
+  const data = inject(DataService);
+  const units = inject(UnitsService);
+  const object = toSignal(toObservable(path).pipe(switchMap(name => name === null ? of({}) : data.readObject(name))), { initialValue: {} });
+  return computed(() => Object.entries<IPathUpdate>(object()).filter(([, update]) => isPresent(update)).slice(0, MAX_FACTS)
+    .map(([name, update]) => ({ name: capitalized(name), value: fieldText(update.data.value, `${path()}.${name}`, units) })));
 }
 
 /** The unit the user chose for a path. A coordinate, which Signal K sends in degrees, is written as a position. */

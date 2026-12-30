@@ -1,10 +1,7 @@
 @use '../../../../../styles-common/side-bar' as *;
 @use '../../../../../styles-common/state-bar' as *;
 
-// The two spaces of the cards, measured from the letters: see notification-card.component.scss.
 :host {
-  --kip-card-padding: 16px;
-  --kip-card-title-gap: 24px;
   --box-strength: 12%;
   display: block;
   container-type: inline-size;
@@ -20,7 +17,6 @@
   @include state-tint;
   display: flex;
   flex-direction: column;
-  padding: var(--kip-card-padding) var(--kip-card-padding) var(--kip-card-padding) calc(var(--kip-card-padding) + #{$state-bar-width});
   border-radius: var(--mat-sys-corner-large);
 }
 
@@ -148,6 +144,7 @@ h3 {
     --first-figure-width: 137px;
   }
 
+  &.long,
   .phone &.long {
     --figure-size: 46px;
   }
@@ -267,9 +264,7 @@ h3 {
 
 // The step of `surface-container-highest`, within the tint of the card.
 .box {
-  padding: 10px 12px;
-  border-radius: var(--mat-sys-corner-medium);
-  background: color-mix(in srgb, var(--mat-sys-on-surface) var(--box-strength), transparent);
+  @include side-bar-card-box(color-mix(in srgb, var(--mat-sys-on-surface) var(--box-strength), transparent));
 
   .lead + & {
     margin-top: 10px;

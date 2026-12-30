@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AisVessel, OwnShipState } from '../data/ais-processing.service';
 import { fakeNotification } from '../../../test-helpers/notification.test-helper';
-import { beaconOf, emergencySource, emergencyType, identityOf, timeFromCall, wayTo } from './emergency';
+import { beaconOf, emergencySource, emergencyType, timeFromCall, vesselIdentity, wayTo } from './emergency';
 
 const HERON = 'vessels.urn:mrn:imo:mmsi:316000002';
 const BEACON = 'vessels.urn:mrn:imo:mmsi:972123456';
@@ -47,9 +47,9 @@ describe('emergency', () => {
   });
 
   it('says who another vessel is, its MMSI even when nothing was received', () => {
-    expect(identityOf(HERON, undefined)).toEqual({ name: null, callsign: null, mmsi: '316000002', type: null, length: null });
+    expect(vesselIdentity(HERON, undefined)).toEqual({ name: null, callsign: null, mmsi: '316000002', type: null, length: null });
     const target = { type: 'vessel', name: 'Blue Heron', callsign: 'VE4GHJ', design: { length: { overall: 11 }, aisShipType: { name: 'Pleasure' } } } as AisVessel;
-    expect(identityOf(HERON, target)).toEqual({ name: 'Blue Heron', callsign: 'VE4GHJ', mmsi: '316000002', type: 'Pleasure', length: 11 });
+    expect(vesselIdentity(HERON, target)).toEqual({ name: 'Blue Heron', callsign: 'VE4GHJ', mmsi: '316000002', type: 'Pleasure', length: 11 });
   });
 
   describe('wayTo', () => {

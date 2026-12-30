@@ -1,5 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -28,6 +28,8 @@ export class NotificationActionsComponent {
   /** The server refuses the actions of a session that cannot write. */
   protected readonly canWrite = inject(AuthenticationService).canWrite;
   private readonly actions = inject(NotificationActionsService);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly phone = toSignal(inject(BreakpointObserver).observe(Breakpoints.XSmall));
 
   protected readonly buttons = computed(() => notificationButtons(this.item()));
@@ -48,20 +50,35 @@ export class NotificationActionsComponent {
   protected readonly asking = linkedSignal({ source: this.clearable, computation: () => false });
 
   protected clear(): void {
-    if (this.emergency()) this.asking.set(true);
-    else this.run('Clear', 'clear');
+    if (!this.emergency()) return this.run('Clear', 'clear');
+    this.asking.set(true);
+    this.focus('cancel');
+  }
+
+  protected cancel(): void {
+    this.asking.set(false);
+    this.focus('clear');
+  }
+
+  /** The button that had the keyboard focus goes: another one takes it. */
+  private focus(action: 'cancel' | 'clear'): void {
+    afterNextRender(() => this.host.querySelector<HTMLElement>(`[data-action="${action}"]`)?.focus(), { injector: this.injector });
   }
 
   protected confirm(): void {
     this.asking.set(false);
     this.run('Clear', 'clear');
+    // The card stays until the server clears it, or when it refuses.
+    this.focus('clear');
   }
 
   protected acknowledge(): void {
     this.run(this.emergency() ? 'Stop alarm' : 'Acknowledge', 'acknowledge');
   }
 
+  /** A button that says what is done keeps the keyboard focus, and does nothing. */
   protected run(label: string, action: TNotificationAction): void {
+    if (this.buttons()[action] !== 'ready') return;
     void this.actions.run(label, action, [this.item()]);
   }
 }
