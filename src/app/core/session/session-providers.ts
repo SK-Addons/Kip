@@ -16,6 +16,7 @@ import { DialogService } from '../ui/dialog.service';
 import { DragStateService } from '../dashboard/drag-state.service';
 import { HistoryApiClientService } from '../history/history-api-client.service';
 import { KipSeriesApiClientService } from '../history/kip-series-api-client.service';
+import { EmergenciesService } from '../notifications/emergencies.service';
 import { NotificationOverlayService } from '../notifications/notification-overlay.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PathDiscoveryService } from '../data/path-discovery.service';
@@ -53,6 +54,7 @@ export const SESSION_SERVICES = [
   DataService,
   DatasetStreamService,
   DragStateService,
+  EmergenciesService,
   HistoryApiClientService,
   KipSeriesApiClientService,
   NotificationOverlayService,

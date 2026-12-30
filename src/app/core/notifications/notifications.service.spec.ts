@@ -62,7 +62,7 @@ describe('NotificationsService', () => {
 
   describe('notification updates', () => {
     // Deltas arrive as JSON: plain strings where server-api types brand them.
-    let messages: Subject<{ context: string; path: string; value: unknown; timestamp?: string }>;
+    let messages: Subject<{ context: string; path: string; value: unknown; timestamp?: string; replayed?: boolean }>;
 
     beforeEach(() => {
       messages = new Subject();
@@ -158,6 +158,22 @@ describe('NotificationsService', () => {
 
         send({ ...raised, state: 'warn' }, T3);
         expect(service.notifications()[0].since).toBe(T1);
+      });
+
+      it('says whether KIP was there when it came to its state', () => {
+        const service = TestBed.inject(NotificationsService);
+        const receive = (state: string, timestamp: string, replayed: boolean) =>
+          messages.next({ context: 'self', path: 'notifications.engine.temp', value: { ...alarm, state }, timestamp, replayed });
+        const live = () => service.notifications()[0].live;
+        receive('warn', T1, true);
+        expect(live()).toBe(false);
+        receive('warn', T2, false);
+        expect(live()).toBe(false);
+        receive('alarm', T2, false);
+        expect(live()).toBe(true);
+        // A new connection: KIP had it already.
+        receive('alarm', T3, true);
+        expect(live()).toBe(true);
       });
 
       it('takes the new time when it is raised again', () => {

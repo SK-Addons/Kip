@@ -53,6 +53,8 @@ export interface INotification {
   value: ISignalKNotification;
   /** When it was raised, else when it came to its present state. */
   since: string;
+  /** KIP was there when it came to its present state: `since` is that time. Else it may be the one of a later message. */
+  live: boolean;
   /** Whether a zone of its path raised it. */
   fromZone: boolean;
 }
@@ -203,7 +205,8 @@ export class NotificationsService {
     const value = readNotification(delta.value);
     const fromZone = delta.source === ZONES_SOURCE;
     if (existing && existing.fromZone === fromZone && isEqual(existing.value, value)) return;
-    this.change(delta, { value, since: sinceOf(value, delta.timestamp, existing), fromZone });
+    const since = sinceOf(value, delta.timestamp, existing);
+    this.change(delta, { value, since, live: existing?.since === since ? existing.live : !delta.replayed, fromZone });
   }
 
   private severityOf(value: ISignalKNotification): { aSev: number; vSev: number } {

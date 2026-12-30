@@ -63,7 +63,7 @@ describe('SignalkDeltaService', () => {
 
         receive(service, delta([{ path: 'notifications.mob', value: null }], LAST_READING_AT));
 
-        expect(received).toEqual([{ context: SELF, source: 'n2k.1', path: 'notifications.mob', value: null, timestamp: LAST_READING_AT }]);
+        expect(received).toEqual([{ context: SELF, source: 'n2k.1', path: 'notifications.mob', value: null, timestamp: LAST_READING_AT, replayed: false }]);
       }));
 
     it('names this vessel self, by its id, as vessels.self or without a context, in all it gives',
