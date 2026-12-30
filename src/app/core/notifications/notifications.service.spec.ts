@@ -181,6 +181,8 @@ describe('NotificationsService', () => {
       const send = (change: object) => messages.next({ context: 'self', path: 'notifications.engine.temp', value: { ...alarm, ...change } });
       send({ message: 42, location: { deck: 1 } });
       expect(service.shown()[0].value).toMatchObject({ message: '42', location: undefined });
+      send({ method: 'visual' });
+      expect(service.shown()[0].value.method).toEqual(['visual']);
 
       const position = { latitude: 45, longitude: -73 };
       send({ message: 42, position });

@@ -6,6 +6,7 @@ import { getColors } from '../../core/theme/theme-colors.util';
 import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
 import { IKipResizeEvent, KipResizeObserverDirective } from '../../core/utils/kip-resize-observer.directive';
 import { MatButtonModule } from '@angular/material/button';
+import { bearingBetween, distanceBetween } from '../../core/utils/geo.util';
 import { AisAton, AisProcessingService, AisSar, AisTrack, AisVessel, OwnShipState, Position } from '../../core/data/ais-processing.service';
 import { DialogService } from '../../core/ui/dialog.service';
 import { DialogAisTargetComponent } from './dialog-ais-target/dialog-ais-target.component';
@@ -715,8 +716,8 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       const signature = this.buildTrackSignature(track);
       let cached = this.targetCache.get(track.id);
       if (!cached || cached.signature !== signature) {
-        const distance = this.distanceNm(origin, track.position!);
-        const bearing = this.ais.getBearingTrue(origin, track.position!) ?? 0;
+        const distance = this.toNauticalMiles(distanceBetween(origin, track.position) ?? 0);
+        const bearing = bearingBetween(origin, track.position) ?? 0;
         const trackHeading = this.toDegreesIfRadians(this.isVesselLike(track) ? track.headingTrue : null);
         const trackCog = this.toDegreesIfRadians(this.isVesselLike(track) ? track.courseOverGroundTrue : null);
         cached = {
@@ -1362,20 +1363,6 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   private toDegreesIfRadians(value: number | null | undefined): number | null {
     if (typeof value !== 'number' || !Number.isFinite(value)) return null;
     return this.units.convertToUnit('deg', value);
-  }
-
-  private distanceNm(a: Position, b: Position): number {
-    const R = 6371e3; // meters
-    const phi1 = a.latitude! * Math.PI / 180;
-    const phi2 = b.latitude! * Math.PI / 180;
-    const dPhi = (b.latitude! - a.latitude!) * Math.PI / 180;
-    const dLambda = (b.longitude! - a.longitude!) * Math.PI / 180;
-
-    const sinDP = Math.sin(dPhi / 2);
-    const sinDL = Math.sin(dLambda / 2);
-    const h = sinDP * sinDP + Math.cos(phi1) * Math.cos(phi2) * sinDL * sinDL;
-    const c = 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-    return this.toNauticalMiles(R * c);
   }
 
   private toNauticalMiles(metres: number): number {

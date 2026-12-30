@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { UnitsService } from '../../../core/data/units.service';
-import { formatDuration, formatPosition } from './notification-format';
+import { formatDirection, formatDuration, formatMeasure, formatPosition, formatTime } from './notification-format';
 
 const MINUTE = 60_000;
 
@@ -19,5 +19,16 @@ describe('notification formats', () => {
     expect(formatPosition({ latitude: -5.5, longitude: 120 }, units)).toEqual(["05° 30.00' S", "120° 00.00' E"]);
     expect(formatPosition({ latitude: 45 }, units)).toBeNull();
     expect(formatPosition(undefined, units)).toBeNull();
+  });
+
+  it('writes the date of a time that is not today\'s', () => {
+    const now = new Date();
+    expect(formatTime(now.toISOString(), now.getTime())).toMatch(/^\d\d:\d\d$/);
+    expect(formatTime(new Date(2020, 11, 29, 23, 40).toISOString(), new Date(2020, 11, 30, 0, 5).getTime())).toBe('Dec 29, 23:40');
+  });
+
+  it('gives a measure the decimals its size needs, and a direction three digits', () => {
+    expect([0.336, -3.24, 11.62, 100.4].map(formatMeasure)).toEqual(['0.34', '-3.2', '11.6', '100']);
+    expect([48.2, 359.7, 0].map(formatDirection)).toEqual(['048', '000', '000']);
   });
 });

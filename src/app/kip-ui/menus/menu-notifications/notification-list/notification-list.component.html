@@ -5,7 +5,8 @@
 </div>
 <div class="cards">
   @for (item of all.emergencies; track item.context + item.path) {
-    <notification-card [item]="item" [now]="now()" [vessel]="vesselOf(item)" />
+    <notification-card [item]="item" [now]="now()" [vessel]="vesselOf(item)" [large]="isLarge(item)" [inPlace]="inPlace()"
+        (details)="toggleDetails(item, $event)" />
   }
 </div>
 @if (all.emergencies.length && (all.own.length || all.others.length)) { <mat-divider /> }
@@ -27,7 +28,8 @@
     <div class="cards">
       @if (group.title) { <h3 class="group">{{ group.title }}</h3> }
       @for (item of group.items; track item.context + item.path) {
-        <notification-card [item]="item" [now]="now()" [vessel]="vesselOf(item)" />
+        <notification-card [item]="item" [now]="now()" [vessel]="vesselOf(item)" [large]="isLarge(item)" [inPlace]="inPlace()"
+        (details)="toggleDetails(item, $event)" />
       }
     </div>
   }

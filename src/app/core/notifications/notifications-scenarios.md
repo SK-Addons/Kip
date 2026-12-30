@@ -147,7 +147,7 @@ proceeding to your assistance").
   distress call that does not say why, an EPIRB, a weather warning, or a zone the user set to `emergency`.
 - **Bearing and distance:** always for another vessel; for our boat, only for a man overboard.
 
-### NT-4 A notification says, then adds [to do]
+### NT-4 A notification says, then adds [ok]
 
 One card in two sizes. NT-2 and NT-3 do not apply to it.
 
@@ -183,7 +183,8 @@ One card in two sizes. NT-2 and NT-3 do not apply to it.
 - **The value** is in the unit chosen in KIP. The name of its path (`displayName`, else the path) is over it only when the
   message does not say it already. The small card, without the value, then has this name under the message.
 - **The zones are not a gauge:** a thin bar with small numbers, at both ends and at each change of zone, to place the
-  value. Two numbers that would touch: the limit that was crossed stays. No zones: no bar.
+  value. Two numbers that would touch: the limit that was crossed stays. No zones: no bar. Its
+  ends are the scale Signal K gives the path (`displayScale`), else a little beyond the limits.
 - **Another vessel** has its name under the icon, in Title Large, larger than the message, with its AIS class after it
   ("Class B"), dim. Without a name, its MMSI takes the place. Under it, its AIS data, which `AisProcessingService` already
   keeps for the radar: always in this order, and a line only for what was received.
@@ -222,11 +223,12 @@ One card in two sizes. NT-2 and NT-3 do not apply to it.
 - **Nothing to show:** the panel says "No notifications"; turned off in the settings, "Notifications disabled", without the keys
   of the sound.
 - **To open it:** the floating button, a swipe to the right on a dashboard, or the keyboard shortcut. **[ok]** It opens at its
-  last width, narrow the first time, which this device remembers (`LocalConfigService`). **[to do]**
+  last width, narrow the first time, and keeps its sort: KIP remembers both until it reloads or the user changes, without a
+  setting. **[ok]**
 - **To close it on a phone held upright:** the X at the top right, or a swipe to the left. That swipe only closes it; a second
   one opens the actions. The panel fills the screen: there is no backdrop to touch.
 
-### NT-6 Buttons, on every card [ok, but for Details and the blinking of an emergency: to do]
+### NT-6 Buttons, on every card [ok, but for the blinking of an emergency: to do]
 
 Each button has one condition, the same for an emergency and a notification. Not met: no button.
 

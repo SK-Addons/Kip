@@ -2,7 +2,6 @@ import { DestroyRef, inject, signal, Service } from '@angular/core';
 import { Subject, interval, merge, throttleTime } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DataService, IPathStaleness, IPathUpdate, IPathUpdateWithPath } from './data.service';
-import { normalizeAngle } from '../utils/angle.util';
 
 const AIS_DEBUG = false;
 const THROTTLE_MS = 250;
@@ -164,23 +163,6 @@ export class AisProcessingService {
   public readonly targets = this._targets.asReadonly();
   public readonly ownShip = this._ownShip.asReadonly();
   public readonly hasCollisionRiskData = this._hasCollisionRiskData.asReadonly();
-
-  public getBearingTrue(from: Position, to: Position): number | null {
-    if (
-      typeof from.latitude !== 'number'
-      || typeof from.longitude !== 'number'
-      || typeof to.latitude !== 'number'
-      || typeof to.longitude !== 'number'
-    ) return null;
-    const phi1 = from.latitude * Math.PI / 180;
-    const phi2 = to.latitude * Math.PI / 180;
-    const dLon = (to.longitude - from.longitude) * Math.PI / 180;
-
-    const y = Math.sin(dLon) * Math.cos(phi2);
-    const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLon);
-    const bearing = Math.atan2(y, x) * 180 / Math.PI;
-    return normalizeAngle(bearing);
-  }
 
   constructor() {
     const aisTree$ = merge(...AIS_TREE_PREFIXES.map(prefix => this.data.subscribePathTree(prefix)));

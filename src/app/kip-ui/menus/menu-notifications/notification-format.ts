@@ -1,5 +1,7 @@
-import type { Position } from '@signalk/server-api';
+import { formatDate } from '@angular/common';
 import type { UnitsService } from '../../../core/data/units.service';
+import { isPosition, type GeoPosition } from '../../../core/utils/geo.util';
+import { formatNumber } from '../../../widget-kit/text/number-format.util';
 
 const MINUTE_MS = 60_000;
 
@@ -27,10 +29,44 @@ export function formatDuration(elapsedMs: number): string {
  * @returns The latitude and the longitude, null when it is no position.
  * @example formatPosition(position, units) // ["45° 27.90' N", "073° 30.12' W"]
  */
-export function formatPosition(position: Partial<Position> | null | undefined, units: UnitsService): [string, string] | null {
-  if (!Number.isFinite(position?.latitude) || !Number.isFinite(position?.longitude)) return null;
-  const latitude = String(units.convertToUnit('latitudeMin', position!.latitude!));
-  const longitude = String(units.convertToUnit('longitudeMin', position!.longitude!));
+export function formatPosition(position: GeoPosition | null | undefined, units: UnitsService): [string, string] | null {
+  if (!isPosition(position)) return null;
+  const latitude = String(units.convertToUnit('latitudeMin', position.latitude));
+  const longitude = String(units.convertToUnit('longitudeMin', position.longitude));
   const degrees = (text: string, digits: number): string => text.replace(/^\d+/, number => number.padStart(digits, '0'));
   return [degrees(latitude, 2), degrees(longitude, 3)];
+}
+
+/**
+ * A time of the boat, with its date when it is not today's.
+ *
+ * @param time The time, as Signal K sends it.
+ * @param now The present time, in ms.
+ * @returns "01:50", or "Dec 29, 23:40".
+ * @example formatTime(notification.since, Date.now())
+ */
+export function formatTime(time: string, now: number): string {
+  const today = new Date(time).toDateString() === new Date(now).toDateString();
+  return formatDate(time, today ? 'HH:mm' : 'MMM d, HH:mm', 'en-US');
+}
+
+/**
+ * A measured value of any kind, with the decimals its size needs: 0.34, 11.6, 1004.
+ *
+ * @param value The number, in the unit to show.
+ * @example formatMeasure(11.62) // '11.6'
+ */
+export function formatMeasure(value: number): string {
+  const size = Math.abs(value);
+  return formatNumber(value, size < 1 ? 2 : size < 100 ? 1 : 0);
+}
+
+/**
+ * A direction as it is said on the radio, in three digits.
+ *
+ * @param degrees The direction, in degrees.
+ * @example formatDirection(48.2) // '048'
+ */
+export function formatDirection(degrees: number): string {
+  return formatNumber(Math.round(degrees) % 360, 0, { integers: 3 });
 }

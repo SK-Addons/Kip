@@ -1,0 +1,5 @@
+<div class="vessel">
+  <span class="name">{{ name() }}</span>
+  @if (aisClass(); as letter) { <span class="class">Class {{ letter }}</span> }
+</div>
+<fact-table [facts]="facts()" />

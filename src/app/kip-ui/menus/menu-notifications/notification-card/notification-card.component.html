@@ -1,10 +1,26 @@
-<article class="card" [class]="'state-' + item().value.state">
+<article class="card" [class]="'state-' + item().value.state" [class.large]="large()">
   <mat-icon class="icon" role="img" aria-hidden="false" [attr.aria-label]="level().label">{{ level().icon }}</mat-icon>
   <h3 class="title">{{ title() }}</h3>
   <div class="aside">
     <time class="duration" [attr.datetime]="item().since">{{ duration() }}</time>
-    @if (place(); as text) { <span class="place">{{ text }}</span> }
+    @if (!large() && place()) { <span class="place">{{ place() }}</span> }
   </div>
-  @if (where(); as text) { <span class="where">{{ text }}</span> }
-  <notification-actions class="actions" [class.after-where]="where() || place()" [item]="item()" [name]="title()" />
+  @if (large()) {
+    @if (vessel() || value() || facts().length) {
+      <div class="content" [class.measured]="value()">
+        @if (value(); as reading) { <zoned-value [reading]="reading" [label]="valueLabel()" /> }
+        @if (vessel(); as name) { <vessel-facts [context]="item().context" [name]="name" [now]="now()" /> }
+        @if (facts().length) { <fact-table [facts]="facts()" /> }
+      </div>
+    }
+    <fact-table class="alarm" [facts]="alarm()" />
+  } @else if (where()) {
+    <span class="where">{{ where() }}</span>
+  }
+  <notification-actions class="actions" [class.after-text]="large() || where() || place()" [item]="item()" [name]="title()">
+    @let hint = large() ? 'Fewer details' : 'Details';
+    <button matIconButton type="button" class="details" [matTooltip]="hint" [attr.aria-label]="hint + ': ' + title()" [attr.aria-expanded]="large()" (click)="askDetails()">
+      <mat-icon>{{ inPlace() ? (large() ? 'expand_less' : 'expand_more') : (large() ? 'chevron_left' : 'chevron_right') }}</mat-icon>
+    </button>
+  </notification-actions>
 </article>
