@@ -61,20 +61,35 @@ describe('SidebarsService', () => {
     expect(open()).toEqual({ actions: false, notifications: true });
   });
 
-  it('only closes the notifications with a swipe to the left on a phone held upright', () => {
-    phonePortrait.next({ matches: true, breakpoints: {} });
-    service.toggleNotifications();
+  describe.each([{ device: 'a phone held upright', matches: true }, { device: 'any other screen', matches: false }])('swipes on $device', ({ matches }) => {
+    beforeEach(() => phonePortrait.next({ matches, breakpoints: {} }));
 
-    service.swipeLeft();
-    expect(open()).toEqual({ actions: false, notifications: false });
-    service.swipeLeft();
-    expect(open()).toEqual({ actions: true, notifications: false });
+    it('close the notifications, then open the actions, to the left', () => {
+      service.swipeRight();
+      expect(open()).toEqual({ actions: false, notifications: true });
+
+      service.swipeLeft();
+      expect(open()).toEqual({ actions: false, notifications: false });
+      service.swipeLeft();
+      expect(open()).toEqual({ actions: true, notifications: false });
+    });
+
+    it('close the actions, then open the notifications, to the right', () => {
+      service.swipeLeft();
+      expect(open()).toEqual({ actions: true, notifications: false });
+
+      service.swipeRight();
+      expect(open()).toEqual({ actions: false, notifications: false });
+      service.swipeRight();
+      expect(open()).toEqual({ actions: false, notifications: true });
+    });
   });
 
-  it('opens the actions in place of the notifications with a swipe to the left elsewhere', () => {
-    service.toggleNotifications();
+  it('closes the actions with a swipe to the right while the notifications are disabled', () => {
+    changeNotificationConfig(config, { disableNotifications: true, disableEmergencies: true });
     service.swipeLeft();
-    expect(open()).toEqual({ actions: true, notifications: false });
+    service.swipeRight();
+    expect(open()).toEqual({ actions: false, notifications: false });
   });
 
   it('changes nothing in edit mode, nor during a drag', () => {

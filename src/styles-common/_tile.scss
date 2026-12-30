@@ -11,6 +11,8 @@ $line: 1px;
 $thick-line: 2px;
 // The outline at rest of what adds an item: the Add Dashboard tile, the "+ Add" row of a list of options.
 $add-line: $line dashed var(--mat-sys-outline);
+/// The fill of the dashboard shown: its tile, and the dashboard indicator. Half the container's colour: a whole tile of it is too strong.
+$active-dashboard-fill: color-mix(in srgb, var(--mat-sys-tertiary-container) 50%, var(--mat-sys-surface-container));
 
 // The line and the veil are one layer over the tile, so no state changes its size.
 @mixin -line($width, $state) {

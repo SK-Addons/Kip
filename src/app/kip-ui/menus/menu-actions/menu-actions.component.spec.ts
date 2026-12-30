@@ -64,7 +64,7 @@ describe('MenuActionsComponent', () => {
 
     fixture.nativeElement.querySelectorAll('tile-large-icon')[2].click();
 
-    expect(pick).toHaveBeenCalledExactlyOnceWith(2, true);
+    expect(pick).toHaveBeenCalledExactlyOnceWith(2);
     expect(sidebars.actionsOpen()).toBe(false);
   });
 

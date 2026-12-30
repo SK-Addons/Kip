@@ -89,6 +89,6 @@ export class MenuActionsComponent {
 
   protected navigateToDashboard(dashboardId: number): void {
     this.sidebars.close();
-    this.dashboard.navigateTo(dashboardId, true);
+    this.dashboard.navigateTo(dashboardId);
   }
 }

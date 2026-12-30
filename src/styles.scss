@@ -238,9 +238,10 @@ html {
   ));
 
   // The light scheme's yellow is dark enough for text, and looks brown on a drawing: KIP's own yellow for the accents of
-  // the icons, whose lines carry the shape, and for the dashboard tiles.
+  // the icons, whose lines carry the shape, and for the dashboard tiles and indicator.
   mat-icon svg,
-  tile-large-icon {
+  tile-large-icon,
+  dashboard-scroller {
     --mat-sys-tertiary: #{map.get(dark.$tertiary-palette, 70)};
   }
 }

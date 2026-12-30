@@ -137,11 +137,11 @@ A tile's accent colour says what it is for, and its line says what happens to it
 
 A dashboard in Settings keeps its yellow in its number, on `surface-container-highest`: the same dashboard as in the Actions bar.
 
-In the light theme, `--mat-sys-tertiary` is dark enough for text and looks brown on a drawing. `styles.scss` gives the icons and the dashboard tiles a brighter yellow under the same token.
+In the light theme, `--mat-sys-tertiary` is dark enough for text and looks brown on a drawing. `styles.scss` gives the icons, the dashboard tiles and the dashboard indicator a brighter yellow under the same token.
 
 The tile of the dashboard shown is filled with `tertiary-container` at 50 % over the tile's `surface-container`. Its icon and name keep the colours of the other tiles.
 
-The dashboard indicator (`dashboard-scroller`), shown for a moment when the dashboard changes (not when it is picked in the Actions bar, which already shows its place), names the active one in a pill on `tertiary-container`, outlined in `tertiary`. The other icons are grey: `on-surface` at 55 %, their accent too. It has no colour of its own for a theme.
+The dashboard indicator (`dashboard-scroller`), shown for a moment on a swipe (or its keyboard shortcut) to the next or previous dashboard, and for no other change, names the active one in a pill with the fill and the accent line of the tile of the dashboard shown. The bar behind it has `tertiary-container` at 10 % over `surface-container-high`. The other icons are grey: `on-surface` at 55 %, their accent too.
 
 | Line | Meaning |
 | ---- | ------- |

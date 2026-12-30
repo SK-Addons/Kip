@@ -80,7 +80,7 @@ describe('DashboardComponent', () => {
             createWidgetCopy: (source: NgGridStackWidget) => DashboardService.prototype.createWidgetCopy(source),
             isEditMode: signal(false),
             activeDashboard: signal(0),
-            pickedInList: signal(false),
+            lastCycle: signal(null),
             dashboards: signal([{ id: 'd-0', configuration: [] }]),
             widgetClipboard: signal(null),
             draft: signal(null),
@@ -180,6 +180,20 @@ describe('DashboardComponent', () => {
 
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('keeps the dashboard indicator through an edit, so that it does not show the last swipe again', () => {
+        const indicator = () => fixture.nativeElement.querySelector('dashboard-scroller');
+        fixture.detectChanges();
+        const before = indicator();
+        expect(before).not.toBeNull();
+
+        mockDashboardService.isEditMode.set(true);
+        fixture.detectChanges();
+        mockDashboardService.isEditMode.set(false);
+        fixture.detectChanges();
+
+        expect(indicator()).toBe(before);
     });
 
     it('saves the grid to the dashboard it shows, by id', () => {

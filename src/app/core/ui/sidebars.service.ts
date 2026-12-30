@@ -31,7 +31,7 @@ export class SidebarsService {
   public readonly actionsOpen = signal(false);
   public readonly notificationsOpen = signal(false);
   /**
-   * Swipes open and close the bars on a dashboard, and close or switch a bar that is open on any page. On the other
+   * Swipes open and close the bars on a dashboard, and close a bar that is open on any page. On the other
    * pages they are off: a drag there is for the page (fields, sliders, scrolling), and the page has its own close button.
    */
   public readonly swipesEnabled = computed(() =>
@@ -49,10 +49,16 @@ export class SidebarsService {
     this.toggle(this.notificationsOpen, this.actionsOpen);
   }
 
-  /** A swipe to the left: opens or closes the actions, but on a phone held upright it only closes the notifications, which fill the screen. */
+  /** A swipe to the left: closes the notifications when they are open, else opens or closes the actions. It takes a second swipe to go from one bar to the other. */
   public swipeLeft(): void {
-    if (this.notificationsOpen() && this.phoneUpright()) this.notificationsOpen.set(false);
+    if (this.notificationsOpen()) this.close();
     else this.toggleActions();
+  }
+
+  /** A swipe to the right: closes the actions when they are open, else opens or closes the notifications. */
+  public swipeRight(): void {
+    if (this.actionsOpen()) this.close();
+    else this.toggleNotifications();
   }
 
   public close(): void {
