@@ -141,6 +141,7 @@ h3 {
   --first-figure-width: 151px;
   display: flex;
   flex-wrap: wrap;
+  row-gap: 10px;
 
   .phone & {
     --figure-size: 56px;
@@ -170,6 +171,11 @@ h3 {
 .figure {
   display: flex;
   flex-direction: column;
+  max-width: 100%;
+
+  .label {
+    overflow-wrap: anywhere;
+  }
 }
 
 .number {
@@ -276,9 +282,12 @@ h3 {
 
 // Two sides where there is room. Left, what changes: from the header to the bottom of the buttons, its space shared between
 // its parts and measured from their letters. Right, what is said on the radio, over the buttons.
-@container (min-width: 600px) {
+@container (min-width: 640px) {
   .card.large {
     --indent: 16px;
+    // The left side: the card without its right one and its spaces. The panel is narrower on a tablet held upright, and the
+    // large numbers with it.
+    --side: calc(100cqi - 379px);
     display: grid;
     grid-template-columns: minmax(0, 1fr) 324px;
     grid-template-rows: auto 1fr auto;
@@ -311,8 +320,21 @@ h3 {
       text-box: trim-end cap alphabetic;
     }
 
+    .position {
+      --figure-size: min(52px, var(--side) * 0.16);
+    }
+
     .figures {
+      --figure-size: min(64px, var(--side) * 0.196);
       --first-figure-width: 45%;
+
+      &.long {
+        --figure-size: min(46px, var(--side) * 0.141);
+      }
+
+      &.updates {
+        --figure-size: min(48px, var(--side) * 0.147);
+      }
     }
 
     // What is secondary is set in a little.

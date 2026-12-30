@@ -33,6 +33,8 @@ const LIST_ROOM = 165;
   selector: 'notification-list',
   templateUrl: './notification-list.component.html',
   styleUrl: './notification-list.component.scss',
+  // What takes the keyboard focus comes out from under the emergencies.
+  host: { '[style.scroll-padding-top.px]': 'pinned() ? heights().urgent : null' },
   imports: [EmergencyCardComponent, NgTemplateOutlet, MatButton, MatDivider, MatIcon, NotificationCardComponent]
 })
 export class NotificationListComponent {
@@ -73,7 +75,7 @@ export class NotificationListComponent {
 
   private readonly urgent = viewChild<ElementRef<HTMLElement>>('urgent');
   /** The room of the list, and the height of the emergencies. */
-  private readonly heights = signal({ room: 0, urgent: 0 }, { equal: isEqual });
+  protected readonly heights = signal({ room: 0, urgent: 0 }, { equal: isEqual });
   /** In the wide panel, the emergencies stay in place while the list scrolls; only when they all fit, as none may be hidden. */
   protected readonly pinned = computed(() => {
     const { room, urgent } = this.heights();
@@ -89,7 +91,7 @@ export class NotificationListComponent {
     effect(onCleanup => {
       const urgent = this.urgent()?.nativeElement;
       if (!urgent) return;
-      const observer = new ResizeObserver(() => this.heights.set({ room: this.host.clientHeight, urgent: urgent.offsetHeight }));
+      const observer = new ResizeObserver(() => this.measure(urgent));
       observer.observe(urgent);
       observer.observe(this.host);
       onCleanup(() => observer.disconnect());
@@ -115,7 +117,24 @@ export class NotificationListComponent {
     const top = card.getBoundingClientRect().top;
     if (this.inPlace()) this.opened.update(key => key === keyOf(item) ? null : keyOf(item));
     else this.wide.update(wide => !wide);
-    afterNextRender(() => { this.host.scrollTop += card.getBoundingClientRect().top - top; }, { injector: this.injector });
+    afterNextRender(() => {
+      this.host.scrollTop += card.getBoundingClientRect().top - top;
+      this.uncover(card);
+    }, { injector: this.injector });
+  }
+
+  /** Brings a card out from under the emergencies, when they stay in place over the list. */
+  private uncover(card: HTMLElement): void {
+    const urgent = this.urgent()?.nativeElement;
+    if (!urgent || urgent.contains(card)) return;
+    this.measure(urgent);
+    if (!this.pinned()) return;
+    const hidden = this.host.getBoundingClientRect().top + urgent.offsetHeight - card.getBoundingClientRect().top;
+    if (hidden > 0) this.host.scrollTop -= hidden;
+  }
+
+  private measure(urgent: HTMLElement): void {
+    this.heights.set({ room: this.host.clientHeight, urgent: urgent.offsetHeight });
   }
 
   protected silenceAll(): void {

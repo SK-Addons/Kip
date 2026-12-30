@@ -151,6 +151,21 @@ describe('NotificationListComponent', () => {
       expect(measure(600, 500)(fire)).toBe(true);
     });
 
+    it('do not hide the card that was touched, nor what takes the keyboard focus', () => {
+      const pinned = measure(600, 400);
+      pinned(fire, own('engine'));
+      const host: HTMLElement = fixture.nativeElement;
+      expect(host.style.scrollPaddingTop).toBe('400px');
+
+      // Narrow, then wide again by the card of the engine, 146px under the top of the list.
+      details(1);
+      host.scrollTop = 500;
+      vi.spyOn(host.querySelector('notification-card')!, 'getBoundingClientRect').mockReturnValue({ top: 146 } as DOMRect);
+      details(1);
+      TestBed.tick();
+      expect(host.scrollTop).toBe(500 - (400 - 146));
+    });
+
     it('scroll with the list in the narrow panel', () => {
       const pinned = measure(600, 400);
       fixture.componentRef.setInput('wide', false);
