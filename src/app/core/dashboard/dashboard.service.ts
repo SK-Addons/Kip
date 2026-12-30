@@ -20,8 +20,8 @@ export type widgetOperation =
   /** `point`: where, in pixels from the top left corner of the window. */
   | { id: string; operation: 'add' | 'paste'; point: { x: number; y: number } };
 
-/** Marks a navigation, for `pickedInList`. The router keeps it through a redirect. */
-const PICKED_IN_LIST = 'picked-in-list';
+/** Marks a navigation, for `lastCycle`. The router keeps it through a redirect. */
+const CYCLE = 'cycle-dashboards';
 
 @Service({ autoProvided: false })
 export class DashboardService {
@@ -48,13 +48,19 @@ export class DashboardService {
     this._router.events.pipe(filter(event => event instanceof NavigationEnd), map(() => this.isDashboardUrl())),
     { initialValue: this._router.navigated && this.isDashboardUrl() }
   );
-  /** The user picked the page shown in the list of dashboards of the Actions bar, which already told its position. */
-  public readonly pickedInList = toSignal(
+  /**
+   * The user came to the page shown by going to the next or previous dashboard (a swipe, or its keyboard shortcut): an id,
+   * new for each one. Null when the page was opened in any other way.
+   */
+  public readonly lastCycle = toSignal(
     this._router.events.pipe(
       filter(event => event instanceof NavigationEnd),
-      map(() => this._router.currentNavigation()?.extras.info === PICKED_IN_LIST)
+      map(() => {
+        const navigation = this._router.currentNavigation();
+        return navigation?.extras.info === CYCLE ? navigation.id : null;
+      })
     ),
-    { initialValue: false }
+    { initialValue: null }
   );
 
   public readonly layoutEditSaved = signal<number>(0);
@@ -251,11 +257,10 @@ export class DashboardService {
    * Navigates the router to the dashboard at the specified index.
    * This updates the browser URL and triggers Angular routing.
    * @param itemIndex The index of the dashboard to navigate to.
-   * @param picked The user picks it in a list that shows them all: `pickedInList` tells it.
    */
-  public navigateTo(itemIndex: number, picked = false): void {
+  public navigateTo(itemIndex: number): void {
     if (itemIndex >= 0 && itemIndex < this.dashboards().length) {
-      this._router.navigate(['/dashboard', itemIndex], picked ? { info: PICKED_IN_LIST } : undefined);
+      this._router.navigate(['/dashboard', itemIndex]);
     } else {
       console.error(`[Dashboard Service] Invalid dashboard ID: ${itemIndex}`);
     }
@@ -275,7 +280,7 @@ export class DashboardService {
     } else {
       nextDashboard = current - 1;
     }
-    this._router.navigate(['/dashboard', nextDashboard]);
+    this._router.navigate(['/dashboard', nextDashboard], { info: CYCLE });
   }
 
   /**
@@ -292,7 +297,7 @@ export class DashboardService {
     } else {
       nextDashboard = current + 1;
     }
-    this._router.navigate(['/dashboard', nextDashboard]);
+    this._router.navigate(['/dashboard', nextDashboard], { info: CYCLE });
   }
 
   /**

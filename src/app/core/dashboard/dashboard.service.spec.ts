@@ -39,9 +39,9 @@ describe('DashboardService', () => {
       service.activeDashboard.set(from);
 
       service.navigateToNextDashboard();
-      expect(navigate).toHaveBeenLastCalledWith(['/dashboard', next]);
+      expect(navigate).toHaveBeenLastCalledWith(['/dashboard', next], expect.anything());
       service.navigateToPreviousDashboard();
-      expect(navigate).toHaveBeenLastCalledWith(['/dashboard', previous]);
+      expect(navigate).toHaveBeenLastCalledWith(['/dashboard', previous], expect.anything());
     });
 
     it('keeps the dashboard that is being edited', () => {
@@ -150,30 +150,42 @@ describe('DashboardService, isDashboardPage', () => {
   });
 });
 
-describe('DashboardService, pickedInList', () => {
+describe('DashboardService, lastCycle', () => {
   @Component({ template: '' })
   class PageComponent {}
 
-  it('tells a dashboard picked in the list from any other change, through the redirect to the Chartplotter too', async () => {
+  it('tells a swipe to the next or previous dashboard from any other way to open one, through the redirect to the Chartplotter too', async () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([
         { path: 'dashboard/:id', redirectTo: 'chartplotter/:id' },
-        { path: 'chartplotter/:id', component: PageComponent }
+        { path: 'chartplotter/:id', component: PageComponent },
+        { path: 'settings', component: PageComponent }
       ])]
     });
     const service = TestBed.inject(DashboardService);
     const router = TestBed.inject(Router);
     loadDashboards(['a', 'b', 'c'].map(id => ({ id, configuration: [] })));
     await router.navigateByUrl('/dashboard/0');
-    expect(service.pickedInList()).toBe(false);
-
-    service.navigateTo(2, true);
-    await vi.waitFor(() => expect(service.activeDashboard()).toBe(2));
-    expect(router.url).toBe('/chartplotter/2');
-    expect(service.pickedInList()).toBe(true);
+    expect(service.lastCycle()).toBeNull();
 
     service.navigateToPreviousDashboard();
+    await vi.waitFor(() => expect(service.activeDashboard()).toBe(1));
+    expect(router.url).toBe('/chartplotter/1');
+    const first = service.lastCycle();
+    expect(first).not.toBeNull();
+
+    service.navigateToNextDashboard();
     await vi.waitFor(() => expect(service.activeDashboard()).toBe(0));
-    expect(service.pickedInList()).toBe(false);
+    expect(service.lastCycle()).not.toBeNull();
+    expect(service.lastCycle()).not.toBe(first);
+
+    await router.navigateByUrl('/settings');
+    service.navigateToActive();
+    await vi.waitFor(() => expect(router.url).toBe('/chartplotter/0'));
+    expect(service.lastCycle()).toBeNull();
+
+    service.navigateTo(2);
+    await vi.waitFor(() => expect(service.activeDashboard()).toBe(2));
+    expect(service.lastCycle()).toBeNull();
   });
 });

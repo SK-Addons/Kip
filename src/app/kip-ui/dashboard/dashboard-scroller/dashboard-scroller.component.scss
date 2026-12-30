@@ -5,13 +5,19 @@
 // of the new dashboard load, on a small device such as a Raspberry Pi. An animated width would stop during the load: the
 // pill takes the size of the name at once.
 
+// A light tint of the pill's colour: the pill stands out, and the bar goes with it.
+$bar-color: color-mix(in srgb, var(--mat-sys-tertiary-container) 10%, var(--mat-sys-surface-container-high));
+
 $icon-size: 20px;
+$zoom: 1.7; // of the wheel in the pill, as under a magnifying glass
 $bar-margin: 6px; // from the edge of the screen
 $bar-inset: 3px; // from the bar's edge to the icons' places
 $pill-margin: 3px; // the pill is wider than the bar, which goes behind it
-$pill-height: 40px;
+$pill-height: 46px;
+$pill-line: 2px;
+$lens-height: $pill-height - 2 * $pill-line; // the inside of the pill, where its icon shows
 $name-start: 16px;
-$name-gap: 6px; // from the end of the name to the bar behind the pill
+$name-gap: 10px; // from the end of the name to the bar behind the pill
 // From the end of the name to the edge of the pill: the gap, then the bar.
 $name-end: calc(#{$name-gap + $bar-margin + 2 * $bar-inset - $pill-margin} + var(--cell-height));
 
@@ -57,24 +63,25 @@ $name-end: calc(#{$name-gap + $bar-margin + 2 * $bar-inset - $pill-margin} + var
   width: calc(var(--cell-height) + #{2 * $bar-inset});
   height: calc(var(--cells) * var(--cell-height) + #{2 * $bar-inset});
   border-radius: var(--mat-sys-corner-large);
-  background-color: var(--mat-sys-surface-container-high);
+  background-color: $bar-color;
 }
 
 .pill {
   right: $pill-margin;
   display: flex;
   height: $pill-height;
-  border: 1px solid var(--mat-sys-tertiary);
+  border: $pill-line solid var(--mat-sys-tertiary);
   border-radius: var(--mat-sys-corner-medium);
-  background-color: var(--mat-sys-tertiary-container);
+  // As the tile of the dashboard shown, in the Actions bar.
+  background-color: color-mix(in srgb, var(--mat-sys-tertiary-container) 50%, var(--mat-sys-surface-container));
 }
 
 .name {
   flex: none;
   max-width: calc(100cqw - #{$name-start} - #{$name-end} - #{2 * $pill-margin});
-  margin: auto calc(#{$name-end} - 1px) auto calc(#{$name-start} - 1px); // the pill's line is part of them
-  font: var(--mat-sys-title-large);
-  letter-spacing: var(--mat-sys-title-large-tracking);
+  margin: auto calc(#{$name-end} - #{$pill-line}) auto calc(#{$name-start} - #{$pill-line}); // the pill's line is part of them
+  font: var(--mat-sys-headline-small);
+  letter-spacing: var(--mat-sys-headline-small-tracking);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -91,7 +98,7 @@ $name-end: calc(#{$name-gap + $bar-margin + 2 * $bar-inset - $pill-margin} + var
   }
 }
 
-$fade: 9px;
+$fade: ($lens-height - $icon-size * $zoom) * 0.5; // the free space over and under the pill's icon: at rest, it is not faded
 $half-faded: rgb(0 0 0 / 25%); // halfway of the fade at the ends: under 50 %, so that the last icon is clearly faded
 
 .resting {
@@ -103,10 +110,10 @@ $half-faded: rgb(0 0 0 / 25%); // halfway of the fade at the ends: under 50 %, s
     transparent,
     $half-faded calc(var(--fade) / 2),
     black var(--fade),
-    black calc(50% - var(--cell-height) / 2),
-    transparent calc(50% - var(--cell-height) / 2 + #{$fade}),
-    transparent calc(50% + var(--cell-height) / 2 - #{$fade}),
-    black calc(50% + var(--cell-height) / 2),
+    black calc(50% - #{$lens-height * 0.5}),
+    transparent calc(50% - #{$lens-height * 0.5} + #{$fade}),
+    transparent calc(50% + #{$lens-height * 0.5} - #{$fade}),
+    black calc(50% + #{$lens-height * 0.5}),
     black calc(100% - var(--fade)),
     $half-faded calc(100% - var(--fade) / 2),
     transparent
@@ -118,18 +125,23 @@ $half-faded: rgb(0 0 0 / 25%); // halfway of the fade at the ends: under 50 %, s
 
   // The accent, in grey too. On the svg, where the light theme sets its own yellow (styles.scss).
   ::ng-deep svg {
-    --mat-sys-tertiary: color-mix(in srgb, var(--mat-sys-on-surface) 55%, var(--mat-sys-surface-container-high));
+    --mat-sys-tertiary: color-mix(in srgb, var(--mat-sys-on-surface) 55%, #{$bar-color});
   }
 }
 
 .active {
-  height: var(--cell-height);
+  height: $lens-height;
   mask-image: linear-gradient(transparent, black #{$fade}, black calc(100% - #{$fade}), transparent);
+
+  // The space between the icons grows too: the next ones stay out of the pill.
+  .wheel {
+    scale: $zoom;
+  }
 }
 
 .wheel {
   height: 100%;
-  transition: transform 320ms cubic-bezier(0.2, 0.9, 0.25, 1.12);
+  transition: transform 320ms cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
 .icon {

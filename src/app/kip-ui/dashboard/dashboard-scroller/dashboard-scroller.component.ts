@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, input, linkedSignal, signal, untracked } from '@angular/core';
+import { Component, computed, effect, input, linkedSignal, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { dashboardLabel } from '../../../core/config/config-dashboards';
 import { Dashboard } from '../../../core/dashboard/dashboard.service';
@@ -17,8 +17,9 @@ const MIN_CELLS = 3;
 const MAX_SLIDE = 6;
 
 /**
- * Shows for a moment, on each change of dashboard, where the active one is in the list: a bar of the dashboards' icons
- * that turns as an endless wheel, behind a pill with the active one's name and icon. Touches pass through it.
+ * Shows for a moment, on each swipe to the next or previous dashboard, where the active one is in the list: a bar of the
+ * dashboards' icons that turns as an endless wheel, behind a pill with the active one's name and icon. Touches pass
+ * through it.
  *
  * It stays in the page while hidden, so that the icons slide from the previous dashboard to the new one.
  */
@@ -35,8 +36,8 @@ const MAX_SLIDE = 6;
 export class DashboardScrollerComponent {
   public readonly activePage = input<number | null>();
   public readonly dashboards = input<Dashboard[] | null>();
-  /** The change of dashboard does not show: the user has just picked it in a list. */
-  public readonly silent = input(false);
+  /** The user's last swipe to a dashboard: a new id shows the indicator, null (opened in another way) hides it. */
+  public readonly cycle = input<number | null>(null);
 
   protected readonly cellHeight = CELL_HEIGHT;
   protected readonly visible = signal(false);
@@ -87,13 +88,12 @@ export class DashboardScrollerComponent {
 
   constructor() {
     effect(onCleanup => {
-      this.activePage(); // each change of dashboard starts its time again
-      if (!this.canShow() || untracked(this.silent)) {
+      if (this.cycle() === null || !this.canShow()) {
         this.visible.set(false);
         return;
       }
 
-      // On a new change before the end, it stays and its time starts again.
+      // On a new swipe before the end, it stays and its time starts again.
       this.visible.set(true);
       // From the frame that draws it, as that can come late on a slow device.
       onCleanup(afterPaint(() => this.visible.set(false), SHOWN_MS));

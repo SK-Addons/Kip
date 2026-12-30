@@ -80,7 +80,7 @@ describe('DashboardComponent', () => {
             createWidgetCopy: (source: NgGridStackWidget) => DashboardService.prototype.createWidgetCopy(source),
             isEditMode: signal(false),
             activeDashboard: signal(0),
-            pickedInList: signal(false),
+            lastCycle: signal(null),
             dashboards: signal([{ id: 'd-0', configuration: [] }]),
             widgetClipboard: signal(null),
             draft: signal(null),

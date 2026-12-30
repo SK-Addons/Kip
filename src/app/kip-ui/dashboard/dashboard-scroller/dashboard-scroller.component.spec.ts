@@ -16,7 +16,10 @@ describe('DashboardScrollerComponent', () => {
   const dashboards = (count: number): Dashboard[] =>
     Array.from({ length: count }, (_, i) => ({ id: `${i}`, name: `Board ${i}`, icon: `dashboard-${i}`, configuration: [] }));
 
-  const show = (list: Dashboard[] | null, page: number | null): void => {
+  let swipes = 0;
+  /** Opens a dashboard, by a swipe or in another way. */
+  const show = (list: Dashboard[] | null, page: number | null, swiped = true): void => {
+    fixture.componentRef.setInput('cycle', swiped ? ++swipes : null);
     fixture.componentRef.setInput('dashboards', list);
     fixture.componentRef.setInput('activePage', page);
     fixture.detectChanges();
@@ -91,10 +94,12 @@ describe('DashboardScrollerComponent', () => {
     expect(isVisible()).toBe(false);
   });
 
-  it('does not show when the dashboards change without a change of position', () => {
+  it('does not show when the list of dashboards changes after a swipe', () => {
     show(dashboards(3), 1);
     wait(LONG_ENOUGH_MS);
-    show(dashboards(4), 1);
+    fixture.componentRef.setInput('dashboards', dashboards(4));
+    fixture.componentRef.setInput('activePage', 2);
+    fixture.detectChanges();
     expect(isVisible()).toBe(false);
   });
 
@@ -108,18 +113,15 @@ describe('DashboardScrollerComponent', () => {
     expect(name()).toBeUndefined();
   });
 
-  it('does not show for a dashboard picked in a list, and shows again on the next change', () => {
+  it('shows only for a swipe, not for a dashboard opened in another way', () => {
     const all = dashboards(3);
-    fixture.componentRef.setInput('silent', true);
-    show(all, 1);
+    show(all, 1, false);
     expect(isVisible()).toBe(false);
 
-    fixture.componentRef.setInput('silent', false);
     show(all, 2);
     expect(isVisible()).toBe(true);
 
-    fixture.componentRef.setInput('silent', true);
-    show(all, 0);
+    show(all, 0, false);
     expect(isVisible()).toBe(false);
   });
 
