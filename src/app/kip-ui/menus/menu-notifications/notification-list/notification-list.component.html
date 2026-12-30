@@ -3,14 +3,16 @@
 <div class="cdk-visually-hidden" aria-live="assertive">
   @for (emergency of emergencies(); track emergency.item.context + emergency.item.path) { <span>Emergency: {{ announcementOf(emergency) }}. </span> }
 </div>
-<div class="cards">
-  @for (emergency of emergencies(); track emergency.item.context + emergency.item.path) {
-    @let item = emergency.item;
-    <emergency-card [emergency]="emergency" [situation]="situation()" [now]="now()" [vessel]="vesselOf(item)" [large]="isLarge(item)"
-        [inPlace]="inPlace()" (details)="toggleDetails(item, $event)" />
-  }
-</div>
-@if (all.emergencies.length && (all.own.length || all.others.length)) { <mat-divider /> }
+@if (all.emergencies.length) {
+  <div #urgent class="cards emergencies" [class.pinned]="pinned()">
+    @for (emergency of emergencies(); track emergency.item.context + emergency.item.path) {
+      @let item = emergency.item;
+      <emergency-card [emergency]="emergency" [situation]="situation()" [now]="now()" [vessel]="vesselOf(item)" [large]="isLarge(item)"
+          [inPlace]="inPlace()" (details)="toggleDetails(item, $event)" />
+    }
+    @if (hasOthers()) { <mat-divider /> }
+  </div>
+}
 @if (all.own.length) {
   <ng-container [ngTemplateOutlet]="groups" [ngTemplateOutletContext]="{ $implicit: all.own }" />
   <button matButton="text" type="button" class="silence-all" [disabled]="!canWrite() || !toSilence().length" (click)="silenceAll()">

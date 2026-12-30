@@ -58,7 +58,7 @@ export class EmergencyCardComponent {
   protected readonly waits = computed(() => !isAcknowledged(this.item()));
   /** The value over its zones: once large, as the first call only needs the number. */
   protected readonly zoned = computed(() => this.large() ? this.reading() : null);
-  /** A far distance: it has more digits than a phone has room for. */
+  /** A far distance: it has more digits than there is room for. */
   protected readonly longFigures = computed(() => this.view().figures.some(({ value }) => value.replace(/\D/g, '').length > 3));
   protected readonly boxSize = computed(() => this.view().readOut ? 'large' : this.large() && !this.inPlace() ? 'medium' : 'small');
   /** A phone shows a man overboard of our boat, or a beacon, all at once. */

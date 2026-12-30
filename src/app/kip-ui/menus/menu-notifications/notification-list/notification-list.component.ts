@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, input, model, signal, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, model, signal, untracked, viewChild } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
@@ -20,6 +20,9 @@ import { orderNotifications, type TNotificationSort } from '../notification-orde
 /** How often the durations of the cards are written again. */
 const CLOCK_MS = 10_000;
 
+/** What the list needs to scroll under the emergencies, in px: a card, and the start of the next one. */
+const LIST_ROOM = 165;
+
 /**
  * The cards of the notifications panel, in order (NT-5): the emergencies, the notifications of our boat, then those of the
  * other vessels. It works only while it is there: the panel draws it when it is open.
@@ -30,6 +33,8 @@ const CLOCK_MS = 10_000;
   selector: 'notification-list',
   templateUrl: './notification-list.component.html',
   styleUrl: './notification-list.component.scss',
+  // What takes the keyboard focus comes out from under the emergencies.
+  host: { '[style.scroll-padding-top.px]': 'pinned() ? heights().urgent : null' },
   imports: [EmergencyCardComponent, NgTemplateOutlet, MatButton, MatDivider, MatIcon, NotificationCardComponent]
 })
 export class NotificationListComponent {
@@ -66,12 +71,31 @@ export class NotificationListComponent {
     const byKey = new Map(this.known().map(emergency => [keyOf(emergency.item), emergency]));
     return this.sections().emergencies.map(item => byKey.get(keyOf(item))).filter(emergency => emergency !== undefined);
   });
+  protected readonly hasOthers = computed(() => this.sections().own.length > 0 || this.sections().others.length > 0);
+
+  private readonly urgent = viewChild<ElementRef<HTMLElement>>('urgent');
+  /** The room of the list, and the height of the emergencies. */
+  protected readonly heights = signal({ room: 0, urgent: 0 }, { equal: isEqual });
+  /** In the wide panel, the emergencies stay in place while the list scrolls; only when they all fit, as none may be hidden. */
+  protected readonly pinned = computed(() => {
+    const { room, urgent } = this.heights();
+    return this.wide() && !this.inPlace() && urgent + (this.hasOthers() ? LIST_ROOM : 0) <= room;
+  });
+
   /** What Silence all silences: our boat's only, as the server's own `silenceAll` acts on every vessel. */
   protected readonly toSilence = computed(() => this.shown().filter(item => notificationButtons(item).silence === 'ready'));
 
   constructor() {
     const clock = setInterval(() => this.now.set(Date.now()), CLOCK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(clock));
+    effect(onCleanup => {
+      const urgent = this.urgent()?.nativeElement;
+      if (!urgent) return;
+      const observer = new ResizeObserver(() => this.measure(urgent));
+      observer.observe(urgent);
+      observer.observe(this.host);
+      onCleanup(() => observer.disconnect());
+    });
   }
 
   /** The name of the vessel of a notification; empty for ours. */
@@ -93,7 +117,24 @@ export class NotificationListComponent {
     const top = card.getBoundingClientRect().top;
     if (this.inPlace()) this.opened.update(key => key === keyOf(item) ? null : keyOf(item));
     else this.wide.update(wide => !wide);
-    afterNextRender(() => { this.host.scrollTop += card.getBoundingClientRect().top - top; }, { injector: this.injector });
+    afterNextRender(() => {
+      this.host.scrollTop += card.getBoundingClientRect().top - top;
+      this.uncover(card);
+    }, { injector: this.injector });
+  }
+
+  /** Brings a card out from under the emergencies, when they stay in place over the list. */
+  private uncover(card: HTMLElement): void {
+    const urgent = this.urgent()?.nativeElement;
+    if (!urgent || urgent.contains(card)) return;
+    this.measure(urgent);
+    if (!this.pinned()) return;
+    const hidden = this.host.getBoundingClientRect().top + urgent.offsetHeight - card.getBoundingClientRect().top;
+    if (hidden > 0) this.host.scrollTop -= hidden;
+  }
+
+  private measure(urgent: HTMLElement): void {
+    this.heights.set({ room: this.host.clientHeight, urgent: urgent.offsetHeight });
   }
 
   protected silenceAll(): void {
