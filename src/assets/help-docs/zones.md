@@ -19,6 +19,7 @@ As path values move between zone ranges, Signal K generates a notification sent 
 
 - The **Nominal** and **Emergency** zones are special-purpose zones and should not be used.
 - You do **not** need to configure a **Normal** zone; it is the default when no other zone matches.
+- A zone calls you only when the **method** of its state is set in the metadata (for example **alarmMethod** for an Alarm zone). Without it, the zone only colors the widgets: no notification and no sound.
 - KIP displays a notification in the Notifications menu for all zone states that include the **visual** method, except for the **Normal** and **Nominal** zones. Excluding the **visual** method for a zone does not prevent supporting widgets from displaying zones. This can be achieved by configuring individual widgets to ignore zones settings.
 - KIP emits audio prompts for all zone states that include the **sound** method, except for the **Normal** and **Nominal** zones.
 - KIP uses predefined, state specific sound files.
@@ -27,7 +28,7 @@ As path values move between zone ranges, Signal K generates a notification sent 
 >**Tips:**
 >1. You don’t need zones for every path.
 >2. You don’t need to configure every zone for a given path. Only configure what is really needed. For example, if all you want is to be alerted at 20% State Of Charge, just add one zone with the Alarm state and method. No need for Warn and Alert zones in this case.
->3. Don't enable the **visual** method if you don't want a zone state in the Notifications menu.
+>3. Don't set the method of a state, or leave **visual** off, if you don't want a zone state in the Notifications menu.
 >4. Keep your zone setup simple—too many Notifications can become overwhelming.
 
 

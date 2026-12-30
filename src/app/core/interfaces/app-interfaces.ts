@@ -12,6 +12,8 @@ import { ISkMetadata, TState } from "./signalk-interfaces";
 export interface INotificationDelta extends PathValue {
   /** When Signal K sent it. */
   timestamp?: string;
+  /** What raised it: Signal K's `$source`. */
+  source?: string;
   /** The Signal K context, such as `vessels.urn:mrn:imo:mmsi:123456789`. `DataService` gives `self` for this vessel. */
   context: string;
 }

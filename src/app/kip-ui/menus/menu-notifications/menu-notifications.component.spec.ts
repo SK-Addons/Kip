@@ -54,7 +54,7 @@ describe('MenuNotificationsComponent', () => {
         { provide: ConfigService, useValue: config },
         { provide: AuthenticationService, useValue: { canWrite } },
         { provide: NotificationsService, useValue: {
-          notifications,
+          shown: notifications,
           mutePlayer: vi.fn()
         } },
         { provide: NotificationsApiClientService, useValue: api },
@@ -119,20 +119,6 @@ describe('MenuNotificationsComponent', () => {
     expect(api.acknowledge).toHaveBeenCalledWith(ID);
     expect(api.clear).toHaveBeenCalledWith(ID);
     expect(toast.show).toHaveBeenCalledWith(expect.stringContaining('Alarm cannot be cleared!'), 5000, true, 'problem');
-  });
-
-  it('shows the normal and nominal notifications as the settings say, at once', () => {
-    notifications.set([alarm({ state: States.Normal, message: 'Fine' }), alarm({ state: States.Nominal, message: 'Good' }), alarm({ message: 'Hot' })]
-      .map((item, index) => ({ ...item, path: `${item.path}.${index}` })));
-    fixture.detectChanges();
-    const shown = (): string[] => Array.from(fixture.nativeElement.querySelectorAll('.notif-text') as NodeListOf<HTMLElement>, text => text.textContent!.trim());
-    expect(shown()).toEqual(['Hot']);
-
-    change({ devices: { showNormalState: true, showNominalState: false } });
-    expect(shown()).toEqual(['Fine', 'Hot']);
-
-    change({ devices: { showNormalState: false, showNominalState: true } });
-    expect(shown()).toEqual(['Good', 'Hot']);
   });
 
   it('says that notifications are disabled, without the button for their sound', () => {
