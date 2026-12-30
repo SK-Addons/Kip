@@ -272,15 +272,7 @@ export class DashboardService {
    * This updates the browser URL and triggers Angular routing.
    */
   public navigateToNextDashboard(): void {
-    if (this.isEditMode()) return;
-    const current = this.activeDashboard() ?? 0;
-    let nextDashboard = 0;
-    if ((current - 1) < 0) {
-      nextDashboard = this.dashboards().length - 1;
-    } else {
-      nextDashboard = current - 1;
-    }
-    this._router.navigate(['/dashboard', nextDashboard], { info: CYCLE });
+    this.cycle(-1);
   }
 
   /**
@@ -289,15 +281,14 @@ export class DashboardService {
    * This updates the browser URL and triggers Angular routing.
    */
   public navigateToPreviousDashboard(): void {
-    if (this.isEditMode()) return;
-    const current = this.activeDashboard() ?? 0;
-    let nextDashboard = 0;
-    if ((current + 1) >= this.dashboards().length) {
-      nextDashboard = 0;
-    } else {
-      nextDashboard = current + 1;
-    }
-    this._router.navigate(['/dashboard', nextDashboard], { info: CYCLE });
+    this.cycle(1);
+  }
+
+  private cycle(step: 1 | -1): void {
+    const count = this.dashboards().length;
+    if (this.isEditMode() || !count) return;
+    const next = ((this.activeDashboard() ?? 0) + step + count) % count;
+    this._router.navigate(['/dashboard', next], { info: CYCLE });
   }
 
   /**

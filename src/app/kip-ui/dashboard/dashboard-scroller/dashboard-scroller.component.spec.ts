@@ -154,9 +154,9 @@ describe('DashboardScrollerComponent', () => {
   it('draws the icons that leave the bar, so that the wheel turns without a hole', () => {
     const all = dashboards(12);
     show(all, 0);
-    show(all, 6);
+    show(all, 1);
     const half = Math.floor(cells() / 2);
-    for (let place = -6 - half; place <= half; place++) {
+    for (let place = -1 - half; place <= half; place++) {
       expect(wheel().has(place)).toBe(true);
     }
   });

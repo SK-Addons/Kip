@@ -23,7 +23,7 @@ The button shows on dashboards only, and not while you edit one. On the other pa
 
 - **Open:** tap the floating button, swipe right on a dashboard, or press <kbd>Shift</kbd> + <kbd>Ctrl</kbd> + <kbd>→</kbd>.
 - **Close:** swipe left, use the same shortcut, or tap outside the sidebar.
-- **On a phone held upright**, the sidebar fills the screen: tap the **X**, or swipe left.
+- **On a phone held upright**, the sidebar fills the screen: you can also tap the **X**.
 
 ## What Is in the List
 

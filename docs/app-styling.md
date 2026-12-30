@@ -141,7 +141,7 @@ In the light theme, `--mat-sys-tertiary` is dark enough for text and looks brown
 
 The tile of the dashboard shown is filled with `tertiary-container` at 50 % over the tile's `surface-container`. Its icon and name keep the colours of the other tiles.
 
-The dashboard indicator (`dashboard-scroller`), shown for a moment on a swipe (or its keyboard shortcut) to the next or previous dashboard, and for no other change, names the active one in a pill with the fill and the accent line of the tile of the dashboard shown. The bar behind it has `tertiary-container` at 10 % over `surface-container-high`. The other icons are grey: `on-surface` at 55 %, their accent too. It has no colour of its own for a theme.
+The dashboard indicator (`dashboard-scroller`), shown for a moment on a swipe (or its keyboard shortcut) to the next or previous dashboard, and for no other change, names the active one in a pill with the fill and the accent line of the tile of the dashboard shown. The bar behind it has `tertiary-container` at 10 % over `surface-container-high`. The other icons are grey: `on-surface` at 55 %, their accent too.
 
 | Line | Meaning |
 | ---- | ------- |

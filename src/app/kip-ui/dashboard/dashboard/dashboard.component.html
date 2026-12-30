@@ -75,10 +75,10 @@
       <mat-icon>done</mat-icon>
     </button>
   </div>
-} @else {
-  <dashboard-scroller
-    [activePage]="dashboard.activeDashboard()"
-    [dashboards]="dashboard.dashboards()"
-    [cycle]="dashboard.lastCycle()"
-  />
 }
+<!-- Kept while editing: created again after it, it would show the last swipe once more. -->
+<dashboard-scroller
+  [activePage]="dashboard.activeDashboard()"
+  [dashboards]="dashboard.dashboards()"
+  [cycle]="dashboard.lastCycle()"
+/>

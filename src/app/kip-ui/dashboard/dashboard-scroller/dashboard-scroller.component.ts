@@ -13,8 +13,8 @@ const CELL_HEIGHT = 36;
 /** Height (px) kept free: a margin of 24 over and under the bar, which never touches the edges, and the bar's own 3 + 3. */
 const FREE_HEIGHT = 54;
 const MIN_CELLS = 3;
-/** The longest slide (in icons) that leaves no hole in the bar: a longer one, in a long list, may. */
-const MAX_SLIDE = 6;
+/** The longest slide (in icons) that leaves no hole in the bar: a swipe moves by one, and a quick second one adds to it. */
+const MAX_SLIDE = 2;
 
 /**
  * Shows for a moment, on each swipe to the next or previous dashboard, where the active one is in the list: a bar of the
