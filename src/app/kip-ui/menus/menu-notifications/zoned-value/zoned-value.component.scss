@@ -9,8 +9,7 @@
 }
 
 .label,
-.value,
-.mark {
+.value {
   text-box: trim-both cap alphabetic;
 }
 
@@ -43,55 +42,4 @@
 
 .zones {
   align-self: stretch;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.bar {
-  position: relative;
-  height: 6px;
-}
-
-.bands {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: var(--mat-sys-corner-full);
-  background: var(--mat-sys-outline-variant);
-}
-
-.band {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-}
-
-.marker {
-  position: absolute;
-  top: -4px;
-  bottom: -4px;
-  width: 4px;
-  margin-left: -2px;
-  border-radius: 2px;
-  background: var(--mat-sys-on-surface);
-  box-shadow: 0 0 0 2px var(--mat-sys-surface-container);
-}
-
-.marks {
-  position: relative;
-  height: 8px;
-}
-
-.mark {
-  position: absolute;
-  top: 0;
-  font: var(--mat-sys-label-small);
-  letter-spacing: var(--mat-sys-label-small-tracking);
-  font-variant-numeric: tabular-nums;
-  color: var(--mat-sys-on-surface-variant);
-
-  &.crossed {
-    color: var(--mat-sys-on-surface);
-  }
 }

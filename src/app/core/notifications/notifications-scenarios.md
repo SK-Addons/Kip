@@ -102,7 +102,7 @@ nobody takes it for the person's present one, or for the boat's; a beacon's is "
 
 ## 4. Rules of the panel
 
-### NT-1 Two families, never mixed [to do]
+### NT-1 Two families, never mixed [ok]
 
 - **Emergency:** the user takes charge of it: they commit to it, talk on the radio, and follow steps (NT-2, NT-3). It is
   always first, never hidden under another, and stays once acknowledged.
@@ -110,7 +110,7 @@ nobody takes it for the person's present one, or for the boat's; a beacon's is "
   with the standard buttons (NT-4, NT-6).
 - **Stopping the alarm is not taking charge,** and sends nothing to the other vessel.
 
-### NT-2 An emergency has three steps [to do]
+### NT-2 An emergency has three steps [ok, but for Assist: #1432]
 
 | | 1. Know | 2. Decide | 3. Assist |
 |---|---|---|---|
@@ -125,7 +125,7 @@ Decide.
 Assisting is always a deliberate action, for one emergency at a time. It is the word said on the radio (IMO phrases: "I am
 proceeding to your assistance").
 
-### NT-3 Each step shows what serves its aim [to do]
+### NT-3 Each step shows what serves its aim [ok, but for Assist: #1432]
 
 - **Know:** who, what, for how long, bearing, distance and ETA. The essentials, to take in several emergencies at a
   glance, and judge whether going there is reasonable.
@@ -239,7 +239,7 @@ One card in two sizes. NT-2 and NT-3 do not apply to it.
 - **To close it on a phone held upright:** the X at the top right, or a swipe to the left. That swipe only closes it; a second
   one opens the actions. The panel fills the screen: there is no backdrop to touch.
 
-### NT-6 Buttons, on every card [ok, but for the blinking of an emergency: to do]
+### NT-6 Buttons, on every card [ok]
 
 Each button has one condition, the same for an emergency and a notification. Not met: no button.
 
@@ -309,7 +309,7 @@ Each button has one condition, the same for an emergency and a notification. Not
 | Raised at | A notification | Where our boat was when it was raised: the server adds it then |
 
 - **Emergencies** are written as they are said on the radio (IMO phrases): true bearing and longitude in three digits,
-  nautical miles, UTC, latitude and longitude on two lines. The arrow to the way to turn is the exception: it is for
+  nautical miles, knots, UTC, latitude and longitude on two lines. The arrow to the way to turn is the exception: it is for
   steering.
 - **KIP's styles, without exception:** see section 5.
 - **Two spaces of KIP's own,** the same on every card: Material has no token for spacing. They are measured from the

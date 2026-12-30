@@ -1,0 +1,50 @@
+@let shows = view();
+<article class="card state-emergency" [class.large]="large()" [class.phone]="inPlace()">
+  <header class="head" [class.wraps]="shows.untyped && !shows.title">
+    <span class="who" [class.blink]="waits()">
+      <mat-icon class="icon" role="img" aria-hidden="false" aria-label="Emergency">{{ shows.icon }}</mat-icon>
+      <h3 class="heading">{{ shows.heading }}</h3>
+    </span>
+    <time class="duration" [attr.datetime]="item().since">{{ duration() }}</time>
+  </header>
+  @if (shows.title || shows.message || shows.position.length || shows.figures.length || shows.turn || shows.eta || shows.others.length) {
+    <div class="lead">
+      @if (shows.title) { <p class="title" [class.untyped]="shows.untyped">{{ shows.title }}</p> }
+      @if (shows.message) { <p class="message" [class.last]="!shows.facts.length">{{ shows.message }}</p> }
+      @if (shows.position.length) {
+        <div class="figure position">
+          <span class="label">Position</span>
+          @for (line of shows.position; track $index) { <span class="number">{{ line }}</span> }
+        </div>
+      }
+      @if (shows.figures.length) {
+        <div class="figures" [class.updates]="shows.updates" [class.long]="longFigures()">
+          @for (figure of shows.figures; track figure.label) {
+            <div class="figure">
+              @if (figure.label) { <span class="label">{{ figure.label }}</span> }
+              <span class="number">{{ figure.value }}@if (figure.degree) { <span class="degree">°</span> }@if (figure.unit) { <span class="unit">{{ figure.unit }}</span> }</span>
+            </div>
+          }
+        </div>
+      }
+      @if (zoned(); as reading) { <zones-bar class="zones" [reading]="reading" /> }
+      @if (shows.turn; as turn) {
+        <p class="turn">
+          <mat-icon class="arrow" [class.port]="turn.angle < 0" [style.rotate.deg]="turn.angle">navigation</mat-icon>{{ turn.text }}
+        </p>
+      }
+      @if (shows.others.length) {
+        <div class="others">
+          @for (other of shows.others; track other.name) { <span class="other"><span class="dim">{{ other.name }}</span> {{ other.value }}</span> }
+        </div>
+      }
+      @if (shows.eta; as eta) {
+        <p class="eta"><span class="label">ETA</span><span class="time">{{ eta.time }}</span>@if (eta.speed) { <span class="label">{{ eta.speed }}</span> }</p>
+      }
+    </div>
+  }
+  @if (shows.facts.length) { <fact-table class="box" [size]="boxSize()" [facts]="shows.facts" /> }
+  <notification-actions class="actions" [item]="item()" [name]="name()">
+    @if (hasDetails()) { <details-button [large]="large()" [inPlace]="inPlace()" [name]="name()" (pressed)="askDetails()" /> }
+  </notification-actions>
+</article>

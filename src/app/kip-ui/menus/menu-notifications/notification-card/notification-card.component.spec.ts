@@ -104,7 +104,7 @@ describe('NotificationCardComponent (NT-4)', () => {
       expect(text('zoned-value .value')).toBe('On');
       next('standby');
       expect(text('zoned-value .value')).toBe('standby');
-      expect(fixture.nativeElement.querySelector('.zones')).toBeNull();
+      expect(fixture.nativeElement.querySelector('zones-bar .bar')).toBeNull();
     });
 
     it('shows no value that Signal K timed out', () => {

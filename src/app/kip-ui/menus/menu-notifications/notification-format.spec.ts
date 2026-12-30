@@ -25,6 +25,8 @@ describe('notification formats', () => {
     const now = new Date();
     expect(formatTime(now.toISOString(), now.getTime())).toMatch(/^\d\d:\d\d$/);
     expect(formatTime(new Date(2020, 11, 29, 23, 40).toISOString(), new Date(2020, 11, 30, 0, 5).getTime())).toBe('Dec 29, 23:40');
+    expect(formatTime('2026-01-01T07:21:00.000Z', Date.parse('2026-01-01T23:00:00.000Z'), 'UTC')).toBe('07:21 UTC');
+    expect(formatTime('2025-12-31T23:50:00.000Z', Date.parse('2026-01-01T00:05:00.000Z'), 'UTC')).toBe('Dec 31, 23:50 UTC');
   });
 
   it('gives a measure the decimals its size needs, and a direction three digits', () => {

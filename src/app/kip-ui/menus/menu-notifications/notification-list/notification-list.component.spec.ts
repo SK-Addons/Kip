@@ -1,14 +1,15 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '../../../../core/config/config.service';
 import { AisProcessingService } from '../../../../core/data/ais-processing.service';
+import { EmergenciesService } from '../../../../core/notifications/emergencies.service';
 import { NotificationsService, type INotification } from '../../../../core/notifications/notifications.service';
 import { NotificationsApiClientService } from '../../../../core/notifications/notifications-api-client.service';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
 import { SidebarsService } from '../../../../core/ui/sidebars.service';
 import { fakeConfigService } from '../../../../../test-helpers/config.test-helper';
-import { fakeNotification, NOTIFICATION_STATUS } from '../../../../../test-helpers/notification.test-helper';
+import { fakeEmergency, fakeNotification, NOTIFICATION_STATUS, NO_SITUATION } from '../../../../../test-helpers/notification.test-helper';
 import { NotificationListComponent } from './notification-list.component';
 
 const HERON = 'vessels.urn:mrn:imo:mmsi:316000002';
@@ -26,6 +27,9 @@ describe('NotificationListComponent', () => {
     shown.set([]);
     TestBed.overrideProvider(NotificationsService, { useValue: { shown } });
     TestBed.overrideProvider(AisProcessingService, { useValue: { targets: signal([{ context: HERON, name: 'Blue Heron', type: 'vessel', ais: {} }]), ownShip: signal({}) } });
+    // As the real one: in the order they came.
+    const emergencies = computed(() => shown().filter(({ value }) => value.state === 'emergency').map(item => fakeEmergency({ item })));
+    TestBed.overrideProvider(EmergenciesService, { useValue: { emergencies, ownSituation: signal(NO_SITUATION) } });
     phoneUpright.set(false);
     TestBed.configureTestingModule({ providers: [
       { provide: SidebarsService, useValue: { phoneUpright } },
@@ -55,9 +59,14 @@ describe('NotificationListComponent', () => {
 
   it('shows the emergencies, ours, then those of the other vessels under their title, each with its vessel', () => {
     show({ ...own('gearbox'), context: HERON }, own('engine'), own('fire', { state: 'emergency' }));
-    expect(texts('.title')).toEqual(['fire', 'engine', 'gearbox']);
+    expect(texts('.heading, .title')).toEqual(['Fire', 'engine', 'gearbox']);
     expect(texts('.vessels')).toEqual([expect.stringContaining('Other vessels')]);
     expect(texts('.where')).toEqual(['Blue Heron']);
+  });
+
+  it('tells the screen readers what a new emergency is, and of which vessel', () => {
+    show({ ...own('sinking', { state: 'emergency', message: '' }), context: HERON }, own('fire', { state: 'emergency', message: '' }));
+    expect(texts('[aria-live] span')).toEqual(['Emergency: Fire.', 'Emergency: Sinking, Blue Heron.']);
   });
 
   it('puts the groups under their titles', () => {
@@ -91,7 +100,7 @@ describe('NotificationListComponent', () => {
     (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.details')[index].click();
     fixture.detectChanges();
   };
-  const large = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.large .title')).map(title => title.textContent);
+  const large = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.large :is(.heading, .title)')).map(title => title.textContent);
 
   it('makes all the cards large with the panel, and small again', () => {
     show(own('engine'), own('battery'), own('fire', { state: 'emergency' }));
@@ -107,7 +116,7 @@ describe('NotificationListComponent', () => {
     phoneUpright.set(true);
     show(own('battery'), own('engine'), own('fire', { state: 'emergency' }));
     details(0);
-    expect(large()).toEqual(['fire']);
+    expect(large()).toEqual(['Fire']);
     details(1);
     expect(large()).toEqual(['battery']);
     details(1);

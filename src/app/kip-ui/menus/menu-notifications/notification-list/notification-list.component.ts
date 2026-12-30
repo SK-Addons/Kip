@@ -6,9 +6,12 @@ import { MatIcon } from '@angular/material/icon';
 import { isEqual } from 'lodash-es';
 import { AisProcessingService } from '../../../../core/data/ais-processing.service';
 import { vesselName } from '../../../../core/data/vessel-name';
+import { EmergenciesService } from '../../../../core/notifications/emergencies.service';
+import { EMERGENCY_NAMES, type IEmergency } from '../../../../core/notifications/emergency';
 import { NotificationActionsService } from '../../../../core/notifications/notification-actions.service';
 import { isOwn, NotificationsService, type INotification } from '../../../../core/notifications/notifications.service';
 import { AuthenticationService } from '../../../../core/session/authentication.service';
+import { EmergencyCardComponent } from '../emergency-card/emergency-card.component';
 import { notificationButtons } from '../notification-actions/notification-buttons';
 import { SidebarsService } from '../../../../core/ui/sidebars.service';
 import { NotificationCardComponent } from '../notification-card/notification-card.component';
@@ -27,7 +30,7 @@ const CLOCK_MS = 10_000;
   selector: 'notification-list',
   templateUrl: './notification-list.component.html',
   styleUrl: './notification-list.component.scss',
-  imports: [NgTemplateOutlet, MatButton, MatDivider, MatIcon, NotificationCardComponent]
+  imports: [EmergencyCardComponent, NgTemplateOutlet, MatButton, MatDivider, MatIcon, NotificationCardComponent]
 })
 export class NotificationListComponent {
   public readonly sort = input.required<TNotificationSort>();
@@ -35,6 +38,9 @@ export class NotificationListComponent {
   public readonly wide = model(false);
 
   private readonly shown = inject(NotificationsService).shown;
+  private readonly known = inject(EmergenciesService).emergencies;
+  /** What our boat's sensors say, for its emergencies. */
+  protected readonly situation = inject(EmergenciesService).ownSituation;
   private readonly actions = inject(NotificationActionsService);
   private readonly injector = inject(Injector);
   protected readonly canWrite = inject(AuthenticationService).canWrite;
@@ -55,6 +61,11 @@ export class NotificationListComponent {
   protected readonly now = signal(Date.now());
   protected readonly empty = computed(() => this.shown().length === 0);
   protected readonly sections = computed(() => orderNotifications(this.shown(), this.sort(), context => this.names()[context]));
+  /** The emergencies in the order of the panel, with what KIP knows of them. */
+  protected readonly emergencies = computed(() => {
+    const byKey = new Map(this.known().map(emergency => [keyOf(emergency.item), emergency]));
+    return this.sections().emergencies.map(item => byKey.get(keyOf(item))).filter(emergency => emergency !== undefined);
+  });
   /** What Silence all silences: our boat's only, as the server's own `silenceAll` acts on every vessel. */
   protected readonly toSilence = computed(() => this.shown().filter(item => notificationButtons(item).silence === 'ready'));
 
@@ -66,6 +77,11 @@ export class NotificationListComponent {
   /** The name of the vessel of a notification; empty for ours. */
   protected vesselOf(item: INotification): string {
     return this.names()[item.context] ?? '';
+  }
+
+  /** What a screen reader says of a new emergency: what it is, and of which vessel when it is not ours. */
+  protected announcementOf({ type, item }: IEmergency): string {
+    return [type ? EMERGENCY_NAMES[type] : item.value.message || item.path.replace('notifications.', ''), this.vesselOf(item)].filter(Boolean).join(', ');
   }
 
   protected isLarge(item: INotification): boolean {

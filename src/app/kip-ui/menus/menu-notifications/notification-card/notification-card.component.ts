@@ -1,9 +1,8 @@
 import { Component, computed, ElementRef, inject, input, output } from '@angular/core';
-import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { MatTooltip } from '@angular/material/tooltip';
 import { UnitsService } from '../../../../core/data/units.service';
 import { dataPathOf, isOwn, type INotification } from '../../../../core/notifications/notifications.service';
+import { DetailsButtonComponent } from '../details-button/details-button.component';
 import { FactTableComponent } from '../fact-table/fact-table.component';
 import { NotificationActionsComponent } from '../notification-actions/notification-actions.component';
 import { alarmFacts, joinedFacts } from '../notification-facts';
@@ -33,7 +32,7 @@ const LEVELS: Record<string, { icon: string; label: string }> = {
   selector: 'notification-card',
   templateUrl: './notification-card.component.html',
   styleUrl: './notification-card.component.scss',
-  imports: [FactTableComponent, MatIcon, MatIconButton, MatTooltip, NotificationActionsComponent, VesselFactsComponent, ZonedValueComponent]
+  imports: [DetailsButtonComponent, FactTableComponent, MatIcon, NotificationActionsComponent, VesselFactsComponent, ZonedValueComponent]
 })
 export class NotificationCardComponent {
   public readonly item = input.required<INotification>();
