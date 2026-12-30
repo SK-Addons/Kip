@@ -33,15 +33,8 @@ const stateToMuteKey: Record<States, SoundMuteKey> = {
   [States.Emergency]: 'muteEmergency',
 };
 
-/** How loud and how visible each level is, from 0. */
-const ALARM_SEVERITIES: Record<TState, { sound: number; visual: number }> = {
-  normal: { sound: 0, visual: 0 },
-  nominal: { sound: 0, visual: 0 },
-  alert: { sound: 1, visual: 0 },
-  warn: { sound: 2, visual: 1 },
-  alarm: { sound: 3, visual: 2 },
-  emergency: { sound: 4, visual: 2 },
-};
+/** How severe each level is, from 0 for no alert. */
+const SEVERITIES: Record<TState, number> = { normal: 0, nominal: 0, alert: 1, warn: 2, alarm: 3, emergency: 4 };
 
 /** The `$source` of the notifications Signal K raises itself, from the zones of a path. */
 const ZONES_SOURCE = 'self.notificationhandler';
@@ -65,22 +58,11 @@ export type TAlarmSound = 'on' | 'off' | 'snooze';
 /** How long a Snooze cuts the alarm sounds. */
 export const SNOOZE_MINUTES = 5;
 
-/** What the active notifications amount to, for the badge and the sound: this vessel's, and the emergencies of the others. */
-export interface INotificationInfo {
-  /** The loudest level that sounds, from 0 (none) to 4 (emergency). */
-  audioSev: number;
-  /** The most severe level that shows, from 0 to 2. */
-  visualSev: number;
-  alarmCount: number;
-  isWarn: boolean;
-  isAlarmEmergency: boolean;
-}
-
 /**
  * The notifications of the session, and the alarm sound they ask for. Deltas arrive one by one from
  * `SignalKDeltaService`; what they leave is in signals, which the settings change too.
  *
- * @example const count = inject(NotificationsService).info().alarmCount;
+ * @example const count = inject(NotificationsService).counted().length;
  */
 @Service({ autoProvided: false })
 export class NotificationsService {
@@ -120,10 +102,12 @@ export class NotificationsService {
   private snoozeTimer: ReturnType<typeof setInterval> | undefined;
   /** The emergencies that sound, already seen: a new one ends a Snooze. */
   private knownEmergencies: ReadonlySet<string> = new Set();
-  /** How many notifications are active and how severe they are, as the settings say. */
-  public readonly info = computed(() => this.infoOf(), { equal: isEqual });
+  /** Those shown that count for the floating button: this vessel's, and the emergencies of the others. */
+  public readonly counted = computed(() => this.shown().filter(concernsUs));
+  /** The most severe level that sounds. */
+  private readonly loudest = computed(() => Math.max(0, ...this.alerts().filter(concernsUs).map(({ value }) => this.soundOf(value))));
   /** The alarm track to play now: 1000 is silence. */
-  private readonly track = computed(() => this.config().sound.disableSound || this._alarmSound() !== 'on' ? 1000 : 1000 + this.info().audioSev);
+  private readonly track = computed(() => this.config().sound.disableSound || this._alarmSound() !== 'on' ? 1000 : 1000 + this.loudest());
 
   /** The alarm sound playing, if any. */
   private _alarm: { track: number; loop: ISoundLoop } | null = null;
@@ -175,15 +159,6 @@ export class NotificationsService {
       : [...all, { context, path, ...change }]);
   }
 
-  private infoOf(): INotificationInfo {
-    const severities = (notifications: readonly INotification[]) =>
-      notifications.filter(concernsUs).map(({ value }) => this.severityOf(value));
-    const shown = severities(this.shown());
-    const audioSev = Math.max(0, ...severities(this.alerts()).map(({ aSev }) => aSev));
-    const visualSev = Math.max(0, ...shown.map(({ vSev }) => vSev));
-    return { audioSev, visualSev, alarmCount: shown.length, isWarn: visualSev === 1, isAlarmEmergency: visualSev === 2 };
-  }
-
   /**
    * Whether a notification only says in which zone a value is. Signal K gives `visual` to a zone whose level has no
    * method in the metadata: only the metadata says whether the user asked to be called.
@@ -209,16 +184,10 @@ export class NotificationsService {
     this.change(delta, { value, since, live: existing?.since === since ? existing.live : !delta.replayed, fromZone });
   }
 
-  private severityOf(value: ISignalKNotification): { aSev: number; vSev: number } {
-    const severity = ALARM_SEVERITIES[value.state];
-    if (!severity) {
-      console.log("[Notification Service] Unknown Notification State\n" + JSON.stringify(value));
-      return { aSev: 0, vSev: 0 };
-    }
-
+  /** How severe the level of a notification is when it sounds; 0 when it does not, or when the settings mute it. */
+  private soundOf(value: ISignalKNotification): number {
     const muteKey = stateToMuteKey[value.state as States];
-    const sounds = value.method.includes(Methods.Sound) && !(muteKey && this.config().sound[muteKey]);
-    return { aSev: sounds ? severity.sound : 0, vSev: severity.visual };
+    return value.method.includes(Methods.Sound) && !this.config().sound[muteKey] ? levelOf(value) : 0;
   }
 
   /**
@@ -255,7 +224,7 @@ export class NotificationsService {
   /** An emergency that sounds, and that was not there before, ends a Snooze. One raised again is another one. */
   private endSnoozeForNewEmergency(): void {
     const emergencies = this.alerts()
-      .filter(({ value }) => this.severityOf(value).aSev === ALARM_SEVERITIES.emergency.sound)
+      .filter(({ value }) => this.soundOf(value) === SEVERITIES.emergency)
       .map(({ context, path, value }) => [context, path, value.id, value.createdAt].join(' '));
     const isNew = emergencies.some(key => !this.knownEmergencies.has(key));
     this.knownEmergencies = new Set(emergencies);
@@ -301,7 +270,7 @@ export function dataPathOf({ path }: INotification): string {
   return path.replace('notifications.', 'self.');
 }
 
-/** Whether a notification counts for the badge and the sound. Another vessel's shows in the list, but only its emergency calls. */
+/** Whether a notification counts for the floating button and the sound. Another vessel's shows in the list, but only its emergency calls. */
 function concernsUs(notification: INotification): boolean {
   return isOwn(notification) || isEmergency(notification);
 }
@@ -320,7 +289,7 @@ function sinceOf(value: ISignalKNotification, received: string | undefined, exis
 
 /** The rank of a notification's level, up to 4 for an emergency: 0 when it is no alert. */
 export function levelOf({ state }: ISignalKNotification): number {
-  return ALARM_SEVERITIES[state]?.sound ?? 0;
+  return SEVERITIES[state] ?? 0;
 }
 
 /** Any app can raise a notification: its date may be anything. */
