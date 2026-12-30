@@ -28,6 +28,7 @@ export interface INotificationDelta extends PathValue {
  * @memberof app-interfaces
  */
  export interface IPathValueData {
+  /** `self` for this vessel, else its Signal K context. */
   context: string;
   path: string;
   source: string;
@@ -109,10 +110,7 @@ export interface IPathUpdateEvent {
 }
 
 export interface IMeta {
-  /** Optional SK context representing the root node emitting the value.
-   * Empty context should assume the message is from Self. Other contexts
-   * can be from AIS, DCS and other types of remote emitting sources
-   * configured */
+  /** `self` for this vessel, else its Signal K context. */
   context: string,
   path: string;
   meta: ISkMetadata;

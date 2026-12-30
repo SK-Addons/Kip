@@ -177,7 +177,6 @@ export class DataService implements OnDestroy {
   private readonly _pathsRemoved$ = new Subject<readonly string[]>();
 
   // Service data variables
-  private _selfUrn = 'self'; // self urn, should get updated on first delta or rest call.
   private _skData = new Map<string, ISkPathData>(); // Local map of paths containing received Signal K Data and used to source Observers
   /** Notification states received before a path exists in `_skData`, keyed by normalized full path. */
   private _pendingPathStates = new Map<string, TState>();
@@ -213,11 +212,6 @@ export class DataService implements OnDestroy {
     // The state of a value, for its colour, comes in its path's notification. Another vessel's says nothing of our paths.
     this.delta.subscribeNotificationsUpdates().pipe(takeUntilDestroyed(this._destroyRef)).subscribe(msg => {
       if (msg.context === SELFROOTDEF) this.applyNotificationState(msg);
-    });
-
-    // Observer of vessel Self URN updates
-    this.delta.subscribeSelfUpdates().pipe(takeUntilDestroyed(this._destroyRef)).subscribe(self => {
-      this.setSelfUrn(self);
     });
   }
 
@@ -259,7 +253,7 @@ export class DataService implements OnDestroy {
   * dataService.removePathsForContext('vessels.urn:mrn:imo:mmsi:123456789');
    */
   public removePathsForContext(context: string): void {
-    if (context === SELFROOTDEF || context === this._selfUrn) return;
+    if (context === SELFROOTDEF) return;
     const prefix = `${context}.`;
     this.removePaths(path => path.startsWith(prefix));
   }
@@ -522,14 +516,14 @@ export class DataService implements OnDestroy {
    * happened.
   */
   private updatePathData(dataPath: IPathValueData): void {
-    const updatePath = this.setPathContext(dataPath.context, dataPath.path);
+    const updatePath = fullPathOf(dataPath.context, dataPath.path);
     // Find the path item in _skData or create a new one if it doesn't exist
     let pathItem = this._skData.get(updatePath);
 
     if (dataPath.objectRoot !== undefined) {
       // Index the leaf on its source's first value only: keeps the hot path free of it.
       if (!pathItem?.sources[dataPath.source]) {
-        this.indexObjectLeaf(this.setPathContext(dataPath.context, dataPath.objectRoot), updatePath);
+        this.indexObjectLeaf(fullPathOf(dataPath.context, dataPath.objectRoot), updatePath);
       }
     } else if (dataPath.value === null && this._objectLeaves.has(updatePath)) {
       // The source sent null for a whole object KIP stores as flattened leaves.
@@ -662,7 +656,7 @@ export class DataService implements OnDestroy {
   }
 
   private setMeta(meta: IMeta): void {
-    const metaPath = this.setPathContext(meta.context, meta.path);
+    const metaPath = fullPathOf(meta.context, meta.path);
     const pendingState = this._pendingPathStates.get(metaPath);
     let pathObject = this._skData.get(metaPath);
 
@@ -777,24 +771,6 @@ export class DataService implements OnDestroy {
     }
   }
 
-  private setSelfUrn(value: string) {
-    if (value !== "" && value !== null) {
-      console.debug('[Signal K Data Service] Setting self to: ' + value);
-      this._selfUrn = value;
-    } else {
-      console.error('[Signal K Data Service] Invalid self URN: ' + value);
-    }
-  }
-
-  private setPathContext(context: string, path: string): string {
-    return `${this.appContext(context)}.${path}`;
-  }
-
-  /** The context as the app knows it: `self` for this vessel, by its id or as `vessels.self`. */
-  private appContext(context: string): string {
-    return context === this._selfUrn || context === 'vessels.self' ? SELFROOTDEF : context;
-  }
-
   /**
    * Normalizes a prefix to a canonical dot-terminated form for fast startsWith checks.
    * Accepts wildcard forms like 'self.electric.battery.*' or 'self.electric.battery*'.
@@ -897,4 +873,8 @@ export class DataService implements OnDestroy {
     this._pathUpdates$?.complete();
     this._pathsRemoved$.complete();
   }
+}
+
+function fullPathOf(context: string, path: string): string {
+  return `${context}.${path}`;
 }

@@ -662,7 +662,6 @@ describe('WidgetDataDirective shared DataService registrations (real DataService
                         subscribeDataPathsUpdates: () => dataPathUpdates$.asObservable(),
                         subscribeMetadataUpdates: () => new Subject().asObservable(),
                         subscribeNotificationsUpdates: () => new Subject().asObservable(),
-                        subscribeSelfUpdates: () => new Subject().asObservable(),
                     },
                 },
                 { provide: UnitsService, useClass: FakeUnitsService }
@@ -738,7 +737,6 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
                         subscribeDataPathsUpdates: () => dataPathUpdates$.asObservable(),
                         subscribeMetadataUpdates: () => metadataUpdates$.asObservable(),
                         subscribeNotificationsUpdates: () => new Subject().asObservable(),
-                        subscribeSelfUpdates: () => new Subject().asObservable(),
                     },
                 },
                 { provide: UnitsService, useClass: FakeUnitsService }
@@ -966,7 +964,6 @@ describe('WidgetDataDirective releases everything when a widget goes (real DataS
                         subscribeDataPathsUpdates: () => dataPathUpdates$.asObservable(),
                         subscribeMetadataUpdates: () => new Subject().asObservable(),
                         subscribeNotificationsUpdates: () => new Subject().asObservable(),
-                        subscribeSelfUpdates: () => new Subject().asObservable(),
                     },
                 },
                 { provide: UnitsService, useClass: FakeUnitsService }

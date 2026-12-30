@@ -39,8 +39,6 @@ export class SignalKDeltaService implements OnDestroy {
   private _skValue$ = new Subject<IPathValueData>();
   // Signal K Metadata message stream Observer
   private _skMetadata$ = new Subject<IMeta>();
-  // Self URN message stream Observer
-  private _vesselSelfUrn$ = new Subject<string>();
   // local self URN to filter data based on root node (self or others)
   private _selfUrn?: string;
 
@@ -271,7 +269,6 @@ export class SignalKDeltaService implements OnDestroy {
 
     if (message.self) {
       this._selfUrn = message.self;
-      this._vesselSelfUrn$.next(message.self);
       console.log(`[Delta Service] Server Name: ${message.name ?? ''}, Version: ${message.version ?? ''}, Roles: ${JSON.stringify(message.roles ?? [])}`);
       return;
     }
@@ -294,7 +291,7 @@ export class SignalKDeltaService implements OnDestroy {
         const resolvedContext = this.resolveContext(context);
         update.values.forEach(item => {
           if (isNotification(item.path)) {
-            this._skNotificationsMsg$.next({ ...item, context: this.isSelf(context) ? 'self' : resolvedContext, timestamp: update.timestamp, source: update.$source });
+            this._skNotificationsMsg$.next({ ...item, context: resolvedContext, timestamp: update.timestamp, source: update.$source });
             return;
           }
 
@@ -459,15 +456,15 @@ export class SignalKDeltaService implements OnDestroy {
     return !context || context === this._selfUrn || context === 'vessels.self';
   }
 
+  /** The context as KIP names it: `self` for this vessel, in all that leaves this service. */
   private resolveContext(context?: string): string {
-    return context ?? this._selfUrn ?? 'vessels.self';
+    return !context || this.isSelf(context) ? 'self' : context;
   }
 
   public subscribeRequestUpdates(): Observable<ISignalKDeltaMessage> {
     return this._skRequests$.asObservable();
   }
 
-  /** The notifications of every vessel, with `self` as the context of this one. */
   public subscribeNotificationsUpdates(): Observable<INotificationDelta> {
     return this._skNotificationsMsg$.asObservable();
   }
@@ -478,10 +475,6 @@ export class SignalKDeltaService implements OnDestroy {
 
   public subscribeMetadataUpdates() : Observable<IMeta> {
     return this._skMetadata$.asObservable();
-  }
-
-  public subscribeSelfUpdates(): Observable<string> {
-    return this._vesselSelfUrn$.asObservable();
   }
 
   /**
@@ -502,7 +495,6 @@ export class SignalKDeltaService implements OnDestroy {
     this._skValue$.complete();
     this._skMetadata$.complete();
 
-    this._vesselSelfUrn$.complete();
     this.socketWS$?.complete();
   }
 }
