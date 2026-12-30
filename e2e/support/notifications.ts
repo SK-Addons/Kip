@@ -76,10 +76,11 @@ export class Signals {
    *
    * @param context The vessel.
    * @param values The values, by path; '' for what is at the root, such as the name.
+   * @param minutesAgo When they were measured: now, when left out.
    */
-  public send(context: string, values: Record<string, unknown>): void {
+  public send(context: string, values: Record<string, unknown>, minutesAgo = 0): void {
     this.socket.send(JSON.stringify({
-      context, updates: [{ $source: 'e2e', timestamp: new Date().toISOString(), values: Object.entries(values).map(([path, value]) => ({ path, value })) }]
+      context, updates: [{ $source: 'e2e', timestamp: new Date(Date.now() - minutesAgo * 60_000).toISOString(), values: Object.entries(values).map(([path, value]) => ({ path, value })) }]
     }));
   }
 

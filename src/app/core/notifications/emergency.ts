@@ -1,4 +1,5 @@
 import type { AisTrack, OwnShipState } from '../data/ais-processing.service';
+import { aisBeacon } from '../data/ais-beacon';
 import { mmsiOf } from '../data/vessel-name';
 import { angleTurn } from '../utils/angle.util';
 import { bearingBetween, distanceBetween, isPosition, type GeoPosition } from '../utils/geo.util';
@@ -46,8 +47,11 @@ export interface IEmergency {
   position: Required<GeoPosition> | null;
   /** The position is not a live one: it is the one of the call, or the vessel or the beacon went silent. */
   lastKnown: boolean;
-  /** When a vessel or a beacon that went silent gave its position, in ms since the epoch; null for any other. */
-  lastHeardAt: number | null;
+  /**
+   * When another vessel or a beacon gave its position, in ms since the epoch, silent or not: only KIP's plugin says that it is
+   * silent, and it may be off. Null for our boat, and for the position of a call.
+   */
+  positionAt: number | null;
   /** The true bearing to the position, in degrees. As the next ones, for our boat only when somebody is overboard. */
   bearing: number | null;
   /** In metres. */
@@ -64,9 +68,8 @@ const STOPPED_UNDER = 0.5 * 1852 / 3600;
 /** How far apart a position and a call may be, in ms, for the position to be the one of the call. */
 export const CALL_TOLERANCE_MS = 60_000;
 
-/** The MMSI of an AIS distress beacon, in a context or a path: a SART (970), a man overboard (972) or an EPIRB (974). */
-const BEACON = /[.:](97[024]\d{6})(?=\.|$)/;
-const MOB_BEACON = '972';
+/** The numbers of nine digits in a context or a path: what an MMSI looks like. */
+const MMSIS = /(?<=[.:])\d{9}(?=\.|$)/g;
 
 /**
  * The type of an emergency, by its path: `notifications.mob`, or one under it. A SART or an EPIRB raised there is a vessel or
@@ -74,7 +77,8 @@ const MOB_BEACON = '972';
  */
 export function emergencyType(item: INotification): TEmergencyType | null {
   const type = item.path.split('.')[1];
-  if (type === 'mob' && beaconOf(item)?.startsWith(MOB_BEACON) === false) return null;
+  const beacon = beaconOf(item);
+  if (type === 'mob' && beacon && aisBeacon(beacon) !== 'mob') return null;
   return Object.hasOwn(EMERGENCY_NAMES, type) ? type as TEmergencyType : null;
 }
 
@@ -86,7 +90,7 @@ export function emergencyType(item: INotification): TEmergencyType | null {
  * @example beaconOf(item) // '972123456', for notifications.mob.972123456
  */
 export function beaconOf({ context, path }: INotification): string | null {
-  return BEACON.exec(context === 'self' ? path : context)?.[1] ?? null;
+  return (context === 'self' ? path : context).match(MMSIS)?.find(mmsi => aisBeacon(mmsi)) ?? null;
 }
 
 /** Who speaks in an emergency. */

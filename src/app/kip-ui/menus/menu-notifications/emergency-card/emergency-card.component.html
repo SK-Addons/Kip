@@ -41,6 +41,7 @@
       @if (shows.eta; as eta) {
         <p class="eta"><span class="label">ETA</span><span class="time">{{ eta.time }}</span>@if (eta.speed) { <span class="label">{{ eta.speed }}</span> }</p>
       }
+      @if (shows.age) { <p class="age">{{ shows.age }}</p> }
     </div>
   }
   @if (shows.facts.length) { <fact-table class="box" [size]="boxSize()" [facts]="shows.facts" /> }

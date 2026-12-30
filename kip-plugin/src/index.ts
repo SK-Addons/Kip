@@ -6,6 +6,7 @@ import { SqliteHistoryStorageService } from './sqlite-history-storage.service';
 import { HistoryApi, ValuesRequest, ValuesResponse, PathsRequest, PathsResponse, ContextsRequest, ContextsResponse } from '@signalk/server-api/history';
 import { ELECTRICAL_METRICS, electricalRoot, historyPath, IElectricalTrackedDeviceRef, normalizeTrackedDeviceRefs, TElectricalFamilyKey } from './kip-series-contract';
 import { AisStatusService } from './ais-status.service';
+import { isInDistress } from './distress';
 
 type TSqliteModule = { DatabaseSync?: unknown; Database?: unknown } | null;
 type TGetSqliteModule = () => Promise<TSqliteModule>;
@@ -109,7 +110,7 @@ const start = (server: ServerAPI): Plugin => {
   const SQLITE_INIT_WAIT_TIMEOUT_MS = 5000;
   const MIN_NODE_SQLITE_VERSION = '22.5.0';
   let streamUnsubscribes: (() => void)[] = [];
-  const aisStatus = new AisStatusService(server, 'kip');
+  const aisStatus = new AisStatusService(server, 'kip', { isInDistress: context => isInDistress(server, context) });
   /** Display paths already declared event-driven this session (see declareDisplayPathEventDriven). */
   const declaredEventPaths = new Set<string>();
   let historyApiProviderRegistered = false;

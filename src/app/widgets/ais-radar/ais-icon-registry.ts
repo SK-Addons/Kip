@@ -1,3 +1,4 @@
+import { aisBeacon } from '../../core/data/ais-beacon';
 import {
   AisIconTargetKind,
   AisIconTargetState,
@@ -364,11 +365,8 @@ function normalizeMmsi(mmsi: string | number | null | undefined): string | null 
 }
 
 function resolveBeaconKey(mmsi: string | null): IconKey | null {
-  if (!mmsi) return null;
-  if (mmsi.startsWith('970')) return 'beacon/sart';
-  if (mmsi.startsWith('972')) return 'beacon/mob';
-  if (mmsi.startsWith('974')) return 'beacon/epirb';
-  return null;
+  const beacon = aisBeacon(mmsi ?? '');
+  return beacon && `beacon/${beacon}`;
 }
 
 function resolveAtonKey(typeId: number | null): IconKey {

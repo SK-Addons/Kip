@@ -85,8 +85,9 @@ and the other vessels' data come from `DataService` and `AisProcessingService`, 
 The bearing, the distance, the way to turn, the ETA and the position written in the box are always those of one target: a
 beacon's own position for a beacon, the vessel's for a vessel.
 
-**A vessel or a beacon that goes silent** (AIS status `lost`) keeps its position, its bearing and its distance as long as
-`AisProcessingService` keeps the target. The position is then written "Last known", with its age. A man overboard keeps
+**A vessel or a beacon that goes silent** (AIS status `lost`) keeps its position, its bearing and its distance. The
+position is then written "Last known", with its age. KIP's plugin does not remove it while the emergency lasts, as it does
+any other after 9 minutes; after about an hour without news, Signal K and the app forget it all the same. A man overboard keeps
 the position of the call instead (below).
 
 A value of our boat that Signal K timed out counts as missing. The boat is stopped under 0.5 knot over ground.
@@ -139,7 +140,7 @@ proceeding to your assistance").
 
 ### NT-3 Each step shows what serves its aim [ok, but for Assist: #1432]
 
-- **Know:** who, what, for how long, bearing, distance and ETA. The essentials, to take in several emergencies at a
+- **Know:** who, what, for how long, bearing, distance and ETA, with the age of the position they come from. The essentials, to take in several emergencies at a
   glance, and judge whether going there is reasonable.
 - **Decide:** the detail, enough to talk on the radio before committing: the same, with what helps to act (the way to turn,
   the ETA), and what is said in a call, in the order of a Mayday: vessel, call sign, MMSI, position,
@@ -321,11 +322,15 @@ notification that Signal K does not manage (without `id` or `status`) has only D
 
 | Label | On | It is |
 |---|---|---|
-| Position | An emergency | Where the vessel or the beacon is, live |
+| Position | An emergency of our boat | Where we are, live |
+| Position, with its age | Another vessel, or a beacon | Where it is, as it last said |
 | Last known | A man overboard | Where the vessel was at the call |
 | Last known, with its age | A vessel or a beacon that went silent | Where it was when it was last heard |
 | Raised at | A notification | Where our boat was when it was raised: the server adds it then |
 
+- **The age is always there** for another vessel or a beacon, "< 1 min ago" too: only KIP's plugin says that one went silent,
+  and the user may have disabled it. No emergency depends on the plugin. The app sets no limit after which a position is old:
+  the sailor sees its age, and judges.
 - **Emergencies** are written as they are said on the radio (IMO phrases): true bearing and longitude in three digits,
   nautical miles, knots, UTC, latitude and longitude on two lines. The arrow to the way to turn is the exception: it is for
   steering.

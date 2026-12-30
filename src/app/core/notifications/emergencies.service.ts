@@ -111,7 +111,7 @@ export class EmergenciesService {
       : isPosition(target?.position) ? coordinates(target.position) : null;
     return {
       item, type, source, position, lastKnown,
-      lastHeardAt: isSilent ? target.lastPositionAt ?? null : null,
+      positionAt: isCall || source === 'own' || !position ? null : target?.lastPositionAt ?? null,
       vessel: source === 'own' ? this.ownIdentity() : { ...vesselIdentity(item.context, target), ...(source === 'beacon' && { mmsi: beaconOf(item) }) },
       // Our own boat is where we are.
       ...wayTo(this.ownShip(), source === 'own' && !lastKnown ? null : position)
