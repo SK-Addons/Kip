@@ -27,6 +27,9 @@ const CHECK_ANSWER_TIMEOUT_MS = 5000;
 /** Request id of the check. No command has it: the server answers that it does not know it. */
 const CONNECTION_CHECK_ID = 'kip-connection-check';
 
+/** How long after the opening of the socket Signal K sends again what it already had. */
+const REPLAY_MS = 5_000;
+
 @Service({ autoProvided: false })
 export class SignalKDeltaService implements OnDestroy {
   private readonly _destroyRef = inject(DestroyRef); // Inject DestroyRef
@@ -96,6 +99,8 @@ export class SignalKDeltaService implements OnDestroy {
       .subscribe(() => this.openSocket('ConnectionStateMachine request'));
   }
 
+  /** When the current socket opened, on the clock of the page. */
+  private openedAt = -Infinity;
   /** The current socket opened, and has not been lost since. */
   private socketOpen = false;
   /** A connection was lost since startup: the next open checks the session again. */
@@ -112,6 +117,7 @@ export class SignalKDeltaService implements OnDestroy {
     // A session that changed while the socket was down (expired, or another user signed in in this browser) shows
     // now. The first open follows the startup's own check.
     this.socketOpen = true;
+    this.openedAt = performance.now();
     if (this.checkSessionOnOpen) void this.auth.refreshLoginStatus();
   }
 
@@ -291,7 +297,9 @@ export class SignalKDeltaService implements OnDestroy {
         const resolvedContext = this.resolveContext(context);
         update.values.forEach(item => {
           if (isNotification(item.path)) {
-            this._skNotificationsMsg$.next({ ...item, context: resolvedContext, timestamp: update.timestamp, source: update.$source });
+            this._skNotificationsMsg$.next({
+              ...item, context: resolvedContext, timestamp: update.timestamp, source: update.$source, replayed: performance.now() - this.openedAt < REPLAY_MS
+            });
             return;
           }
 

@@ -16,6 +16,11 @@ export interface INotificationDelta extends PathValue {
   source?: string;
   /** `self` for this vessel, else its Signal K context, such as `vessels.urn:mrn:imo:mmsi:123456789`. */
   context: string;
+  /**
+   * It came with the first messages of a connection: Signal K then sends again what it already had, some of it with the
+   * time of its last change. What it is about may have happened long before.
+   */
+  replayed: boolean;
 }
 
 /**

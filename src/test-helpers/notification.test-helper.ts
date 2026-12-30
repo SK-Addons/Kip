@@ -16,7 +16,7 @@ export const NOTIFICATION_STATUS = { silenced: false, acknowledged: false, canSi
  */
 export function fakeNotification({ value, ...rest }: FakeNotification = {}): INotification {
   return {
-    context: 'self', path: 'notifications.propulsion.port.temperature', since: '2026-01-01T00:00:00.000Z', fromZone: false, ...rest,
+    context: 'self', path: 'notifications.propulsion.port.temperature', since: '2026-01-01T00:00:00.000Z', live: true, fromZone: false, ...rest,
     value: { state: 'alarm', method: ['visual', 'sound'], message: 'Engine hot', id: 'a987be59', status: NOTIFICATION_STATUS, ...value }
   };
 }

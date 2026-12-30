@@ -11,6 +11,7 @@ import { DashboardHistorySeriesSyncService } from '../../../core/history/dashboa
 import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { DatasetStreamService } from '../../../core/history/dataset-stream.service';
 import { DialogService } from '../../../core/ui/dialog.service';
+import { EmergenciesService } from '../../../core/notifications/emergencies.service';
 import { NotificationOverlayService } from '../../../core/notifications/notification-overlay.service';
 import { NotificationsService } from '../../../core/notifications/notifications.service';
 import { RemoteDashboardsService } from '../../../core/dashboard/remote-dashboards.service';
@@ -27,7 +28,7 @@ const BADGE_OPEN_DELAY_MS = 300;
 /**
  * What KIP shows for the user's session: the side bars, the pages and dashboards, the configuration upgrade and
  * the alarm badge. It starts the session's services that always run (datasets, history
- * series, remote control, notifications, shortcuts).
+ * series, remote control, notifications, emergencies, shortcuts).
  */
 @Component({
   selector: 'kip-session-shell',
@@ -54,6 +55,7 @@ export class SessionShellComponent {
     // The session's services that always run, whatever the page.
     inject(DashboardHistorySeriesSyncService);
     inject(DatasetStreamService);
+    inject(EmergenciesService);
     inject(RemoteDashboardsService);
     inject(ShortcutsService);
 

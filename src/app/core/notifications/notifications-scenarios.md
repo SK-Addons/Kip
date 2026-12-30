@@ -17,7 +17,7 @@ To place a card or an idea: which family (NT-1), which vessel, which step (NT-2)
 | Emergency | A notification at the `emergency` level, whatever its path |
 | Type | What an emergency is. Ten are defined by Signal K: Man overboard, Fire, Flooding, Sinking, Listing, Grounding, Adrift, Collision, Piracy, Abandon ship |
 | Notification | In the rules below, any other level |
-| Beacon | An AIS man overboard beacon: a person in the water, whose vessel is not known. Listed with our boat's emergencies |
+| Beacon | An AIS distress beacon, by its MMSI: a man overboard (`972…`), a SART (`970…`) or an EPIRB (`974…`). Its vessel is not known. Listed with our boat's emergencies |
 | Our boat, other vessel | The notification's context: `self`, or another one (AIS, DSC) |
 | Panel | The notifications side bar, narrow (400px) or wide (720px, or what the screen leaves). A phone held upright has one width: the whole screen |
 | Time | How long a notification has been at its present level |
@@ -49,7 +49,7 @@ To place a card or an idea: which family (NT-1), which vessel, which step (NT-2)
   the message are rare, or repeat the type. A DSC call gives the vessel, its position and the type, nothing else. The
   heel, the depth, the drift and the wind come from our sensors, not from the notification.
 
-## 3. What KIP adds to an emergency [to do]
+## 3. What KIP adds to an emergency [ok]
 
 A notification says little: its type, its time, often a position. KIP works out the rest from the live data, in one place,
 `EmergenciesService` (`core/notifications/`), for the panel, the floating button and the Assist step.
@@ -60,12 +60,12 @@ and the other vessels' data come from `DataService` and `AisProcessingService`, 
 
 | What | From | Not shown when |
 |---|---|---|
-| Target position | Man overboard: see "Man overboard" below. Other vessel: its live position, else the one of the call | None is known |
+| Target position | Man overboard: see "Man overboard" below. Other vessel or beacon: its position in the AIS data, where Signal K puts the one of a DSC call too | None is known |
 | Bearing | Our position to the target's, true | A position is missing |
 | Distance | The same | The same |
 | Way to turn, its side | The bearing less our heading: `headingTrue`, else the course over ground while the boat moves | No heading and the boat is stopped: a wrong arrow is worse than none |
 | ETA | The distance at our present speed over ground, in a straight line | The boat is stopped, or there is no speed |
-| Heel, depth, wind | Our sensors | The boat does not have it |
+| Heel, depth, wind | Our sensors: the depth below the surface, else below the transducer; the true wind | The boat does not have it |
 | Course and speed, drift | Our course and speed over ground | There is no GPS |
 | Our name, call sign, MMSI, type, length | Our vessel's data in Signal K | It is not filled in |
 | Their name, call sign, MMSI, type, length | Their AIS data; a DSC call alone gives the MMSI | It was not received |
@@ -73,7 +73,11 @@ and the other vessels' data come from `DataService` and `AisProcessingService`, 
 The bearing, the distance, the way to turn, the ETA and the position written in the box are always those of one target: a
 beacon's own position for a beacon, the vessel's for a vessel.
 
-A value that Signal K timed out counts as missing. The boat is stopped under 0.5 knot over ground.
+**A vessel or a beacon that goes silent** (AIS status `lost`) keeps its position, its bearing and its distance as long as
+`AisProcessingService` keeps the target. The position is then written "Last known", with its age. A man overboard keeps
+the position of the call instead (below).
+
+A value of our boat that Signal K timed out counts as missing. The boat is stopped under 0.5 knot over ground.
 
 **Man overboard.** What it says depends on who speaks:
 
@@ -82,13 +86,19 @@ A value that Signal K timed out counts as missing. The boat is stopped under 0.5
 | Our boat (a button, through Signal K) or another (a DSC call) | I lost someone | Where that vessel was then. It does not move after | That vessel |
 | An AIS beacon (MMSI in `972…`), with a plugin that raises it | I am here | The beacon's, live by AIS | Not known |
 
-KIP keeps the position of another vessel's call when it arrives: that vessel's AIS reports then replace it in Signal K.
+KIP keeps the position of a call when it arrives: the vessel's next reports then replace it in Signal K. For another vessel,
+it is the one with the nearest time, a minute from the call at most. When none is, or when KIP cannot know the time of the
+call (it was already there when KIP connected, without `createdAt`), there is no position, no bearing and no distance: a later position under "Last known" would send the search to the
+wrong place.
+
+**A SART or an EPIRB** can be raised in the same place, `notifications.mob`. It is a beacon, live by AIS, but not a man
+overboard: it is an emergency of no known type, and its message is the title (NT-3).
 
 A beacon is listed with our boat's emergencies, with its detail at once: it may be one of the crew, and its short range
 makes us one of the nearest.
 
 The first line of the card says who speaks, and the box describes it. A vessel's position is written "Last known", so that
-nobody takes it for the person's present one, or for the boat's; a beacon's is "Position", with the beacon's MMSI.
+nobody takes it for the person's present one, or for the boat's; a beacon's is "Position" while it is heard, with the beacon's MMSI.
 
 ## 4. Rules of the panel
 
@@ -145,7 +155,8 @@ proceeding to your assistance").
   they are there.
 - **An emergency of no known type** has its message in the place of the type, and is otherwise the same. It may be a VHF
   distress call that does not say why, an EPIRB, a weather warning, or a zone the user set to `emergency`.
-- **Bearing and distance:** always for another vessel; for our boat, only for a man overboard.
+- **Bearing and distance:** always for another vessel or a beacon; for our boat, only for a man overboard. The table above is
+  not for a beacon, even one raised for our boat.
 
 ### NT-4 A notification says, then adds [ok]
 
@@ -294,6 +305,7 @@ Each button has one condition, the same for an emergency and a notification. Not
 |---|---|---|
 | Position | An emergency | Where the vessel or the beacon is, live |
 | Last known | A man overboard | Where the vessel was at the call |
+| Last known, with its age | A vessel or a beacon that went silent | Where it was when it was last heard |
 | Raised at | A notification | Where our boat was when it was raised: the server adds it then |
 
 - **Emergencies** are written as they are said on the radio (IMO phrases): true bearing and longitude in three digits,
