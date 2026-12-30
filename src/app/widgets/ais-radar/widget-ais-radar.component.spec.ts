@@ -183,5 +183,7 @@ describe('WidgetAisRadarComponent with stale own-ship data', () => {
     create('course-up');
     frames.splice(0).forEach(draw => draw(0));
     expect(host().querySelector('.radar-rotation')!.getAttribute('transform')).toBe('rotate(270)');
+    // Turned back by as much: what stays upright, such as a buoy.
+    expect(host().querySelector<SVGGElement>('.radar-rotation')!.style.getPropertyValue('--radar-view-rotation')).toBe('90deg');
   });
 });

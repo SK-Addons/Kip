@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
   <style>
     :root {
-      --icon-fill: #b1b1b1;
+      --icon-fill: var(--kip-grey-color, #b1b1b1);
       --icon-fill-opacity: 1;
       --icon-stroke-opacity: 1;
-      --icon-stroke: #00ffff;
+      --icon-stroke: var(--kip-blue-color, #00ffff);
       --icon-stroke-width: 0.75;
       --icon-stroke-dasharray: none;
     }
@@ -21,11 +21,11 @@
      transform="matrix(1.0989109,0,0,1.1103836,-1.2673173,0.3807347)">
     <path
        id="rect1"
-       style="fill:#ffffff;fill-opacity:0.983957;stroke:none;stroke-width:0.252692;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:0"
+       style="fill:var(--kip-grey-color, #ffffff);fill-opacity:0.983957;stroke:none;stroke-width:0.252692;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:0"
        d="m 9.7519531,8.9785156 v 0.3535156 l 4.1874999,2.6171878 h 0.451172 V 11.619141 L 10.164062,8.9785156 Z" />
     <path
        id="rect1-3"
-       style="fill:#ff0000;fill-opacity:0.983957;stroke:none;stroke-width:0.252692;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:0"
+       style="fill:var(--kip-zone-emergency-color, #ff0000);fill-opacity:0.983957;stroke:none;stroke-width:0.252692;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:0"
        d="m 10.167779,8.9793066 4.22657,2.6406054 V 8.9793066 Z m -0.4121198,0.353386 v 2.6171724 h 4.1875278 z" />
   </g>
 </svg>

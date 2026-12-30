@@ -1,14 +1,15 @@
+import { THEME_COLORS, type ITheme } from '../../core/theme/theme.service';
+
 export type AisIconTargetKind = 'moving' | 'fixed';
 export type AisIconTargetState = 'confirmed' | 'unconfirmed';
 export type AisIconCollisionRisk = 'none' | 'low' | 'high';
 
 export interface AisIconTheme {
   fill?: string;
-  auraColor?: string;
-  auraOpacity?: number;
   fillOpacity?: number;
   strokeOpacity?: number;
-  sizePx: number;
+  /** Its risk of collision, shown by waves around it. */
+  risk: AisIconCollisionRisk;
 }
 
 export interface AisIconThemeInput {
@@ -18,21 +19,31 @@ export interface AisIconThemeInput {
   collisionRiskRating?: number;
 }
 
+/** The name in `ITheme` of each colour variable. */
+const THEME_COLOR_NAMES = new Map(Object.entries(THEME_COLORS).map(([name, variable]) => [variable as string, name as keyof ITheme]));
+
 const DEFAULT_SVG_ICON_COLORS = {
-  fill: '#b1b1b1',
-  stroke: '#50505f'
+  fill: 'var(--kip-grey-color, #b1b1b1)',
+  stroke: 'var(--kip-grey-dim-color, #50505f)'
 };
 
 const DEFAULT_ICON_SIZE_PX = 24;
 const DEFAULT_STROKE_WIDTH = 1.6;
-const UNCONFIRMED_FILL = '#e6e6e6';
-const UNCONFIRMED_OPACITY = 0.15;
+const UNCONFIRMED_FILL = 'var(--kip-grey-color, #e6e6e6)';
+const UNCONFIRMED_OPACITY = 0.4;
 const DEFAULT_FILL_OPACITY = 1;
 const DEFAULT_STROKE_OPACITY = 1;
 export const COLLISION_RISK_HIGH_THRESHOLD = 15000;
 export const COLLISION_RISK_LOW_THRESHOLD = 25000;
-const AURA_OPACITY = 0.9;
-const AURA_SIZE_MULTIPLIER = 1.25;
+/** The colours of a collision risk: the waves around the icon and the target's vector. */
+export const HIGH_RISK_COLOR = 'var(--kip-ais-risk-high-color, red)';
+export const LOW_RISK_COLOR = 'var(--kip-ais-risk-low-color, yellow)';
+const CARD_COLOR = 'var(--kip-widget-card-background-color, black)';
+/** Size of an icon with waves, for a vessel of the same size as without: they need room around it. */
+const WAVES_ROOM = 1.5;
+/** Widths of the strokes that draw the waves, from the outer one in: a wave, then the gap inside it. */
+const LOW_RISK_WAVES = [6.8, 3.6];
+const HIGH_RISK_WAVES = [12.6, 9.4, ...LOW_RISK_WAVES];
 
 export function buildAisIconTheme(input: AisIconThemeInput): AisIconTheme {
   const isConfirmed = input.targetState === 'confirmed';
@@ -52,25 +63,39 @@ export function buildAisIconTheme(input: AisIconThemeInput): AisIconTheme {
     fillOpacity = 0;
   }
 
-  if (input.targetKind === 'moving' && collisionRisk !== 'none') {
-    return {
-      fill,
-      auraColor: collisionRisk === 'high' ? 'red' : 'yellow',
-      auraOpacity: AURA_OPACITY,
-      fillOpacity,
-      strokeOpacity,
-      sizePx: Math.round(DEFAULT_ICON_SIZE_PX * AURA_SIZE_MULTIPLIER)
-    };
-  }
+  return { fill, fillOpacity, strokeOpacity, risk: input.targetKind === 'moving' ? collisionRisk : 'none' };
+}
 
-  return { fill, fillOpacity, strokeOpacity, sizePx: DEFAULT_ICON_SIZE_PX };
+/**
+ * How much larger an icon is than its vessel: more than 1 when waves surround it.
+ *
+ * @example width = size * aisIconRoom(theme);
+ */
+export function aisIconRoom(theme: AisIconTheme): number {
+  return theme.risk === 'none' ? 1 : WAVES_ROOM;
 }
 
 export function applyAisIconTheme(svg: string, theme: AisIconTheme): string {
   const tokens = resolveIconTokens(svg, theme);
-  const sized = applySvgRootSize(svg, theme.sizePx);
-  const withAura = theme.auraColor ? injectAura(sized) : sized;
-  return injectSvgStyle(withAura, buildSvgTokenStyle(tokens));
+  const sized = applySvgRootSize(svg, DEFAULT_ICON_SIZE_PX * aisIconRoom(theme));
+  const withWaves = theme.risk === 'none' ? sized : injectWaves(sized, theme.risk);
+  return injectSvgStyle(withWaves, buildSvgTokenStyle(tokens));
+}
+
+/**
+ * Gives an icon the colours of KIP's theme. The icons take them as anything else in KIP (`var(--kip-green-color, #049931)`),
+ * but an image does not see the CSS variables of the page: their values are written in its place.
+ *
+ * @param svg The icon.
+ * @param theme The colours of the theme.
+ * @returns The icon, with a colour in place of each variable: its own fallback for one that the theme does not have.
+ * @example applyKipColors('<path fill="var(--kip-port-color, #d40000)"/>', theme) // '<path fill="#8F0000"/>'
+ */
+export function applyKipColors(svg: string, theme: ITheme): string {
+  return svg.replace(/var\((--kip-[a-z-]+),\s*([^)]+)\)/g, (_, variable: string, fallback: string) => {
+    const name = THEME_COLOR_NAMES.get(variable);
+    return (name && theme[name]) || fallback;
+  });
 }
 
 export function svgToDataUrl(svg: string): string {
@@ -109,8 +134,6 @@ function resolveIconTokens(svg: string, theme: AisIconTheme) {
     fill: resolveToken(theme.fill, existing.fill, DEFAULT_SVG_ICON_COLORS.fill),
     stroke: existing.stroke ?? DEFAULT_SVG_ICON_COLORS.stroke,
     strokeDasharray: existing.strokeStyle ?? 'solid',
-    auraColor: resolveToken(theme.auraColor, existing.auraColor, 'transparent'),
-    auraOpacity: resolveToken(theme.auraOpacity, existing.auraOpacity, 0),
     strokeWidth: existing.strokeWidth ?? DEFAULT_STROKE_WIDTH,
     fillOpacity: resolveToken(theme.fillOpacity, existing.fillOpacity, DEFAULT_FILL_OPACITY),
     strokeOpacity: resolveToken(theme.strokeOpacity, existing.strokeOpacity, DEFAULT_STROKE_OPACITY)
@@ -122,8 +145,6 @@ function extractIconTokens(svg: string) {
     fill: extractCssVar(svg, '--icon-fill'),
     stroke: extractCssVar(svg, '--icon-stroke'),
     strokeStyle: extractCssVar(svg, '--icon-stroke-dasharray'),
-    auraColor: extractCssVar(svg, '--icon-aura-color'),
-    auraOpacity: extractCssVarNumber(svg, '--icon-aura-opacity'),
     strokeWidth: extractCssVarNumber(svg, '--icon-stroke-width'),
     fillOpacity: extractCssVarNumber(svg, '--icon-fill-opacity'),
     strokeOpacity: extractCssVarNumber(svg, '--icon-stroke-opacity')
@@ -154,8 +175,6 @@ function buildSvgTokenStyle(tokens: {
   fill: string;
   stroke: string;
   strokeDasharray: string;
-  auraColor: string;
-  auraOpacity: number;
   strokeWidth: number;
   fillOpacity: number;
   strokeOpacity: number;
@@ -166,32 +185,37 @@ function buildSvgTokenStyle(tokens: {
     `--icon-fill-opacity: ${clampOpacity(tokens.fillOpacity)};`,
     `--icon-stroke: ${tokens.stroke};`,
     `--icon-stroke-dasharray: ${tokens.strokeDasharray};`,
-    `--icon-aura-color: ${tokens.auraColor};`,
-    `--icon-aura-opacity: ${clampOpacity(tokens.auraOpacity)};`,
     `--icon-stroke-width: ${tokens.strokeWidth};`,
     `--icon-stroke-opacity: ${clampOpacity(tokens.strokeOpacity)};`,
     '}'
   ].join('');
 }
 
-function injectAura(svg: string): string {
-  if (svg.includes('id="icon-aura"') || svg.includes("id='icon-aura'")) return svg;
+/**
+ * Draws the waves of a collision risk behind the vessel, one for a low risk and two for a high one: its own shape, with
+ * wide strokes one over the other. No filter nor blur, which cost a lot on a small device.
+ */
+function injectWaves(svg: string, risk: 'low' | 'high'): string {
   const box = extractViewBox(svg) ?? { minX: 0, minY: 0, width: 24, height: 24 };
-  const cx = box.minX + box.width / 2;
-  const cy = box.minY + box.height / 2;
-  const r = Math.min(box.width, box.height) / 2;
+  const color = risk === 'high' ? HIGH_RISK_COLOR : LOW_RISK_COLOR;
+  const shape = extractHull(svg) ?? `<circle cx="${box.minX + box.width / 2}" cy="${box.minY + box.height / 2}" r="${box.width * 0.43}" fill="${CARD_COLOR}" />`; // a distress beacon is round
+  const waves = (risk === 'high' ? HIGH_RISK_WAVES : LOW_RISK_WAVES)
+    .map((width, i) => `<g class="icon-wave" fill="none" stroke-linejoin="round" stroke="${i % 2 ? CARD_COLOR : color}" stroke-width="${width}">${shape}</g>`)
+    .join('');
 
-  const defs = [
-    '<defs>',
-    '<radialGradient id="icon-aura" cx="50%" cy="50%" r="50%">',
-    '<stop offset="0%" stop-color="var(--icon-aura-color)" stop-opacity="var(--icon-aura-opacity)" />',
-    '<stop offset="100%" stop-color="var(--icon-aura-color)" stop-opacity="0" />',
-    '</radialGradient>',
-    '</defs>'
-  ].join('');
+  const margin = (WAVES_ROOM - 1) / 2;
+  const viewBox = [box.minX - box.width * margin, box.minY - box.height * margin, box.width * WAVES_ROOM, box.height * WAVES_ROOM].join(' ');
+  return svg
+    .replace(/viewBox="[^"]*"/i, `viewBox="${viewBox}"`)
+    .replace(/<svg[^>]*>/i, match => `${match}${waves}`);
+}
 
-  const circle = `<circle class="icon-aura" cx="${cx}" cy="${cy}" r="${r}" fill="url(#icon-aura)" />`;
-  return svg.replace(/<svg[^>]*>/i, match => `${match}${defs}${circle}`);
+/** The outline of the vessel, without its colours: what the icon fills with `--icon-fill`, a path or a group of shapes. */
+function extractHull(svg: string): string | null {
+  const [, tag, attributes, content] = svg.match(/<(path|g)\b([^>]*fill="var\(--icon-fill\)"[^>]*?)\/?>(?:([\s\S]*?)<\/g>)?/i) ?? [];
+  if (tag === 'g') return content ?? null;
+  const d = attributes?.match(/\sd="([^"]+)"/)?.[1];
+  return d ? `<path d="${d}" />` : null;
 }
 
 function extractViewBox(svg: string): { minX: number; minY: number; width: number; height: number } | null {

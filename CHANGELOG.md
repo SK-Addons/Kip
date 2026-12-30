@@ -41,6 +41,8 @@
 * Heel gauge widget: the side reads Level when the number shown is 0.
 * Classic Steel widget: it shows the short unit, as the other gauges do (`kn`, not `knots`).
 * AIS Radar widget: the radar fades when your own position is stale, as the targets are placed around it. In course-up, it also fades when both your course and your heading are stale, and keeps the way it was turned. Its buttons stay readable.
+* AIS Radar widget: its icons follow the theme, and turn dark red in red night mode. Unconfirmed and lost targets are easier to see. A vessel that may collide with yours is surrounded by lines of its own shape, one yellow for a low risk and two red for a high one, in place of a round glow. The safe-water beacon and the preferred-channel beacons and marks show their own icons.
+* AIS Radar widget: aids to navigation and base stations stay upright in course-up, instead of leaning with the view.
 * AIS Radar widget: the details of a target show its speed in knots. Before, they showed metres per second under the name of knots.
 * Engine widget: a number past the end of the scale set in Signal K, or of the maximum RPM, stops at that end, like the needle or bar. On a dial with KIP's own scale, the number stays the true one.
 * Windsteer and Racesteer widgets: when data is stale, its marker or number leaves the dial, so an old direction is never shown among live ones. The readouts around the dial keep their last value, faded and hard to read on purpose.
