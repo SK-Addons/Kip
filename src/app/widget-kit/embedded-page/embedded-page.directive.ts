@@ -85,7 +85,7 @@ export class EmbeddedPageDirective {
   private readonly dashboard = inject(DashboardService);
   private readonly actions: Record<Direction, () => void> = {
     left: () => this.sidebars.swipeLeft(),
-    right: () => this.sidebars.toggleNotifications(),
+    right: () => this.sidebars.swipeRight(),
     up: () => this.dashboard.navigateToPreviousDashboard(),
     down: () => this.dashboard.navigateToNextDashboard()
   };

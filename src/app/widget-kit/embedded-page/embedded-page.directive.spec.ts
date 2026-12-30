@@ -22,7 +22,7 @@ const HEIGHT = 600;
 describe('EmbeddedPageDirective', () => {
   const actions = {
     swipeLeft: vi.fn(),
-    toggleNotifications: vi.fn(),
+    swipeRight: vi.fn(),
     navigateToPreviousDashboard: vi.fn(),
     navigateToNextDashboard: vi.fn()
   };
@@ -36,10 +36,10 @@ describe('EmbeddedPageDirective', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     handle.mockReturnValue(false);
-    const { swipeLeft, toggleNotifications, ...dashboard } = actions;
+    const { swipeLeft, swipeRight, ...dashboard } = actions;
     TestBed.configureTestingModule({
       providers: [
-        { provide: SidebarsService, useValue: { swipeLeft, toggleNotifications } },
+        { provide: SidebarsService, useValue: { swipeLeft, swipeRight } },
         { provide: DashboardService, useValue: dashboard },
         { provide: ShortcutsService, useValue: { handle } }
       ]
@@ -80,7 +80,7 @@ describe('EmbeddedPageDirective', () => {
 
   describe('swipes', () => {
     it.each([
-      ['right', [10, 300], [60, 10], 'toggleNotifications'],
+      ['right', [10, 300], [60, 10], 'swipeRight'],
       ['left', [790, 300], [-60, 10], 'swipeLeft'],
       ['bottom', [400, 590], [10, -60], 'navigateToPreviousDashboard'],
       ['top', [400, 10], [10, 60], 'navigateToNextDashboard'],
@@ -116,7 +116,7 @@ describe('EmbeddedPageDirective', () => {
       swipe(distance, duration + 1);
       expect(asked()).toEqual([]);
       swipe(distance, duration);
-      expect(asked()).toEqual(['toggleNotifications']);
+      expect(asked()).toEqual(['swipeRight']);
     });
 
     it('leaves two fingers to the page', () => {
@@ -141,7 +141,7 @@ describe('EmbeddedPageDirective', () => {
     it('works when the page stops the events', () => {
       body.addEventListener('pointerdown', event => event.stopPropagation());
       drag([10, 300], [100, 0], 120);
-      expect(asked()).toEqual(['toggleNotifications']);
+      expect(asked()).toEqual(['swipeRight']);
     });
 
     describe('keeps the browser from taking the finger', () => {
@@ -205,7 +205,7 @@ describe('EmbeddedPageDirective', () => {
   it('asks once after the page is loaded again', () => {
     load();
     drag([10, 300], [100, 0], 120);
-    expect(asked()).toEqual(['toggleNotifications']);
+    expect(asked()).toEqual(['swipeRight']);
   });
 
   it('stops with the widget', () => {
