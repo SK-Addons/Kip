@@ -34,7 +34,7 @@ Emergencies are written as they are said on the radio: true bearings, nautical m
 |---|---|
 | **Position** | Where the vessel or the beacon is now |
 | **Last known**, for a person overboard | Where the vessel was when it raised the alarm. **It is not where the person is now:** they drift. |
-| **Last known**, with an age | Where a vessel or a beacon was when it was last heard |
+| **Last known**, with an age | Where a vessel or a beacon was when it was last heard. KIP keeps it for about an hour. **It may have drifted since.** |
 
 A person overboard with an AIS beacon shows the position of the beacon, which follows the person as long as it is heard.
 

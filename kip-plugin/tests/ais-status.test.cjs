@@ -42,9 +42,9 @@ function createServer() {
   };
 }
 
-function createService(server) {
+function createService(server, options = {}) {
   const clock = { now: 1_000_000 };
-  const service = new AisStatusService(server, 'kip', { now: () => clock.now, checkIntervalMs: 60_000 });
+  const service = new AisStatusService(server, 'kip', { now: () => clock.now, checkIntervalMs: 60_000, ...options });
   return { service, clock };
 }
 
@@ -122,6 +122,26 @@ test('silent target becomes lost, then removed and forgotten', () => {
   assert.equal(statusOf(server, VESSEL), 'lost');
 
   clock.now += AIS_CLASS_THRESHOLDS.A.removeAfter - AIS_CLASS_THRESHOLDS.A.lostAfter;
+  service.checkStatus();
+  assert.equal(statusOf(server, VESSEL), 'remove');
+  assert.equal(service.trackedTargetCount, 0);
+});
+
+test('silent target in distress stays lost, and is removed once the distress is over', () => {
+  const server = createServer();
+  let distressed = VESSEL;
+  const { service, clock } = createService(server, { isInDistress: (context) => context === distressed });
+
+  service.onPosition(VESSEL);
+  service.onPosition(ATON);
+  clock.now += 2 * AIS_CLASS_THRESHOLDS.ATON.removeAfter;
+  service.checkStatus();
+  service.checkStatus();
+  assert.equal(statusOf(server, VESSEL), 'lost');
+  assert.equal(server.published.filter(({ status }) => status === 'lost').length, 1);
+  assert.equal(statusOf(server, ATON), 'remove');
+
+  distressed = null;
   service.checkStatus();
   assert.equal(statusOf(server, VESSEL), 'remove');
   assert.equal(service.trackedTargetCount, 0);

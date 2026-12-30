@@ -85,8 +85,9 @@ and the other vessels' data come from `DataService` and `AisProcessingService`, 
 The bearing, the distance, the way to turn, the ETA and the position written in the box are always those of one target: a
 beacon's own position for a beacon, the vessel's for a vessel.
 
-**A vessel or a beacon that goes silent** (AIS status `lost`) keeps its position, its bearing and its distance as long as
-`AisProcessingService` keeps the target. The position is then written "Last known", with its age. A man overboard keeps
+**A vessel or a beacon that goes silent** (AIS status `lost`) keeps its position, its bearing and its distance. The
+position is then written "Last known", with its age. KIP's plugin does not remove it while the emergency lasts, as it does
+any other after 9 minutes; after about an hour without news, Signal K and the app forget it all the same. A man overboard keeps
 the position of the call instead (below).
 
 A value of our boat that Signal K timed out counts as missing. The boat is stopped under 0.5 knot over ground.

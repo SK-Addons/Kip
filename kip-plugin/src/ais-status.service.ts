@@ -51,6 +51,8 @@ interface IPathValueEntry {
 export interface IAisStatusServiceOptions {
   now?: () => number;
   checkIntervalMs?: number;
+  /** Whether a target is in distress: silent, it then stays lost, and is not removed. Never, when left out. */
+  isInDistress?: (context: string) => boolean;
 }
 
 const isAisClass = (value: unknown): value is TAisClass =>
@@ -71,6 +73,7 @@ export class AisStatusService {
   private selfContext = '';
   private readonly now: () => number;
   private readonly checkIntervalMs: number;
+  private readonly isInDistress: (context: string) => boolean;
 
   constructor(
     private readonly server: ServerAPI,
@@ -79,6 +82,7 @@ export class AisStatusService {
   ) {
     this.now = options.now ?? Date.now;
     this.checkIntervalMs = options.checkIntervalMs ?? STATUS_CHECK_INTERVAL_MS;
+    this.isInDistress = options.isInDistress ?? (() => false);
   }
 
   public start(): void {
@@ -144,13 +148,13 @@ export class AisStatusService {
     this.setStatus(context, target, msgNo < thresholds.confirmAfterMsgs ? 'unconfirmed' : 'confirmed');
   }
 
-  /** Marks silent targets as lost, then removes them. */
+  /** Marks silent targets as lost, then removes them, but for those in distress: they are removed once it is over. */
   public checkStatus(): void {
     const now = this.now();
     this.targets.forEach((target, context) => {
       const thresholds = AIS_CLASS_THRESHOLDS[this.getAisClass(context)];
       const silence = now - target.lastPosition;
-      if (silence >= thresholds.removeAfter) {
+      if (silence >= thresholds.removeAfter && !this.isInDistress(context)) {
         this.setStatus(context, target, 'remove');
         this.targets.delete(context);
       } else if (silence >= thresholds.lostAfter) {
