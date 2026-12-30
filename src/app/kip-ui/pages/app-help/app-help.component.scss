@@ -1,10 +1,13 @@
+@use '../../../../styles-common/breakpoints';
+
 // The page's text: Markdown turned into HTML by ngx-markdown, out of reach of the component's own styles.
 :host ::ng-deep .markdown-content {
   display: block;
   height: calc(100% - 75px);
   width: 100%;
-  overflow-x: scroll;
-  padding: 25px;
+  overflow: auto;
+  padding: var(--kip-page-margin);
+  overflow-wrap: break-word; // a long address or path goes on to the next line
   font: var(--mat-sys-body-large);
   letter-spacing: var(--mat-sys-body-large-tracking);
   background: var(--mat-sys-surface-container);
@@ -44,6 +47,16 @@
     letter-spacing: var(--mat-sys-title-medium-tracking);
   }
 
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  // A Signal K path or a command in the text has no space to break at. A block of code scrolls instead.
+  :not(pre) > code {
+    overflow-wrap: anywhere;
+  }
+
   pre {
     padding: 1em;
     overflow-x: auto;
@@ -70,6 +83,20 @@
     text-align: left;
   }
 
+  // A table that is still too wide scrolls by itself: the text around it stays in place.
+  @include breakpoints.phone {
+    table {
+      display: block;
+      overflow-x: auto;
+      border: none; // the cells have theirs
+    }
+
+    table td,
+    th {
+      padding: 6px;
+    }
+  }
+
   table tr:nth-child(even) {
     background-color: var(--mat-sys-surface-container-high);
   }
@@ -88,6 +115,14 @@
   ol {
     margin-left: 2em;
     margin-bottom: 1em;
+  }
+
+  @include breakpoints.phone {
+    ul,
+    ol {
+      margin-left: 0;
+      padding-left: 1.5em;
+    }
   }
 
   blockquote {
