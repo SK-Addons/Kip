@@ -1,0 +1,50 @@
+// The dial of the steering widgets (Autopilot, Racesteer, Windsteer): the rim, the compass card, the wind and
+// current markers. One meaning, one colour, on every dial. What only one of them shows (waypoint, laylines, course)
+// is in its own styles.
+@use 'dial-rim';
+
+// ---- Compass card ----
+
+.contrast-text { fill: var(--kip-contrast-color); }
+.contrast-stroke { stroke: var(--kip-contrast-color); }
+
+// Without heading data, the dial keeps its ticks only: its letters and numbers would be wrong.
+.no-labels text {
+  visibility: hidden; // not display: the texts of the drawing set their own
+}
+
+// ---- Sides ----
+
+.port { stroke: var(--kip-port-color); }
+.starboard { stroke: var(--kip-starboard-color); }
+
+.wind-sector-port,
+.wind-sector-stbd {
+  fill-opacity: 0.5;
+  stroke: none;
+}
+
+.wind-sector-port { fill: var(--kip-port-color); }
+.wind-sector-stbd { fill: var(--kip-starboard-color); }
+
+// ---- Markers ----
+
+.app-wind { fill: var(--kip-orange-color); }
+.true-wind { fill: var(--kip-yellow-color); }
+
+// The letter on a marker.
+.card-color { fill: var(--kip-widget-card-background-color); }
+
+// Gradient stops.
+.drift-arrow { stop-color: var(--kip-blue-color); }
+
+// Drift speed sits on the current arrow (which always crosses the centre): a knock-out outline in the face colour
+// keeps it readable over the arrow.
+.drift-value {
+  font-size: 66.67px;
+  text-anchor: middle;
+  stroke: var(--kip-widget-card-background-color);
+  stroke-width: 10px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}

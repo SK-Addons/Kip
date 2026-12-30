@@ -36,7 +36,8 @@ Paths are from `src/app/widget-kit/`, here and in the rest of the page, unless t
 | A theme colour with an opacity, in a canvas | `withAlpha()` in `charts/gradient-fill.ts` |
 | Another widget inside this one | `<widget-embedded>` (Autopilot) |
 | A switch, push button or light | `<boolean-control>` |
-| Another dial | `gauges/_dial-surface.scss` and `gauges/dial-geometry.ts` |
+| The dial of a steering widget | `gauges/_steering-dial.scss`: its rim, card, sides, wind and current, in the same colours on every one (Windsteer, Racesteer, Autopilot) |
+| Another dial | `gauges/_dial-surface.scss` and `gauges/dial-geometry.ts`; the ring and face alone, `gauges/_dial-rim.scss` |
 | A card or marker that turns about the centre of a dial | `TurningElement` in `gauges/turning-element.ts` (Windsteer) |
 | A scale on an arc: band, ticks, numerals and needle | `gauges/arc-scale.ts` and `gauges/_arc-scale.scss` |
 | Readouts in the corners of a dial | `gauges/_corner-readout.scss` and `gauges/corner-readout.ts` |

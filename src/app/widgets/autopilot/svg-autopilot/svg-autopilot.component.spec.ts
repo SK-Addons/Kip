@@ -40,6 +40,16 @@ describe('SvgAutopilotComponent', () => {
     expect(angle()).toBe(160);
   });
 
+  it('keeps the size and place of the wind marker when it turns', () => {
+    set({ apMode: 'wind' });
+    const marker: SVGGElement = fixture.componentInstance['awaIndicator']().nativeElement;
+    expect(marker.getAttribute('transform')).toMatch(/^rotate\(30 /);
+    expect(marker.firstElementChild?.getAttribute('transform')).toMatch(/^matrix\(0\.7896/);
+
+    set({ appWindAngle: -45 });
+    expect(marker.firstElementChild?.getAttribute('transform')).toMatch(/^matrix\(0\.7896/);
+  });
+
   it('shows north as 0, not 360', () => {
     set({ compassHeading: 359.6, autopilotTarget: 359.7 });
     expect(fixture.componentInstance['compassAngle']()).toBe(0);
