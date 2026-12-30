@@ -14,7 +14,7 @@ export interface INotificationDelta extends PathValue {
   timestamp?: string;
   /** What raised it: Signal K's `$source`. */
   source?: string;
-  /** The Signal K context, such as `vessels.urn:mrn:imo:mmsi:123456789`. `DataService` gives `self` for this vessel. */
+  /** `self` for this vessel, else its Signal K context, such as `vessels.urn:mrn:imo:mmsi:123456789`. */
   context: string;
 }
 

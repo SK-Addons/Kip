@@ -29,6 +29,8 @@ describe('MenuNotificationsComponent', () => {
   const alarm = (value: Partial<ISignalKNotification>): INotification => ({
     context: 'self',
     path: 'notifications.propulsion.port.temperature',
+    since: '2026-01-01T00:00:00.000Z',
+    fromZone: false,
     value: {
       state: States.Alarm, method: ['visual', 'sound'], message: 'Engine hot',
       ...value

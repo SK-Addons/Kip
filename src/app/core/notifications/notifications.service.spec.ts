@@ -5,6 +5,7 @@ import { NEVER, Subject } from 'rxjs';
 import { NotificationsService } from './notifications.service';
 import { SoundService } from '../platform/sound.service';
 import { DataService } from '../data/data.service';
+import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { ConfigService } from '../config/config.service';
 import type { INotificationConfig } from '../interfaces/app-settings.interfaces';
 import { fakeConfigService, type IFakeConfigService } from '../../../test-helpers/config.test-helper';
@@ -77,10 +78,9 @@ describe('NotificationsService', () => {
     beforeEach(() => {
       messages = new Subject();
       TestBed.overrideProvider(DataService, { useValue: {
-        observePathUpdates: () => NEVER,
-        getNotificationMsgObservable: () => messages.asObservable(),
-        getNotificationMetaObservable: () => new Subject().asObservable()
+        observePathUpdates: () => NEVER
       } });
+      TestBed.overrideProvider(SignalKDeltaService, { useValue: { subscribeNotificationsUpdates: () => messages.asObservable() } });
     });
 
     const alarm = {
@@ -96,9 +96,9 @@ describe('NotificationsService', () => {
       messages.next({ context: 'self', path: 'notifications.engine.temp', value: alarm });
       messages.next({ context: 'self', path: 'notifications.engine.temp', value: { ...alarm, status: { ...alarm.status, acknowledged: true } } });
 
-      expect(latest()[0].value?.status?.acknowledged).toBe(true);
-      expect(latest()[0].value?.id).toBe(alarm.id);
-      expect(latest()[0].value?.location).toBe('Engine Room');
+      expect(latest()[0].value.status?.acknowledged).toBe(true);
+      expect(latest()[0].value.id).toBe(alarm.id);
+      expect(latest()[0].value.location).toBe('Engine Room');
     });
 
     it('keeps the notifications of two vessels apart when they have the same path', () => {
@@ -108,10 +108,10 @@ describe('NotificationsService', () => {
 
       messages.next({ context: 'self', path: 'notifications.mob', value: alarm });
       messages.next({ context: other, path: 'notifications.mob', value: { ...alarm, message: 'Theirs' } });
-      expect(latest().map(item => [item.context, item.value?.message])).toEqual([['self', 'High temp'], [other, 'Theirs']]);
+      expect(latest().map(item => [item.context, item.value.message])).toEqual([['self', 'High temp'], [other, 'Theirs']]);
 
       messages.next({ context: other, path: 'notifications.mob', value: null });
-      expect(latest().map(item => item.value?.message)).toEqual(['High temp', undefined]);
+      expect(latest().map(item => item.value.message)).toEqual(['High temp']);
     });
 
     it('forgets the notifications of other vessels once KIP no longer receives them', () => {
@@ -185,10 +185,9 @@ describe('NotificationsService', () => {
       TestBed.overrideProvider(ConfigService, { useValue: config });
       TestBed.overrideProvider(DataService, { useValue: {
         observePathUpdates: () => pathUpdates.asObservable(),
-        getPathMeta: (path: string) => meta[path] ?? null,
-        getNotificationMsgObservable: () => messages.asObservable(),
-        getNotificationMetaObservable: () => new Subject().asObservable()
+        getPathMeta: (path: string) => meta[path] ?? null
       } });
+      TestBed.overrideProvider(SignalKDeltaService, { useValue: { subscribeNotificationsUpdates: () => messages.asObservable() } });
     });
 
     /** Changes notification settings, as the Options page does. */

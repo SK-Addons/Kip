@@ -1,6 +1,6 @@
 <div class="notif-list">
   @for (menuItem of menuNotifications(); track menuItem.context + menuItem.path) {
-    @let state = menuItem.value?.state ?? 'normal';
+    @let state = menuItem.value.state;
     <div [class]="'notif-card state-' + state">
       <div class="notif-head">
         <mat-icon>{{ stateIcons[state] ?? 'info' }}</mat-icon>
@@ -9,11 +9,11 @@
           <time class="notif-time" [attr.datetime]="since">Since {{ since | date : timeFormat(since) }}</time>
         }
       </div>
-      @if (menuItem.value?.message) {
-        <div class="notif-text">{{ menuItem.value?.message }}@if (menuItem.value?.location) { · {{ menuItem.value?.location }}}</div>
+      @if (menuItem.value.message) {
+        <div class="notif-text">{{ menuItem.value.message }}@if (menuItem.value.location) { · {{ menuItem.value.location }}}</div>
       }
       <div class="notif-path">{{ menuItem.path | slice : 14 }}</div>
-      @if (menuItem.value?.status?.acknowledgedAt; as acknowledgedAt) {
+      @if (menuItem.value.status?.acknowledgedAt; as acknowledgedAt) {
         <div class="notif-path">Acknowledged {{ acknowledgedAt | date : 'shortTime' }}</div>
       }
       @let allowed = actions(menuItem.value);

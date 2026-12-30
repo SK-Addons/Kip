@@ -10,9 +10,10 @@ import { ConfigService } from '../config/config.service';
 import { ISoundLoop, SoundService, TSoundName } from '../platform/sound.service';
 import { INotificationConfig } from '../interfaces/app-settings.interfaces';
 import { DataService } from '../data/data.service';
+import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { isEqual } from 'lodash-es';
-import { ISkMetadata, ISignalKNotification, States, Methods } from '../interfaces/signalk-interfaces';
-import { IMeta, INotificationDelta } from '../interfaces/app-interfaces';
+import { ISignalKNotification, States, Methods, TState } from '../interfaces/signalk-interfaces';
+import { INotificationDelta } from '../interfaces/app-interfaces';
 
 /** The looping sound of each alarm track. Track 1000 is silence. */
 const alarmTrack: Record<number, TSoundName> = {
@@ -39,12 +40,11 @@ export interface INotification {
   /** The vessel it is about: `self` for this one, else its Signal K context. Two vessels may have the same path. */
   context: string;
   path: string;
-  value?: ISignalKNotification;
-  /** When it was raised, else when it came to its present state. Set with `value`. */
-  since?: string;
-  /** Whether a zone of its path raised it. Set with `value`. */
-  fromZone?: boolean;
-  meta?: ISkMetadata;
+  value: ISignalKNotification;
+  /** When it was raised, else when it came to its present state. */
+  since: string;
+  /** Whether a zone of its path raised it. */
+  fromZone: boolean;
 }
 
 /** What the active notifications amount to, for the badge and the sound: this vessel's, and the emergencies of the others. */
@@ -58,15 +58,9 @@ export interface INotificationInfo {
   isAlarmEmergency: boolean;
 }
 
-interface ISeverityLevel {
-  sound: number;
-  visual: number;
-}
-type IAlarmSeverities = Record<string, ISeverityLevel>;
-
 /**
- * The notifications of the session, and the alarm sound they ask for. Deltas arrive one by one from `DataService`; what
- * they leave is in signals, which the settings change too.
+ * The notifications of the session, and the alarm sound they ask for. Deltas arrive one by one from
+ * `SignalKDeltaService`; what they leave is in signals, which the settings change too.
  *
  * @example const count = inject(NotificationsService).info().alarmCount;
  */
@@ -76,7 +70,7 @@ export class NotificationsService {
   private readonly sound = inject(SoundService);
   private readonly data = inject(DataService);
 
-  private static readonly ALARM_SEVERITIES: IAlarmSeverities = {
+  private static readonly ALARM_SEVERITIES: Record<TState, { sound: number; visual: number }> = {
     normal: { sound: 0, visual: 0 },
     nominal: { sound: 0, visual: 0 },
     alert: { sound: 1, visual: 0 },
@@ -87,8 +81,8 @@ export class NotificationsService {
 
   private readonly _notifications = signal<INotification[]>([]);
   /**
-   * All known notifications, one per vessel and Signal K path; replaced at each change, never changed in place. One that
-   * was cleared stays without `value`, and one of which only the metadata came has none yet.
+   * The present notifications, one per vessel and Signal K path; replaced at each change, never changed in place. Empty while
+   * they are turned off in the settings.
    */
   public readonly notifications = this._notifications.asReadonly();
   /** Grows when the metadata of a zone's path changes: `DataService` keeps the metadata, without a signal. */
@@ -96,7 +90,7 @@ export class NotificationsService {
   /** Those that call the user, by a card or a sound. */
   private readonly alerts = computed(() => {
     this.zonesMeta();
-    return this._notifications().filter(item => !!item.value?.method?.length && !this.onlyColours(item));
+    return this._notifications().filter(item => !!item.value.method?.length && !this.onlyColours(item));
   });
   /**
    * The notifications to show in the panel, those of other vessels too: their method has `visual`, and the settings show
@@ -104,7 +98,7 @@ export class NotificationsService {
    */
   public readonly shown = computed(() => this.alerts().filter(({ value }) => {
     const { showNormalState, showNominalState } = this.config().devices;
-    if (!value?.state || (value.state === States.Normal && !showNormalState) || (value.state === States.Nominal && !showNominalState)) return false;
+    if (!value.state || (value.state === States.Normal && !showNormalState) || (value.state === States.Nominal && !showNominalState)) return false;
     return value.method.includes(Methods.Visual);
   }), { equal: isEqual });
   private readonly muted = signal(false);
@@ -117,16 +111,14 @@ export class NotificationsService {
   private _alarm: { track: number; loop: ISoundLoop } | null = null;
 
   constructor() {
-    const { data } = this;
     // Turned off in the settings, what arrives is ignored.
     const enabled = (): boolean => !this.config().disableNotifications;
-    data.getNotificationMsgObservable().pipe(filter(enabled), takeUntilDestroyed()).subscribe(msg => {
+    inject(SignalKDeltaService).subscribeNotificationsUpdates().pipe(filter(enabled), takeUntilDestroyed()).subscribe(msg => {
       this.processNotificationDeltaMsg(msg);
       // At once: a browser delays effects while KIP is hidden, and an alarm must not wait.
       this.playAlarm(this.track());
     });
-    data.getNotificationMetaObservable().pipe(filter(enabled), takeUntilDestroyed()).subscribe(meta => this.processNotificationDeltaMeta(meta));
-    data.observePathUpdates().pipe(filter(({ kind }) => kind === 'meta'), takeUntilDestroyed()).subscribe(({ fullPath }) => {
+    this.data.observePathUpdates().pipe(filter(({ kind }) => kind === 'meta'), takeUntilDestroyed()).subscribe(({ fullPath }) => {
       if (this._notifications().some(item => item.fromZone && isOwn(item) && dataPathOf(item) === fullPath)) this.zonesMeta.update(count => count + 1);
     });
     effect(() => {
@@ -150,7 +142,7 @@ export class NotificationsService {
   }
 
   /** Changes a notification, or adds it. */
-  private change({ context, path }: { context: string; path: string }, change: Pick<INotification, 'value' | 'since' | 'fromZone'> | Pick<INotification, 'meta'>): void {
+  private change({ context, path }: { context: string; path: string }, change: Omit<INotification, 'context' | 'path'>): void {
     const existing = this.find({ context, path });
     this._notifications.update(all => existing
       ? all.map(item => item === existing ? { ...item, ...change } : item)
@@ -159,7 +151,7 @@ export class NotificationsService {
 
   private infoOf(): INotificationInfo {
     const severities = (notifications: readonly INotification[]) =>
-      notifications.filter(concernsUs).flatMap(({ value }) => value ? [this.severityOf(value)] : []);
+      notifications.filter(concernsUs).map(({ value }) => this.severityOf(value));
     const shown = severities(this.shown());
     const audioSev = Math.max(0, ...severities(this.alerts()).map(({ aSev }) => aSev));
     const visualSev = Math.max(0, ...shown.map(({ vSev }) => vSev));
@@ -171,7 +163,7 @@ export class NotificationsService {
    * method in the metadata: only the metadata says whether the user asked to be called.
    */
   private onlyColours(notification: INotification): boolean {
-    if (!notification.fromZone || !isOwn(notification) || !notification.value) return false;
+    if (!notification.fromZone || !isOwn(notification)) return false;
     return !this.data.getPathMeta(dataPathOf(notification))?.[`${notification.value.state as States}Method`];
   }
 
@@ -180,17 +172,13 @@ export class NotificationsService {
 
     const existing = this.find(delta);
     if (delta.value === null) {
-      if (existing?.value) this.change(delta, { value: undefined, since: undefined, fromZone: undefined });
+      if (existing) this._notifications.update(all => all.filter(item => item !== existing));
       return;
     }
     if (!isNotificationValue(delta.value)) return;
     const fromZone = delta.source === ZONES_SOURCE;
-    if (existing?.value && existing.fromZone === fromZone && !hasChanged(existing.value, delta.value)) return;
+    if (existing && existing.fromZone === fromZone && !hasChanged(existing.value, delta.value)) return;
     this.change(delta, { value: delta.value, since: sinceOf(delta.value, delta.timestamp, existing), fromZone });
-  }
-
-  private processNotificationDeltaMeta({ context, path, meta }: IMeta) {
-    this.change({ context, path }, { meta });
   }
 
   private severityOf(value: ISignalKNotification): { aSev: number; vSev: number } {
@@ -250,13 +238,13 @@ function dataPathOf({ path }: INotification): string {
 
 /** Whether a notification counts for the badge and the sound. Another vessel's shows in the list, but only its emergency calls. */
 function concernsUs(notification: INotification): boolean {
-  return isOwn(notification) || notification.value?.state === States.Emergency;
+  return isOwn(notification) || notification.value.state === States.Emergency;
 }
 
 /** When a notification was raised, else when it came to its state: a later message of the same state keeps the time. */
 function sinceOf(value: ISignalKNotification, received: string | undefined, existing: INotification | undefined): string {
   if (isDate(value.createdAt)) return value.createdAt;
-  if (existing?.since && existing.value?.state === value.state) return existing.since;
+  if (existing?.value.state === value.state) return existing.since;
   return isDate(received) ? received : new Date().toISOString();
 }
 
