@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, input, model, signal, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, model, signal, untracked, viewChild } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
@@ -19,6 +19,9 @@ import { orderNotifications, type TNotificationSort } from '../notification-orde
 
 /** How often the durations of the cards are written again. */
 const CLOCK_MS = 10_000;
+
+/** What the list needs to scroll under the emergencies, in px: a card, and the start of the next one. */
+const LIST_ROOM = 165;
 
 /**
  * The cards of the notifications panel, in order (NT-5): the emergencies, the notifications of our boat, then those of the
@@ -66,12 +69,31 @@ export class NotificationListComponent {
     const byKey = new Map(this.known().map(emergency => [keyOf(emergency.item), emergency]));
     return this.sections().emergencies.map(item => byKey.get(keyOf(item))).filter(emergency => emergency !== undefined);
   });
+  protected readonly hasOthers = computed(() => this.sections().own.length > 0 || this.sections().others.length > 0);
+
+  private readonly urgent = viewChild<ElementRef<HTMLElement>>('urgent');
+  /** The room of the list, and the height of the emergencies. */
+  private readonly heights = signal({ room: 0, urgent: 0 }, { equal: isEqual });
+  /** In the wide panel, the emergencies stay in place while the list scrolls; only when they all fit, as none may be hidden. */
+  protected readonly pinned = computed(() => {
+    const { room, urgent } = this.heights();
+    return this.wide() && !this.inPlace() && urgent + (this.hasOthers() ? LIST_ROOM : 0) <= room;
+  });
+
   /** What Silence all silences: our boat's only, as the server's own `silenceAll` acts on every vessel. */
   protected readonly toSilence = computed(() => this.shown().filter(item => notificationButtons(item).silence === 'ready'));
 
   constructor() {
     const clock = setInterval(() => this.now.set(Date.now()), CLOCK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(clock));
+    effect(onCleanup => {
+      const urgent = this.urgent()?.nativeElement;
+      if (!urgent) return;
+      const observer = new ResizeObserver(() => this.heights.set({ room: this.host.clientHeight, urgent: urgent.offsetHeight }));
+      observer.observe(urgent);
+      observer.observe(this.host);
+      onCleanup(() => observer.disconnect());
+    });
   }
 
   /** The name of the vessel of a notification; empty for ours. */

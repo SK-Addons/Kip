@@ -217,6 +217,8 @@ One card in two sizes. NT-2 and NT-3 do not apply to it.
 ### NT-5 Order [ok]
 
 - Our boat first, the other vessels after, in each family.
+- **In the wide panel, the emergencies stay in place** while the notifications scroll under them; only when they all fit with
+  some of the list, as none may be hidden. **[ok]**
 - **Emergencies:** the oldest first, acknowledged or not: it has waited the longest. The sort does not touch them, so the
   one being handled does not move.
 - **Notifications:** by the sort the user chose, inside each vessel's section. Acknowledged or not changes nothing here
@@ -292,7 +294,7 @@ Each button has one condition, the same for an emergency and a notification. Not
   keeps it silent. Both end when KIP reloads: a sound cut and forgotten is a danger. **[ok]**
 - While the sound is cut, it shows: in the panel **[ok]**, and on the floating button when there is one **[to do]**.
 
-### NT-8 Writing and style, on every card [to do]
+### NT-8 Writing and style, on every card [ok]
 
 - Data that is missing has no line. Nothing is written twice, and no title is made up.
 - **The time:** "Since", in UTC, on an emergency, as on the radio; "Triggered", in the boat's time, on a notification.

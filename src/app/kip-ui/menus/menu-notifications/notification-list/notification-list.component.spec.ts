@@ -1,6 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '../../../../core/config/config.service';
 import { AisProcessingService } from '../../../../core/data/ais-processing.service';
 import { EmergenciesService } from '../../../../core/notifications/emergencies.service';
@@ -122,6 +122,40 @@ describe('NotificationListComponent', () => {
     details(1);
     expect(large()).toEqual([]);
     expect(fixture.componentInstance.wide()).toBe(false);
+  });
+
+  describe('the emergencies in the wide panel', () => {
+    /** As the browser would measure them. */
+    const measure = (room: number, urgent: number) => {
+      const observed: (() => void)[] = [];
+      vi.stubGlobal('ResizeObserver', class { constructor(callback: () => void) { observed.push(callback); } observe() { /* called by measure() */ } disconnect() { /* nothing to free */ } });
+      fixture = TestBed.createComponent(NotificationListComponent);
+      fixture.componentRef.setInput('sort', 'severity');
+      fixture.componentRef.setInput('wide', true);
+      return (...items: INotification[]) => {
+        show(...items);
+        vi.spyOn(fixture.nativeElement, 'clientHeight', 'get').mockReturnValue(room);
+        vi.spyOn(fixture.nativeElement.querySelector('.emergencies'), 'offsetHeight', 'get').mockReturnValue(urgent);
+        observed.forEach(callback => callback());
+        fixture.detectChanges();
+        return fixture.nativeElement.querySelector('.pinned') !== null;
+      };
+    };
+    const fire = own('fire', { state: 'emergency' });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('stay in place while the list scrolls, when they fit with some of the list', () => {
+      expect(measure(600, 400)(fire, own('engine'))).toBe(true);
+      expect(measure(600, 500)(fire, own('engine'))).toBe(false);
+      expect(measure(600, 500)(fire)).toBe(true);
+    });
+
+    it('scroll with the list in the narrow panel', () => {
+      const pinned = measure(600, 400);
+      fixture.componentRef.setInput('wide', false);
+      expect(pinned(fire, own('engine'))).toBe(false);
+    });
   });
 
   it('keeps the durations up to date', () => {
