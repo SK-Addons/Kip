@@ -66,23 +66,34 @@ describe('SignalkDeltaService', () => {
         expect(received).toEqual([{ context: SELF, source: 'n2k.1', path: 'notifications.mob', value: null, timestamp: LAST_READING_AT }]);
       }));
 
-    it('names this vessel self in its notifications, by its id, as vessels.self or without a context, and leaves out their metadata',
+    it('names this vessel self, by its id, as vessels.self or without a context, in all it gives',
       inject([SignalKDeltaService], (service: SignalKDeltaService) => {
-        const contexts: string[] = [], metadata: string[] = [];
-        service.subscribeNotificationsUpdates().subscribe(({ context }) => contexts.push(context));
-        service.subscribeMetadataUpdates().subscribe(({ path }) => metadata.push(path));
-        const other = 'vessels.urn:mrn:imo:mmsi:123456789';
+        const notifications: string[] = [], metadata: string[] = [];
+        service.subscribeNotificationsUpdates().subscribe(({ context }) => notifications.push(context));
+        service.subscribeMetadataUpdates().subscribe(({ context }) => metadata.push(context));
+        const other = 'vessels.urn:mrn:imo:mmsi:123456789', contexts = [SELF, 'vessels.self', undefined, other];
 
         receive(service, { self: SELF } as ISignalKDeltaMessage);
-        for (const context of [SELF, 'vessels.self', undefined, other]) {
-          receive(service, { ...delta([{ path: 'notifications.mob', value: null }]), context } as ISignalKDeltaMessage);
-        }
+        const values = contexts.flatMap(context => receive(service, { context, updates: [{
+          ...delta([{ path: 'notifications.mob', value: null }, { path: 'navigation.speedOverGround', value: 3 }]).updates![0],
+          meta: [{ path: 'navigation.speedOverGround', value: { description: '', units: 'm/s' } as ISkMetadata }]
+        }] } as ISignalKDeltaMessage));
+
+        const named = ['self', 'self', 'self', other];
+        expect(values.map(({ context }) => context)).toEqual(named);
+        expect(notifications).toEqual(named);
+        expect(metadata).toEqual(named);
+      }));
+
+    it('leaves out the metadata of the notifications',
+      inject([SignalKDeltaService], (service: SignalKDeltaService) => {
+        const metadata: string[] = [];
+        service.subscribeMetadataUpdates().subscribe(({ path }) => metadata.push(path));
+
         const meta = ['notifications.mob', 'navigation.speedOverGround'].map(path => ({ path, value: { description: '', units: 'm/s' } as ISkMetadata }));
         receive(service, { context: SELF, updates: [{ $source: 'n2k.1' as SourceRef, timestamp: DECLARED_AT as Timestamp, meta }] });
 
-        expect(contexts).toEqual(['self', 'self', 'self', other]);
-        expect(metadata.some(path => path.startsWith('notifications.'))).toBe(false);
-        expect(metadata.some(path => path.startsWith('navigation.speedOverGround'))).toBe(true);
+        expect(metadata).toEqual(['navigation.speedOverGround']);
       }));
 
     it('emits a timed-out value as null, stale since the update, with the last good reading timestamp',

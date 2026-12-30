@@ -15,7 +15,6 @@ describe('DataService', () => {
   let metadataUpdates$: Subject<IMeta>;
   // Deltas arrive as JSON: plain strings where server-api types brand them (Path, Timestamp…).
   let notificationUpdates$: Subject<{ context: string; path: string; value: unknown }>;
-  let selfUpdates$: Subject<string>;
 
   const subscription = signal<TSignalKSubscription>('all');
 
@@ -24,7 +23,6 @@ describe('DataService', () => {
     dataPathUpdates$ = new Subject<IPathValueData>();
     metadataUpdates$ = new Subject<IMeta>();
     notificationUpdates$ = new Subject<{ context: string; path: string; value: unknown }>();
-    selfUpdates$ = new Subject<string>();
 
     TestBed.configureTestingModule({
       providers: [
@@ -35,7 +33,6 @@ describe('DataService', () => {
             subscribeDataPathsUpdates: () => dataPathUpdates$.asObservable(),
             subscribeMetadataUpdates: () => metadataUpdates$.asObservable(),
             subscribeNotificationsUpdates: () => notificationUpdates$.asObservable(),
-            subscribeSelfUpdates: () => selfUpdates$.asObservable(),
           },
         },
         { provide: SignalKSubscriptionService, useValue: { subscription } },
