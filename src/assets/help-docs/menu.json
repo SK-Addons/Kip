@@ -16,7 +16,16 @@
     "title": "Chartplotter Mode",
     "file": "chartplotter.md"
   },
-  { "title": "Zones, Notifications and Highlights", "file": "zones.md" },
+  {
+    "title": "Zones and Notifications",
+    "items": [
+      { "title": "Zones and Highlights", "file": "zones.md" },
+      { "title": "Notifications Sidebar", "file": "notifications-sidebar.md" },
+      { "title": "Notifications", "file": "notifications.md" },
+      { "title": "Emergencies", "file": "emergencies.md" },
+      { "title": "Set Up Zones and Alarms", "file": "zones-setup.md" }
+    ]
+  },
   { "title": "Stale Data", "file": "stale-data.md" },
   { "title": "Digital Switching and PUT", "file": "putcontrols.md" },
   { "title": "Historical Widget Data", "file": "time-series.md" },

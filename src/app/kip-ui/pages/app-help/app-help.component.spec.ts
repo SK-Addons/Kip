@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppHelpComponent } from './app-help.component';
 import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { ApplicationRef, Component } from '@angular/core';
+import { ApplicationRef, Component, NO_ERRORS_SCHEMA } from '@angular/core';
+import { MarkdownComponent } from 'ngx-markdown';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
@@ -169,4 +170,41 @@ describe('AppHelpComponent', () => {
         expect(component['helpFiles']().length).toBe(0);
     });
 
+});
+
+describe('AppHelpComponent table of content', () => {
+    const menuItem = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-item')]
+        .find(item => item.textContent?.trim() === name);
+
+    it('opens the pages of a group in a submenu', async () => {
+        TestBed.configureTestingModule({
+            imports: [AppHelpComponent],
+            providers: [
+                { provide: ActivatedRoute, useValue: new MockActivatedRoute() },
+                provideHttpClient(withXhr(), withInterceptorsFromDi()),
+                provideHttpClientTesting()
+            ]
+        }).overrideComponent(AppHelpComponent, {
+            remove: { imports: [MarkdownComponent] },
+            add: { imports: [MarkdownStubComponent], schemas: [NO_ERRORS_SCHEMA] }
+        });
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const fixture = TestBed.createComponent(AppHelpComponent);
+        fixture.detectChanges();
+        TestBed.inject(HttpTestingController).expectOne('assets/help-docs/menu.json').flush([
+            { title: 'Welcome', file: 'welcome.md' },
+            { title: 'Group A', items: [{ title: 'Intro', file: 'intro.md' }] }
+        ]);
+        await fixture.whenStable();
+
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.mat-mdc-menu-trigger')!.click();
+        await fixture.whenStable();
+        expect(menuItem('Group A')?.disabled).toBe(false);
+        expect(menuItem('Intro')).toBeUndefined();
+
+        menuItem('Group A')!.click();
+        await fixture.whenStable();
+        menuItem('Intro')!.click();
+        expect(navigate).toHaveBeenCalledWith(['/help', 'intro']);
+    });
 });

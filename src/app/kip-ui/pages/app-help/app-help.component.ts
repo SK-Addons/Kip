@@ -1,4 +1,4 @@
-import { Component, inject, effect, signal, computed, DestroyRef } from '@angular/core';
+import { Component, inject, effect, signal, computed } from '@angular/core';
 import { MarkdownComponent } from 'ngx-markdown';
 import { httpResource } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
@@ -51,29 +51,10 @@ export class AppHelpComponent {
   protected readonly pageTitle = 'Help';
   private readonly _router = inject(Router);
   private readonly _route = inject(ActivatedRoute);
-  private readonly _destroyRef = inject(DestroyRef);
-  private readonly _isMobileMenuMode = signal<boolean>(this.detectMobileMenuMode());
   private readonly _selectedPageFromRoute = toSignal(
     this._route.paramMap.pipe(map(params => params.get('page'))),
     { initialValue: null }
   );
-
-  constructor() {
-    const mediaQuery = this.getMobileMenuMediaQuery();
-    if (mediaQuery === null) {
-      return;
-    }
-
-    this._isMobileMenuMode.set(mediaQuery.matches);
-    const updateMobileMode = (event: MediaQueryListEvent): void => {
-      this._isMobileMenuMode.set(event.matches);
-    };
-
-    mediaQuery.addEventListener('change', updateMobileMode);
-    this._destroyRef.onDestroy(() => {
-      mediaQuery.removeEventListener('change', updateMobileMode);
-    });
-  }
 
   // Resource for the help menu JSON (reactive & eagerly fetched)
   private readonly _helpMenuRes = httpResource<RawHelpMenuEntry[]>(() => 'assets/help-docs/menu.json');
@@ -115,7 +96,6 @@ export class AppHelpComponent {
 
   protected hasError = computed(() => this._helpMenuRes.error() != null);
   protected isLoading = computed(() => this._helpMenuRes.isLoading());
-  protected isMobileMenuMode = computed(() => this._isMobileMenuMode());
 
   protected isGroup(item: HelpMenuNode): item is HelpMenuGroup {
     return 'items' in item;
@@ -179,18 +159,5 @@ export class AppHelpComponent {
 
   private isValidLeaf(item: RawHelpMenuEntry): item is Required<Pick<RawHelpMenuEntry, 'title' | 'file'>> {
     return typeof item.title === 'string' && item.title.trim().length > 0 && typeof item.file === 'string' && item.file.trim().length > 0;
-  }
-
-  private detectMobileMenuMode(): boolean {
-    const mediaQuery = this.getMobileMenuMediaQuery();
-    return mediaQuery?.matches ?? false;
-  }
-
-  private getMobileMenuMediaQuery(): MediaQueryList | null {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return null;
-    }
-
-    return window.matchMedia('(max-width: 900px), (hover: none) and (pointer: coarse)');
   }
 }
