@@ -1,6 +1,6 @@
 // Shared look for SVG dial widgets: bezel ring, face, tick ring and the
-// centred label / value / unit stack. Colours follow KIP's canvas gauges:
-// the face is the widget card, the ring is the app background.
+// centred label / value / unit stack.
+@use 'dial-rim';
 
 :host {
   display: block;
@@ -14,9 +14,7 @@ svg {
   height: 100%;
 }
 
-.bezel { fill: var(--kip-widget-track-color); }
 .face {
-  fill: var(--kip-widget-card-background-color);
   stroke-width: 1.5;
 }
 

@@ -6,7 +6,7 @@ import { MatIcon } from '@angular/material/icon';
  * switch (`control`), a control's hint, smaller and closer to it.
  *
  * @example
- * <settings-warning>KIP history is not available: enable the KIP plugin on your Signal K server to use it.</settings-warning>
+ * <settings-warning>KIP recordings are not available: enable the KIP plugin on the server.</settings-warning>
  * <settings-dependent><settings-warning control>KIP isn't receiving sun data from Signal K.</settings-warning></settings-dependent>
  */
 @Component({

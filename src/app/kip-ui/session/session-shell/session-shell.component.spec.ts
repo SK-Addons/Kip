@@ -47,11 +47,11 @@ describe('SessionShellComponent', () => {
 
   it.each([[true, 1], [false, 0]] as const)('E6 tells that the device access ended, where no sign-in did (%s)', (ended, toasts) => {
     vi.spyOn(TestBed.inject(AuthenticationService), 'consumeDeviceAccessEnded').mockReturnValue(ended);
-    const show = vi.spyOn(TestBed.inject(ToastService), 'show').mockImplementation(() => undefined as never);
+    const announce = vi.spyOn(TestBed.inject(ToastService), 'announce').mockImplementation(() => undefined as never);
 
     TestBed.createComponent(SessionShellComponent).detectChanges();
 
-    expect(show.mock.calls.filter(call => call[3] === 'issue')).toHaveLength(toasts);
+    expect(announce).toHaveBeenCalledTimes(toasts);
   });
 
   it('takes the floating button away when the session ends', () => {
@@ -91,9 +91,9 @@ describe('SessionShellComponent', () => {
     expect(sidebars.actionsOpen()).toBe(false);
 
     swipe(100);
-    expect(sidebars.notificationsOpen()).toBe(true);
+    expect(sidebars.alertsOpen()).toBe(true);
     swipe(100);
-    expect(sidebars.notificationsOpen()).toBe(false);
+    expect(sidebars.alertsOpen()).toBe(false);
   });
 
   it('opens no side bar with a swipe on another page, and closes one that is open', async () => {
@@ -108,7 +108,7 @@ describe('SessionShellComponent', () => {
     expect(sidebars.actionsOpen()).toBe(false);
   });
 
-  it.each(['actions', 'notifications'])('opens the %s side bar with a shortcut, and closes it with Escape', name => {
+  it.each(['actions', 'alerts'])('opens the %s side bar with a shortcut, and closes it with Escape', name => {
     const fixture = TestBed.createComponent(SessionShellComponent);
     fixture.detectChanges();
     const bar: HTMLElement = fixture.nativeElement.querySelector(`.sidenav-${name}`);

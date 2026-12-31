@@ -66,10 +66,10 @@ export interface ToggleOption<C extends object = object> extends OptionBase<C, b
   remark?: string;
 }
 
-/** One value of a list. */
-export interface SelectOption<C extends object = object> extends FieldOption<C, string>, ColumnOption {
+/** One value of a list. A boolean, when its two values say more with a name each than as on and off. */
+export interface SelectOption<C extends object = object> extends FieldOption<C, string | boolean>, ColumnOption {
   kind: 'select';
-  choices: readonly { value: string; label: string }[];
+  choices: readonly { value: string | boolean; label: string }[];
 }
 
 /** One of the theme's colours. */

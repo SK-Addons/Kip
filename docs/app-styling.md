@@ -97,7 +97,7 @@ The margin around a page's content, under its header, depends on what the user d
 
 | Page | Token | Size | Pages |
 | ---- | ----- | ---- | ----- |
-| To read or fill in: text, forms, settings | `--kip-page-margin` | 24px | Options |
+| To read or fill in: text, forms, settings | `--kip-page-margin` | 24px | Options, Help |
 | To work in: a table, tiles, lists that need the room | `--kip-work-page-margin` | 16px | Data Inspector, Remote Control |
 
 ## Which shared piece

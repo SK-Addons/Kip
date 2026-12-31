@@ -12,6 +12,8 @@ export interface ToastSnackbarData {
   title?: string;
   /** The action only closes the toast (OK): no Cancel beside it. */
   acknowledgeOnly?: boolean;
+  /** False for no close button, on a toast without an action. */
+  closable?: boolean;
 }
 
 @Component({
@@ -31,6 +33,7 @@ export class ToastSnackbarComponent {
 
   protected readonly severity = computed<ToastSeverity>(() => this.data.severity ?? 'message');
   protected readonly hasAction = computed(() => !!this.data.action);
+  protected readonly closable = computed(() => !this.hasAction() && this.data.closable !== false);
   protected readonly title = computed(() => this.data.title ?? this.titleForSeverity(this.severity()));
   protected readonly icon = computed(() => this.iconForSeverity(this.severity()));
   protected readonly hostClass = computed(() => `toast-${this.severity()}`);

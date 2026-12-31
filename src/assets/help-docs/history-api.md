@@ -39,9 +39,9 @@ Currently, two plugins support History API v2:
 
 A Signal K server can run several History API providers. One of them is the server's default: it answers every request that does not name a provider.
 
-Each display picks the provider in **Options › Display › Widgets**, **Read widget history from**, under **Show widget history**:
-- **KIP:** KIP asks its own provider by name, whatever the server's default is.
-- **Server default:** KIP asks the server's default provider.
+Each display picks the provider in **Options › Display › Widgets**, **Trend data source**, under **Quick trend charts**:
+- **KIP recordings:** KIP asks its own provider by name, whatever the server's default is.
+- **Server's default history provider:** KIP asks the server's default provider.
 
 When a widget's path uses a specific source instead of **default**, KIP asks the provider for that source only. Your provider must record the source of each value (signalk-to-influxdb2 does). If it has nothing for that source, the chart starts from live data. With **default**, KIP asks for the path without a source and the provider returns what it recorded.
 

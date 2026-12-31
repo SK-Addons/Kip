@@ -3,7 +3,7 @@ import { DatasetStreamService, IDatasetServiceDatapoint } from '../../core/histo
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject, Subject, Observable } from 'rxjs';
 import { WidgetDataDirective } from './widget-data.directive';
-import { DataService, IPathUpdate } from '../../core/data/data.service';
+import { DataService, emptyPathUpdate, IPathUpdate } from '../../core/data/data.service';
 import { SignalKDeltaService } from '../../core/signalk/signalk-delta.service';
 import { UnitsService } from '../../core/data/units.service';
 import { IDataStreamLoss } from '../../core/signalk/connection-state-machine.service';
@@ -515,6 +515,36 @@ describe('WidgetDataDirective', () => {
 
         directive.applyDataConfigDiff(makeCfg({ path: '' as string }));
         expect(meta()).toBeNull();
+    });
+});
+
+describe('WidgetDataDirective.chartedZones', () => {
+    it('gives the zones of the path in the unit of the chart, follows another path, and none while the widget ignores them', () => {
+        const updates = new Map<string, BehaviorSubject<IPathUpdate>>();
+        const readPath = vi.fn((path: string) => {
+            const meta = { zones: [{ state: 'warn', lower: path === 'self.a' ? 2 : 3 }] };
+            const subject = new BehaviorSubject({ ...emptyPathUpdate(), meta } as unknown as IPathUpdate);
+            updates.set(path, subject);
+            return subject;
+        });
+        TestBed.configureTestingModule({
+            providers: [WidgetDataDirective, { provide: DataService, useValue: { readPath } },
+                { provide: UnitsService, useValue: { convertToUnit: (_unit: string, value: number) => value * 10, getSymbol: () => 'u' } }]
+        });
+        const path = signal('self.a');
+        const directive = TestBed.inject(WidgetDataDirective);
+        const zones = directive.chartedZones(() => ({ path: path(), source: null, unit: 'x10' }));
+        TestBed.tick();
+        expect(zones()).toEqual([{ state: 'warn', lower: 20 }]);
+        expect(readPath).toHaveBeenLastCalledWith('self.a', 'default');
+
+        path.set('self.b');
+        TestBed.tick();
+        expect(zones()).toEqual([{ state: 'warn', lower: 30 }]);
+        expect(updates.get('self.a')?.observed).toBe(false);
+
+        directive.applyDataConfigDiff({ ignoreZones: true } as WidgetConfig);
+        expect(zones()).toEqual([]);
     });
 });
 

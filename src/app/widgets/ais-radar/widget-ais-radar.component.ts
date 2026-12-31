@@ -16,10 +16,13 @@ import { ToastService } from '../../core/ui/toast.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { FALLBACK_ICON_URL, isStationaryNavState, resolveIconKey, resolveOwnShipIconDataUrl, resolveThemedIconDataUrl, VESSEL_ICON_KEYS, VesselIconKey, vesselTypeLabel } from './ais-icon-registry';
-import { COLLISION_RISK_HIGH_THRESHOLD, COLLISION_RISK_LOW_THRESHOLD } from './ais-svg-icon.util';
+import { fallbackIconUrl, isStationaryNavState, resolveIconKey, resolveOwnShipIconDataUrl, resolveThemedIcon, VESSEL_ICON_KEYS, VesselIconKey, vesselTypeLabel } from './ais-icon-registry';
+import { collisionRiskOf, RISK_COLORS } from './ais-svg-icon.util';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { DEFAULT_CONFIG, type AisRadarConfig, type ViewMode } from './widget-ais-radar.config';
+
+/** A target's vector without a collision risk. */
+const DEFAULT_VECTOR_COLOR = 'var(--kip-grey-dim-color)';
 
 type RadarFilterKey = 'anchoredMoored' | 'noCollisionRisk' | 'allAton' | 'allButSar' | 'allVessels';
 
@@ -41,7 +44,8 @@ interface RenderTarget {
   raw: AisTrack;
   x: number;
   y: number;
-  heading: number;
+  /** Null for what has no orientation, such as a buoy: upright whichever way the view is turned. */
+  heading: number | null;
   status: string | undefined;
   aisClass: string | undefined;
   type: string;
@@ -168,6 +172,8 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   private rotationGroup?: Selection<SVGGElement, unknown, null, undefined>;
   private vectorsLayer?: Selection<SVGGElement, unknown, null, undefined>;
   private targetsLayer?: Selection<SVGGElement, unknown, null, undefined>;
+  /** The icons that turn back as the view turns, to stay upright. */
+  private uprightIcons?: Selection<SVGImageElement, RenderTarget, SVGGElement, unknown>;
   private selectedLayer?: Selection<SVGGElement, unknown, null, undefined>;
   private ownShipLayer?: Selection<SVGGElement, unknown, null, undefined>;
   private viewRotationSmoothed: number | null = null;
@@ -178,11 +184,13 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   private renderFrame: number | null = null;
   private rotationFrameTimer: number | null = null;
   private iconRenderTimer: number | null = null;
-  private readonly iconCache = new Map<string, { signature: string; icon: { href: string | null; scale: number } }>();
+  private readonly iconCache = new Map<string, { signature: string; theme: ITheme; icon: { href: string | null; scale: number } }>();
   private readonly targetCache = new Map<string, CachedTargetSeed>();
   private lastOriginKey: string | null = null;
   private ringCache: RingCache | null = null;
   private ownShipIconHref: string | null = null;
+  /** The own-ship icon could not be downloaded: a later render asks again. */
+  private ownShipIconMissing = false;
   protected readonly menuItems = signal<TargetMenuItem[]>([]);
   private menuPoint: { x: number; y: number } | null = null;
   private lastRenderTargets: RenderTarget[] = [];
@@ -221,7 +229,10 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     this.warnIfRemoteDataDisabled();
-    this.loadOwnShipIcon();
+    effect(() => {
+      const theme = this.theme();
+      untracked(() => this.loadOwnShipIcon(theme));
+    });
     effect(() => {
       const size = this.hostSize();
       const cfg = this.config();
@@ -254,10 +265,12 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     );
   }
 
-  private loadOwnShipIcon(): void {
+  private loadOwnShipIcon(theme: ITheme): void {
     this.ngZone.runOutsideAngular(() => {
-      void resolveOwnShipIconDataUrl().then(href => {
-        const shown = href ?? FALLBACK_ICON_URL;
+      void resolveOwnShipIconDataUrl(theme).then(href => {
+        if (theme !== this.theme()) return; // the theme changed meanwhile
+        this.ownShipIconMissing = !href;
+        const shown = href ?? fallbackIconUrl(theme);
         if (shown === this.ownShipIconHref) return;
         this.ownShipIconHref = shown;
         this.scheduleRenderDebounced();
@@ -391,6 +404,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     this.svg.attr('viewBox', `${-width / 2} ${-height / 2} ${width} ${height}`);
     this.root.attr('transform', `scale(${scale})`);
     this.rotationGroup.attr('transform', `rotate(${normalizeAngle(-viewRotation)})`);
+    this.uprightIcons?.attr('transform', `rotate(${normalizeAngle(viewRotation)})`);
     const ownShipRotation = normalizeAngle((orientation ?? 0) - viewRotation);
     // Rings/labels/own-ship icon only change with data (size/range/theme/showSelf),
     // never with rotation — so rebuild them only on a data change and just
@@ -410,7 +424,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
         const maxRangeNm = (maxRingRadius / radius) * rangeNm;
         // Targets are built NORTH-UP (viewRotation = 0); the rotation group
         // applies the course-up rotation as a single transform.
-        const renderTargets = this.buildTargets(targets, ownShip.position, rangeNm, maxRangeNm, radius, 0, radarCfg);
+        const renderTargets = this.buildTargets(targets, ownShip.position, rangeNm, maxRangeNm, radius, 0, radarCfg, theme);
         this.lastRenderTargets = renderTargets;
         this.lastRenderScale = scale;
         this.lastRenderSize = size;
@@ -534,7 +548,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
 
     centerSelection.exit().remove();
 
-    if (this.ownShipIconHref === FALLBACK_ICON_URL) this.loadOwnShipIcon();
+    if (this.ownShipIconMissing) this.loadOwnShipIcon(this.theme());
     const ownShipSelection = this.ownShipLayer!
       .selectAll<SVGGElement, { size: number }>('g.radar-ownship')
       .data(showSelf ? [{ size: this.resolveOwnShipBaseSize(scale) }] : []);
@@ -670,7 +684,8 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     maxRangeNm: number,
     radius: number,
     viewRotation: number,
-    cfg: AisRadarConfig['ais']
+    cfg: AisRadarConfig['ais'],
+    theme: ITheme
   ): RenderTarget[] {
     const showLost = cfg.showLostTargets;
     const showUnconfirmed = cfg.showUnconfirmedTargets;
@@ -732,11 +747,11 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
 
       if (cached.distanceNm > maxRangeNm) continue;
 
-      const { href: iconHref, scale: iconScale } = this.resolveIconCached(track);
+      const { href: iconHref, scale: iconScale } = this.resolveIconCached(track, theme);
       const angle = normalizeAngle(cached.bearing - viewRotation);
       const { x, y } = this.polarToCartesian(angle, cached.distanceNm, rangeNm, radius);
       const heading = track.type === 'aton' || track.type === 'basestation'
-        ? 0
+        ? null
         : normalizeAngle((cached.trackHeading ?? cached.trackCog ?? 0) - viewRotation);
       const className = this.buildClassName({
         id: track.id,
@@ -900,7 +915,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       .attr('y1', d => d.y1)
       .attr('x2', d => d.x2)
       .attr('y2', d => d.y2)
-      .style('stroke', d => d.stroke ?? '#50505f')
+      .style('stroke', d => d.stroke ?? DEFAULT_VECTOR_COLOR)
       .style('stroke-width', 2)
       .style('opacity', 1)
       .style('stroke-dasharray', '15, 7');
@@ -918,8 +933,8 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       .attr('cx', d => d.x2)
       .attr('cy', d => d.y2)
       .attr('r', 2.5)
-      .style('fill', d => d.stroke ?? '#50505f')
-      .style('stroke', d => d.stroke ?? '#50505f')
+      .style('fill', d => d.stroke ?? DEFAULT_VECTOR_COLOR)
+      .style('stroke', d => d.stroke ?? DEFAULT_VECTOR_COLOR)
       .style('stroke-width', 2)
       .style('opacity', 1)
       .style('stroke-dasharray', '15, 7');
@@ -950,10 +965,12 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     const merged = enter.merge(selection as Selection<SVGGElement, RenderTarget, SVGGElement, unknown>);
 
     merged
-      .attr('transform', d => `translate(${d.x}, ${d.y}) rotate(${d.heading})`)
+      .attr('transform', d => `translate(${d.x}, ${d.y}) rotate(${d.heading ?? 0})`)
       .attr('class', d => `target ${d.className}`);
 
-    merged.select<SVGImageElement>('image.target-icon')
+    const icons = merged.select<SVGImageElement>('image.target-icon');
+    icons
+      .attr('transform', d => d.heading === null ? `rotate(${normalizeAngle(this.lastViewRotation)})` : null)
       .attr('href', d => d.iconHref ?? null)
       .attr('xlink:href', d => d.iconHref ?? null)
       .attr('display', d => (d.iconHref ? null : 'none'))
@@ -961,6 +978,8 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       .attr('height', d => baseSize * d.iconScale)
       .attr('x', d => -(baseSize * d.iconScale) / 2)
       .attr('y', d => -(baseSize * d.iconScale) / 2);
+
+    this.uprightIcons = icons.filter(d => d.heading === null);
 
     merged.select('title')
       .text(d => `${d.raw.name ?? d.raw.mmsi ?? 'AIS Target'}`);
@@ -1013,7 +1032,9 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   private handleTargetClick(event: MouseEvent, target: RenderTarget): void {
     const menuItems = this.resolveMenuItems(event, target);
     if (menuItems.length <= 1) {
-      this.openTargetDialog(target.raw, target.iconHref);
+      // The nearest one: the click may be on the empty part of the icon of another.
+      const nearest = menuItems[0];
+      this.openTargetDialog(nearest.target, nearest.iconHref);
       return;
     }
 
@@ -1130,18 +1151,19 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       : base;
   }
 
-  private resolveIconCached(track: AisTrack): { href: string | null; scale: number } {
+  private resolveIconCached(track: AisTrack, theme: ITheme): { href: string | null; scale: number } {
     const signature = this.buildIconSignature(track);
     const cached = this.iconCache.get(track.id);
-    if (cached && cached.signature === signature) return cached.icon;
+    if (cached && cached.signature === signature && cached.theme === theme) return cached.icon;
 
     const scale = this.resolveIconScale(track.type);
-    const pendingIcon = { href: cached?.icon.href ?? null, scale };
-    this.iconCache.set(track.id, { signature, icon: pendingIcon });
+    // The icon shown until the new one is ready, at its own size.
+    const pendingIcon = cached?.icon ?? { href: null, scale };
+    this.iconCache.set(track.id, { signature, theme, icon: pendingIcon });
 
     const iconStatus = track.ais.status === 'remove' ? undefined : track.ais.status;
     this.ngZone.runOutsideAngular(() => {
-      void resolveThemedIconDataUrl({
+      void resolveThemedIcon({
         mmsi: track.mmsi ?? '',
         type: track.type,
         navState: this.isVesselLike(track) ? track.navState : undefined,
@@ -1149,14 +1171,14 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
         atonTypeId: this.isAton(track) ? track.typeId : undefined,
         status: iconStatus,
         collisionRiskRating: this.isVesselLike(track) ? track.closestApproach?.collisionRiskRating : undefined
-      }).then(href => {
+      }, theme).then(icon => {
         const current = this.iconCache.get(track.id);
-        if (!current || current.signature !== signature) return;
+        if (!current || current.signature !== signature || current.theme !== theme) return;
         // Not downloaded: a later render asks again.
-        if (!href) current.signature = '';
-        const shown = href ?? FALLBACK_ICON_URL;
-        if (shown === current.icon.href) return;
-        current.icon = { href: shown, scale };
+        if (!icon) current.signature = '';
+        const { href, room } = icon ?? { href: fallbackIconUrl(theme), room: 1 };
+        if (href === current.icon.href) return;
+        current.icon = { href, scale: scale * room };
         this.scheduleRenderDebounced();
       });
     });
@@ -1214,13 +1236,9 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   }
 
   private resolveTargetVectorStroke(track: AisVessel | AisSar): string {
-    if (track.ais.status !== 'confirmed') return '#50505f';
-    const rating = track.closestApproach?.collisionRiskRating;
-    const numericRating = typeof rating === 'number' ? rating : Number(rating);
-    if (!Number.isFinite(numericRating)) return '#50505f';
-    if (numericRating < COLLISION_RISK_HIGH_THRESHOLD) return 'red';
-    if (numericRating < COLLISION_RISK_LOW_THRESHOLD) return 'yellow';
-    return '#50505f';
+    if (track.ais.status !== 'confirmed') return DEFAULT_VECTOR_COLOR;
+    const risk = collisionRiskOf(track.closestApproach?.collisionRiskRating);
+    return risk === 'none' ? DEFAULT_VECTOR_COLOR : RISK_COLORS[risk];
   }
 
   private shouldFilterTarget(track: AisTrack): boolean {
@@ -1267,14 +1285,10 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   }
 
   private isNoCollisionRisk(track: AisVessel | AisSar): boolean {
-    const rating = track.closestApproach?.collisionRiskRating;
     if (!Object.prototype.hasOwnProperty.call(track.closestApproach ?? {}, 'collisionRiskRating')) {
       return false;
     }
-    if (rating === null || rating === undefined) return true;
-    const numericRating = typeof rating === 'number' ? rating : Number(rating);
-    if (!Number.isFinite(numericRating)) return true;
-    return numericRating >= COLLISION_RISK_LOW_THRESHOLD;
+    return collisionRiskOf(track.closestApproach?.collisionRiskRating) === 'none';
   }
 
   private resolveVesselIconKey(track: AisTrack): VesselIconKey | null {

@@ -6,12 +6,21 @@ import { ToastSnackbarComponent, type ToastSeverity, type ToastSnackbarData } fr
 /** Volume of the toast sound, from 0 to 1. */
 const TOAST_VOLUME = 0.3;
 
+/** Puts a toast in the middle of the screen (styles.scss): Material only knows the top and the bottom. */
+const CENTERED_CLASS = 'kip-toast-centered';
+
+/** Where a toast shows: at the top, or in the middle for the state of KIP itself. */
+type ToastPlace = 'top' | 'center';
+
+/** A message that stays until KIP unpins it. */
+export type PinnedToast = Required<Pick<ToastSnackbarData, 'message' | 'severity' | 'closable'>>;
+
 @Injectable({ providedIn: 'root' })
 export class ToastService {
   private readonly snackBar = inject(MatSnackBar);
   private readonly sound = inject(SoundService);
   /** The message that stays until KIP unpins it, and its toast while it is shown. */
-  private pinned: { message: string; severity: ToastSeverity } | null = null;
+  private pinned: PinnedToast | null = null;
   private pinnedRef: MatSnackBarRef<ToastSnackbarComponent> | null = null;
   /** The toast shown: one toast is shown at a time, and a new one replaces it. */
   private current: MatSnackBarRef<ToastSnackbarComponent> | null = null;
@@ -46,9 +55,22 @@ export class ToastService {
     return this.display({ message, action, severity }, duration, silent);
   }
 
+  /**
+   * Shows in the middle of the screen, until closed, what happened to KIP itself while the user did nothing. For the result
+   * of an action, or what comes up while the user works on a dashboard, `show()`: it stays out of the way, at the top.
+   *
+   * @param message Text to be displayed.
+   * @param severity Severity styling, as for `show()`.
+   * @returns MatSnackBarRef, as for `show()`.
+   * @example this.toast.announce('This device\'s access was removed.', 'issue');
+   */
+  public announce(message: string, severity: ToastSeverity): MatSnackBarRef<ToastSnackbarComponent> {
+    return this.display({ message, severity }, 0, false, 'center');
+  }
+
   /** Opens a toast, and plays the notification sound unless silent. */
-  private display(data: ToastSnackbarData, duration: number, silent: boolean): MatSnackBarRef<ToastSnackbarComponent> {
-    const ref = this.open(data, duration);
+  private display(data: ToastSnackbarData, duration: number, silent: boolean, place: ToastPlace = 'top'): MatSnackBarRef<ToastSnackbarComponent> {
+    const ref = this.open(data, duration, place);
     if (!silent) this.sound.play('notification', TOAST_VOLUME);
     return ref;
   }
@@ -66,18 +88,19 @@ export class ToastService {
   }
 
   /**
-   * Shows a message that stays until `unpin()`. It waits for the toast shown to close, and other toasts show over it,
+   * Shows a message in the middle of the screen, that stays until `unpin()`. It waits for the toast shown to close, and other toasts show over it,
    * then it comes back, unless the user closed it. A second call replaces the message.
    *
    * @param message Text to be displayed.
    * @param severity Severity styling, as for `show()`.
+   * @param closable False without a close button: only for a message that any touch takes away.
    *
    * @example
-   * this.toastService.pin('Touch the screen to turn on sounds.', 'issue');
+   * this.toastService.pin('Tap anywhere to turn on sounds.', 'issue', false);
    */
-  public pin(message: string, severity: ToastSeverity = 'message'): void {
+  public pin(message: string, severity: ToastSeverity = 'message', closable = true): void {
     if (this.pinnedRef && this.pinned?.message === message && this.pinned.severity === severity) return;
-    this.pinned = { message, severity };
+    this.pinned = { message, severity, closable };
     if (!this.current || this.current === this.pinnedRef) this.openPinned();
   }
 
@@ -114,14 +137,16 @@ export class ToastService {
 
   private openPinned(): void {
     if (!this.pinned) return;
-    const ref = this.open({ ...this.pinned }, 0);
+    const ref = this.open({ ...this.pinned }, 0, 'center');
     this.pinnedRef = ref;
     ref.afterDismissed().subscribe(() => { if (this.pinnedRef === ref) this.pinnedRef = null; });
   }
 
-  private open(data: ToastSnackbarData, duration: number): MatSnackBarRef<ToastSnackbarComponent> {
+  private open(data: ToastSnackbarData, duration: number, place: ToastPlace): MatSnackBarRef<ToastSnackbarComponent> {
     this.current = null; // the toast shown closes because it is replaced, not by the user
-    const ref = this.snackBar.openFromComponent(ToastSnackbarComponent, { duration, verticalPosition: 'top', data });
+    const ref = this.snackBar.openFromComponent(ToastSnackbarComponent, {
+      duration, verticalPosition: 'top', panelClass: place === 'center' ? CENTERED_CLASS : undefined, data
+    });
     this.current = ref;
     ref.afterDismissed().subscribe(() => {
       if (this.current !== ref) return; // replaced by a newer toast

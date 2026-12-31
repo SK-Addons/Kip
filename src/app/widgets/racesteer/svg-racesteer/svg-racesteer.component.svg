@@ -3,26 +3,6 @@
 <svg viewBox="52 72 1096 1096" [style.--heading-band.px]="layout().band">
   <defs
      id="defs1">
-    <linearGradient id="rs-boat-gradient18">
-      <stop
-         class="boat"
-         style="stop-opacity:0.71372495;"
-         offset="0" />
-      <stop
-         class="boat"
-         style="stop-opacity:0;"
-         offset="1" />
-    </linearGradient>
-    <linearGradient id="rs-boat-gradient16">
-      <stop
-         class="boat"
-         style="stop-opacity:0.71372495;"
-         offset="0"/>
-      <stop
-         class="boat"
-         style="stop-opacity:0;"
-         offset="1" />
-    </linearGradient>
     <!-- Current arrow: solid blue head, tail fading out (as on Wind Steer). Ids are prefixed: a
          url(#id) resolves to the first element with that id in the page, so ids shared with
          Wind Steer would draw this arrow with the Wind Steer gradient. -->
@@ -38,41 +18,11 @@
        y2="583.62891"
        gradientUnits="userSpaceOnUse"
        gradientTransform="matrix(0.00723393,1.2388183,-1.0538241,0.00615367,1211.2051,-79.73465)" />
-    <linearGradient id="rs-boat-gradient17"
-       xlink:href="#rs-boat-gradient16"
-       x1="-502.04896"
-       y1="439.35551"
-       x2="-316"
-       y2="439.35551"
-       gradientUnits="userSpaceOnUse"
-       gradientTransform="translate(0,49.000266)" />
-    <linearGradient id="rs-boat-gradient19"
-       xlink:href="#rs-boat-gradient18"
-       x1="495.83999"
-       y1="439.35551"
-       x2="681.88895"
-       y2="439.35551"
-       gradientUnits="userSpaceOnUse"
-       gradientTransform="translate(0,49.000266)" />
   </defs>
-  <g id="layerBackground"
-     style="display:inline"
-     transform="translate(100,100)">
-    <g id="boat"
-       style="display:inline">
-      <path id="portSide"
-         style="fill:none;fill-opacity:1;stroke:url(#rs-boat-gradient19);stroke-width:5.821;stroke-linecap:round;stroke-miterlimit:0;stroke-dasharray:none"
-         d="M 498.75049,208.89453 A 267.09439,554.67401 0 0 1 678.45974,767.81661" />
-      <path id="starboardSide"
-         style="fill:none;fill-opacity:1;stroke:url(#rs-boat-gradient17);stroke-width:5.821;stroke-linecap:round;stroke-miterlimit:0;stroke-dasharray:none"
-         d="m -499.13846,208.89453 a 267.09439,554.67401 0 0 1 179.70925,558.92208"
-         transform="scale(-1,1)" />
-    </g>
-  </g>
   <g id="layerCompass">
     <g id="fixedDial">
-      <circle class="dial-bezel" cx="600" cy="620" r="548" />
-      <circle class="dial-face" cx="600" cy="620" r="539" />
+      <circle class="bezel" cx="600" cy="620" r="548" />
+      <circle class="face" cx="600" cy="620" r="539" />
     </g>
     <g #rotatingDial>
       <g id="barsAndText"
@@ -397,8 +347,8 @@
     </g>
     <g #twaIndicator
       [attr.display]="trueWindAngle() != null ? 'inline' : 'none'">
+      <!-- Not the yellow of true wind on the other dials: its colour tells how near the wind is to the target angle -->
       <path
-        class="true-wind"
         [style.fill]="windAnglePerformanceRatioColor()"
         d="m 451.77021,5.469207 42.08541,-33.202814 a 12.555638,12.555638 0.26446337 0 1 15.64423,0.07221 l 42.20046,33.930296 a 15.557694,15.557694 71.53185 0 1 5.32954,15.957795 L 504.17034,230.15629 a 2.5373267,2.5373267 0.02614114 0 1 -4.91879,-0.002 L 446.37431,21.357036 a 15.416336,15.416336 108.75875 0 1 5.3959,-15.887829 z"
         style="display:inline;stroke:none;stroke-width:5.8876;stroke-miterlimit:0"

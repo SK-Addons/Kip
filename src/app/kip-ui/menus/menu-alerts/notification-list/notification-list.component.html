@@ -1,0 +1,45 @@
+@let all = sections();
+<!-- Only what a new emergency is: the cards change each minute. -->
+<div class="cdk-visually-hidden" aria-live="assertive">
+  @for (emergency of emergencies(); track keyOf(emergency.item)) { <span>Emergency: {{ announcementOf(emergency) }}. </span> }
+</div>
+@if (all.emergencies.length) {
+  <div #urgent class="cards emergencies" [class.pinned]="pinned()">
+    @for (emergency of emergencies(); track keyOf(emergency.item)) {
+      @let item = emergency.item;
+      <emergency-card [emergency]="emergency" [situation]="situation()" [now]="now()" [vessel]="vesselOf(item)" [large]="isLarge(item)"
+          [inPlace]="inPlace()" (details)="toggleDetails(item, $event)" />
+    }
+    @if (hasOthers()) { <mat-divider /> }
+  </div>
+}
+@if (all.own.length) {
+  <ng-container [ngTemplateOutlet]="groups" [ngTemplateOutletContext]="{ $implicit: all.own }" />
+  <button matButton="text" type="button" class="silence-all" [disabled]="!canWrite() || !toSilence().length" (click)="silenceAll()">
+    <mat-icon>music_off</mat-icon>Silence all
+  </button>
+}
+@if (all.others.length) {
+  @if (all.own.length) { <mat-divider /> }
+  <h2 class="vessels"><mat-icon>directions_boat</mat-icon>Other vessels</h2>
+  <ng-container [ngTemplateOutlet]="groups" [ngTemplateOutletContext]="{ $implicit: all.others }" />
+}
+@if (empty()) {
+  @let text = emptyText();
+  <div class="empty" role="status">
+    <span class="empty-title">{{ text.title }}</span>
+    @if (text.detail) { <span class="empty-text">{{ text.detail }}</span> }
+  </div>
+}
+
+<ng-template #groups let-list>
+  @for (group of list; track group.title) {
+    <div class="cards">
+      @if (group.title) { <h3 class="group">{{ group.title }}</h3> }
+      @for (item of group.items; track keyOf(item)) {
+        <notification-card [item]="item" [now]="now()" [vessel]="vesselOf(item)" [large]="isLarge(item)" [inPlace]="inPlace()"
+        (details)="toggleDetails(item, $event)" />
+      }
+    </div>
+  }
+</ng-template>

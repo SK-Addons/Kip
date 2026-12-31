@@ -27,7 +27,7 @@ The Derived Data plugin must be installed, enabled and it's Traffic section opti
 
 | Button | Location | What it does |
 |---|---|---|
-| View mode toggle | Top-right | Switches between Course Up and North Up view orientation. |
+| View mode toggle | Top-right | Switches between Course Up and North Up view orientation. Aids to navigation and base stations stay upright in both. |
 | Range + | Right side | Zooms in by selecting a smaller range ring index. |
 | Range - | Right side | Zooms out by selecting a larger range ring index. |
 | Filter list | Top-left | Opens target filtering menu (category and vessel-type filters). |
@@ -55,7 +55,7 @@ Most AIS users will want to understand this first: each target combines a base i
 
 1. **Icon shape** tells you what kind of target it is.
 2. **State look** tells you if data is fresh and reliable.
-3. **Risk glow** tells you if attention is needed now.
+3. **Risk waves** tell you if attention is needed now.
 4. **Motion vector** tells you where the target is going.
 
 ### Target states explanation
@@ -80,12 +80,14 @@ Important behavior note:
 - **Unconfirmed or lost**: icon appears faded (have less opacity than confirmed targets).
 - **Confirmed**: icon appears solid.
 
-### Risk cue rules (glow)
+### Risk cue rules (waves)
 
-Collision risk glow appears only on **moving, confirmed** targets:
-- **Red glow**: higher risk
-- **Yellow glow**: lower risk
-- **No glow**: no current risk emphasis
+Lines that follow the shape of the vessel show a risk of collision, only on **moving, confirmed** targets. The motion vector has the same color:
+- **Two red waves**: higher risk
+- **One yellow wave**: lower risk
+- **No wave**: no current risk emphasis
+
+In red night mode, the waves of both risks are bright red: count them. All vessels are dark red: tell them apart by their shape, and tap one for its details. Port and starboard marks keep their red and green.
 
 ### Anchored or moored nav state (transparent / no fill color)
 
@@ -98,7 +100,7 @@ What to look for:
 - The vessel icon is still present (normal vessel type icon).
 - When a vessel is **confirmed** and reports **anchored/moored** state, the icon fill color is rendered **transparent** (the icon only has an outline).
 - It usually has **no motion vector**.
-- It typically has **no collision glow** unless movement/risk data says otherwise.
+- It typically has **no collision wave** unless movement/risk data says otherwise.
 
 Important limitation:
 - Anchored/moored is a **reported nav state**. Some vessels do not report it consistently, some never do.

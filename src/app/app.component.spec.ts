@@ -6,6 +6,7 @@ import { AppNetworkInitService } from './core/session/app-network-init.service';
 import { provideRouter } from '@angular/router';
 import { ConnectionStateMachine } from './core/signalk/connection-state-machine.service';
 import { SoundService } from './core/platform/sound.service';
+import { UserActivationService } from './core/platform/user-activation.service';
 import { ToastService } from './core/ui/toast.service';
 import { SessionScopeService } from './core/session/session-scope.service';
 import { WIDGET_DEFINITIONS } from './core/widget/widget-definition';
@@ -84,7 +85,7 @@ describe('AppComponent', () => {
         machine.onWebSocketError('connection lost');
         TestBed.tick();
       }
-      expect(pin.mock.calls).toEqual([['WebSocket connection failed. Retry attempt 1...', 'disconnected']]);
+      expect(pin.mock.calls).toEqual([['WebSocket connection failed. Retry attempt 1...', 'disconnected', true]]);
       expect(update.mock.calls).toEqual([['WebSocket connection failed. Retry attempt 2...'], ['WebSocket connection failed. Retry attempt 3...']]);
 
       unpin.mockClear();
@@ -115,6 +116,22 @@ describe('AppComponent', () => {
     });
   });
 
+  it('asks for a touch without a close button, until the touch', () => {
+    const toast = TestBed.inject(ToastService);
+    const pin = vi.spyOn(toast, 'pin').mockImplementation(() => undefined);
+    const unpin = vi.spyOn(toast, 'unpin').mockImplementation(() => undefined);
+    const activation = TestBed.inject(UserActivationService);
+    TestBed.createComponent(AppComponent).detectChanges();
+    activation.request('sound');
+    TestBed.tick();
+    expect(pin.mock.calls).toEqual([[expect.stringContaining('anywhere to turn on sounds'), 'issue', false]]);
+
+    unpin.mockClear();
+    document.dispatchEvent(new Event('click'));
+    TestBed.tick();
+    expect(unpin).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the startup screen, with the step under way, while there is no session', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
@@ -126,12 +143,12 @@ describe('AppComponent', () => {
 
 describe('activationPromptMessage', () => {
   it.each([
-    [[], null],
-    [['sound'], 'Your browser requires a tap or click to play sounds. Close this message to turn them on.'],
-    [['screen'], 'Your browser requires a tap or click to keep the screen on. Close this message to turn it on.'],
-    [['screen', 'sound'], 'Your browser requires a tap or click to play sounds and keep the screen on. Close this message to turn them on.'],
-    [['sound', 'screen', 'sound'], 'Your browser requires a tap or click to play sounds and keep the screen on. Close this message to turn them on.']
-  ] as const)('%j', (needs, expected) => {
-    expect(activationPromptMessage(needs)).toBe(expected);
+    [[], true, null],
+    [['sound'], true, 'Tap anywhere to turn on sounds.'],
+    [['screen'], true, 'Tap anywhere to keep the screen on.'],
+    [['screen', 'sound'], true, 'Tap anywhere to turn on sounds and keep the screen on.'],
+    [['sound', 'screen', 'sound'], false, 'Click anywhere to turn on sounds and keep the screen on.']
+  ] as const)('%j, touch: %s', (needs, touch, expected) => {
+    expect(activationPromptMessage(needs, touch)).toBe(expected);
   });
 });

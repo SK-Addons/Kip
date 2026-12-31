@@ -1,6 +1,6 @@
 import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { Chart, type Plugin } from 'chart.js';
-import { currentPoint } from '../../widget-kit/charts/current-point';
+import { drawCurrentPoint, drawingScale } from '../../widget-kit/charts/current-point';
 
 interface IPoint { x: number, y: number }
 
@@ -8,7 +8,7 @@ interface IPoint { x: number, y: number }
 export interface IChartMarks {
   /** Index of the dataset whose current value gets the dot. */
   mainLine: number;
-  /** Marks the highest point of the first dataset. */
+  /** Marks the highest point of the first dataset: the value, or the moving average when it is alone. */
   maximum: boolean;
   /** Marks its lowest point. */
   minimum: boolean;
@@ -16,11 +16,6 @@ export interface IChartMarks {
   color: string;
   contrast: string;
   background: string;
-}
-
-/** Size of what is drawn on the chart: 1 on a chart of 480 x 240 px, less on a small one. */
-export function drawingScale(chart: { width: number, height: number }): number {
-  return Math.min(1.3, Math.max(0.6, Math.min(chart.width / 480, chart.height / 240) || 0));
 }
 
 /** The highest and lowest of the points shown between two times. Null without any. */
@@ -52,8 +47,8 @@ export function chartMarks(marks: () => IChartMarks): Plugin<'line'> {
       const shown = marks();
       chart.ctx.save();
       if (shown.maximum || shown.minimum) drawExtremes(chart, shown);
-      drawCurrent(chart, shown);
       chart.ctx.restore();
+      drawCurrentPoint(chart, shown.mainLine, shown);
     }
   };
 }
@@ -114,22 +109,4 @@ function drawExtreme(chart: Chart<'line'>, marks: IChartMarks, point: IPoint, ve
   ctx.strokeText(text, tx, ty);
   ctx.fillStyle = marks.contrast;
   ctx.fillText(text, tx, ty);
-}
-
-/** The dot on the current value. */
-function drawCurrent(chart: Chart<'line'>, marks: IChartMarks): void {
-  const { ctx } = chart;
-  const at = currentPoint(chart, marks.mainLine);
-  if (!at) return;
-  const scale = drawingScale(chart);
-  ctx.globalAlpha = 0.3;
-  ctx.fillStyle = marks.color;
-  ctx.beginPath();
-  ctx.arc(at.x, at.y, 12 * scale, 0, 2 * Math.PI);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = marks.contrast;
-  ctx.beginPath();
-  ctx.arc(at.x, at.y, 6 * scale, 0, 2 * Math.PI);
-  ctx.fill();
 }

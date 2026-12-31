@@ -14,7 +14,7 @@ import { datetimeWidget } from './datetime/widget-datetime.definition';
 import { engineWidget } from './engine/widget-engine.definition';
 import { freeboardskWidget } from './freeboardsk/widget-freeboardsk.definition';
 import { gaugeSteelWidget } from './gauge-steel/widget-gauge-steel.definition';
-import { heelGaugeWidget } from './heel-gauge/widget-heel-gauge.definition';
+import { clinometerWidget } from './clinometer/widget-clinometer.definition';
 import { hoekensAnchorAlarmWidget } from './hoekens-anchor-alarm/widget-hoekens-anchor-alarm.definition';
 import { horizonWidget } from './horizon/widget-horizon.definition';
 import { iframeWidget } from './iframe/widget-iframe.definition';
@@ -59,7 +59,7 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   tanksWidget,
   radialWidget,
   compassWidget,
-  heelGaugeWidget,
+  clinometerWidget,
   horizonWidget,
   gaugeSteelWidget,
   engineWidget,

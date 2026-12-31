@@ -1,3 +1,5 @@
+@use '../../../widget-kit/gauges/steering-dial';
+
 :host {
   --kip-unit-color: var(--kip-contrast-dim-color);
   display: block;
@@ -18,27 +20,13 @@ svg {
   overflow: hidden;
 }
 
-.starboard  {
-  stroke: var(--kip-starboard-color);
-}
-
-.port {
-  stroke: var(--kip-port-color);
-}
-
-.contrast-text {
-  fill: var(--kip-contrast-color);
-  stroke: var(--kip-contrast-color);
-}
-
-// Without heading data, the dial keeps its ticks only: its letters and numbers would be wrong.
-.no-labels text {
-  visibility: hidden; // not display: the texts of the drawing set their own
+// Points at the heading on the dial.
+.lubber-line {
+  fill: var(--kip-grey-color);
 }
 
 .contrast-text-dim {
   fill: var(--kip-contrast-dim-color);
-  stroke: var(--kip-contrast-dim-color);
 }
 
 // The unit symbols in the drawing follow its own colours, not a widget colour. Degree signs are raised
@@ -46,24 +34,10 @@ svg {
 .awa-text {
   --kip-unit-color: var(--kip-orange-dim-color);
   fill: var(--kip-orange-color);
-  stroke: var(--kip-orange-color);
 }
 
 .awa-text-dim {
   fill: var(--kip-orange-dim-color);
-  stroke: var(--kip-orange-dim-color);
-}
-
-.card-color {
-  fill: var(--kip-widget-card-background-color);
-}
-
-.fixed-dial-background {
-  fill: var(--kip-widget-track-color);
-}
-
-.rotating-dial-Backplate {
-  fill: var(--kip-widget-track-color);
 }
 
 .rudderPort {

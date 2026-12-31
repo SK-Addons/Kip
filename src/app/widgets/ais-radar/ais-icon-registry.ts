@@ -1,10 +1,13 @@
 import { aisBeacon } from '../../core/data/ais-beacon';
+import type { ITheme } from '../../core/theme/theme.service';
 import {
   AisIconTargetKind,
   AisIconTargetState,
   AisIconThemeInput,
   AisIconTheme,
+  aisIconRoom,
   applyAisIconTheme,
+  applyKipColors,
   buildAisIconTheme,
   svgToDataUrl
 } from './ais-svg-icon.util';
@@ -89,14 +92,22 @@ export interface AisIconRenderInput extends AisIconInput {
   targetKind?: AisIconTargetKind;
 }
 
+/** An icon ready to show. */
+export interface ThemedIcon {
+  /** Its data URL. */
+  href: string;
+  /** How much larger it is than its vessel, for the waves of a collision risk (`aisIconRoom()`). */
+  room: number;
+}
+
 const rawSvgCache = new Map<IconKey, string>();
 const pendingFetch = new Map<IconKey, Promise<string | null>>();
 /** When an icon whose download failed may be downloaded again. */
 const retryAt = new Map<IconKey, number>();
 const RETRY_DELAY_MS = 30_000;
-const themedDataUrlCache = new Map<string, string>();
-/** Shown while an icon cannot be downloaded. */
-export const FALLBACK_ICON_URL = svgToDataUrl('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#12f802" stroke="#fb05eb" stroke-width="1.4"/></svg>');
+/** The icons drawn so far, for each theme: another theme has other colours. */
+const themedDataUrlCache = new WeakMap<ITheme, Map<string, string>>();
+const FALLBACK_ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="var(--kip-green-color, #12f802)" stroke="var(--kip-pink-color, #fb05eb)" stroke-width="1.4"/></svg>';
 
 const AtoN_URLS: Record<AtonIconKey, string> = {
   'aton/other': 'assets/svg/AtoN/other/aton.svg',
@@ -111,15 +122,15 @@ const AtoN_URLS: Record<AtonIconKey, string> = {
   'aton/south-mark': 'assets/svg/AtoN/cardinal/south_mark.svg',
   'aton/port-beacon': 'assets/svg/AtoN/lateral/port_beacon.svg',
   'aton/starboard-beacon': 'assets/svg/AtoN/lateral/starboard_beacon.svg',
-  'aton/port-preferred-beacon': 'assets/svg/AtoN/lateral/port_preferred_beacon.svg',
-  'aton/starboard-preferred-beacon': 'assets/svg/AtoN/lateral/starboard_preferred_beacon.svg',
+  'aton/port-preferred-beacon': 'assets/svg/AtoN/lateral/port_prefered_beacon.svg',
+  'aton/starboard-preferred-beacon': 'assets/svg/AtoN/lateral/starboard_prefered_beacon.svg',
   'aton/port-mark': 'assets/svg/AtoN/lateral/port_mark.svg',
   'aton/starboard-mark': 'assets/svg/AtoN/lateral/starboard_mark.svg',
-  'aton/port-preferred-mark': 'assets/svg/AtoN/lateral/port_preferred_mark.svg',
-  'aton/starboard-preferred-mark': 'assets/svg/AtoN/lateral/starboard_preferred_mark.svg',
+  'aton/port-preferred-mark': 'assets/svg/AtoN/lateral/port_prefered_mark.svg',
+  'aton/starboard-preferred-mark': 'assets/svg/AtoN/lateral/starboard_prefered_mark.svg',
   'aton/special-beacon': 'assets/svg/AtoN/special/special_beacon.svg',
   'aton/special-mark': 'assets/svg/AtoN/special/special_mark.svg',
-  'aton/safewater-beacon': 'assets/svg/AtoN/dangerSafe/safewater_beacon.svg',
+  'aton/safewater-beacon': 'assets/svg/AtoN/dangerSafe/safewater_beacon_.svg',
   'aton/safewater-mark': 'assets/svg/AtoN/dangerSafe/safewater_mark.svg',
   'aton/isolateddanger-beacon': 'assets/svg/AtoN/dangerSafe/isolateddanger_beacon.svg',
   'aton/isolateddanger-mark': 'assets/svg/AtoN/dangerSafe/isolateddanger_mark.svg',
@@ -164,7 +175,7 @@ const BEACON_URLS: Record<BeaconIconKey, string> = {
   'beacon/epirb': 'assets/svg/sar-distress-device/sart-eprib-mob.svg'
 };
 
-const ICON_URLS: Record<IconKey, string> = {
+export const ICON_URLS: Record<IconKey, string> = {
   ...AtoN_URLS,
   ...VESSEL_URLS,
   ...BEACON_URLS
@@ -238,23 +249,35 @@ const AIS_SHIP_TYPE_ICON_RANGES: { min: number; max: number; key: IconKey }[] = 
 ];
 
 /**
- * Resolve the icon SVG, apply AIS target theming (state + collision risk), and return a data URL.
+ * Resolve the icon SVG, apply AIS target theming (state + collision risk), and return its data URL.
  *
- * @returns The data URL, or null when the icon could not be downloaded: show `FALLBACK_ICON_URL` and ask again later.
+ * @param input The target.
+ * @param theme The colours of KIP's theme: an icon is an image of its own, out of reach of the page's CSS variables.
+ * @returns The icon, or null when the icon could not be downloaded: show `fallbackIconUrl()` and ask again later.
  */
-export async function resolveThemedIconDataUrl(input: AisIconRenderInput): Promise<string | null> {
-  const theme = buildAisIconTheme(buildAisIconThemeInput(input));
-  return getThemedDataUrl(resolveIconKey(input), theme);
+export async function resolveThemedIcon(input: AisIconRenderInput, theme: ITheme): Promise<ThemedIcon | null> {
+  const key = resolveIconKey(input);
+  const svg = await getIconSvg(key);
+  if (!svg) return null;
+  const iconTheme = buildAisIconTheme(buildAisIconThemeInput(input));
+  return {
+    href: cachedDataUrl(theme, buildThemedCacheKey(key, iconTheme), () => applyAisIconTheme(svg, iconTheme)),
+    room: aisIconRoom(iconTheme)
+  };
+}
+
+/** The icon shown while the one of a target cannot be downloaded, in the colours of the theme. */
+export function fallbackIconUrl(theme: ITheme): string {
+  return cachedDataUrl(theme, 'fallback', () => FALLBACK_ICON_SVG);
 }
 
 /**
- * Resolve the ownship icon as a raw (unthemed) SVG data URL.
- * Null when it could not be downloaded, as for `resolveThemedIconDataUrl()`.
- * The ais_self icon is intentionally not themed so it always renders with its baked-in styling.
+ * Resolve the ownship icon as an SVG data URL, in the colours of the theme. It has no state and no risk.
+ * Null when it could not be downloaded, as for `resolveThemedIcon()`.
  */
-export async function resolveOwnShipIconDataUrl(): Promise<string | null> {
+export async function resolveOwnShipIconDataUrl(theme: ITheme): Promise<string | null> {
   const svg = await getIconSvg('vessel/self');
-  return svg && svgToDataUrl(svg);
+  return svg && cachedDataUrl(theme, 'vessel/self', () => svg);
 }
 
 /** The raw SVG of an icon, or null when its download failed: the next call tries again, after a while. */
@@ -288,40 +311,17 @@ async function getIconSvg(key: IconKey): Promise<string | null> {
   return request;
 }
 
-async function getThemedDataUrl(key: IconKey, theme: AisIconTheme): Promise<string | null> {
-  const cacheKey = buildThemedCacheKey(key, theme);
-  const cached = themedDataUrlCache.get(cacheKey);
-  if (cached) return cached;
-
-  const svg = await getIconSvg(key);
-  if (!svg) return null;
-  const dataUrl = svgToDataUrl(applyAisIconTheme(svg, theme));
-  themedDataUrlCache.set(cacheKey, dataUrl);
+/** The data URL of an icon in the colours of a theme, made once for each key. */
+function cachedDataUrl(theme: ITheme, key: string, svg: () => string): string {
+  const cache = themedDataUrlCache.get(theme) ?? new Map<string, string>();
+  themedDataUrlCache.set(theme, cache);
+  const dataUrl = cache.get(key) ?? svgToDataUrl(applyKipColors(svg(), theme));
+  cache.set(key, dataUrl);
   return dataUrl;
 }
 
-function buildThemedCacheKey(key: IconKey, theme: AisIconTheme): string {
-  return `${key}|${buildThemeHash(theme)}`;
-}
-
-function buildThemeHash(theme: AisIconTheme): string {
-  return [
-    stringToKey(theme.fill),
-    stringToKey(theme.auraColor),
-    numberToKey(theme.fillOpacity),
-    numberToKey(theme.strokeOpacity),
-    numberToKey(theme.auraOpacity),
-    numberToKey(theme.sizePx)
-  ].join('|');
-}
-
-function stringToKey(value: string | undefined): string {
-  return value ?? '';
-}
-
-function numberToKey(value: number | undefined): string {
-  if (value === undefined || !Number.isFinite(value)) return '';
-  return value.toFixed(4);
+function buildThemedCacheKey(key: IconKey, { fill, risk, fillOpacity, strokeOpacity }: AisIconTheme): string {
+  return [key, fill, risk, fillOpacity, strokeOpacity].join('|');
 }
 
 /**

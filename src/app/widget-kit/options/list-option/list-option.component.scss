@@ -1,6 +1,7 @@
 @use '@angular/material' as mat;
 @use '../../../../styles-common/options';
 @use '../../../../styles-common/tile' as *;
+@use '../../../../styles-common/empty-list' as *;
 
 :host {
   display: flex;
@@ -17,25 +18,18 @@
   margin: var(--options-text-lift, -4px) 0 16px;
 }
 
-// No item yet: centred, the same space above and under it. No icon: it would look like an item.
+// No item yet: the same space above and under it.
 .empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+  @include empty-list;
   padding: 40px 16px;
-  text-align: center;
 }
 
 .empty-title {
-  font: var(--mat-sys-title-medium);
-  letter-spacing: var(--mat-sys-title-medium-tracking);
-  color: var(--mat-sys-on-surface);
+  @include empty-list-title;
 }
 
 .empty-text {
-  @include options.section-text;
-  max-width: 320px;
+  @include empty-list-text;
 }
 
 .items {

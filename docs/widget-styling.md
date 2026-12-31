@@ -29,14 +29,15 @@ Paths are from `src/app/widget-kit/`, here and in the rest of the page, unless t
 | A round gauge | `<svg-dial-gauge>`, with a `reading()` |
 | A compass | `<svg-compass-dial>`, with a `reading()` |
 | The range and ticks of a gauge's scale | `adjustLinearScaleAndMajorTicks()` in `gauges/data-scales.util.ts` |
-| The zones on a scale of the widget's own | `zoneHighlights()` in `gauges/zones-highlight.util.ts` |
+| The zones on a scale of the widget's own | `zoneHighlights()` in `gauges/zones-highlight.util.ts`; on a canvas, `zonesOnScale()` with `zoneThemeColor()` |
 | A small history chart under a reading | `<minichart>` |
 | A fill that fades under a chart's line | `gradientFill()` in `charts/gradient-fill.ts` |
-| A dot on the current value of a streaming chart | `currentPoint()` in `charts/current-point.ts` gives its place |
+| A dot on the current value of a streaming chart | `drawCurrentPoint()` in `charts/current-point.ts`: a contrast dot in a halo of the line's colour |
 | A theme colour with an opacity, in a canvas | `withAlpha()` in `charts/gradient-fill.ts` |
 | Another widget inside this one | `<widget-embedded>` (Autopilot) |
 | A switch, push button or light | `<boolean-control>` |
-| Another dial | `gauges/_dial-surface.scss` and `gauges/dial-geometry.ts` |
+| The dial of a steering widget | `gauges/_steering-dial.scss`: its rim, card, sides, wind and current, in the same colours on every one (Windsteer, Racesteer, Autopilot) |
+| Another dial | `gauges/_dial-surface.scss` and `gauges/dial-geometry.ts`; the ring and face alone, `gauges/_dial-rim.scss` |
 | A card or marker that turns about the centre of a dial | `TurningElement` in `gauges/turning-element.ts` (Windsteer) |
 | A scale on an arc: band, ticks, numerals and needle | `gauges/arc-scale.ts` and `gauges/_arc-scale.scss` |
 | Readouts in the corners of a dial | `gauges/_corner-readout.scss` and `gauges/corner-readout.ts` |
@@ -133,7 +134,7 @@ Do not take AIS Radar as a model: it creates its elements with D3 selections, be
 | Single reading | A widget from `npm run generate:widget` |
 | Linear gauge | `widget-simple-linear` |
 | Round gauge | `widget-radial` |
-| SVG drawing of its own | `widget-heel-gauge` (without zones) |
+| SVG drawing of its own | `widget-clinometer` (without zones) |
 | Dial with corner readouts | `svg-windsteer` |
 | Devices | `widget-charger`; with bars and arcs, `widget-ac` |
 | Panel of controls | `widget-boolean-switch` |

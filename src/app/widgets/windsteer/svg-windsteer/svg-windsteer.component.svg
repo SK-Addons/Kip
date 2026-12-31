@@ -2,10 +2,6 @@
 <svg viewBox="1 1 998 998">
   <defs
      id="defs1">
-    <linearGradient id="ws-bezel" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" class="bezel-top" />
-      <stop offset="1" class="bezel-bottom" />
-    </linearGradient>
     <linearGradient id="linearGradient18">
       <stop
          class="boat"
@@ -85,11 +81,8 @@
   </defs>
   <g id="layerCompass">
     <g id="fixedDial">
-      <circle class="dial-bezel" cx="500" cy="500" r="499" fill="url(#ws-bezel)" />
-      <path id="portStarboardBackground"
-        class="fixed-dial-background"
-        style="display:inline;stroke:none;stroke-width:0.47625;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0"
-        d="M 499.99997,10.520805 A 489.47916,489.47916 0 0 0 10.520805,499.99997 489.47916,489.47916 0 0 0 499.99997,989.47913 489.47916,489.47916 0 0 0 989.47913,499.99997 489.47916,489.47916 0 0 0 499.99997,10.520805 Z m 0,132.291665 a 357.1875,357.1875 0 0 1 357.18749,357.1875 357.1875,357.1875 0 0 1 -357.18749,357.18749 357.1875,357.1875 0 0 1 -357.1875,-357.18749 357.1875,357.1875 0 0 1 357.1875,-357.1875 z" />
+      <circle class="bezel" cx="500" cy="500" r="499" />
+      <circle class="face" cx="500" cy="500" r="489.5" />
       <path id="port"
         class="port"
         style="display:inline;fill:none;stroke-width:39.6875;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:0;"
@@ -99,9 +92,6 @@
         style="display:inline;fill:none;stroke-width:39.6875;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:0"
         d="M 660.62476,58.687069 A 469.63541,469.63541 0 0 1 906.71619,265.18228" />
     </g>
-    <!-- Fixed copy of the card's backplate: the mask below fades only the card's ticks and
-         numerals, not its background -->
-    <circle class="rotating-dial-Backplate" cx="500" cy="500" r="404" />
     <!-- The boat, bow up: on the background, under the compass card and the markers -->
     <g id="boat"
        transform="translate(0, 52)"
@@ -264,12 +254,6 @@
           style="fill:none;fill-opacity:0;stroke-width:15;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:0;stroke-dasharray:none"
           d="M 501.50816,18.016286 V 43.119307"
           id="path177" />
-        <!-- Cuts the inner ends of the ticks. Only a ring: the boat shows in the middle -->
-        <circle
-          class="rotating-dial-Backplate ring"
-          cx="500"
-          cy="500"
-          r="404" />
         @if (compassMarkersVisible()) {
         <g id="dialLabelsCompass">
           <text
@@ -578,11 +562,9 @@
       <!-- Sectors drawn around (0, 0) by ringArc; path data written by the sector tween -->
       <g id="LayerWindShift" transform="translate(500 500)" [style.display]="windSectorEnabled() && sectorsVisible() ? 'inline' : 'none'">
         <path id="portSectorShift" #portSector
-          class="wind-sector-port"
-          style="fill-opacity:0.5;stroke:none" />
+          class="wind-sector-port" />
         <path id="StbdSectorShift" #stbdSector
-          class="wind-sector-stbd"
-          style="fill-opacity:0.5;stroke:none" />
+          class="wind-sector-stbd" />
      </g>
       <g #setIndicator
         [style.display]="driftArrowVisible() ? 'inline' : 'none'">
@@ -597,7 +579,6 @@
     <text id="text11"
        xml:space="preserve"
        class="contrast-text drift-value"
-       style="font-style:normal;font-variant:normal;font-stretch:normal;font-size:66.6667px;font-family:Roboto, sans-serif;font-variant-ligatures:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal;text-align:center;text-anchor:middle;stroke:none"
        x="499.78842"
        y="523.55145"
       >{{ text(driftFlow(), 1) }}<tspan class="kip-unit" dx="0.3em">{{ driftUnit() }}</tspan></text>

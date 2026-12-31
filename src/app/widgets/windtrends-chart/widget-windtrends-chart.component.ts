@@ -13,7 +13,7 @@ import { timeScaleMs, type TimeScaleFormat } from '../../core/history/time-scale
 
 import { Chart, ChartConfiguration, ChartData, Plugin, Scale, ScriptableContext } from 'chart.js';
 import 'chartjs-adapter-date-fns';
-import { currentPoint } from '../../widget-kit/charts/current-point';
+import { drawCurrentPoint, drawingScale } from '../../widget-kit/charts/current-point';
 import { withAlpha } from '../../widget-kit/charts/gradient-fill';
 import { getColors } from '../../core/theme/theme-colors.util';
 import { WidgetTitleComponent } from '../../widget-kit/layout/title/title.component';
@@ -162,8 +162,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
       this.drawAxisLabel(chart, x.right, 'right', `+${span}`);
       this.drawAxisLabel(chart, xSpeed.getPixelForValue(speedCenter), 'center', formatNumber(speedCenter, 1));
       if (this.config().directionStyle === 'wave') {
-        this.drawNewestDot(chart, 1);
-        this.drawNewestDot(chart, 6);
+        drawCurrentPoint(chart, 1, { color: contrast, contrast });
+        drawCurrentPoint(chart, 6, { color: this.speedColor(), contrast });
       }
     }
   };
@@ -244,7 +244,7 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
       stack: 'trends',
       stackWeight: 1,
       // Their labels are drawn by trendsPlugin; this keeps their room.
-      afterFit: (scale: Scale) => { scale.height = this.topAxisHeight(); },
+      afterFit: (scale: Scale) => { scale.height = this.topAxisHeight(scale.chart); },
       border: { display: false },
       ticks: { display: false },
       grid: { display: false }
@@ -759,19 +759,6 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
     ctx.restore();
   }
 
-  /** The dot on the newest point of a line. */
-  private drawNewestDot(chart: Chart<'line'>, index: number): void {
-    const point = currentPoint(chart, index);
-    if (!point) return;
-    const { ctx } = chart;
-    ctx.save();
-    ctx.fillStyle = this.theme().contrast;
-    ctx.beginPath();
-    ctx.arc(point.x, point.y, this.fontPx(7), 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.restore();
-  }
-
   private drawAcquisition({ ctx, chartArea: area }: Chart): void {
     const width = Math.min(area.width * 0.7, 420);
     const height = 90;
@@ -828,8 +815,8 @@ export class WidgetWindTrendsChartComponent implements OnDestroy {
   }
 
   /** Height kept for the top axis labels: one line, plus a gap for the dots on the newest points. */
-  private topAxisHeight(): number {
-    return Math.round(this.axisFontPx() * 1.2) + this.fontPx(7) + 2;
+  private topAxisHeight(chart: Chart): number {
+    return Math.round(this.axisFontPx() * 1.2 + 8 * drawingScale(chart)) + 2;
   }
 
   /** A label above the chart. An average, in the centre, is bold. */

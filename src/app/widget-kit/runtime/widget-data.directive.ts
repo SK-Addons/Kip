@@ -5,10 +5,10 @@ import { isWildcardPath } from '../../core/utils/wildcard-path.util';
 import { DataService, emptyPathUpdate, IPathStaleness, IPathUpdate } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
 import type { WidgetConfig } from '../../core/widget/widget-config';
-import { type Reading, readingOf } from './widget-reading';
-import { ISkMetadata } from '../../core/interfaces/signalk-interfaces';
-import { Observable, Observer, filter, map, sampleTime, take, merge, Subscription } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NO_ZONES, type Reading, readingOf, zonesInUnit } from './widget-reading';
+import { ISkMetadata, type ISkZone } from '../../core/interfaces/signalk-interfaces';
+import { Observable, Observer, distinctUntilChanged, filter, map, of, sampleTime, switchMap, take, merge, Subscription } from 'rxjs';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 
 /**
  * Receives one path update and the full path it is for (the configured path, or for a
@@ -91,6 +91,7 @@ const PARTIALLY_STALE: IWidgetStaleness = Object.freeze({ level: 'partial', last
 export class WidgetDataDirective implements OnDestroy {
   /** The widget's stream config. Only the readings follow it; subscriptions read it untracked, when they are built. */
   private readonly dataConfig = signal<WidgetConfig | undefined>(undefined);
+  private readonly ignoreZones = computed(() => !!this.dataConfig()?.ignoreZones);
   private readonly dataService = inject(DataService);
   private readonly unitsService = inject(UnitsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -180,13 +181,12 @@ export class WidgetDataDirective implements OnDestroy {
   private createReading(pathKey: string): IOpenReading {
     // Already observed: its latest update, instead of waiting for the next one.
     const latest = signal<IPathUpdate | null>(this.openPaths.get(pathKey)?.base ? this.staleTracker.only(pathKey) : null);
-    const ignoreZones = computed(() => !!this.dataConfig()?.ignoreZones);
     /** The unit the values are converted to: only numbers are. */
     const unit = computed(() => {
       const path = this.dataConfig()?.paths?.[pathKey];
       return path?.pathType === 'number' ? path.convertUnitTo || null : null;
     });
-    const reading = readingOf({ latest, unit, ignoreZones }, this.unitsService);
+    const reading = readingOf({ latest, unit, ignoreZones: this.ignoreZones }, this.unitsService);
     return { latest, reading, used: true, usedByCallback: false };
   }
 
@@ -267,8 +267,8 @@ export class WidgetDataDirective implements OnDestroy {
     return [pathCfg.path, pathCfg.pathType ?? '', pathCfg.sampleTime, pathCfg.convertUnitTo, this.sourceOf(pathCfg), pathCfg.suppressBootstrapNull ? '1' : '0'].join('|');
   }
 
-  private sourceOf(pathCfg: IStreamPathConfig): string {
-    return pathCfg.source?.trim() || 'default';
+  private sourceOf({ source }: Pick<IStreamPathConfig, 'source'>): string {
+    return source?.trim() || 'default';
   }
 
   private normalizePath(path: unknown): string | undefined {
@@ -488,6 +488,34 @@ export class WidgetDataDirective implements OnDestroy {
     }
     sub.add(() => this.staleTracker.forget(key));
     return sub;
+  }
+
+  /**
+   * The zones of the path that a chart draws. That path is not among the `paths` of the config: its values come from its
+   * dataset, and so does its staleness for the widget (`observeDataset()`). Call it once, in a field.
+   *
+   * @param charted The path, its source and the unit of the chart; null for none.
+   * @returns The zones in the unit of the chart, empty when the widget ignores zones: a signal, that follows the path.
+   * @example private readonly zones = this.data.chartedZones(() => ({ path: this.cfg().path, source: null, unit: 'knots' }));
+   */
+  public chartedZones(charted: () => { path: string | null; source: string | null; unit: string | null }): Signal<readonly ISkZone[]> {
+    const target = computed(() => {
+      const { path, source } = charted();
+      return { path: this.normalizePath(path), source: this.sourceOf({ source }) };
+    }, { equal: (a, b) => a.path === b.path && a.source === b.source });
+    const skZones = toSignal(
+      toObservable(target, { injector: this.injector }).pipe(
+        switchMap(({ path, source }) => path ? this.dataService.readPath(path, source) : of(null)),
+        map(update => update?.meta?.zones),
+        distinctUntilChanged()),
+      { injector: this.injector });
+    const unit = computed(() => charted().unit);
+    return computed(() => {
+      const zones = this.ignoreZones() ? null : skZones();
+      const to = unit();
+      if (!zones?.length) return NO_ZONES;
+      return to ? zonesInUnit(zones, bound => this.unitsService.convertToUnit(to, bound)) : zones;
+    });
   }
 
   /**

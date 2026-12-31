@@ -12,7 +12,7 @@ import { ScreenService } from '../platform/screen.service';
 describe('ShortcutsService', () => {
   const actions = {
     toggleActions: vi.fn(),
-    toggleNotifications: vi.fn(),
+    toggleAlerts: vi.fn(),
     navigateToNextDashboard: vi.fn(),
     navigateToPreviousDashboard: vi.fn(),
     setEditMode: vi.fn(),
@@ -22,8 +22,8 @@ describe('ShortcutsService', () => {
   type Action = keyof typeof actions;
   const isDashboardPage = signal(true);
   const actionsOpen = signal(false);
-  const notificationsOpen = signal(false);
-  const close = vi.fn(() => { actionsOpen.set(false); notificationsOpen.set(false); });
+  const alertsOpen = signal(false);
+  const close = vi.fn(() => { actionsOpen.set(false); alertsOpen.set(false); });
   let added: HTMLElement[];
 
   const add = (html: string): HTMLElement => {
@@ -42,7 +42,7 @@ describe('ShortcutsService', () => {
 
   const ANYWHERE: [string, Action][] = [
     ['Ctrl+Shift+ArrowLeft', 'toggleActions'],
-    ['Ctrl+Shift+ArrowRight', 'toggleNotifications'],
+    ['Ctrl+Shift+ArrowRight', 'toggleAlerts'],
     ['Ctrl+Shift+F', 'toggleFullScreen'],
     ['Ctrl+Shift+N', 'toggleNightMode']
   ];
@@ -57,11 +57,11 @@ describe('ShortcutsService', () => {
     vi.clearAllMocks();
     isDashboardPage.set(true);
     actionsOpen.set(false);
-    notificationsOpen.set(false);
-    const { toggleActions, toggleNotifications, toggleFullScreen, toggleNightMode, ...dashboard } = actions;
+    alertsOpen.set(false);
+    const { toggleActions, toggleAlerts, toggleFullScreen, toggleNightMode, ...dashboard } = actions;
     TestBed.configureTestingModule({
       providers: [
-        { provide: SidebarsService, useValue: { toggleActions, toggleNotifications, actionsOpen, notificationsOpen, close } },
+        { provide: SidebarsService, useValue: { toggleActions, toggleAlerts, actionsOpen, alertsOpen, close } },
         { provide: DashboardService, useValue: { ...dashboard, isDashboardPage } },
         { provide: ScreenService, useValue: { toggleFullScreen } },
         { provide: ThemeService, useValue: { toggleNightMode } }
@@ -185,10 +185,10 @@ describe('ShortcutsService', () => {
       FakeCloseWatcher.active.length = 0;
       Object.defineProperty(window, 'CloseWatcher', { configurable: true, value: FakeCloseWatcher });
       TestBed.resetTestingModule();
-      const { toggleActions, toggleNotifications, toggleFullScreen, toggleNightMode, ...dashboard } = actions;
+      const { toggleActions, toggleAlerts, toggleFullScreen, toggleNightMode, ...dashboard } = actions;
       TestBed.configureTestingModule({
         providers: [
-          { provide: SidebarsService, useValue: { toggleActions, toggleNotifications, actionsOpen, notificationsOpen, close } },
+          { provide: SidebarsService, useValue: { toggleActions, toggleAlerts, actionsOpen, alertsOpen, close } },
           { provide: DashboardService, useValue: { ...dashboard, isDashboardPage } },
           { provide: ScreenService, useValue: { toggleFullScreen } },
           { provide: ThemeService, useValue: { toggleNightMode } }
@@ -221,7 +221,7 @@ describe('ShortcutsService', () => {
 
     it('closes the dialog in front first, as a tap on its backdrop, then the side bar under it', async () => {
       const onTap = vi.fn();
-      notificationsOpen.set(true);
+      alertsOpen.set(true);
       const backdrop = openDialog(onTap);
       await settle();
 

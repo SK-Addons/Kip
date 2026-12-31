@@ -1,6 +1,6 @@
 import type { Chart } from 'chart.js';
 import { describe, expect, it, vi } from 'vitest';
-import { currentPoint } from './current-point';
+import { currentPoint, drawCurrentPoint, drawingScale } from './current-point';
 
 function chartWith(points: { x: number, y: number }[], indexAxis: 'x' | 'y', crossing?: { x: number, y: number }) {
   const interpolate = vi.fn(() => crossing);
@@ -29,5 +29,35 @@ describe('currentPoint', () => {
   it('is nowhere without a point, or once the line has left the chart', () => {
     expect(currentPoint(chartWith([], 'x').chart, 0)).toBeNull();
     expect(currentPoint(chartWith([{ x: -5, y: 40 }], 'x').chart, 0)).toBeNull();
+  });
+});
+
+describe('drawingScale', () => {
+  it('follows the smaller side of the chart, within limits', () => {
+    expect(drawingScale({ width: 480, height: 480 })).toBe(1);
+    expect(drawingScale({ width: 480, height: 180 })).toBe(0.75);
+    expect(drawingScale({ width: 10, height: 10 })).toBe(0.6);
+  });
+});
+
+describe('drawCurrentPoint', () => {
+  function drawnOn(points: { x: number, y: number }[]) {
+    const drawn: { radius: number, color: string, alpha: number }[] = [];
+    let radius = 0;
+    const ctx = {
+      fillStyle: '', globalAlpha: 1, save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(),
+      arc: (_x: number, _y: number, r: number) => { radius = r; },
+      fill: () => drawn.push({ radius, color: ctx.fillStyle, alpha: ctx.globalAlpha })
+    };
+    drawCurrentPoint(Object.assign(chartWith(points, 'x').chart, { ctx, width: 480, height: 240 }), 0, { color: 'blue', contrast: 'white' });
+    return drawn;
+  }
+
+  it("draws a contrast dot in a halo of the line's colour", () => {
+    expect(drawnOn([{ x: 60, y: 40 }])).toEqual([{ radius: 10, color: 'blue', alpha: 0.3 }, { radius: 6, color: 'white', alpha: 1 }]);
+  });
+
+  it('draws nothing without a point', () => {
+    expect(drawnOn([])).toEqual([]);
   });
 });

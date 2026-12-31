@@ -1,8 +1,8 @@
 ---
 paths:
   - "src/app/core/notifications/**"
-  - "src/app/kip-ui/menus/menu-notifications/**"
-  - "src/app/kip-ui/menus/notification-badge/**"
+  - "src/app/kip-ui/menus/menu-alerts/**"
+  - "src/app/kip-ui/menus/alerts-badge/**"
   - "src/app/kip-ui/pages/options/notifications/**"
 ---
 

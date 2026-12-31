@@ -1,7 +1,7 @@
 import { inject, Injector, OnDestroy, Service } from '@angular/core';
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
-import { NotificationBadgeComponent } from '../../kip-ui/menus/notification-badge/notification-badge.component';
+import { AlertsBadgeComponent } from '../../kip-ui/menus/alerts-badge/alerts-badge.component';
 
 /**
  * Service that manages the floating button of the notifications, an overlay.
@@ -29,7 +29,7 @@ export class NotificationOverlayService implements OnDestroy {
       scrollStrategy: this.overlay.scrollStrategies.reposition()
     });
 
-    const portal = new ComponentPortal(NotificationBadgeComponent, null, this.injector);
+    const portal = new ComponentPortal(AlertsBadgeComponent, null, this.injector);
     // The badge takes the focus, for the keyboard.
     this.overlayRef.attach(portal).instance.focus();
   }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { LocalConfigService } from '../../core/config/local-config.service';
-import { AisProcessingService, type OwnShipState } from '../../core/data/ais-processing.service';
+import { AisProcessingService, type AisTrack, type OwnShipState } from '../../core/data/ais-processing.service';
 import { UnitsService } from '../../core/data/units.service';
 import { DialogService } from '../../core/ui/dialog.service';
 import { ToastService } from '../../core/ui/toast.service';
@@ -129,17 +129,21 @@ describe('WidgetAisRadarComponent render safeguards', () => {
 
 describe('WidgetAisRadarComponent with stale own-ship data', () => {
   const ownShip = signal<OwnShipState>({});
+  const targets = signal<AisTrack[]>([]);
   let fixture: ComponentFixture<WidgetAisRadarComponent>;
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    targets.set([]);
+  });
 
   const create = (viewMode: ViewMode) => {
     TestBed.configureTestingModule({
       imports: [WidgetAisRadarComponent],
       providers: [
-        { provide: AisProcessingService, useValue: { ownShip, targets: signal([]), hasCollisionRiskData: signal(false) } },
+        { provide: AisProcessingService, useValue: { ownShip, targets, hasCollisionRiskData: signal(false) } },
         { provide: WidgetRuntimeDirective, useValue: { options: () => ({ ais: { ...DEFAULT_CONFIG.ais, viewMode } }) } },
-        { provide: UnitsService, useValue: { convertToUnit: (_unit: string, value: number) => value * 180 / Math.PI } },
+        { provide: UnitsService, useValue: { convertToUnit: (unit: string, value: number) => unit === 'nm' ? value / 1852 : value * 180 / Math.PI } },
         { provide: LocalConfigService, useValue: { unsubscribeRemoteSources: () => false } },
         { provide: DialogService, useValue: {} },
         { provide: ToastService, useValue: {} }
@@ -183,5 +187,38 @@ describe('WidgetAisRadarComponent with stale own-ship data', () => {
     create('course-up');
     frames.splice(0).forEach(draw => draw(0));
     expect(host().querySelector('.radar-rotation')!.getAttribute('transform')).toBe('rotate(270)');
+  });
+
+  it('keeps a buoy upright as the view turns, and turns a vessel with it', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => frames.push(callback));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<svg viewBox="0 0 24 24"></svg>'));
+    const at = { position: { latitude: 45.01, longitude: -73 }, ais: { status: 'confirmed' } };
+    targets.set([{ id: 'buoy', type: 'aton', ...at }, { id: 'ship', type: 'vessel', headingTrue: 0, ...at }] as unknown as AisTrack[]);
+    ownShip.set({ position: { latitude: 45, longitude: -73 }, courseOverGroundTrue: Math.PI / 2 });
+    create('course-up');
+    frames.splice(0).forEach(draw => draw(0));
+
+    const icon = (type: string) => host().querySelector(`.type-${type} .target-icon`)!.getAttribute('transform');
+    expect(host().querySelector('.radar-rotation')!.getAttribute('transform')).toBe('rotate(270)');
+    expect(icon('aton')).toBe('rotate(90)');
+    expect(icon('vessel')).toBeNull();
+  });
+
+  it('opens the target under the click, not the one whose icon covers it', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => frames.push(callback));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<svg viewBox="0 0 24 24"></svg>'));
+    const track = (id: string, longitude: number) => ({ id, name: id, type: 'vessel', position: { latitude: 45, longitude }, ais: { status: 'confirmed' } });
+    targets.set([track('at-risk', -73), track('clicked', -72.85)] as unknown as AisTrack[]);
+    ownShip.set({ position: { latitude: 45, longitude: -73 } });
+    create('north-up');
+    frames.splice(0).forEach(draw => draw(0));
+    const radar = fixture.componentInstance as unknown as { openTargetDialog: (target: AisTrack) => void; lastRenderTargets: { x: number; y: number }[]; lastRenderScale: number };
+    const open = vi.spyOn(radar, 'openTargetDialog').mockImplementation(() => undefined);
+
+    const { x, y } = radar.lastRenderTargets[1];
+    host().querySelector('.radar-targets .target')!.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x * radar.lastRenderScale, clientY: y * radar.lastRenderScale }));
+    expect(open.mock.calls.map(([target]) => target.id)).toEqual(['clicked']);
   });
 });

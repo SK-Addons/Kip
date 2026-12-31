@@ -6,7 +6,7 @@ import { StartupScreenComponent } from './kip-ui/session/startup-screen/startup-
 import { SessionShellComponent } from './kip-ui/session/session-shell/session-shell.component';
 import { SessionScopeService } from './core/session/session-scope.service';
 import { ConnectionState, ConnectionStateMachine } from './core/signalk/connection-state-machine.service';
-import { ToastService } from './core/ui/toast.service';
+import { type PinnedToast, ToastService } from './core/ui/toast.service';
 import type { ToastSeverity } from './kip-ui/shared/toast-snackbar/toast-snackbar.component';
 import { SoundService } from './core/platform/sound.service';
 import { TActivationNeed, UserActivationService } from './core/platform/user-activation.service';
@@ -17,28 +17,22 @@ import { blockBrowserSwipes } from './core/input/browser-swipes.util';
  * The message that asks the user to touch the screen, or null when nothing waits for it.
  *
  * @param needs What waits for the user's touch.
+ * @param touch Whether the user touches the screen (tap), or has a mouse (click).
  * @returns The message, or null.
  *
  * @example
- * activationPromptMessage(['sound', 'screen']);
+ * activationPromptMessage(['sound', 'screen'], true); // 'Tap anywhere to turn on sounds and keep the screen on.'
  */
-export function activationPromptMessage(needs: readonly TActivationNeed[]): string | null {
-  const sound = needs.includes('sound');
-  const screen = needs.includes('screen');
-  if (sound && screen) return 'Your browser requires a tap or click to play sounds and keep the screen on. Close this message to turn them on.';
-  if (screen) return 'Your browser requires a tap or click to keep the screen on. Close this message to turn it on.';
-  if (sound) return 'Your browser requires a tap or click to play sounds. Close this message to turn them on.';
-  return null;
+export function activationPromptMessage(needs: readonly TActivationNeed[], touch: boolean): string | null {
+  const effects = [
+    ...(needs.includes('sound') ? ['turn on sounds'] : []),
+    ...(needs.includes('screen') ? ['keep the screen on'] : [])
+  ];
+  return effects.length ? `${touch ? 'Tap' : 'Click'} anywhere to ${effects.join(' and ')}.` : null;
 }
 
 const CONNECTION_FAILED: ReadonlySet<ConnectionState> = new Set([ConnectionState.HTTPError, ConnectionState.WebSocketRetrying]);
 const CONNECTION_GOOD: ReadonlySet<ConnectionState> = new Set([ConnectionState.HTTPConnected, ConnectionState.Connected]);
-
-/** A message that stays while what it tells lasts. */
-interface PinnedMessage {
-  message: string;
-  severity: ToastSeverity;
-}
 
 /**
  * KIP's root: what lasts as long as the app, whoever is signed in. The browser's swipes kept away, the
@@ -77,7 +71,7 @@ export class AppComponent {
     ];
   });
   private readonly activationPrompt = computed(() =>
-    activationPromptMessage([...this.startupNeeds(), ...this._activation.waiting()])
+    activationPromptMessage([...this.startupNeeds(), ...this._activation.waiting()], this.isTouchDevice)
   );
   /** Why the connection fails, with the count of retries, until it is back; null while it is good. */
   private readonly connectionProblem = toSignal(this._connectionStateMachine.status$.pipe(
@@ -85,12 +79,13 @@ export class AppComponent {
     map(({ state, message }) => CONNECTION_FAILED.has(state) ? message : null)
   ), { initialValue: null });
   /** The message that stays now: a failed connection comes before the touch. */
-  private readonly pinnedMessage = computed<PinnedMessage | null>(() => {
+  private readonly pinnedMessage = computed<PinnedToast | null>(() => {
     // Without a session, the startup screen tells what happens.
     const problem = this.sessionInjector() ? this.connectionProblem() : null;
-    if (problem) return { message: problem, severity: 'disconnected' };
+    if (problem) return { message: problem, severity: 'disconnected', closable: true };
     const prompt = this.activationPrompt();
-    return prompt ? { message: prompt, severity: 'issue' } : null;
+    // Without a close button: any touch takes it away.
+    return prompt ? { message: prompt, severity: 'issue', closable: false } : null;
   });
   /** The severity of the message pinned last, which tells the two messages apart. */
   private pinnedSeverity: ToastSeverity | null = null;
@@ -111,10 +106,10 @@ export class AppComponent {
   }
 
   /** Shows a message that stays, changes its text in place, or takes it away. */
-  private showPinned(pinned: PinnedMessage | null): void {
+  private showPinned(pinned: PinnedToast | null): void {
     if (!pinned) this.toast.unpin();
     else if (pinned.severity === this.pinnedSeverity) this.toast.updatePinned(pinned.message);
-    else this.toast.pin(pinned.message, pinned.severity);
+    else this.toast.pin(pinned.message, pinned.severity, pinned.closable);
     this.pinnedSeverity = pinned?.severity ?? null;
   }
 

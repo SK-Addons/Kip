@@ -1,4 +1,5 @@
 @use '../../../widget-kit/gauges/corner-readout';
+@use '../../../widget-kit/gauges/steering-dial';
 
 // Unit symbols follow the dial's own colours, not a widget colour.
 :host {
@@ -19,40 +20,6 @@ svg {
   height: calc(100% - var(--heading-band, 0px) - var(--kip-widget-card-padding));
   // Markers may reach slightly past the bezel.
   overflow: visible;
-}
-
-// Thin outer ring at the end of the ticks, the same colour as on Wind Steer.
-.dial-bezel {
-  fill: var(--kip-contrast-dimmer-color);
-}
-
-.dial-face {
-  fill: var(--kip-widget-card-background-color);
-}
-
-.boat {
-  stop-color: var(--kip-grey-color) !important;
-}
-
-.contrast-text {
-  fill: var(--kip-contrast-color);
-}
-
-.contrast-stroke {
-  stroke: var(--kip-contrast-color);
-}
-
-// Without heading data, the dial keeps its ticks only: its letters and numbers would be wrong.
-.no-labels text {
-  visibility: hidden; // not display: the texts of the drawing set their own
-}
-
-.card-color {
-  fill: var(--kip-widget-card-background-color);
-}
-
-.true-wind {
-  fill: var(--kip-blue-color);
 }
 
 .tack-angle {
@@ -84,36 +51,6 @@ svg {
   stroke: var(--kip-blue-color);
   stroke-width: 10;
   fill: var(--kip-blue-color);
-}
-
-.wind-sector-port,
-.wind-sector-stbd {
-  fill-opacity: 0.4;
-  stroke: none;
-}
-
-.wind-sector-port {
-  fill: var(--kip-port-color);
-}
-
-.wind-sector-stbd {
-  fill: var(--kip-starboard-color);
-}
-
-// Current arrow colour (gradient stops), as on Wind Steer.
-.drift-arrow {
-  stop-color: var(--kip-blue-color);
-}
-
-// Drift speed sits on the current arrow (which always crosses the centre): a knock-out outline in
-// the face colour keeps it readable over the arrow, as on Wind Steer.
-.drift-value {
-  font-size: 66.67px;
-  text-anchor: middle;
-  stroke: var(--kip-widget-card-background-color);
-  stroke-width: 10px;
-  stroke-linejoin: round;
-  paint-order: stroke;
 }
 
 // ---- Wind VMG (centre of the dial) -------------------------------------------

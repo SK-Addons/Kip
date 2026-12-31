@@ -6,7 +6,7 @@ import { DataService } from '../data/data.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 /** The colours of the theme, and the CSS variable each one is read from. */
-const THEME_COLORS = {
+export const THEME_COLORS = {
   background: '--kip-widget-track-color',
   cardColor: '--kip-widget-card-background-color',
   blue: '--kip-blue-color',
@@ -39,7 +39,9 @@ const THEME_COLORS = {
   zoneAlert: '--kip-zone-alert-color',
   zoneWarn: '--kip-zone-warn-color',
   zoneAlarm: '--kip-zone-alarm-color',
-  zoneEmergency: '--kip-zone-emergency-color'
+  zoneEmergency: '--kip-zone-emergency-color',
+  aisRiskLow: '--kip-ais-risk-low-color',
+  aisRiskHigh: '--kip-ais-risk-high-color'
 } as const;
 
 /** The colours of the theme shown now, for what is not drawn with CSS: hex values, or as the variable gives them. */

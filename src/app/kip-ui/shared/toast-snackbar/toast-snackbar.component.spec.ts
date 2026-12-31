@@ -43,6 +43,12 @@ describe('ToastSnackbarComponent', () => {
         expect(labels).toEqual(['OK']);
     });
 
+    it.each([[undefined, 1], [false, 0]])('has a close button unless it is not closable (%s)', (closable, buttons) => {
+        createComponent({ message: 'Tap anywhere.', severity: 'issue', closable });
+
+        expect((fixture.nativeElement as HTMLElement).querySelectorAll('.toast-close')).toHaveLength(buttons);
+    });
+
     it('renders action button when action label exists', () => {
         createComponent({ message: 'Plugin disabled', action: 'Enable Plugin', severity: 'issue' });
 

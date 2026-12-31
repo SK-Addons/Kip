@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
   <style>
     :root {
-      --icon-fill: #b1b1b1;
+      --icon-fill: var(--kip-grey-color, #b1b1b1);
       --icon-fill-opacity: 1;
       --icon-stroke-opacity: 1;
-      --icon-stroke: #00ffff;
+      --icon-stroke: var(--kip-blue-color, #00ffff);
       --icon-stroke-width: 1;
       --icon-stroke-dasharray: none;
     }
@@ -20,7 +20,7 @@
   <g
      id="g8">
     <rect
-       style="vector-effect:none;fill:#ffffff;fill-opacity:1;stroke:none;stroke-width:1.46153;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:3.2;stroke-opacity:0.550633"
+       style="vector-effect:none;fill:var(--kip-widget-card-background-color, #ffffff);fill-opacity:1;stroke:none;stroke-width:1.46153;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:3.2;stroke-opacity:0.550633"
        id="rect1152-3-5"
        width="0.303"
        height="5.9790001"
@@ -29,7 +29,7 @@
        transform="rotate(90)"
        ry="0.1465963" />
     <rect
-       style="vector-effect:none;fill:#ffffff;fill-opacity:1;stroke:none;stroke-width:1.46153;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:3.2;stroke-opacity:0.550633"
+       style="vector-effect:none;fill:var(--kip-widget-card-background-color, #ffffff);fill-opacity:1;stroke:none;stroke-width:1.46153;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:3.2;stroke-opacity:0.550633"
        id="rect1152-3-5-3"
        width="0.303"
        height="5.9790001"
@@ -38,7 +38,7 @@
        transform="rotate(150)"
        ry="0.1465963" />
     <rect
-       style="vector-effect:none;fill:#ffffff;fill-opacity:1;stroke:none;stroke-width:1.46153;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:3.2;stroke-opacity:0.550633"
+       style="vector-effect:none;fill:var(--kip-widget-card-background-color, #ffffff);fill-opacity:1;stroke:none;stroke-width:1.46153;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:3.2;stroke-opacity:0.550633"
        id="rect1152-3-5-9"
        width="0.303"
        height="5.9790001"
@@ -47,7 +47,7 @@
        transform="rotate(120)"
        ry="0.1465963" />
     <rect
-       style="vector-effect:none;fill:#ffffff;fill-opacity:1;stroke:none;stroke-width:1.46153;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:3.2;stroke-opacity:0.550633"
+       style="vector-effect:none;fill:var(--kip-widget-card-background-color, #ffffff);fill-opacity:1;stroke:none;stroke-width:1.46153;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:3.2;stroke-opacity:0.550633"
        id="rect1152-3-5-6"
        width="0.303"
        height="5.9790001"
@@ -55,7 +55,7 @@
        y="9.0105"
        ry="0.1465963" />
     <rect
-       style="vector-effect:none;fill:#ffffff;fill-opacity:1;stroke:none;stroke-width:1.46153;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:3.2;stroke-opacity:0.550633"
+       style="vector-effect:none;fill:var(--kip-widget-card-background-color, #ffffff);fill-opacity:1;stroke:none;stroke-width:1.46153;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:3.2;stroke-opacity:0.550633"
        id="rect1152-3-5-85"
        width="0.303"
        height="5.9790001"
@@ -64,7 +64,7 @@
        transform="rotate(30)"
        ry="0.1465963" />
     <rect
-       style="vector-effect:none;fill:#ffffff;fill-opacity:1;stroke:none;stroke-width:1.46153;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:3.2;stroke-opacity:0.550633"
+       style="vector-effect:none;fill:var(--kip-widget-card-background-color, #ffffff);fill-opacity:1;stroke:none;stroke-width:1.46153;stroke-linecap:square;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:3.2;stroke-opacity:0.550633"
        id="rect1152-3-5-8"
        width="0.303"
        height="5.9790001"
@@ -73,7 +73,7 @@
        transform="rotate(60)"
        ry="0.1465963" />
     <circle
-       style="fill:none;stroke:#ffffff;stroke-width:0.578727;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:0;stroke-dasharray:none"
+       style="fill:none;stroke:var(--kip-widget-card-background-color, #ffffff);stroke-width:0.578727;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:0;stroke-dasharray:none"
        id="path8"
        cx="12"
        cy="12"

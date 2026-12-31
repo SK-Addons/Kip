@@ -1,4 +1,5 @@
 @use '../../../widget-kit/gauges/corner-readout';
+@use '../../../widget-kit/gauges/steering-dial';
 
 // Unit symbols follow the dial's own colours: white values, and one colour per corner (below).
 :host {
@@ -21,26 +22,9 @@ svg {
   overflow: visible;
 }
 
-.fixed-dial-background {
-  fill: var(--kip-widget-card-background-color);
-}
-
-.rotating-dial-Backplate {
-  stroke: var(--kip-widget-card-background-color);
-  fill: var(--kip-widget-card-background-color);
-  stroke-width: 95;
-
-  &.ring {
-    fill: none;
-  }
-}
-
-.starboard  {
-  stroke: var(--kip-starboard-color);
-}
-
-.port {
-  stroke: var(--kip-port-color);
+// The boat's outline (gradient stops).
+.boat {
+  stop-color: var(--kip-grey-color);
 }
 
 // Degree sign after the heading digits, sized and placed by SvgValueLayout.
@@ -56,15 +40,6 @@ svg {
   paint-order: stroke;
 }
 
-// Drift speed sits on the current arrow (which always crosses the centre): a knock-out
-// outline in the face colour keeps it readable over the arrow.
-.drift-value {
-  stroke: var(--kip-widget-card-background-color) !important;
-  stroke-width: 10px;
-  stroke-linejoin: round;
-  paint-order: stroke;
-}
-
 .heading-value {
   font-size: 132px;
   font-weight: 700;
@@ -74,30 +49,6 @@ svg {
   stroke-width: 18px;
   stroke-linejoin: round;
   paint-order: stroke;
-}
-
-.boat {
-  stop-color: var(--kip-grey-color) !important;
-}
-
-.contrast-text {
-  fill: var(--kip-contrast-color);
-}
-
-.contrast-stroke {
-  stroke: var(--kip-contrast-color);
-}
-
-.card-color {
-  fill: var(--kip-widget-card-background-color);
-}
-
-.true-wind {
-  fill: var(--kip-yellow-color);
-}
-
-.app-wind {
-    fill: var(--kip-orange-color);
 }
 
 // ---- Corner readouts (HTML layer over the tile; layout in _corner-readout.scss) ----
@@ -151,19 +102,3 @@ svg {
 .laylines {
   stroke:  var(--kip-contrast-color);
 }
-
-.wind-sector-port {
-  fill: var(--kip-port-color);
-}
-
-.wind-sector-stbd {
-  fill: var(--kip-starboard-color);
-}
-
-.drift-arrow {
-  stop-color: var(--kip-blue-color);
-}
-
-// Thin outer ring at the end of the ticks, the same colour as on Racesteer.
-.bezel-top,
-.bezel-bottom { stop-color: var(--kip-contrast-dimmer-color); }

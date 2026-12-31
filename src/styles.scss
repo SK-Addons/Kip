@@ -94,6 +94,9 @@
   --kip-zone-warn-color: #{dark.$zone-warn};
   --kip-zone-alarm-color: #{dark.$zone-alarm};
   --kip-zone-emergency-color: #{dark.$zone-emergency};
+  /* The waves around an AIS vessel that may collide: one for a low risk, two for a high one. */
+  --kip-ais-risk-low-color: var(--kip-yellow-color);
+  --kip-ais-risk-high-color: var(--kip-zone-alarm-color);
   --kip-state-tint-strength: 20%; /* zone colour over the card of a notification or zone row */
 }
 
@@ -135,6 +138,8 @@ body.light-theme {
   --kip-zone-warn-color: #{light.$zone-warn};
   --kip-zone-alarm-color: #{light.$zone-alarm};
   --kip-zone-emergency-color: #{light.$zone-emergency};
+  --kip-ais-risk-low-color: var(--kip-yellow-color);
+  --kip-ais-risk-high-color: var(--kip-zone-alarm-color);
   --kip-state-tint-strength: 10%; /* zone colour over the card of a notification or zone row */
 }
 
@@ -177,6 +182,9 @@ body.night-theme {
   --kip-zone-warn-color: #{night.$zone-warn};
   --kip-zone-alarm-color: #{night.$zone-alarm};
   --kip-zone-emergency-color: #{night.$zone-emergency};
+  /* Both in the brightest red: only their number tells the risk. */
+  --kip-ais-risk-low-color: var(--kip-zone-emergency-color);
+  --kip-ais-risk-high-color: var(--kip-zone-emergency-color);
   --kip-state-tint-strength: 12%; /* zone colour over the card of a notification or zone row */
 }
 
@@ -265,6 +273,11 @@ html {
     supporting-text-color: var(--mat-sys-on-surface),
     button-color: var(--mat-sys-primary),
   ));
+}
+
+// A toast in the middle of the screen (`ToastService`).
+.cdk-overlay-pane:has(> .kip-toast-centered) {
+  align-self: center;
 }
 
 // Unit symbol after a value, in HTML or SVG: put it inside the value's element (or beside it, in an
@@ -776,12 +789,6 @@ widget-ais-radar {
     ));
   }
 
-  .radar-rings .radar-ownship .ownship-shape {
-    fill: var(--kip-contrast-color);
-    stroke: var(--kip-contrast-color);
-    stroke-width: 1;
-  }
-
   .radar-vectors line {
     stroke-width: 2;
     opacity: 1;
@@ -794,36 +801,6 @@ widget-ais-radar {
 
   .target {
     cursor: pointer;
-  }
-
-  .target-shape {
-    stroke-width: 1.4;
-    stroke: var(--kip-contrast-color);
-  }
-
-  .target-label {
-    font-size: 7px;
-    text-anchor: middle;
-    dominant-baseline: middle;
-    fill: var(--kip-contrast-color);
-  }
-
-  .status-confirmed .target-shape {
-    fill: var(--kip-green-color);
-  }
-
-  .status-unconfirmed .target-shape {
-    fill: none;
-  }
-
-  .status-lost .target-shape {
-    fill: none;
-    stroke-dasharray: 4 3;
-  }
-
-  .type-aton .target-shape {
-    fill: var(--kip-green-color);
-    stroke: var(--kip-green-color);
   }
 
   .selected-ring {

@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
   <style>
     :root {
-      --icon-fill: #b1b1b1;
+      --icon-fill: var(--kip-grey-color, #b1b1b1);
       --icon-fill-opacity: 1;
       --icon-stroke-opacity: 1;
-      --icon-stroke: #e600ff;
+      --icon-stroke: var(--kip-pink-color, #e600ff);
       --icon-stroke-width: 1;
       --icon-stroke-dasharray: none;
     }
