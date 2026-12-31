@@ -359,6 +359,13 @@ describe('WidgetOptionsFormComponent', () => {
       ]);
     });
 
+    it.each([[true, chart], [false, { DEFAULT_CONFIG: { color: 'contrast', ignoreZones: false } }]])('gives Ignore Zones a whole row only above options that the widget adds to Appearance (%s)', async (wide, widget) => {
+      await open(widget);
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
+      const option = [...(fixture.nativeElement as HTMLElement).querySelectorAll('widget-option')].find(row => nameOf(row)?.includes('Ignore Zones'))!;
+      expect(option.classList.contains('full-row')).toBe(wide);
+    });
+
     it('gives no standard option whose key the widget does not have, even saved in an older config', async () => {
       const widget = { DEFAULT_CONFIG: { showMin: false }, OPTIONS: [{ kind: 'toggle', key: 'showMin', label: 'Show Min' }] } as const;
       await open(widget, { title: 'Old', color: 'blue' });

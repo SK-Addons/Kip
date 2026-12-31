@@ -6,7 +6,7 @@ import { StartupScreenComponent } from './kip-ui/session/startup-screen/startup-
 import { SessionShellComponent } from './kip-ui/session/session-shell/session-shell.component';
 import { SessionScopeService } from './core/session/session-scope.service';
 import { ConnectionState, ConnectionStateMachine } from './core/signalk/connection-state-machine.service';
-import { ToastService } from './core/ui/toast.service';
+import { type PinnedToast, ToastService } from './core/ui/toast.service';
 import type { ToastSeverity } from './kip-ui/shared/toast-snackbar/toast-snackbar.component';
 import { SoundService } from './core/platform/sound.service';
 import { TActivationNeed, UserActivationService } from './core/platform/user-activation.service';
@@ -33,14 +33,6 @@ export function activationPromptMessage(needs: readonly TActivationNeed[], touch
 
 const CONNECTION_FAILED: ReadonlySet<ConnectionState> = new Set([ConnectionState.HTTPError, ConnectionState.WebSocketRetrying]);
 const CONNECTION_GOOD: ReadonlySet<ConnectionState> = new Set([ConnectionState.HTTPConnected, ConnectionState.Connected]);
-
-/** A message that stays while what it tells lasts. */
-interface PinnedMessage {
-  message: string;
-  severity: ToastSeverity;
-  /** The user can close it. */
-  closable: boolean;
-}
 
 /**
  * KIP's root: what lasts as long as the app, whoever is signed in. The browser's swipes kept away, the
@@ -87,7 +79,7 @@ export class AppComponent {
     map(({ state, message }) => CONNECTION_FAILED.has(state) ? message : null)
   ), { initialValue: null });
   /** The message that stays now: a failed connection comes before the touch. */
-  private readonly pinnedMessage = computed<PinnedMessage | null>(() => {
+  private readonly pinnedMessage = computed<PinnedToast | null>(() => {
     // Without a session, the startup screen tells what happens.
     const problem = this.sessionInjector() ? this.connectionProblem() : null;
     if (problem) return { message: problem, severity: 'disconnected', closable: true };
@@ -114,7 +106,7 @@ export class AppComponent {
   }
 
   /** Shows a message that stays, changes its text in place, or takes it away. */
-  private showPinned(pinned: PinnedMessage | null): void {
+  private showPinned(pinned: PinnedToast | null): void {
     if (!pinned) this.toast.unpin();
     else if (pinned.severity === this.pinnedSeverity) this.toast.updatePinned(pinned.message);
     else this.toast.pin(pinned.message, pinned.severity, pinned.closable);

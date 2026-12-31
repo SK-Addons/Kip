@@ -13,11 +13,7 @@ const CENTERED_CLASS = 'kip-toast-centered';
 type ToastPlace = 'top' | 'center';
 
 /** A message that stays until KIP unpins it. */
-interface PinnedToast {
-  message: string;
-  severity: ToastSeverity;
-  closable: boolean;
-}
+export type PinnedToast = Required<Pick<ToastSnackbarData, 'message' | 'severity' | 'closable'>>;
 
 @Injectable({ providedIn: 'root' })
 export class ToastService {

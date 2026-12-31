@@ -120,7 +120,7 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   private readonly pathKeys = Object.entries(this.config().paths ?? {})
     .filter(([, path]) => path.isPathConfigurable !== false)
     .map(([key]) => key);
-  private readonly standard = standardOptions(this.dialog.widget.DEFAULT_CONFIG, this.options);
+  private readonly standard = standardOptions(this.dialog.widget.DEFAULT_CONFIG);
   protected readonly pathChoice = computed<PathChoice>(() => ({
     ownOnly: this.config().filterSelfPaths ?? false,
     publishedOnly: !this.settings.disablePathValidation()
@@ -143,7 +143,7 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
    * Units comes last (`unitPaths`).
    */
   protected readonly blocks = this.blocksOf([
-    { kind: 'group', section: 'appearance', options: this.standard },
+    { kind: 'group', section: 'appearance', options: this.standardRows() },
     ...this.options.filter(item => item.kind !== 'list' && item.kind !== 'tab')
   ]);
   protected readonly tabs = this.options.filter(item => item.kind === 'tab').map(({ label, options, shownWhen }) => {
@@ -198,6 +198,12 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
       field().value.update(items => openItems(items, option, this.pathChoice(), this.data));
     }
     this.selectedTab.set(this.firstTab());
+  }
+
+  /** The standard options in Appearance: Ignore Zones takes a whole row above those the widget adds, which depend on it. */
+  private standardRows(): WidgetOption[] {
+    const adds = this.options.some(option => option.kind === 'group' && option.section === 'appearance');
+    return this.standard.map(option => adds && option.key === 'ignoreZones' ? { ...option, wide: true } as WidgetOption : option);
   }
 
   /**

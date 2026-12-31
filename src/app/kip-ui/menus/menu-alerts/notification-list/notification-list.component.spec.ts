@@ -38,6 +38,7 @@ describe('NotificationListComponent', () => {
       { provide: NotificationsApiClientService, useValue: { silence } }
     ] });
     fixture = TestBed.createComponent(NotificationListComponent);
+    fixture.componentRef.setInput('emptyText', { title: 'No active alerts' });
     fixture.componentRef.setInput('sort', 'severity');
   });
 
@@ -130,6 +131,7 @@ describe('NotificationListComponent', () => {
       const observed: (() => void)[] = [];
       vi.stubGlobal('ResizeObserver', class { constructor(callback: () => void) { observed.push(callback); } observe() { /* called by measure() */ } disconnect() { /* nothing to free */ } });
       fixture = TestBed.createComponent(NotificationListComponent);
+      fixture.componentRef.setInput('emptyText', { title: 'No active alerts' });
       fixture.componentRef.setInput('sort', 'severity');
       fixture.componentRef.setInput('wide', true);
       return (...items: INotification[]) => {
@@ -177,6 +179,7 @@ describe('NotificationListComponent', () => {
     vi.useFakeTimers({ now: Date.parse('2026-01-01T00:05:00.000Z') });
     try {
       fixture = TestBed.createComponent(NotificationListComponent);
+      fixture.componentRef.setInput('emptyText', { title: 'No active alerts' });
       fixture.componentRef.setInput('sort', 'severity');
       show(own('engine'));
       expect(texts('.duration')).toEqual(['5 min']);

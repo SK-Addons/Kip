@@ -11,6 +11,6 @@ import { standardOptions } from './standard-options';
  */
 export function hasOptions(widget: WidgetConfigFile): boolean {
   return !!widget.OPTIONS?.length
-    || standardOptions(widget.DEFAULT_CONFIG, widget.OPTIONS ?? []).length > 0
+    || standardOptions(widget.DEFAULT_CONFIG).length > 0
     || Object.values(widget.PATHS ?? {}).some(path => path.path === undefined);
 }

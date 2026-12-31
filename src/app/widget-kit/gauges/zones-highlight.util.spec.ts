@@ -44,4 +44,12 @@ describe('zoneStateAt', () => {
   it('gives the zone that starts last where two overlap', () => {
     expect(zoneStateAt(50, [{ state: States.Alarm, lower: 40, upper: 60 }, { state: States.Warn, lower: 0, upper: 100 }])).toBe('alarm');
   });
+
+  it('gives the zone that ends first where two start together, in any order', () => {
+    const battery: ISkZone[] = [{ state: States.Alarm, upper: 11.8 }, { state: States.Warn, upper: 12.2 }];
+    for (const zones of [battery, [...battery].reverse()]) {
+      expect(zoneStateAt(11.5, zones)).toBe('alarm');
+      expect(zonesOnScale(zones, 10, 15).map(({ state }) => state)).toEqual(['warn', 'alarm']);
+    }
+  });
 });

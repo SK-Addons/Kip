@@ -9,8 +9,16 @@ export interface ZoneOnScale {
   state: TState;
 }
 
-/** The order of zones on a scale: where two overlap, the one that starts last is on top. */
-const byLower = (a: ISkZone, b: ISkZone): number => (a.lower ?? -Infinity) - (b.lower ?? -Infinity);
+/**
+ * The order of zones on a scale: where two overlap, the one that starts last is on top, or the one that ends first when they
+ * start together, as an alarm below 11.8 and a warning below 12.2.
+ */
+function byStart(a: ISkZone, b: ISkZone): number {
+  const [startA, startB] = [a.lower ?? -Infinity, b.lower ?? -Infinity];
+  if (startA !== startB) return startA - startB;
+  const [endA, endB] = [a.upper ?? Infinity, b.upper ?? Infinity];
+  return endA === endB ? 0 : endB - endA;
+}
 
 /**
  * The parts of a scale that zones cover, in the order of the scale. A missing bound reaches the end of the scale; a zone
@@ -24,7 +32,7 @@ const byLower = (a: ISkZone, b: ISkZone): number => (a.lower ?? -Infinity) - (b.
  */
 export function zonesOnScale(zones: readonly ISkZone[], lowerScale: number, upperScale: number): ZoneOnScale[] {
   const parts: ZoneOnScale[] = [];
-  for (const { state, ...zone } of [...zones].sort(byLower)) {
+  for (const { state, ...zone } of [...zones].sort(byStart)) {
     // Signal K can also send a missing bound as null.
     const lower = zone.lower ?? lowerScale;
     const upper = zone.upper ?? upperScale;
@@ -46,7 +54,7 @@ export function zonesOnScale(zones: readonly ISkZone[], lowerScale: number, uppe
  */
 export function zoneStateAt(value: number, zones: readonly ISkZone[]): TState | null {
   const holding = zones.filter(({ lower, upper }) => value >= (lower ?? -Infinity) && value < (upper ?? Infinity));
-  return holding.sort(byLower).at(-1)?.state ?? null;
+  return holding.sort(byStart).at(-1)?.state ?? null;
 }
 
 /**

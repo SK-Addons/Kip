@@ -34,7 +34,7 @@ export interface IEmptyText {
  * The cards of the notifications panel, in order (NT-5): the emergencies, the notifications of our boat, then those of the
  * other vessels. It works only while it is there: the panel draws it when it is open.
  *
- * @example <notification-list [sort]="sort()" [(wide)]="wide" />
+ * @example <notification-list [sort]="sort()" [(wide)]="wide" [emptyText]="{ title: 'No active alerts' }" />
  */
 @Component({
   selector: 'notification-list',
@@ -47,7 +47,7 @@ export interface IEmptyText {
 export class NotificationListComponent {
   public readonly sort = input.required<TNotificationSort>();
   /** What it says when it has nothing to show. */
-  public readonly emptyText = input<IEmptyText>({ title: 'No active alerts' });
+  public readonly emptyText = input.required<IEmptyText>();
   /** The panel is wide, and all its cards are large. */
   public readonly wide = model(false);
 
