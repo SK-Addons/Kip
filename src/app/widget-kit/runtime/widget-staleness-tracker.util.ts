@@ -20,8 +20,8 @@ interface IKeyPaths {
 
 /**
  * Counts, per path key of one widget, the paths it uses and which of them Signal K reports stale.
- * A path counts once the widget has said it uses it (at delivery); its staleness follows each update
- * (on arrival). Allocation-free while nothing changes; `counts` is written only when a count changes.
+ * A path counts once the widget has said it uses it; its staleness follows each update given to the
+ * widget. Allocation-free while nothing changes; `counts` is written only when a count changes.
  */
 export class WidgetStalenessTracker {
   private readonly keys = new Map<string, IKeyPaths>();
@@ -30,7 +30,7 @@ export class WidgetStalenessTracker {
   /** Stale and used path counts; written only on a change. */
   public readonly counts = signal({ stale: 0, used: 0 });
 
-  /** A path's update arrived (it may be delivered later, sampled). */
+  /** A path's update is about to be given to the widget. Not before: the card and the widget must agree. */
   public arrive(key: string, path: string, update: IPathUpdate): void {
     const entry = this.entry(key);
     entry.last.set(path, update);
