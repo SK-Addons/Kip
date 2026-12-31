@@ -25,7 +25,6 @@
   // Create KIP M3 token variables
   --mat-sys-background: #{dark.$background};
 
-  --kip-nightModeBrightness: 1;
   // Behind the widgets.
   --kip-dashboard-background-color: #{dark.$background};
   // The unfilled part of the widgets' bars and rings.
@@ -367,11 +366,21 @@ body {
 }
 
 #app-filter-wrapper {
-  filter: brightness(var(--kip-nightModeBrightness)) var(--kip-nightModeFilters);
-  backdrop-filter: brightness(var(--kip-nightModeBrightness));
   transition: filter 0.3s ease;
   position: relative; /* ensure z-index takes effect on this stacking context */
   z-index: 1300;      /* sits above overlay (1100) so sidenav will cover the FAB */
+
+  // Only while the screen is dimmed (ThemeService): a filter, even one that changes nothing, makes the browser draw the
+  // whole app through it at each update.
+  &.kip-dimmed {
+    filter: brightness(var(--kip-nightModeBrightness));
+    backdrop-filter: brightness(var(--kip-nightModeBrightness));
+
+    // Night mode: its colours shift to red too.
+    &.kip-dimmed-warm {
+      filter: brightness(var(--kip-nightModeBrightness)) sepia(0.5) hue-rotate(-30deg);
+    }
+  }
 }
 
 .dialogBackdrop {

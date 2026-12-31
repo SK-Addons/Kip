@@ -103,15 +103,16 @@ export class ThemeService {
       untracked(() => this.toggleDayNightMode());
     });
 
-    // Brightness: dimmed in night mode (not red-only), else full; a preview wins while the user chooses it.
+    // Brightness: dimmed in night mode (not red-only), else no filter; a preview wins while the user chooses it.
     effect(() => {
       const preview = this.brightnessPreview();
       const night = this.isNightMode();
       const dim = night && !this._settings.redNightMode();
       const level = this._settings.nightModeBrightness();
       untracked(() => {
-        if (preview !== null) this.setBrightness(preview, night);
-        else this.setBrightness(dim ? level : 1, dim);
+        if (preview !== null) this.dimScreen(preview, night);
+        else if (dim) this.dimScreen(level, true);
+        else document.body.classList.remove('kip-dimmed');
       });
     });
 
@@ -160,15 +161,12 @@ export class ThemeService {
     this.cssThemeColorRoles$.next(themeOf(variable => style.getPropertyValue(variable).trim()));
   }
 
-  private setBrightness(brightness: number, applyNightFilters = false): void {
-    const appFilterWrapper = document.body;
-
-    // Set the brightness level
-    appFilterWrapper.style.setProperty('--kip-nightModeBrightness', `${brightness}`);
-
-    // Apply sepia and hue-rotate filters if night mode is active
-    const additionalFilters = applyNightFilters ? ' sepia(0.5) hue-rotate(-30deg)' : '';
-    appFilterWrapper.style.setProperty('--kip-nightModeFilters', additionalFilters);
+  /** Dims the whole app; `warm` also shifts its colours to red. Without the class, no filter is over the app. */
+  private dimScreen(brightness: number, warm: boolean): void {
+    const { classList, style } = document.body;
+    style.setProperty('--kip-nightModeBrightness', `${brightness}`);
+    classList.toggle('kip-dimmed-warm', warm);
+    classList.add('kip-dimmed');
   }
 
   /** Turns night mode on or off by hand. When KIP follows the sun, until its next phase. */

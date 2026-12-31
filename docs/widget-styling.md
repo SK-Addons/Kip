@@ -106,7 +106,7 @@ The unit after a main reading has one style, in `src/styles.scss`: `.kip-degree`
 
 `ThemeService` switches the theme and the night mode for the whole app. A widget has no night code of its own:
 
-- Dimmed night mode is a filter over the whole app: nothing to do.
+- Dimmed night mode is a filter over the whole app, there only while it dims: nothing to do.
 - Red night mode and the light theme change the colour variables: a widget that uses them, or the `theme` input, follows.
 - A canvas keeps the colours it was drawn with: redraw it when the `theme` input changes.
 
