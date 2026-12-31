@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { FormField, type FieldTree } from '@angular/forms/signals';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
@@ -25,6 +25,8 @@ export class PathUnitComponent {
   public readonly field = input.required<FieldTree<PathSettings>>();
   /** What the row is named: the path's last part, or more of it where another row ends the same way. */
   public readonly name = input.required<string>();
+  /** The unit the user has just chosen. */
+  public readonly chosen = output<string>();
 
   protected readonly id = `path-unit-${nextId++}`;
   protected readonly path = computed(() => this.field().path().value() ?? '');

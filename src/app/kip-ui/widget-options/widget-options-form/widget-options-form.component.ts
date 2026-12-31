@@ -120,6 +120,8 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   private readonly pathKeys = Object.entries(this.config().paths ?? {})
     .filter(([, path]) => path.isPathConfigurable !== false)
     .map(([key]) => key);
+  /** The unit the ends of the scale are in: the one of the path, when the widget has only one. */
+  private scaleUnit = this.config().paths?.[this.pathKeys[0]]?.convertUnitTo ?? '';
   private readonly standard = standardOptions(this.dialog.widget.DEFAULT_CONFIG);
   protected readonly pathChoice = computed<PathChoice>(() => ({
     ownOnly: this.config().filterSelfPaths ?? false,
@@ -264,8 +266,13 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     return path as unknown as FieldTree<PathSettings>;
   }
 
-  /** The title and the scale of the widget follow the metadata of the path just chosen. */
+  /**
+   * The title and the scale of the widget follow the metadata of the path just chosen. Not in a widget of several paths:
+   * its title is not the name of one of them.
+   */
   protected useMetadataOf(path: PathSettings): void {
+    if (this.pathKeys.length > 1) return;
+    this.scaleUnit = path.convertUnitTo ?? '';
     const meta = this.data.getPathMeta(path.path ?? '');
     if (!meta) return;
     this.config.update(config => {
@@ -284,6 +291,24 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
       }
       return next;
     });
+  }
+
+  /** The scale follows the unit the user has just chosen: 0 to 20 knots becomes 0 to 37.04 km/h. */
+  protected convertScale(unit: string): void {
+    const scale = this.config().displayScale;
+    if (!scale || this.pathKeys.length > 1) return;
+    // No unit yet, or one that writes a text (a duration): the ends are in none, and keep their numbers.
+    const from = this.units.convertBetween(this.scaleUnit, this.scaleUnit, 0) === null ? unit : this.scaleUnit;
+    if (from !== unit) {
+      // The widget draws its default for an end left empty: that one is converted too.
+      const defaults = this.dialog.widget.DEFAULT_CONFIG.displayScale;
+      const lower = this.units.convertBetween(from, unit, scale.lower ?? defaults?.lower ?? 0);
+      const upper = this.units.convertBetween(from, unit, scale.upper ?? defaults?.upper ?? 0);
+      // To a unit that writes a text: the scale waits, in its own unit, for the next choice.
+      if (lower === null || upper === null) return;
+      this.config.update(config => ({ ...config, displayScale: { ...scale, ...tidyEnds(lower, upper) } }));
+    }
+    this.scaleUnit = unit;
   }
 
   /**
@@ -340,6 +365,13 @@ function sharedOnce(items: readonly TabItem[]): TabItem[] {
     }
     return merged;
   }, []);
+}
+
+/** The ends of a scale without the noise of their calculation: six digits of the larger one. */
+function tidyEnds(lower: number, upper: number): { lower: number; upper: number } {
+  const size = Math.max(Math.abs(lower), Math.abs(upper));
+  const decimals = size ? Math.min(20, Math.max(0, 5 - Math.floor(Math.log10(size)))) : 0;
+  return { lower: Number(lower.toFixed(decimals)), upper: Number(upper.toFixed(decimals)) };
 }
 
 function blockOf(rows: DisplayRow[]): DisplayBlock {

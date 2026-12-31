@@ -11,7 +11,7 @@
         @if (unitPaths().length) {
           <options-section label="Units" [invalid]="unitsInvalid()">
             @for (path of unitPaths(); track path.key; let index = $index) {
-              <path-unit [field]="settingsOf(path.field)" [name]="unitNames()[index]" />
+              <path-unit [field]="settingsOf(path.field)" [name]="unitNames()[index]" (chosen)="convertScale($event)" />
             }
           </options-section>
         }

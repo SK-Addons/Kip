@@ -38,6 +38,7 @@
 * Numeric, Text, Date & Time, Position, Compass, Linear, Radial, Classic Steel and Clinometer widgets: a stale value stays, faded and hard to read on purpose. Position fades as soon as its latitude or its longitude is stale.
 * Pitch & Heel widget: a stale pitch or heel keeps its last value, faded, and the drawing fades as soon as one of the two is stale.
 * Wind Trends widget: when only the wind speed or only its direction is stale, that number fades and the other stays live.
+* Linear, Radial, Classic Steel and Simple Linear widgets: changing the unit in the options converts the start and the end of the scale. A widget with several paths, such as Racer Start Line, keeps its title when you choose one of them.
 * The Heel Gauge widget is now named Clinometer. The ones on your dashboards stay as they are.
 * Clinometer widget: the side reads Level when the number shown is 0.
 * Classic Steel widget: it shows the short unit, as the other gauges do (`kn`, not `knots`).

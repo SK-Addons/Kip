@@ -34,6 +34,7 @@ import * as numeric from '../../../widgets/numeric/widget-numeric.config';
 import * as switchPanel from '../../../widgets/boolean-switch/widget-boolean-switch.config';
 import * as zonesPanel from '../../../widgets/zones-state-panel/widget-zones-state-panel.config';
 import * as radial from '../../../widgets/radial/widget-radial.config';
+import * as position from '../../../widgets/position/widget-position.config';
 import * as steel from '../../../widgets/gauge-steel/widget-gauge-steel.config';
 import * as alternator from '../../../widgets/alternator/widget-alternator.config';
 import * as autopilot from '../../../widgets/autopilot/widget-autopilot.config';
@@ -68,7 +69,7 @@ const PATHS: Record<string, { sources: string[]; meta?: object; type?: string; p
 };
 
 const LENGTH_UNITS = { group: 'Length', units: [{ measure: 'm', description: 'Metres' }, { measure: 'feet', description: 'Feet' }] };
-const SPEED_UNITS = { group: 'Speed', units: [{ measure: 'knots', description: 'Knots' }] };
+const SPEED_UNITS = { group: 'Speed', units: [{ measure: 'knots', description: 'Knots' }, { measure: 'kph', description: 'Km/h' }] };
 const DEVICE_PATHS = ['self.electrical.batteries.house.voltage', 'self.electrical.batteries.start.voltage', 'self.electrical.solar.roof.power', 'self.electrical.solar.bow.power'];
 
 describe('WidgetOptionsFormComponent', () => {
@@ -164,9 +165,10 @@ describe('WidgetOptionsFormComponent', () => {
             ],
             getConversions: () => [SPEED_UNITS, LENGTH_UNITS],
             getConversionsForPath: (path: string) => path === DEPTH
-              ? { base: 'feet', conversions: [LENGTH_UNITS] }
+              ? { base: 'feet', conversions: [LENGTH_UNITS, { group: 'Other', units: [{ measure: 'text', description: 'Text' }] }] }
               : { base: 'knots', conversions: [SPEED_UNITS] },
-            convertToUnit: (_unit: string, value: number) => value * 3
+            convertToUnit: (_unit: string, value: number) => value * 3,
+            convertBetween: (from: string, to: string, value: number) => [from, to].some(unit => !['m', 'feet', 'knots', 'kph'].includes(unit)) ? null : value / (from === 'feet' ? 3 : 1) * (to === 'feet' ? 3 : 1) * (from === 'knots' ? 2 : 1) / (to === 'knots' ? 2 : 1)
           }
         }
       ]
@@ -648,6 +650,85 @@ describe('WidgetOptionsFormComponent', () => {
       await unit.clickOptions({ text: 'Feet' });
 
       expect((await save())?.paths).toMatchObject({ numericPath: { convertUnitTo: 'feet' } });
+    });
+
+    describe('scale of the widget, when the unit changes', () => {
+      const radialIn = (unit: string, displayScale: object) => open(radial, { displayScale, paths: { gaugePath: { path: DEPTH, source: 'default', convertUnitTo: unit } } });
+      const choose = async (unit: string) => {
+        const field = await unitSelect();
+        await field.open();
+        await field.clickOptions({ text: unit });
+      };
+
+      it('converts its two ends, there and back', async () => {
+        await radialIn('m', { lower: -1.1, upper: 20 });
+
+        await choose('Feet');
+        expect(await save()).toMatchObject({ displayScale: { lower: -3.3, upper: 60, type: 'linear' }, paths: { gaugePath: { convertUnitTo: 'feet' } } });
+        await choose('Metres');
+        expect(await save()).toMatchObject({ displayScale: { lower: -1.1, upper: 20 } });
+      });
+
+      it('keeps it through a unit that has none, and converts it from the last one that had', async () => {
+        await radialIn('m', { lower: 0, upper: 20 });
+
+        await choose('Text');
+        expect(await save()).toMatchObject({ displayScale: { lower: 0, upper: 20 } });
+        await choose('Feet');
+        expect(await save()).toMatchObject({ displayScale: { lower: 0, upper: 60 } });
+      });
+
+      it('keeps its numbers from a unit that has none, then converts them', async () => {
+        await radialIn('text', { lower: 0, upper: 10 });
+
+        await choose('Metres');
+        expect(await save()).toMatchObject({ displayScale: { lower: 0, upper: 10 } });
+        await choose('Feet');
+        expect(await save()).toMatchObject({ displayScale: { lower: 0, upper: 30 } });
+      });
+
+      it('converts the default of an end left empty, which the widget draws', async () => {
+        await radialIn('m', { lower: 40, upper: null });
+
+        await choose('Feet');
+
+        expect(await save()).toMatchObject({ displayScale: { lower: 120, upper: 300 } });
+      });
+
+      it('converts it from the unit of a path with several sources, typed with a pause', async () => {
+        await radialIn('m', { lower: 0, upper: 100 });
+        await showData();
+        await typePath('self.nav');
+        await typePath(SPEED);
+        await (await select('Source')).open();
+        await (await select('Source')).clickOptions({ text: 'gps.1' });
+        await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
+
+        await choose('Km/h');
+
+        expect(await save()).toMatchObject({ displayScale: { lower: 0, upper: 200 } });
+      });
+
+      it('converts it from the unit of the path just chosen', async () => {
+        await open(radial);
+        await showData();
+        await typePath(DEPTH);
+        await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
+
+        await choose('Metres');
+
+        expect(await save()).toMatchObject({ displayScale: { lower: 1, upper: 20 } });
+      });
+    });
+
+    it('keeps the title of a widget with several paths when one of them is chosen', async () => {
+      await open(position);
+      await showData();
+
+      await typePath(DEPTH);
+      await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
+
+      expect(await (await input('Title')).getValue()).toBe('Position');
     });
 
     it('has no Units while no path is chosen, and nothing of the unit in Data', async () => {
