@@ -6,8 +6,6 @@ $disabled-opacity: 0.38;
 :host {
   position: relative;
   display: flex;
-  // No grey flash of the browser on a tap: the card shows its own states.
-  -webkit-tap-highlight-color: transparent;
   flex-direction: column;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--mat-sys-corner-medium);
@@ -29,11 +27,8 @@ $disabled-opacity: 0.38;
   cursor: pointer;
 }
 
-// Only with a pointer that hovers: a touch screen keeps a hover after a tap, or a scroll that starts on a card.
-@media (hover: hover) {
-  :host(:not(.blocked):hover)::after {
-    background-color: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), transparent);
-  }
+:host(:not(.blocked):hover)::after {
+  background-color: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), transparent);
 }
 
 :host(:has(.head:focus-visible))::after {

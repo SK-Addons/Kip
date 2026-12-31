@@ -73,8 +73,8 @@ When input is enabled and the page has the same address as KIP (for example, all
 |-----|--------------|
 | Swipe that starts near an edge of the page | KIP changes dashboard or opens a menu |
 | Tap, drag, zoom or scroll | Goes to the page, even a quick swipe that starts in the middle |
-| Use a KIP keyboard shortcut | KIP responds, even if you were using the page |
-| Type any other key | Goes to the page |
+| Use a KIP keyboard shortcut with <kbd>Ctrl</kbd> + <kbd>Shift</kbd> | KIP responds, even if you were using the page |
+| Type any other key, KIP's single-key shortcuts included | Goes to the page once you have clicked in it |
 
 ## How to Use the Embed Widget Effectively
 

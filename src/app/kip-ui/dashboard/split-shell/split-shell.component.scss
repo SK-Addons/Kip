@@ -101,8 +101,10 @@
 .side-right .drag-handle {
   left: -2px;
 }
-.drag-handle:hover {
-  background: var(--mat-sys-error-container);
+@media (hover: hover) {
+  .drag-handle:hover {
+    background: var(--mat-sys-error-container);
+  }
 }
 .side-left .collapse-toggle {
   left: 0.25rem;

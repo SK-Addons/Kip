@@ -63,6 +63,10 @@ Paths are from `src/app/widget-kit/`, here and in the rest of the page, unless t
 - In the content, `100cqw` and `100cqh` are the space under the title, not the tile.
 - `color` is the name of the widget's colour. The title gets its dim shade, the content inherits the full one; a widget with zones gives its value its own colour.
 
+## Hover, focus and touch
+
+A widget follows the rules of the app: [app-styling.md](app-styling.md#hover-focus-and-touch). Nothing in it can have the focus while the dashboard is edited: its whole card has it.
+
 ## Colours
 
 - The user picks one widget colour. It has three tones: the full colour for the value, `dim` for titles and secondary text, `dimmer` for backgrounds and fills.

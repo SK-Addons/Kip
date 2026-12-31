@@ -85,7 +85,8 @@ describe('DashboardComponent', () => {
             widgetClipboard: signal(null),
             draft: signal(null),
             draftChanged: signal(0),
-            widgetAction$: new Subject()
+            widgetAction$: new Subject(),
+            editRequest$: new Subject()
         } as unknown as typeof mockDashboardService;
 
         const mockToastService = {
@@ -99,7 +100,8 @@ describe('DashboardComponent', () => {
             openAddWidgetDialog: vi.fn().mockName("DialogService.openAddWidgetDialog")
         };
         const mockWidgetService = {
-            getComponentType: vi.fn().mockResolvedValue(class {})
+            getComponentType: vi.fn().mockResolvedValue(class {}),
+            getDefinition: vi.fn()
         };
         const mockDragState = {
             isDragging: signal(false)
@@ -129,7 +131,7 @@ describe('DashboardComponent', () => {
                 save: vi.fn().mockReturnValue([]),
                 load: vi.fn(),
                 batchUpdate: vi.fn(),
-                addWidget: vi.fn().mockReturnValue({ gridstackNode: { subGrid: null, subGridOpts: {} } }),
+                addWidget: vi.fn(() => Object.assign(document.createElement('div'), { gridstackNode: { subGrid: null, subGridOpts: {} } })),
                 willItFit: vi.fn().mockReturnValue(true),
                 isAreaEmpty: vi.fn().mockReturnValue(true),
                 getGridItems: vi.fn().mockReturnValue([]),
@@ -1141,6 +1143,55 @@ describe('DashboardComponent', () => {
     });
 
     const gridChanged = () => (component as unknown as { onGridItemsChanged(): void }).onGridItemsChanged();
+
+    describe('from the keyboard', () => {
+        const request = (what: 'add' | 'save' | 'cancel') => (mockDashboardService.editRequest$ as unknown as Subject<string>).next(what);
+        const step = (item: unknown, resize: boolean) =>
+            (component as unknown as { moveOrResize: (step: object) => void }).moveOrResize({ item, dx: 1, dy: 0, resize });
+
+        beforeEach(() => {
+            mockDashboardService.isEditMode.set(true);
+            component.ngAfterViewInit();
+        });
+
+        it('should add a widget where there is room, when the first cell is taken', async () => {
+            gridMock.grid.isAreaEmpty.mockImplementation((x: number, y: number) => x >= 6 && y >= 2);
+            vi.mocked(TestBed.inject(DialogService).openAddWidgetDialog).mockImplementation(handle => void handle(choiceOf(
+                { name: 'Label', selector: 'widget-label', minWidth: 1, minHeight: 2, defaultWidth: 4, defaultHeight: 4, config: { DEFAULT_CONFIG: {} } }) as unknown as IWidgetChoice));
+
+            request('add');
+
+            await vi.waitFor(() => expect(gridMock.grid.addWidget).toHaveBeenCalledWith(expect.objectContaining({ x: 6, y: 2, w: 4, h: 4 })));
+        });
+
+        it('should save the edit, and end it', () => {
+            privateApi.loadDashboard(0);
+
+            request('save');
+
+            expect(mockDashboardService.saveLayout).toHaveBeenCalledTimes(1);
+            expect(mockDashboardService.setEditMode).toHaveBeenCalledWith(false);
+            expect(mockDashboardService.notifyLayoutEditSaved).toHaveBeenCalledTimes(1);
+        });
+
+        it('should cancel the edit', () => {
+            request('cancel');
+
+            expect(mockDashboardService.setEditMode).toHaveBeenCalledWith(false);
+            expect(mockDashboardService.notifyLayoutEditCanceled).toHaveBeenCalledTimes(1);
+        });
+
+        it('should move a widget by one cell, and resize it', () => {
+            const update = vi.fn();
+            const grid = { update, getColumn: () => 24, opts: { maxRow: 24 }, engine: { collide: () => undefined } };
+            const item = Object.assign(document.createElement('div'), { gridstackNode: { x: 2, y: 3, w: 4, h: 5, grid } });
+
+            step(item, false);
+            step(item, true);
+
+            expect(update.mock.calls).toEqual([[item, { x: 3, y: 3 }], [item, { w: 5, h: 5 }]]);
+        });
+    });
 
     it('gives the edited widgets as a draft after each change: their datasets record before Save', () => {
         const edited = [{ id: 'chart' }, { id: 'group-1', subGridOpts: { children: [{ id: 'new-numeric' }] } }];

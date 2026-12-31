@@ -83,13 +83,23 @@ Items the user adds, as the controls of a panel, are a list (`list-option`): a l
 
 The devices a widget shows are Material 3 filter chips in their own section (`devices-option`): one per device found, then those chosen that Signal K does not send now ("· not found now"), so they can be taken off. A line in Body Small under them says what the widget shows: none chosen is every device found, new ones too, or for the members of a bank, none. Before any is found, the section says they show once Signal K sends their data.
 
+## Dialogs
+
+Every dialog is on `surface-container-high`, as Material 3 asks: `styles.scss` sets it once, and a dialog sets no background of its own. Add Widget and the options of a widget are pages in a dialog, on the background of KIP's pages (`kip-dialog-flow`).
+
 ## Phone
 
 KIP has one width breakpoint: a phone, under 600px (Material's compact window). Styles take it from `styles-common/_breakpoints.scss` (`@include breakpoints.phone`, or `phone-portrait`), never a width of their own; code takes CDK's `Breakpoints.XSmall` or `HandsetPortrait`, the same widths, so styles and code switch together.
 
-## Touch screens
+## Hover, focus and touch
 
-A touch screen keeps a hover after a tap, or a scroll that starts on an item, and a tap leaves a focus. So the hover state shows only with a pointer that hovers (`@media (hover: hover)`), the focus state only with the keyboard (`:focus-visible`), and nothing gets the browser's tap highlight (`-webkit-tap-highlight-color: transparent`). With a mouse, the hover is Material's state layer (`on-surface` at the hover opacity) on the whole item. KIP's tiles (`_tile.scss`) and the cards of Add Widget do it themselves; `styles.scss` does it for Material's menus and the lists of a select or an autocomplete. Whatever a finger moves after a hold (300ms, `DRAG_START_DELAY`, the same as gridstack's) says when it can move: the phone vibrates where the browser can (`signalDragHold()`; Chrome on Android, not Safari), and its outline thickens, as a widget's on the dashboard. A dashboard tile in Settings and an item of a list of options share the look of tiles (`tile-held`, then `tile-dragged` while it moves, `_tile.scss`) and `DragHoldDirective`; the dashboard watches gridstack's holds (`watchGridHold()`).
+A touch screen keeps a hover after a tap, or a scroll that starts on an item. Three rules hold for the whole app, so a component needs none of its own:
+
+- **Hover:** `styles.scss` sets Material's hover opacity to 0 where nothing hovers. Material's components follow it, and so does a KIP hover drawn as Material's state layer (`on-surface` at `--mat-sys-hover-state-layer-opacity`, on the whole item). Only a hover that changes something else (a line, the colour of an icon or a text) goes in `@media (hover: hover)`.
+- **Focus:** it shows with the keyboard only: `:focus-visible` in KIP's styles, and `provideOverlayDefaults()` for Material's. Where the focus goes, and what each key does: [architecture.md](architecture.md#keyboard-focus).
+- **Tap highlight:** `styles.scss` removes the browser's.
+
+Whatever a finger moves after a hold (300ms, `DRAG_START_DELAY`, the same as gridstack's) says when it can move: the phone vibrates where the browser can (`signalDragHold()`; Chrome on Android, not Safari), and its outline thickens, as a widget's on the dashboard. A dashboard tile in Settings and an item of a list of options share the look of tiles (`tile-held`, then `tile-dragged` while it moves, `_tile.scss`) and `DragHoldDirective`; the dashboard watches gridstack's holds (`watchGridHold()`).
 
 ## Page margins
 

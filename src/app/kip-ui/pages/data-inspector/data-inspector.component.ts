@@ -47,7 +47,8 @@ import { PathDetailsSheetComponent, type PathDetailsSheetData } from './path-det
     MatInputModule, MatMenuModule, MatPaginatorModule, MatSidenavModule, MatTableModule, MatTooltipModule,
     StaleReadingDirective, PathDetailsComponent, KipResizeObserverDirective
   ],
-  providers: [{ provide: MatPaginatorIntl, useFactory: inspectorPaginatorIntl }]
+  providers: [{ provide: MatPaginatorIntl, useFactory: inspectorPaginatorIntl }],
+  host: { '(keydown.escape)': 'onEscape($event)' }
 })
 export class DataInspectorComponent {
   private readonly dataService = inject(DataService);
@@ -219,6 +220,13 @@ export class DataInspectorComponent {
 
   protected closeDetails(): void {
     this.selectedPath.set(null);
+  }
+
+  /** Escape closes the open details first, wherever the focus is in the page, and the page only after. */
+  protected onEscape(event: Event): void {
+    if (!this.drawerOpen()) return;
+    event.preventDefault();
+    this.closeDetails();
   }
 
   /** The drawer closed by itself (Escape, with the focus in the details): no path chosen any more. */

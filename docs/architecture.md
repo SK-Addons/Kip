@@ -127,7 +127,9 @@ Gestures, keys and buttons often ask for the same action. Each part answers one 
 | Display | What is shown? | components, from the signals of the services |
 
 - Where a rule goes: if it holds whatever asks for the action, it is in the action ("the dashboard does not change in edit mode"). If not, it is in the binding.
-- A gesture or a button has a place on the screen, a key does not. Each shortcut therefore has a scope: `dashboard` (a dashboard is shown, with no dialog or menu over it) or `anywhere`. A new shortcut is a line in the table.
+- A gesture or a button has a place on the screen, a key does not. Each shortcut therefore has a scope, described in `ShortcutsService`: a locked dashboard, the edit, another page, or anywhere. A new shortcut is a line in the table.
+- A shortcut works alone (`alone`), with Ctrl, or Ctrl and Shift (`combo`), or both. Alone, it leaves the key to what has the focus and uses it, which the service finds without knowing the controls: the user writes there (`:read-write`), it is a list where a letter goes to a choice (ARIA roles), one of the browser's own controls has the focus and the key is an arrow, or the control has called `preventDefault()`. A control of KIP's own that uses a key must call it. With Ctrl, it also works over a page in an iframe, which gets the keys alone. The letters alone are an option (`singleKeyShortcuts`), as WCAG 2.1.4 asks.
+- Escape closes one thing at a time, what is in front, then the page, as its Close button does: what closes something else with it calls `preventDefault()`.
 - Tests stop at these limits. Input: real events, and what is recognized. Binding: a gesture or a key with fake services, and which action is asked for. Action: a call to the service, its rules and its new state. Display: a state, and what is on the screen. A few tests go through the whole chain (`session-shell.component.spec.ts`). When one change breaks tests in several parts, a responsibility has leaked.
 
 ### Gestures and side bars
@@ -144,16 +146,28 @@ Gestures, keys and buttons often ask for the same action. Each part answers one 
 
 ### Keyboard focus
 
-- Tab follows the order of the DOM: no positive `tabindex`, and no CSS that shows a control somewhere other than its place in that order.
-- The content of a page, after its header, carries `kipPageContent` (`kip-ui/shared/page-content/`): the main landmark, named by the page title. It takes the focus when the page opens, so the first Tab goes to the first control of the page; the buttons of the header stay one Shift+Tab away. A field never takes the focus by itself: a tablet would show its keyboard.
+- Tab follows the order of the DOM, except in edit mode (below): no positive `tabindex`, and no CSS that shows a control somewhere other than its place in that order.
+- The content of a page, after its header, carries `kipPageContent` (`kip-ui/shared/page-content/`): the main landmark, named by the page title. It takes the focus when the page opens, so the first Tab goes to the first control of the page; the buttons of the header stay one Shift+Tab away.
+- `cdkFocusInitial` marks the main field or button of a page, a dialog or a side bar: the search of Add Widget and of the Data Inspector, the dashboard shown in the actions, the first card of the alerts (the card, not a button, so that no key acts on an alert by accident). It takes the focus when what it is in opens. In the dialog shell, a body that marks nothing starts at its first control.
+- After a touch, no field or button takes the focus: a tablet would show its keyboard. The page, the dialog or the panel takes it, and shows nothing. `InputInUseService` says what the user acts with, from their last action, so a tablet with a keyboard follows both.
+- The defaults of dialogs, bottom sheets and Material's focus are in `provideOverlayDefaults()` (`core/ui/overlay-defaults.ts`): a call that opens one does not set `autoFocus`, unless its content needs another place. A bottom sheet gives the focus to its first action with the keyboard only.
+- What has the focus may go: a step of a dialog, a card of the alerts. The component that takes it away gives the focus to what comes next (`DialogShellComponent.show()`, `NotificationListComponent`).
 - A panel that opens beside the content (the side bars, the details of the Data Inspector) takes the focus, and gives it back to what opened it when it closes: the `autoFocus` of the Material drawer.
 - A group of choices with one selected (the dashboard icons) is one Tab stop, and the arrows move the choice inside it (`role="radiogroup"`).
+
+### Keyboard in edit mode
+
+- `EditKeysDirective` (`kipEditKeys`, on the dashboard's grid) gives the keyboard to the widgets and groups. The first one takes the focus when the edit starts, not after a touch, and nothing opens. Tab goes from one to the next as they are read on the screen, a group before what it holds, then to Cancel and Save.
+- It is the one exception to the order of the DOM: gridstack keeps the widgets in the order they were added. Only one is a Tab stop at a time, and the directive moves it.
+- On the widget that has the focus: Enter opens its options, Space its menu, an arrow moves it by one cell, Shift and an arrow move its right or bottom side. A key never pushes the other widgets, as a drag does: a move goes past those in the way (`findNextPlace()`), and a resize stops at them (`findNextSize()`). A widget does not change grid.
+- A, E (save) and Escape (cancel) work wherever the focus is: they are in the table of `ShortcutsService`, with the scope `edit`, and the dashboard shown does what they ask (`DashboardService.editRequest$`). A adds in the grid of the widget that has the focus, where there is room nearest to it; the menu of a group adds in the group.
+- A widget added, pasted or duplicated takes the focus. When one is deleted, the next takes it, else the one before.
 
 ### Pages in iframes
 
 The events of a page in an iframe never reach KIP's window. `EmbeddedPageDirective` (`kipEmbeddedPage`, in `widget-kit/embedded-page/`) goes on the iframe of every widget that shows a page: Embed, Freeboard-SK, which is also the Chartplotter panel, and the two Anchor Alarms.
 
-- KIP keeps its swipes and its shortcuts, whether the page has the focus or not. All other input is for the page: taps, drags, zoom, scroll and text. The user never has to know where the focus is.
+- KIP keeps its swipes and its shortcuts with Ctrl, whether the page has the focus or not. All other input is for the page: taps, drags, zoom, scroll and text. The user never has to know where the focus is.
 - At each load, the directive listens to the window of the iframe, before the page does. Nothing is added to the page.
 - Keys go to the table in `ShortcutsService`, the same as everywhere. The page does not receive the ones that KIP takes.
 - A swipe starts in a band along the edges of the page, as the system gestures of phones do, and goes in any direction. A movement that starts anywhere else is the page's: in the middle, a quick drag of a map and a swipe are the same movement, and no speed or distance tells them apart. The width of the band is a constant at the top of the directive; the distance and duration of a swipe are those of the whole of KIP, per type of pointer (`swipeLimitsFor()` in `GestureDirective`).

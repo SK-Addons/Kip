@@ -216,7 +216,6 @@ export class DialogService {
       width: '420px',
       maxWidth: '90vw',
       disableClose: startup,
-      autoFocus: 'first-tabbable',
       // At startup the dialog's centre sits at 40% of the screen height (it is about 320 px tall), and
       // the startup spinner stays visible in the lower third; once KIP runs, KIP's usual dialog backdrop.
       ...(startup ? STARTUP_DIALOG_PLACE : {})

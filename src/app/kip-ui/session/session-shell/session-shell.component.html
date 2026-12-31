@@ -1,9 +1,9 @@
 <kip-template-banner />
 <mat-sidenav-container kipGestures mode="horizontal" [enableSwipes]="sidebars.swipesEnabled()" class="sidenav-container" (swipeleft)="sidebars.swipeLeft()" (swiperight)="sidebars.swipeRight()" (backdropClick)="sidebars.close()">
-  <mat-sidenav class="sidenav-alerts" [class.wide]="menuAlerts.wide()" [(opened)]="sidebars.alertsOpen" (openedStart)="alertsShown.set(true)" (closed)="alertsShown.set(false)" (keydown.escape)="sidebars.close()" mode="over" position="start" autoFocus="true" disableClose>
+  <mat-sidenav class="sidenav-alerts" [class.wide]="menuAlerts.wide()" [(opened)]="sidebars.alertsOpen" (openedStart)="alertsShown.set(true)" (closed)="alertsShown.set(false)" (keydown.escape)="sidebars.close(); $event.preventDefault()" mode="over" position="start" [autoFocus]="focusOf('menu-alerts')" disableClose>
     <menu-alerts #menuAlerts [shown]="alertsShown()" />
   </mat-sidenav>
-  <mat-sidenav class="sidenav-actions" [(opened)]="sidebars.actionsOpen" (openedStart)="menuActions.centerActiveTile()" (keydown.escape)="sidebars.close()" mode="over" position="end" autoFocus="true" disableClose>
+  <mat-sidenav class="sidenav-actions" [(opened)]="sidebars.actionsOpen" (openedStart)="menuActions.centerActiveTile()" (keydown.escape)="sidebars.close(); $event.preventDefault()" mode="over" position="end" [autoFocus]="focusOf('menu-actions')" disableClose>
     <menu-actions #menuActions />
   </mat-sidenav>
   <mat-sidenav-content>

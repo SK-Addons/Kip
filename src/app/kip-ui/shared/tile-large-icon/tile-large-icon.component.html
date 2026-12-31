@@ -1,6 +1,7 @@
 <div
   tabindex="0"
   role="button"
+  [attr.cdkFocusInitial]="initialFocus() ? '' : null"
   [attr.aria-current]="active() ? true : null"
   [attr.aria-label]="iconOnly() ? label() : null"
   [class]="`${compact() ? 'icon-container-compact' : 'icon-container'}`"

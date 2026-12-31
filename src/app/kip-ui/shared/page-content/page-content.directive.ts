@@ -1,9 +1,11 @@
 import { afterNextRender, Directive, ElementRef, inject, input } from '@angular/core';
+import { InputInUseService } from '../../../core/input/input-in-use.service';
 
 /**
  * The content of a KIP page, after its header: the main landmark of the page, named by its title. It takes the focus
  * when the page opens, so the first Tab goes to the first control of the content, not to the buttons of the header
- * (Shift+Tab still reaches them). The focus goes to the container, not to a field: a tablet shows no keyboard.
+ * (Shift+Tab still reaches them). A page whose main field is marked `cdkFocusInitial` gives it the focus instead, but not
+ * after a touch: a tablet would show its keyboard.
  *
  * @example
  * <page-header [pageTitle]="pageTitle" svgIconId="troubleshoot" />
@@ -25,9 +27,12 @@ export class PageContentDirective {
 
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const input = inject(InputInUseService);
     afterNextRender(() => {
       // Only when nothing has it: the user may already be in the page, or in its header while it loaded.
-      if (!document.activeElement || document.activeElement === document.body) host.focus({ preventScroll: true });
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const main = input.isTouch() ? null : host.querySelector<HTMLElement>('[cdkFocusInitial]');
+      (main ?? host).focus({ preventScroll: true });
     });
   }
 }

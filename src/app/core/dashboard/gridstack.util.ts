@@ -123,6 +123,67 @@ export function findNearestFreePlace(
 }
 
 /**
+ * Lists the widgets and groups of a grid as they are read on the screen: from top to bottom, then from left to right.
+ * What a group holds comes right after it.
+ *
+ * @param grid The grid to list.
+ * @returns Their grid items.
+ * @example
+ * itemsInOrder(dashboardGrid)[0].focus();
+ */
+export function itemsInOrder(grid: GridStack): GridItemHTMLElement[] {
+  return [...grid.getGridItems()]
+    .sort(({ gridstackNode: a }, { gridstackNode: b }) => (a?.y ?? 0) - (b?.y ?? 0) || (a?.x ?? 0) - (b?.x ?? 0))
+    .flatMap(item => [item, ...(item.gridstackNode?.subGrid ? itemsInOrder(item.gridstackNode.subGrid) : [])]);
+}
+
+/** Whether a widget can be at a place of its grid without touching another one. */
+function isFreeFor(grid: GridStack, node: GridStackNode, place: { x: number; y: number; w: number; h: number }): boolean {
+  return place.x >= 0 && place.y >= 0 && place.x + place.w <= grid.getColumn() && place.y + place.h <= (grid.opts.maxRow || Infinity)
+    && !grid.engine.collide(node, place);
+}
+
+/**
+ * Finds where a widget goes for one step in a direction: the next cell, or past the widgets in the way. It pushes none.
+ *
+ * @param grid The widget's grid. It must have a fixed number of rows.
+ * @param node The widget's node.
+ * @param dx The step across: -1, 0 or 1.
+ * @param dy The step down: -1, 0 or 1.
+ * @returns The cell of its top left corner, or `null` when there is no free place that way.
+ * @example
+ * const place = findNextPlace(grid, node, 1, 0); // to the right
+ */
+export function findNextPlace(grid: GridStack, node: GridStackNode, dx: number, dy: number): { x: number; y: number } | null {
+  const { x = 0, y = 0, w = 1, h = 1 } = node;
+  const steps = Math.max(grid.getColumn(), grid.opts.maxRow ?? 0);
+  for (let step = 1; step <= steps; step++) {
+    const place = { x: x + dx * step, y: y + dy * step };
+    if (isFreeFor(grid, node, { ...place, w, h })) return place;
+  }
+  return null;
+}
+
+/**
+ * Gives the size of a widget once its right or bottom side moves by one cell, within its limits and the free room.
+ *
+ * @param grid The widget's grid.
+ * @param node The widget's node.
+ * @param dw The change of width: -1, 0 or 1.
+ * @param dh The change of height: -1, 0 or 1.
+ * @returns The new size, or `null` when it cannot have it.
+ * @example
+ * const size = findNextSize(grid, node, 1, 0); // one column wider
+ */
+export function findNextSize(grid: GridStack, node: GridStackNode, dw: number, dh: number): { w: number; h: number } | null {
+  const { x = 0, y = 0, minW = 1, minH = 1, maxW = Infinity, maxH = Infinity } = node;
+  const [w, h] = [(node.w ?? 1) + dw, (node.h ?? 1) + dh];
+  // A widget already outside its limits can still come back to them.
+  const allowed = (dw < 0 ? w >= minW : !dw || w <= maxW) && (dh < 0 ? h >= minH : !dh || h <= maxH);
+  return allowed && isFreeFor(grid, node, { x, y, w, h }) ? { w, h } : null;
+}
+
+/**
  * Tells the groups of a grid the height of its cells. The styles already draw both with the same height,
  * but gridstack keeps its own number in each grid to turn pointer moves into cells.
  *

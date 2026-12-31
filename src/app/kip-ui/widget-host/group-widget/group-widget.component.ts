@@ -229,6 +229,11 @@ export class GroupWidgetComponent extends BaseWidget implements OnInit {
     this._widgetEdit.openMenu(this._host.nativeElement, this.widgetProperties().uuid, point);
   }
 
+  /** Opens the menu that adds, pastes and acts on the group, from the keyboard: a widget goes where the group has room. */
+  public openFullMenu(): void {
+    this._widgetEdit.openMenu(this._host.nativeElement, this.widgetProperties().uuid, 'anywhere');
+  }
+
   /** Opens the group's own menu in edit mode. */
   public openMenu(): void {
     this._widgetEdit.openMenu(this._host.nativeElement, this.widgetProperties().uuid);

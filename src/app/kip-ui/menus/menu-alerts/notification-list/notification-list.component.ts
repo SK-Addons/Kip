@@ -6,6 +6,7 @@ import { MatIcon } from '@angular/material/icon';
 import { isEqual } from 'lodash-es';
 import { AisProcessingService } from '../../../../core/data/ais-processing.service';
 import { vesselName } from '../../../../core/data/vessel-name';
+import { InputInUseService } from '../../../../core/input/input-in-use.service';
 import { EmergenciesService } from '../../../../core/notifications/emergencies.service';
 import { EMERGENCY_NAMES, type IEmergency } from '../../../../core/notifications/emergency';
 import { NotificationActionsService } from '../../../../core/notifications/notification-actions.service';
@@ -22,6 +23,8 @@ const CLOCK_MS = 10_000;
 
 /** What the list needs to scroll under the emergencies, in px: a card, and the start of the next one. */
 const LIST_ROOM = 165;
+
+const CARDS = 'emergency-card, notification-card';
 
 /** What an empty list says. */
 export interface IEmptyText {
@@ -40,8 +43,8 @@ export interface IEmptyText {
   selector: 'notification-list',
   templateUrl: './notification-list.component.html',
   styleUrl: './notification-list.component.scss',
-  // What takes the keyboard focus comes out from under the emergencies.
-  host: { '[style.scroll-padding-top.px]': 'pinned() ? heights().urgent : null' },
+  // What takes the keyboard focus comes out from under the emergencies. The list itself takes it when its last card goes.
+  host: { tabindex: '-1', '[style.scroll-padding-top.px]': 'pinned() ? heights().urgent : null' },
   imports: [EmergencyCardComponent, NgTemplateOutlet, MatButton, MatDivider, MatIcon, NotificationCardComponent]
 })
 export class NotificationListComponent {
@@ -57,6 +60,7 @@ export class NotificationListComponent {
   protected readonly situation = inject(EmergenciesService).ownSituation;
   private readonly actions = inject(NotificationActionsService);
   private readonly injector = inject(Injector);
+  private readonly input = inject(InputInUseService);
   protected readonly canWrite = inject(AuthenticationService).canWrite;
 
   /** The name of each other vessel that has a notification. The AIS data starts to be read with the first of them. */
@@ -83,6 +87,13 @@ export class NotificationListComponent {
   });
   protected readonly hasOthers = computed(() => this.sections().own.length > 0 || this.sections().others.length > 0);
 
+  /** The card that takes the focus when the panel opens: the card, not a button, so that no key acts on an alert by accident. */
+  protected readonly first = computed(() => {
+    const { own, others } = this.sections();
+    const item = this.emergencies()[0]?.item ?? own[0]?.items[0] ?? others[0]?.items[0];
+    return item && keyOf(item);
+  });
+
   private readonly urgent = viewChild<ElementRef<HTMLElement>>('urgent');
   /** The room of the list, and the height of the emergencies. */
   protected readonly heights = signal({ room: 0, urgent: 0 }, { equal: isEqual });
@@ -98,6 +109,15 @@ export class NotificationListComponent {
   constructor() {
     const clock = setInterval(() => this.now.set(Date.now()), CLOCK_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(clock));
+    // Before the list changes: what goes, moves or is disabled loses the focus, and Escape would no longer close the side bar.
+    effect(() => {
+      this.sections();
+      this.emergencies();
+      this.toSilence();
+      const focused = document.activeElement;
+      if (this.input.isTouch() || !(focused instanceof HTMLElement) || !this.host.contains(focused)) return;
+      this.keepFocus(focused);
+    });
     effect(onCleanup => {
       const urgent = this.urgent()?.nativeElement;
       if (!urgent) return;
@@ -106,6 +126,26 @@ export class NotificationListComponent {
       observer.observe(this.host);
       onCleanup(() => observer.disconnect());
     });
+  }
+
+  /** Once the list has changed, gives the focus back to what had it if it lost it, else to the nearest card, else to the list. */
+  private keepFocus(focused: HTMLElement): void {
+    const before = this.cards();
+    const card = focused.closest<HTMLElement>(CARDS);
+    // From a card, the next one takes its place; from Silence all, the last one above it.
+    const above = before.filter(other => other !== card && other.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_FOLLOWING).reverse();
+    const below = before.filter(other => other !== card && other.compareDocumentPosition(focused) & Node.DOCUMENT_POSITION_PRECEDING);
+    afterNextRender(() => {
+      const active = document.activeElement;
+      const works = focused.isConnected && !focused.matches(':disabled');
+      if (active === focused ? works : active && active !== document.body) return;
+      const next = card ? [card, ...below, ...above] : [...above, ...below];
+      (works ? focused : next.find(other => other.isConnected) ?? this.cards()[0] ?? this.host).focus();
+    }, { injector: this.injector });
+  }
+
+  private cards(): HTMLElement[] {
+    return Array.from(this.host.querySelectorAll<HTMLElement>(CARDS));
   }
 
   /** The name of the vessel of a notification; empty for ours. */

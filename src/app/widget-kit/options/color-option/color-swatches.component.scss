@@ -17,7 +17,6 @@
   border-radius: var(--mat-sys-corner-full);
   background: transparent;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 
   &:focus-visible {
     outline: 2px solid var(--mat-sys-primary);
@@ -42,9 +41,6 @@
   }
 }
 
-// The state layer of the swatch under a pointer that hovers (docs/app-styling.md, Touch screens).
-@media (hover: hover) {
-  .swatch:not(:disabled):hover {
-    background-color: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), transparent);
-  }
+.swatch:not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), transparent);
 }

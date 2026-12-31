@@ -1,4 +1,3 @@
-import { FocusMonitor } from '@angular/cdk/a11y';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -30,7 +29,6 @@ export class NotificationActionsComponent {
   protected readonly canWrite = inject(AuthenticationService).canWrite;
   private readonly actions = inject(NotificationActionsService);
   private readonly injector = inject(Injector);
-  private readonly focusMonitor = inject(FocusMonitor);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly phone = toSignal(inject(BreakpointObserver).observe(Breakpoints.XSmall));
 
@@ -58,7 +56,7 @@ export class NotificationActionsComponent {
       const buttons = this.buttons();
       const focused = this.host.querySelector<HTMLElement>(':focus');
       const action = focused?.dataset['action'];
-      if ((action === 'silence' || action === 'acknowledge') && buttons[action] !== 'ready') this.focusLast(focused!.matches(':focus-visible'));
+      if ((action === 'silence' || action === 'acknowledge') && buttons[action] !== 'ready') this.focusLast();
     });
   }
 
@@ -78,11 +76,10 @@ export class NotificationActionsComponent {
     afterNextRender(() => this.host.querySelector<HTMLElement>(`[data-action="${action}"]`)?.focus(), { injector: this.injector });
   }
 
-  /** Gives the focus to the last button that works: Details, which acts on nothing. After a click or a tap, without showing it. */
-  private focusLast(visible: boolean): void {
+  /** Gives the focus to the last button that works: Details, which acts on nothing. */
+  private focusLast(): void {
     afterNextRender(() => {
-      const last = Array.from(this.host.querySelectorAll<HTMLElement>('button:not(:disabled)')).at(-1);
-      if (last) this.focusMonitor.focusVia(last, visible ? 'program' : 'mouse');
+      Array.from(this.host.querySelectorAll<HTMLElement>('button:not(:disabled)')).at(-1)?.focus();
     }, { injector: this.injector });
   }
 

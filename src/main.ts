@@ -8,8 +8,6 @@ import { withHashLocation, provideRouter } from '@angular/router';
 import { provideMarkdown } from 'ngx-markdown';
 import { SignalKConnectionService } from './app/core/signalk/signalk-connection.service';
 import { AuthenticationService } from './app/core/session/authentication.service';
-import { MAT_DIALOG_DEFAULT_OPTIONS, MatDialogConfig } from '@angular/material/dialog';
-import { MAT_BOTTOM_SHEET_DEFAULT_OPTIONS } from '@angular/material/bottom-sheet';
 import { BrowserModule, DomSanitizer, bootstrapApplication } from '@angular/platform-browser';
 import { MatIconRegistry } from '@angular/material/icon';
 import { AppNetworkInitService } from './app/core/session/app-network-init.service';
@@ -18,6 +16,7 @@ import { AuthenticationInterceptor } from './app/core/session/authentication-int
 import { HTTP_INTERCEPTORS, withInterceptorsFromDi, provideHttpClient } from '@angular/common/http';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { AppOverlayContainer } from './app/core/ui/app-overlay-container';
+import { provideOverlayDefaults } from './app/core/ui/overlay-defaults';
 import { RouterOverlayNavigationService } from './app/core/ui/router-overlay-navigation.service';
 import { SessionScopeService } from './app/core/session/session-scope.service';
 import {
@@ -74,26 +73,7 @@ bootstrapApplication(AppComponent, {
       useClass: AuthenticationInterceptor,
       multi: true,
     },
-    // MatDialog App wide default config. These options replace Material's defaults: they start from them, or the
-    // dialogs lose their role, and the focus no longer returns to what opened them.
-    {
-      provide: MAT_DIALOG_DEFAULT_OPTIONS,
-      useValue: {
-        ...new MatDialogConfig(),
-        closeOnNavigation: false, // the close requests close a dialog: see ShortcutsService
-        hasBackdrop: true,
-        disableClose: false,
-        autoFocus: "first-tabbable",
-        delayFocusTrap: true,
-        backdropClass: "dialogBackdrop"
-      },
-    },
-    // Bottom sheets (widget and dashboard menus, Data Inspector details): the dialogs' darker backdrop,
-    // so the sheet stands out from the page under it.
-    {
-      provide: MAT_BOTTOM_SHEET_DEFAULT_OPTIONS,
-      useValue: { backdropClass: "dialogBackdrop" },
-    },
+    provideOverlayDefaults(),
     {
       provide: MAT_TOOLTIP_DEFAULT_OPTIONS,
       useValue: {

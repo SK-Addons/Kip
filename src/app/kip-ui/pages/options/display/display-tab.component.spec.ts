@@ -81,4 +81,13 @@ describe('DisplayTabComponent', () => {
 
     expect(config.setSettings).toHaveBeenCalledExactlyOnceWith({ wakeLockDisabled: true });
   });
+
+  it('has the single-letter shortcuts on by default, and saves when they are turned off', async () => {
+    expect(switchNamed('Single-letter shortcuts').getAttribute('aria-checked')).toBe('true');
+
+    switchNamed('Single-letter shortcuts').click();
+    await fixture.whenStable();
+
+    expect(config.setSettings).toHaveBeenCalledExactlyOnceWith({ singleKeyShortcuts: false });
+  });
 });

@@ -413,7 +413,8 @@ configuration is read, KIP shows the user's own theme.
 - **Server with SSO (M3):** "Sign in" comes first and goes to the provider's page. Its texts name neither
   SSO nor the provider: for the crew, it is the way to sign in. "Use another account" shows the form
   instead, for a Signal K account. The low-key action stays the same (continue, or request device access).
-  Signing in with SSO leaves KIP for the provider and comes back to the same page, signed in. [ok]
+  From the form, the close button or Escape goes back to these choices, and forgets what was typed, at startup
+  too. Once KIP runs, a second time closes the dialog. [ok]
 
 ## 7. Sign-in section
 

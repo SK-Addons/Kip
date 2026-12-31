@@ -2,7 +2,7 @@
   <mat-form-field class="search" floatLabel="always" subscriptSizing="dynamic">
     <mat-label>Search</mat-label>
     <mat-icon matPrefix>search</mat-icon>
-    <input #search matInput type="search" [value]="query()" (input)="query.set(search.value)" placeholder="Name, description or category" />
+    <input #search matInput cdkFocusInitial type="search" [value]="query()" (input)="query.set(search.value)" placeholder="Name, description or category" />
   </mat-form-field>
 
   <!-- None chosen shows every widget, a second tap on the chosen one too. -->

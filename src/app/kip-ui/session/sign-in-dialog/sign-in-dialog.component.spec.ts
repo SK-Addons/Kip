@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { SignInDialogComponent } from './sign-in-dialog.component';
@@ -17,7 +18,9 @@ describe('SignInDialogComponent', () => {
     login: vi.fn<(user: string, password: string) => Promise<ISkHttpError | null>>()
   };
   let state = MatDialogState.OPEN;
-  const dialogRef = { close: vi.fn(), getState: () => state };
+  const keys = new Subject<KeyboardEvent>();
+  const outside = new Subject<MouseEvent>();
+  const dialogRef = { close: vi.fn(), getState: () => state, disableClose: false, keydownEvents: () => keys, backdropClick: () => outside };
   const signInCheck = { signIn: vi.fn<(user: string, password: string, wanted: () => boolean) => Promise<TCheckedSignIn>>() };
 
   const element = (): HTMLElement => fixture.nativeElement;
@@ -214,6 +217,67 @@ describe('SignInDialogComponent', () => {
       fixture.detectChanges();
       expect(userField()).not.toBeNull();
       expect(action('sign-in')).not.toBeNull();
+    });
+
+    describe('from the form of a Signal K account', () => {
+      const escape = () => keys.next(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27 } as KeyboardEventInit));
+      const toForm = (startup: boolean) => {
+        open(startup, 'signed-out', { sso });
+        action('use-account')?.click();
+        fixture.detectChanges();
+      };
+
+      it.each<[string, boolean, () => void]>([
+        ['the close button, at startup', true, () => action('close')?.click()],
+        ['Escape, at startup', true, escape],
+        ['the close button, once KIP runs', false, () => action('close')?.click()],
+        ['Escape, once KIP runs', false, escape]
+      ])('goes back to the ways to sign in with %s, and forgets what was typed', (_how, startup, leave) => {
+        toForm(startup);
+        fill('captain', 'secret');
+        expect(dialogRef.disableClose).toBe(true);
+
+        leave();
+        fixture.detectChanges();
+
+        expect(userField()).toBeNull();
+        expect(action('sso')).not.toBeNull();
+        expect(dialogRef.close).not.toHaveBeenCalled();
+        expect(dialogRef.disableClose).toBe(startup);
+        action('use-account')?.click();
+        fixture.detectChanges();
+        expect(userField()?.value).toBe('');
+      });
+
+      it('once KIP runs, closes with a click beside it, or with the close button once back', () => {
+        toForm(false);
+        outside.next(new MouseEvent('click'));
+        expect(dialogRef.close).toHaveBeenCalledTimes(1);
+        action('close')?.click();
+        fixture.detectChanges();
+        action('close')?.click();
+        expect(dialogRef.close).toHaveBeenCalledTimes(2);
+      });
+
+      it('stays while a sign-in is under way', () => {
+        toForm(true);
+        auth.login.mockReturnValue(new Promise(() => undefined));
+        fill('captain', 'secret');
+        fixture.detectChanges();
+        action('sign-in')?.click();
+        fixture.detectChanges();
+
+        escape();
+        fixture.detectChanges();
+
+        expect(action('close')?.disabled).toBe(true);
+        expect(userField()).not.toBeNull();
+      });
+    });
+
+    it('C5 has no close button at startup, before the form', () => {
+      open(true, 'signed-out', { sso });
+      expect(action('close')).toBeNull();
     });
   });
 });

@@ -326,6 +326,7 @@ html {
 // Set base app style
 html {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent; // inherited: no grey flash of the browser on a tap, anywhere
 }
 *, *:before, *:after {
   box-sizing: inherit;
@@ -377,12 +378,18 @@ body {
   background-color: rgba(0, 0, 0, 0.75);
 }
 
-// The panel of KIP's dialog shell, as Material 3 draws a dialog: on surface-container-high, so the cards and fields in it
-// stand out, its text in on-surface (secondary text sets on-surface-variant itself); its tabs show the active one in
-// primary, the others in on-surface-variant.
-.kip-dialog-shell {
+// Every dialog, as Material 3 draws it: on surface-container-high, where Angular Material has surface, darker than what is
+// behind it. Not on html, where it would keep the dark theme's colour.
+.cdk-overlay-container {
   @include mat.dialog-overrides((
     container-color: var(--mat-sys-surface-container-high),
+  ));
+}
+
+// The panel of KIP's dialog shell: its text in on-surface (secondary text sets on-surface-variant itself); its tabs show
+// the active one in primary, the others in on-surface-variant.
+.kip-dialog-shell {
+  @include mat.dialog-overrides((
     supporting-text-color: var(--mat-sys-on-surface),
   ));
   @include mat.tabs-overrides((
@@ -483,20 +490,18 @@ div.mat-mdc-autocomplete-panel.kip-choice-list {
   ));
 }
 
-// Lists of choices, Material's menus and the panels of a select or an autocomplete, on a touch screen: a tap or a scroll
-// leaves a hover, and a tap or a menu opened by touch a focus, on the item under the finger. Their state layers show only
-// with a pointer that hovers and with the keyboard, as KIP's tiles and cards (docs/app-styling.md, Touch screens). The
-// overlay container makes these rules win over Material's.
+// Hover, focus and touch (docs/app-styling.md): a tap or a scroll leaves a hover on what is under the finger. Every hover tint of
+// Material and of KIP has this opacity, so none shows, in each theme.
 @media (hover: none) {
-  .cdk-overlay-container {
-    .mat-mdc-menu-item,
-    .mat-mdc-option {
-      -webkit-tap-highlight-color: transparent;
-    }
+  html,
+  .light-theme,
+  .night-theme {
+    --mat-sys-hover-state-layer-opacity: 0;
+  }
 
-    .mat-mdc-menu-item:not([disabled]):hover,
+  // Lists of choices take the focus wherever it comes from; the overlay container makes these rules win over Material's.
+  .cdk-overlay-container {
     .mat-mdc-menu-item:not([disabled]).cdk-program-focused,
-    .mat-mdc-option:hover:not(.mdc-list-item--disabled),
     .mat-mdc-option.mdc-list-item:focus:not(.mat-mdc-option-active) {
       background-color: transparent;
     }

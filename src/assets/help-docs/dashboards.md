@@ -45,6 +45,9 @@ In edit mode, widgets are tinted and outlined, and their controls (buttons, swit
 - Duplicate, copy, cut or delete a container with all its widgets: long press its title or an empty area inside it. An empty area also offers **Add Widget**, and **Paste** when a widget is copied
 - Save changes (Check button) or discard (X button) in the lower right
 
+### Editing with the Keyboard
+Everything above can also be done with the keyboard, from the first widget, which has the focus when edit mode starts: see [Editing a Dashboard with the Keyboard](#/help/welcome.md).
+
 >**Tip:** If you can’t add a widget, free up space by resizing or moving existing ones first.
 
 ## Quick Trend Charts on Locked Dashboards

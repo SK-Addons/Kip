@@ -20,6 +20,7 @@ interface IDisplayForm {
   chartSide: 'left' | 'right';
   swipeDisabled: boolean;
   keepScreenOn: boolean;
+  singleKeyShortcuts: boolean;
 }
 
 /** The settings each value of the form stands for. */
@@ -30,12 +31,13 @@ function settingsOf(changes: Partial<IDisplayForm>): Partial<IKipSettings> {
   if (changes.chartSide !== undefined) settings.splitShellSide = changes.chartSide;
   if (changes.swipeDisabled !== undefined) settings.splitShellSwipeDisabled = changes.swipeDisabled;
   if (changes.keepScreenOn !== undefined) settings.wakeLockDisabled = !changes.keepScreenOn;
+  if (changes.singleKeyShortcuts !== undefined) settings.singleKeyShortcuts = changes.singleKeyShortcuts;
   return settings;
 }
 
 /**
  * Options › Display: how KIP looks on this screen. The theme by day, night mode and its look, the widgets, the
- * chartplotter and the screen. Each change applies and is saved at once.
+ * chartplotter, the screen and the keyboard. Each change applies and is saved at once.
  */
 @Component({
   selector: 'display-tab',
@@ -62,7 +64,8 @@ export class DisplayTabComponent {
       chartplotter: this.settings.splitShellEnabled(),
       chartSide: this.settings.splitShellSide(),
       swipeDisabled: this.settings.splitShellSwipeDisabled(),
-      keepScreenOn: !this.settings.wakeLockDisabled()
+      keepScreenOn: !this.settings.wakeLockDisabled(),
+      singleKeyShortcuts: this.settings.singleKeyShortcuts()
     })),
     changes => this.config.setSettings(settingsOf(changes)),
     path => {

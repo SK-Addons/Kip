@@ -22,6 +22,7 @@
  *
  * @requires AutopilotApiClientService (V2), SignalkRequestsService (V1), Angular Signals
  */
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Component, OnDestroy, inject, signal, untracked, computed, input, effect } from '@angular/core';
 import { TitleCasePipe } from '@angular/common';
 import { IWidget } from '../../core/interfaces/widgets-interface';
@@ -107,7 +108,7 @@ export function apModeKind(name: string | null): TApMode {
     selector: 'widget-autopilot',
     templateUrl: './widget-autopilot.component.html',
     styleUrls: ['./widget-autopilot.component.scss'],
-    imports: [SvgAutopilotComponent, TitleCasePipe, WidgetEmbeddedComponent],
+    imports: [CdkTrapFocus, SvgAutopilotComponent, TitleCasePipe, WidgetEmbeddedComponent],
 })
 export class WidgetAutopilotComponent implements OnDestroy {
   // Host2 functional inputs (provided by widget-host2 wrapper)

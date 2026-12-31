@@ -167,9 +167,7 @@ export class ConfigurationsTabComponent {
   protected async openActions(row: IRow): Promise<void> {
     const templates = this.showsTemplates();
     const data: IConfigurationActionsData = { name: row.name, actions: templates ? this.templateActions(row) : this.profileActions(row) };
-    const chosen = await firstValueFrom(this.sheet.open<ConfigurationActionsComponent, IConfigurationActionsData, string>(ConfigurationActionsComponent, {
-      data, autoFocus: 'first-tabbable'
-    }).afterDismissed());
+    const chosen = await firstValueFrom(this.sheet.open<ConfigurationActionsComponent, IConfigurationActionsData, string>(ConfigurationActionsComponent, { data }).afterDismissed());
     if (chosen) await this.run(chosen, row, templates);
   }
 

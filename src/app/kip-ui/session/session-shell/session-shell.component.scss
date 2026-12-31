@@ -27,6 +27,12 @@ mat-sidenav {
   @include side-bar;
 }
 
+// After a touch, the panel holds the place of the focus, without showing it.
+menu-alerts,
+menu-actions {
+  outline: none;
+}
+
 mat-sidenav.sidenav-alerts {
   width: 400px;
 
