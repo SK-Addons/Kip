@@ -354,7 +354,8 @@ describe('WidgetOptionsFormComponent', () => {
       const [appearance] = (fixture.nativeElement as HTMLElement).querySelectorAll('options-section');
 
       expect([...appearance.querySelectorAll('widget-option')].map(nameOf)).toEqual([
-        expect.stringContaining('Title'), expect.stringContaining('Show Title'), expect.stringContaining('Color'), expect.stringContaining('Ignore Zones')
+        expect.stringContaining('Title'), expect.stringContaining('Show Title'), expect.stringContaining('Color'), expect.stringContaining('Ignore Zones'),
+        expect.stringContaining('Show Zone Bands'), expect.stringContaining('Color Main Series by Zone')
       ]);
     });
 

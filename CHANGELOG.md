@@ -53,7 +53,7 @@
 * Racer Start Line widget: Display Units now works, for the distance, the line's length and its bias. The Line key stays on the line you are looking at while the lines do not change.
 * Racesteer widget: without a target angle, the target laylines and the wind sectors are hidden: they are placed from it.
 * Switch Panel, Slider and Multi-State Switch widgets: a stale control keeps its last known state, faded with a red line beside it in a Switch Panel, and its label stays readable. A tap on a stale switch asks for the opposite of that state.
-* Data Chart widget: it shows the zones of its path, as pale bands and along its scale. Its line takes the color of each zone it crosses, and its reading that of the value's zone. To keep the chart in its own colors, turn on Ignore Zones configuration.
+* Data Chart widget: it can show the zones of its path, as pale bands and along its scale: turn off Ignore Zones configuration, on by default. Its line takes the color of each zone it crosses, and its reading that of the value's zone. Show Zone Bands and Color Main Series by Zone turn off the bands and the colors of the line.
 * Data Chart widget: it can show the moving average alone. Display chooses what it draws, the value, its moving average or both, and Main Series the one in bold, which the reading follows. Show Value as Data Points is only for the value.
 * Classic Steel gauge: it shows zones that have only a lower or an upper limit, and its needle is right as soon as it shows, even when the value does not change.
 * Inverter widget: shows the output voltage and power of inverters that use the names of the Signal K specification: on VE.Direct, and on NMEA 2000 once Signal K server includes n2k-signalk 5.

@@ -1,5 +1,5 @@
 import type { Chart, ScriptableContext } from 'chart.js';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISkZone } from '../../core/interfaces/signalk-interfaces';
 import type { ITheme } from '../../core/theme/theme.service';
 import { chartZones, coloredParts, zoneLineColor } from './chart-zones';
@@ -76,7 +76,7 @@ describe('zoneLineColor', () => {
 
 describe('chartZones', () => {
   it('follows the zones, the theme and the scale from one drawing to the next', () => {
-    const shown = { zones: [zone('alarm', 100)], theme };
+    const shown = { zones: [zone('alarm', 100)], theme, bands: true };
     const { chart, rects } = chartFrom(0, 200);
     const { afterDatasetsDraw } = chartZones(() => shown);
     const draw = () => {
@@ -96,7 +96,9 @@ describe('chartZones', () => {
     expect(draw()).toEqual([]);
   });
 
-  const plugin = chartZones(() => ({ zones: [zone('alarm', 100)], theme }));
+  let bands = true;
+  beforeEach(() => bands = true);
+  const plugin = chartZones(() => ({ zones: [zone('alarm', 100)], theme, bands }));
   const drawn = (hook: 'beforeDraw' | 'afterDatasetsDraw', vertical: boolean) => {
     const { chart, rects } = chartFrom(0, 200, vertical);
     (plugin[hook] as (chart: Chart<'line'>) => void)(chart);
@@ -105,6 +107,12 @@ describe('chartZones', () => {
 
   it('draws a band across the chart, and a line along the scale', () => {
     expect(drawn('beforeDraw', false)).toEqual([[0, 0, 400, 100]]);
+    expect(drawn('afterDatasetsDraw', false)).toEqual([[400, 0, 3, 100]]);
+  });
+
+  it('leaves out the bands and keeps the line along the scale', () => {
+    bands = false;
+    expect(drawn('beforeDraw', false)).toEqual([]);
     expect(drawn('afterDatasetsDraw', false)).toEqual([[400, 0, 3, 100]]);
   });
 

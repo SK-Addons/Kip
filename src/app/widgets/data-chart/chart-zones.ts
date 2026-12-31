@@ -11,6 +11,8 @@ export interface IChartZones {
   /** In the unit of the chart. */
   zones: readonly ISkZone[];
   theme: ITheme;
+  /** Draws the bands behind the curve. The line along the scale is always there. */
+  bands: boolean;
 }
 
 /** Opacity of the bands behind the curve: the same in every theme, enough to tell the colours apart on a white card. */
@@ -62,7 +64,9 @@ export function chartZones(zones: () => IChartZones): Plugin<'line'> {
     id: 'kipDataChartZones',
     beforeDraw: chart => {
       const { chartArea } = chart;
-      drawParts(chart, partsOf(chart, zones()), ({ band }, start, size) => {
+      const shown = zones();
+      if (!shown.bands) return;
+      drawParts(chart, partsOf(chart, shown), ({ band }, start, size) => {
         chart.ctx.fillStyle = band;
         if (isVertical(chart)) chart.ctx.fillRect(start, chartArea.top, size, chartArea.height);
         else chart.ctx.fillRect(chartArea.left, start, chartArea.width, size);

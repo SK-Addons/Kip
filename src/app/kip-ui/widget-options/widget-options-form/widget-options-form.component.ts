@@ -120,7 +120,7 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   private readonly pathKeys = Object.entries(this.config().paths ?? {})
     .filter(([, path]) => path.isPathConfigurable !== false)
     .map(([key]) => key);
-  private readonly standard = standardOptions(this.dialog.widget.DEFAULT_CONFIG);
+  private readonly standard = standardOptions(this.dialog.widget.DEFAULT_CONFIG, this.options);
   protected readonly pathChoice = computed<PathChoice>(() => ({
     ownOnly: this.config().filterSelfPaths ?? false,
     publishedOnly: !this.settings.disablePathValidation()

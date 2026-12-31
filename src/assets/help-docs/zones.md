@@ -13,7 +13,7 @@ The zones are set in Signal K, not in KIP: see [Set Up Zones and Alarms](#/help/
 
 ## Widgets That Show Zones
 
-**Numeric**, **Simple Linear**, **Linear**, **Radial** and **Classic Steel** highlight the ranges or the value. **Compass** colors its value when it is shown. **Data Chart** colors its value, its main line where it crosses a zone, and the zones behind it, as far as its scale shows them. The widgets of the engines, tanks and electrical devices color their readings.
+**Numeric**, **Simple Linear**, **Linear**, **Radial** and **Classic Steel** highlight the ranges or the value. **Compass** colors its value when it is shown. **Data Chart** shows them once you turn off **Ignore Zones configuration** in its options: it colors its value, its main line where it crosses a zone, and the zones behind it, as far as its scale shows them; turn off **Show Zone Bands** or **Color Main Series by Zone** for a plainer chart. The widgets of the engines, tanks and electrical devices color their readings.
 
 To keep a widget in its own colors, turn on **Ignore Zones configuration** in its options.
 

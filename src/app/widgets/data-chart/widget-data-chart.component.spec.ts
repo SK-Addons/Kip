@@ -269,6 +269,10 @@ describe('WidgetDataChartComponent', () => {
       expect(value()).toBe('var(--kip-zone-alarm-color)');
       expect(typeof line('average')?.borderColor).toBe('function');
       expect(typeof line('value')?.borderColor).toBe('string');
+
+      change({ colorSeriesByZone: false });
+      expect(typeof line('average')?.borderColor).toBe('string');
+      expect(value()).toBe('var(--kip-zone-alarm-color)');
     });
 
     it('swaps the axes of the points when the chart turns vertical', () => {

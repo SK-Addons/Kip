@@ -5,7 +5,11 @@ import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 export const DEFAULT_CONFIG = {
   title: 'Data Chart',
   color: 'contrast',
-  ignoreZones: false,
+  ignoreZones: true,
+  /** The pale bands behind the curve. */
+  showZoneBands: true,
+  /** The main series takes the colour of each zone it crosses. */
+  colorSeriesByZone: true,
   filterSelfPaths: true,
   datachartPath: null as string | null,
   datachartSource: null as string | null,
@@ -38,6 +42,12 @@ export const DEFAULT_CONFIG = {
 export type DataChartConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<DataChartConfig> = [
+  {
+    kind: 'group', section: 'appearance', options: [
+      { kind: 'toggle', key: 'showZoneBands', label: 'Show Zone Bands', enabledWhen: config => !config.ignoreZones },
+      { kind: 'toggle', key: 'colorSeriesByZone', label: 'Color Main Series by Zone', enabledWhen: config => !config.ignoreZones }
+    ]
+  },
   { kind: 'group', section: 'readout', options: [{ ...DECIMAL_PLACES, label: 'Value Decimal Places' }] },
   { kind: 'group', section: 'layout', options: [{ kind: 'toggle', key: 'verticalChart', label: 'Vertical Data Graph' }] },
   {
@@ -56,8 +66,14 @@ export const OPTIONS: WidgetOptions<DataChartConfig> = [
   },
   {
     kind: 'group', label: 'Data Scale', options: [
-      { kind: 'number', key: 'yScaleSuggestedMin', label: 'Suggested Min', enabledWhen: config => !config.enableMinMaxScaleLimit },
-      { kind: 'number', key: 'yScaleSuggestedMax', label: 'Suggested Max', enabledWhen: config => !config.enableMinMaxScaleLimit },
+      {
+        kind: 'number', key: 'yScaleSuggestedMin', label: 'Suggested Min', hint: 'The scale starts here, or lower if the data does.',
+        enabledWhen: config => !config.enableMinMaxScaleLimit
+      },
+      {
+        kind: 'number', key: 'yScaleSuggestedMax', label: 'Suggested Max', hint: 'The scale ends here, or higher if the data does.',
+        enabledWhen: config => !config.enableMinMaxScaleLimit
+      },
       { kind: 'toggle', key: 'enableMinMaxScaleLimit', label: 'Fixed Scale', remark: 'The scale is automatic otherwise', wide: true },
       { kind: 'number', key: 'yScaleMin', label: 'Min', required: true, enabledWhen: config => config.enableMinMaxScaleLimit === true },
       { kind: 'number', key: 'yScaleMax', label: 'Max', required: true, enabledWhen: config => config.enableMinMaxScaleLimit === true },

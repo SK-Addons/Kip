@@ -144,7 +144,7 @@ export class WidgetDataChartComponent implements OnDestroy {
     const value = this.inUnit(this.lastPoint()?.data.value);
     return value === null ? null : zoneColorVar(zoneStateAt(value, this.zones()));
   });
-  private readonly zoneDrawing = chartZones(() => ({ zones: this.zones(), theme: this.theme() }));
+  private readonly zoneDrawing = chartZones(() => ({ zones: this.zones(), theme: this.theme(), bands: this.config().showZoneBands }));
   /** Its highest and lowest points, and the dot on its current value. */
   private readonly marks = chartMarks(() => {
     const cfg = this.config();
@@ -436,7 +436,8 @@ export class WidgetDataChartComponent implements OnDestroy {
     const { color } = this.colors();
     const main = mainSeries(cfg);
     shownSeries(cfg).forEach((series, i) => {
-      const line = series === main ? zoneLineColor(color, this.zones(), this.theme()) : withAlpha(color, 0.55);
+      const mainLine = cfg.colorSeriesByZone ? zoneLineColor(color, this.zones(), this.theme()) : color;
+      const line = series === main ? mainLine : withAlpha(color, 0.55);
       Object.assign(this.lineChartData.datasets[i], {
         ...lineStyle(cfg, series),
         borderColor: line,
