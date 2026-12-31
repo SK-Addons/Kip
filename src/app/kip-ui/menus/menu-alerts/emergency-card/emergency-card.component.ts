@@ -9,7 +9,7 @@ import { FactTableComponent } from '../fact-table/fact-table.component';
 import { NotificationActionsComponent } from '../notification-actions/notification-actions.component';
 import { formatDuration } from '../notification-format';
 import { injectReading } from '../notification-reading';
-import { ZonesBarComponent } from '../zones-bar/zones-bar.component';
+import { ZonesBarComponent } from '../../../shared/zones-bar/zones-bar.component';
 import { emergencyView } from './emergency-view';
 
 /**

@@ -21,6 +21,7 @@
 * All dialogs, the sign-in and device access ones included, have the same background, lighter than what is behind them in the dark themes.
 * Sign-in with SSO: from the user and password form, the X button or Esc returns to the other ways to sign in.
 * Esc closes Settings, Options, the Data Inspector, Remote Control and Help, and goes back to the dashboard. The left arrow goes back to Settings, as the arrow in their header.
+* Data Inspector: a new look, in line with the Options page. An arrow on each path says that it opens its details, which start with the value and its zones. On a phone, how long ago a path went stale is under its name, no longer cut.
 * With a keyboard or a mouse, pages and dialogs open on their main field, such as the search of Add Widget and of the Data Inspector. After a touch, no field opens the keyboard of the screen by itself, and nothing stays highlighted under your finger.
 * Pasted widgets keep their size and go to the nearest free place. KIP tells you when there is no room.
 * Over embedded pages (Embed, Freeboard-SK, the Chartplotter panel and the Anchor Alarm widgets), swipe from an edge of the page to change dashboard or open a menu. Drags that start in the middle, even quick ones, now always move the page or the chart. KIP's keyboard shortcuts work while you use the page. This works for pages from the same address as KIP, such as Signal K webapps.

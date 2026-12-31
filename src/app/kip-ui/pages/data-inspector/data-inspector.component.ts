@@ -1,5 +1,6 @@
 import { Component, DestroyRef, ElementRef, computed, effect, inject, linkedSignal, signal, untracked, viewChild, ViewContainerRef } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatBottomSheet, MatBottomSheetRef } from '@angular/material/bottom-sheet';
@@ -25,10 +26,10 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 import { PageContentDirective } from '../../shared/page-content/page-content.directive';
 import { StaleReadingDirective } from '../../../widget-kit/stale/stale-reading.directive';
 import {
-  INSPECTOR_COLUMNS, INSPECTOR_FILTERS, KIP_PATH_TYPES, filterCounts, filterPaths, pageOf, tableLayout, toInspectorPath, toListItems,
+  INSPECTOR_COLUMNS, INSPECTOR_FILTERS, KIP_PATH_TYPES, filterCounts, filterPaths, kindIcon, pageOf, tableLayout, toInspectorPath, toListItems,
   type InspectorContext, type InspectorFilter, type InspectorListItem, type InspectorPath, type KipPathType
 } from './data-inspector.model';
-import { copyPathToClipboard, formatInspectorValue } from './inspector-format';
+import { copyPathToClipboard, inspectorValueParts } from './inspector-format';
 import { inspectorPaginatorIntl } from './inspector-paginator-intl';
 import { PathDetailsComponent } from './path-details/path-details.component';
 import { PathDetailsSheetComponent, type PathDetailsSheetData } from './path-details/path-details-sheet.component';
@@ -43,7 +44,7 @@ import { PathDetailsSheetComponent, type PathDetailsSheetData } from './path-det
   templateUrl: './data-inspector.component.html',
   styleUrl: './data-inspector.component.scss',
   imports: [
-    ChipRowComponent, PageHeaderComponent, PageContentDirective, MatButtonModule, MatButtonToggleModule, MatChipsModule, MatFormFieldModule, MatIconModule,
+    NgTemplateOutlet, ChipRowComponent, PageHeaderComponent, PageContentDirective, MatButtonModule, MatButtonToggleModule, MatChipsModule, MatFormFieldModule, MatIconModule,
     MatInputModule, MatMenuModule, MatPaginatorModule, MatSidenavModule, MatTableModule, MatTooltipModule,
     StaleReadingDirective, PathDetailsComponent, KipResizeObserverDirective
   ],
@@ -63,6 +64,7 @@ export class DataInspectorComponent {
   protected readonly filterChips = INSPECTOR_FILTERS;
   protected readonly types = KIP_PATH_TYPES;
   protected readonly pageSizes = [25, 50, 100, 250];
+  protected readonly kindIcon = kindIcon;
 
   private readonly entries = signal<InspectorPath[]>([]);
   private readonly searchInput = new Subject<string>();
@@ -71,6 +73,7 @@ export class DataInspectorComponent {
   protected readonly filters = signal<ReadonlySet<InspectorFilter>>(new Set());
   protected readonly context = signal<InspectorContext>('self');
   protected readonly descending = signal(false);
+  protected readonly ariaSort = computed(() => this.descending() ? 'descending' : 'ascending');
   /** Open groups; all start folded. */
   private readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly selectedPath = signal<string | null>(null);
@@ -84,6 +87,7 @@ export class DataInspectorComponent {
   private readonly conversionCache = new Map<string, { units: string; list: IConversionPathList | null }>();
   private sheetRef: MatBottomSheetRef<PathDetailsSheetComponent> | null = null;
 
+  /** Also a phone on its side (`Handset`, not KIP's usual `XSmall`): too low for the details beside the list. */
   protected readonly isPhone = toSignal(inject(BreakpointObserver).observe(Breakpoints.Handset).pipe(map(state => state.matches)), { initialValue: false });
 
   private readonly query = computed(() => ({ text: this.search(), type: this.type(), filters: this.filters(), context: this.context() }));
@@ -109,9 +113,11 @@ export class DataInspectorComponent {
   protected readonly tableWidth = signal(0);
   protected readonly layout = computed(() => tableLayout(this.tableWidth(), this.isPhone()));
   protected readonly shownColumns = computed(() => this.layout().columns);
+  /** The classes that hide the others: `no-type no-copy`. */
+  protected readonly hiddenColumns = computed(() => INSPECTOR_COLUMNS.filter(column => !this.shownColumns().includes(column)).map(column => `no-${column}`).join(' '));
   /**
    * The columns the table is built with. Those that give way to the names are hidden, not taken out: Material's table
-   * would make every row again, and the details button that opened the details would be gone when the focus returns to it.
+   * would make every row again, and the button that opened the details would be gone when the focus returns to it.
    */
   protected readonly columns = computed(() => this.isPhone() ? tableLayout(0, true).columns : INSPECTOR_COLUMNS);
   protected readonly isGroup = (_index: number, item: InspectorListItem) => item.kind === 'group';
@@ -177,7 +183,6 @@ export class DataInspectorComponent {
     copyPathToClipboard(path, this.clipboard, this.toast);
   }
 
-
   /** The Type column: a number's SI unit, else KIP's type. */
   protected typeText(entry: InspectorPath): string {
     return entry.type === 'number' ? entry.meta?.units || 'number' : entry.type || '—';
@@ -208,10 +213,9 @@ export class DataInspectorComponent {
     });
   }
 
-  /** Opens a path's details; its details button closes them again. */
-  protected select(entry: InspectorPath, event?: Event): void {
-    event?.stopPropagation();
-    if (event && this.drawerOpen() && this.selectedPath() === entry.path) {
+  /** Opens a path's details; the row of the open one closes them again. */
+  protected select(entry: InspectorPath): void {
+    if (this.drawerOpen() && this.selectedPath() === entry.path) {
       this.closeDetails();
       return;
     }
@@ -239,8 +243,8 @@ export class DataInspectorComponent {
     if (path) this.unitChoices.update(current => new Map(current).set(path, unit));
   }
 
-  protected valueText(entry: InspectorPath): string {
-    return formatInspectorValue(entry.value, entry.type, this.unitFor(entry), this.units, entry.meta?.units);
+  protected valueParts(entry: InspectorPath): { text: string; symbol: string } {
+    return inspectorValueParts(entry.value, entry.type, this.unitFor(entry), this.units, entry.meta?.units);
   }
 
   protected trackItem(_index: number, item: InspectorListItem): string {
@@ -277,6 +281,7 @@ export class DataInspectorComponent {
       unit: this.selectedUnit,
       conversions: this.selectedConversions,
       setUnit: unit => this.setUnit(unit),
+      close: () => this.sheetRef?.dismiss(),
     };
     // KIP's bottom sheet, as the widget and dashboard menus open it; focus on the sheet, not its first field. Opened
     // from this page's view: its content injects the services this page sees.

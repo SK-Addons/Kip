@@ -75,6 +75,38 @@ describe('DataInspectorComponent', () => {
     expect(details.querySelector('.source-value')?.textContent?.trim()).toBe(`${n(12700, 0)} mV`);
   });
 
+  it('closes the details with a second click on the path', async () => {
+    const [path] = component().shown();
+    component().select(path);
+    fixture.detectChanges();
+    component().select(path);
+    expect(component().selected()).toBeNull();
+  });
+
+  it('shows the zones of a path in the unit chosen, with a marker only while it has a value', async () => {
+    const [path] = tree.value;
+    const meta = { ...path.meta, zones: [{ state: States.Alarm, upper: 11 }] } as ISkMetadata;
+    const details = async (change: Partial<ISkPathData>) => {
+      tree.next([{ ...path, meta, ...change }]);
+      fixture = TestBed.createComponent(DataInspectorComponent);
+      fixture.detectChanges();
+      component().select(component().shown()[0]);
+      component().setUnit('mV');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return fixture.nativeElement.querySelector('path-details') as HTMLElement;
+    };
+
+    const live = await details({});
+    expect(live.querySelector('zones-bar .marker')).not.toBeNull();
+    expect(live.querySelector('.zone-lines')?.textContent?.trim()).toBe(`Alarm … – ${n(11000, 0)} mV`);
+
+    const empty = await details({ pathValue: null });
+    expect(empty.querySelector('zones-bar .bar')).not.toBeNull();
+    expect(empty.querySelector('zones-bar .marker')).toBeNull();
+    tree.next([path]);
+  });
+
   /** The width of the table, as its resize observer gives it. */
   const setTableWidth = (width: number) => {
     (fixture.componentInstance as unknown as { tableWidth: { set(width: number): void } }).tableWidth.set(width);
@@ -83,16 +115,16 @@ describe('DataInspectorComponent', () => {
 
   it('hides columns for the names when the table is narrow, and shows them again', () => {
     const table: HTMLElement = fixture.nativeElement.querySelector('table.paths');
-    const hidden = () => ['no-sources', 'no-type', 'no-copy', 'narrow'].filter(name => table.classList.contains(name));
+    const hidden = () => ['no-sources', 'no-type', 'no-copy', 'no-put', 'narrow'].filter(name => table.classList.contains(name));
     const groupSpan = () => table.querySelector('.group-row td')?.getAttribute('colspan');
     expect(hidden()).toEqual([]);
 
-    setTableWidth(720);
+    setTableWidth(700);
     expect(hidden()).toEqual(['no-sources']);
-    expect(groupSpan()).toBe('7');
+    expect(groupSpan()).toBe('8');
 
-    setTableWidth(470);
-    expect(hidden()).toEqual(['no-sources', 'no-type', 'no-copy', 'narrow']);
+    setTableWidth(460);
+    expect(hidden()).toEqual(['no-sources', 'no-type', 'no-copy', 'no-put', 'narrow']);
     expect(groupSpan()).toBe('5');
 
     setTableWidth(1200);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { States, type ISkMetadata } from '../../../../core/interfaces/signalk-interfaces';
-import { metadataGroups, zoneBar } from './path-details.model';
+import { States, type ISkMetadata, type ISkZone } from '../../../../core/interfaces/signalk-interfaces';
+import { metadataGroups, zoneLines } from './path-details.model';
 
 const show = (value: number) => `${value} V`;
 
@@ -14,7 +14,7 @@ describe('Path details metadata', () => {
     const groups = metadataGroups(meta, 'number', show);
     expect(groups.map(g => [g.title, g.rows.map(r => r.label)])).toEqual([
       ['Units', ['Units']],
-      ['Alerts', ['Notification methods', 'Zones']],
+      ['Alerts', ['Notification methods']],
       ['Control', ['PUT support']],
       ['Updates', ['Update contract', 'Timeout']],
       ['Names', ['Display name', 'Description', 'Display scale']],
@@ -29,23 +29,16 @@ describe('Path details metadata', () => {
     expect(metadataGroups({ supportsPut: true } as ISkMetadata, 'boolean', show).map(g => g.rows.map(r => [r.label, r.kind]))).toEqual([[['PUT support', 'yes']]]);
   });
 
-  it('places each zone at its bounds on the display scale, with plain numbers as ticks and a legend line per zone in state order', () => {
-    const bar = zoneBar([
-      { state: States.Alarm, upper: 11 }, { state: States.Warn, lower: 15.5 }, { state: States.Warn, lower: 11, upper: 12 }
-    ], { lower: 10, upper: 16, type: 'linear' }, show, value => `${value}`);
-    expect(bar.segments.map(s => [s.state, Math.round(s.left), Math.round(s.width)])).toEqual([['alarm', 0, 17], ['warn', 92, 8], ['warn', 17, 17]]);
-    // Ticks: numbers only; legend: one line per zone, by state (normal … emergency), then by bound.
-    expect(bar.ticks.map(t => t.text)).toEqual(['10', '11', '12', '15.5', '16']);
-    expect(bar.legend).toEqual(['Warn 11 V – 12 V', 'Warn 15.5 V – …', 'Alarm … – 11 V']);
+  it('says each zone in words, by state then by bound', () => {
+    expect(zoneLines([{ state: States.Alarm, upper: 11 }, { state: States.Warn, lower: 15.5 }, { state: States.Warn, lower: 11, upper: 12 }], show)).toEqual([
+      { state: 'warn', text: 'Warn 11 V – 12 V' }, { state: 'warn', text: 'Warn 15.5 V – …' }, { state: 'alarm', text: 'Alarm … – 11 V' }
+    ]);
   });
 
   it('treats null bounds from the server as open ends, without failing', () => {
-    const meta = {
-      zones: [{ state: States.Alarm, lower: null, upper: 10 }], displayScale: { lower: null, upper: 100, type: 'linear' }
-    } as unknown as ISkMetadata;
-    const groups = metadataGroups(meta, 'number', show);
-    const zones = groups.flatMap(g => g.rows).find(r => r.kind === 'zones')!.zones!;
-    expect(zones.legend).toEqual(['Alarm … – 10 V']);
-    expect(groups.flatMap(g => g.rows).find(r => r.label === 'Display scale')?.text).toBe('… – 100 V');
+    const zones = [{ state: States.Alarm, lower: null, upper: 10 }] as unknown as ISkZone[];
+    expect(zoneLines(zones, show)[0].text).toBe('Alarm … – 10 V');
+    const meta = { zones, displayScale: { lower: null, upper: 100, type: 'linear' } } as unknown as ISkMetadata;
+    expect(metadataGroups(meta, 'number', show).flatMap(g => g.rows).find(r => r.label === 'Display scale')?.text).toBe('… – 100 V');
   });
 });

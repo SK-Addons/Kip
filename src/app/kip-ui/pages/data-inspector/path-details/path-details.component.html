@@ -1,111 +1,104 @@
 <div class="content">
-<div class="identity">
-  <div class="title-row">
+  <div class="identity">
     <div class="titles">
       <h2 class="title">{{ title() }}</h2>
       <div class="path">{{ entry().path }}</div>
     </div>
-    @if (closable()) {
-      <button mat-icon-button matTooltip="Close" aria-label="Close the details" (click)="closed.emit()"><mat-icon>close</mat-icon></button>
-    }
+    <button mat-icon-button class="close" matTooltip="Close" aria-label="Close the details" (click)="closed.emit()"><mat-icon>close</mat-icon></button>
   </div>
   @if (staleText()) {
     <div class="stale-line kip-stale-message"><mat-icon>update_disabled</mat-icon>{{ staleText() }}</div>
   }
-</div>
 
-<h3 class="band">Sources<span class="band-note">{{ typeLabel() }}</span></h3>
-<!-- The sources and their values on the left; the units to show them in at the top right. -->
-<div class="section values">
-  <div class="sources">
-    @for (source of sources(); track source.key) {
-      <div class="source" [kipStale]="source.staleness">
-        <span class="source-name">{{ source.key }}</span>
-        <span class="source-age kip-stale-message">{{ source.ageText }}</span>
-        <span class="source-value" [matTooltip]="source.text.length > 40 ? source.text : ''">{{ source.text }}</span>
+  <!-- The value among its zones, and the unit to show the path in. -->
+  <div class="reading">
+    <div class="reading-row">
+      <div class="value" [class.text]="!isNumber()" [kipStale]="entry().stale">
+        {{ value().text }}@if (value().symbol) {&ngsp;<span class="symbol">{{ value().symbol }}</span>}
       </div>
+      @if (canConvert()) {
+        <button mat-stroked-button class="unit" [matMenuTriggerFor]="unitMenu">
+          Show as <span class="unit-symbol">{{ unitSymbol() }}</span>
+          <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
+        </button>
+        <mat-menu #unitMenu="matMenu">
+          @for (choice of unitChoices(); track choice.measure) {
+            <button mat-menu-item role="menuitemradio" [attr.aria-checked]="choice.measure === unit()" (click)="unitChange.emit(choice.measure)">
+              <span class="unit-choice" [class.chosen]="choice.measure === unit()">
+                <span>{{ choice.description }}</span>
+                <span class="unit-choice-symbol">{{ choice.symbol }}</span>
+              </span>
+            </button>
+          }
+        </mat-menu>
+      }
+    </div>
+    @if (zones(); as zones) {
+      <zones-bar [reading]="zones.reading" [showWithoutValue]="true" />
+      <ul class="zone-lines" aria-label="Zones">
+        @for (line of zones.lines; track $index) {
+          <li><span class="zone-dot" [style.background]="line.color"></span>{{ line.text }}</li>
+        }
+      </ul>
     }
   </div>
-  @if (canConvert()) {
-    <mat-form-field class="unit-field" subscriptSizing="dynamic">
-      <mat-label>Show as</mat-label>
-      <mat-select [value]="unit()" (selectionChange)="unitChange.emit($event.value)">
-        <!-- The unit's short symbol in the field; the options keep their full names. -->
-        <mat-select-trigger>{{ unitSymbol() }}</mat-select-trigger>
-        @for (group of conversions()?.conversions; track group.group) {
-          @for (u of group.units; track u.measure) {
-            <mat-option [value]="u.measure">{{ u.description }}</mat-option>
-          }
-        }
-      </mat-select>
-    </mat-form-field>
-  }
-</div>
 
-<h3 class="band">Metadata</h3>
-<div class="section metadata">
-  @for (group of groups(); track group.title; let lastGroup = $last) {
-    <!-- Related metadata together, a divider between groups: a grouping for the eye, no title. -->
-    <div class="meta-group">
-      <!-- Only the group of fields outside the Signal K specification says what it is. -->
-      @if (group.title === 'Out of spec') {
-        <span class="meta-title">Out of spec</span>
+  <section>
+    <h3 class="section-title">Sources<span class="section-note">{{ typeLabel() }}</span></h3>
+    <div class="blocks">
+      @for (source of sources(); track source.key) {
+        <div class="block source" [kipStale]="source.staleness">
+          <span class="source-name">{{ source.key }}</span>
+          <span class="source-age kip-stale-message">{{ source.ageText }}</span>
+          <span class="source-value" [matTooltip]="source.text.length > 40 ? source.text : ''">{{ source.text }}</span>
+        </div>
       }
-      @for (row of group.rows; track row.label) {
-        <div class="meta-row">
-          <span class="meta-label">{{ row.label }}</span>
-          @switch (row.kind) {
-            @case ('missing') {
-              <span class="missing"><mat-icon>help</mat-icon>Missing</span>
-            }
-            @case ('lines') {
-              <span class="meta-value meta-lines">
-                @for (line of row.lines; track $index) {
-                  <span>{{ line }}</span>
+    </div>
+  </section>
+
+  <section>
+    <h3 class="section-title">Metadata</h3>
+    <div class="blocks">
+      <!-- Related metadata in one block: a grouping for the eye, no title. -->
+      @for (group of groups(); track group.title) {
+        <div class="block metadata">
+          <!-- Only the group of fields outside the Signal K specification says what it is. -->
+          @if (group.title === 'Out of spec') {
+            <span class="meta-title">Out of spec</span>
+          }
+          @for (row of group.rows; track row.label) {
+            <div class="meta-row">
+              <span class="meta-label">{{ row.label }}</span>
+              @switch (row.kind) {
+                @case ('missing') {
+                  <span class="missing"><mat-icon>help</mat-icon>Missing</span>
                 }
-              </span>
-            }
-            @case ('yes') {
-              <span class="yes meta-value"><mat-icon>check_circle</mat-icon>true</span>
-            }
-            @case ('no') {
-              <span class="meta-value">false</span>
-            }
-            @case ('zones') {
-              <span class="zones">
-                @if (row.zones?.segments?.length) {
-                  <span class="zone-track" aria-hidden="true">
-                    @for (segment of row.zones?.segments; track $index) {
-                      <i [class]="'zone zone-' + segment.state" [style.left.%]="segment.left" [style.width.%]="segment.width"></i>
-                    }
-                  </span>
-                  <span class="zone-ticks" aria-hidden="true">
-                    @for (tick of row.zones?.ticks; track $index; let first = $first; let last = $last) {
-                      <span [class.first]="first" [class.last]="last" [style.left.%]="tick.position">{{ tick.text }}</span>
+                @case ('lines') {
+                  <span class="meta-value meta-lines">
+                    @for (line of row.lines; track $index) {
+                      <span>{{ line }}</span>
                     }
                   </span>
                 }
-                @for (line of row.zones?.legend; track $index) {
-                  <span class="zone-legend">{{ line }}</span>
+                @case ('yes') {
+                  <span class="yes meta-value"><mat-icon>check_circle</mat-icon>true</span>
                 }
-              </span>
-            }
-            @default {
-              <span class="meta-text">{{ row.text }}</span>
-            }
+                @case ('no') {
+                  <span class="meta-value">false</span>
+                }
+                @default {
+                  <span class="meta-text">{{ row.text }}</span>
+                }
+              }
+            </div>
           }
         </div>
       }
     </div>
-    @if (!lastGroup) {
-      <mat-divider />
-    }
-  }
+  </section>
 </div>
 
-</div>
-
-<!-- Always at the bottom of the details, spread evenly. -->
+<!-- Always at the bottom of the details. -->
 <div class="actions">
   <button mat-flat-button (click)="copyPath()"><mat-icon>content_copy</mat-icon>Copy path</button>
   <a mat-stroked-button [href]="signalKLink" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon>Open in Signal K</a>

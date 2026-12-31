@@ -10,6 +10,7 @@ export interface PathDetailsSheetData {
   unit: Signal<string | null>;
   conversions: Signal<IConversionPathList | null>;
   setUnit: (unit: string) => void;
+  close: () => void;
 }
 
 /** The path details in a bottom sheet, on a phone. */

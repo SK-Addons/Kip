@@ -1,24 +1,19 @@
-import { States, type ISkMetadata, type ISkZone } from '../../../../core/interfaces/signalk-interfaces';
+import { States, type ISkMetadata, type ISkZone, type TState } from '../../../../core/interfaces/signalk-interfaces';
 import { capitalize } from '../inspector-format';
 
-/** A zone bar: the display scale from start to end, each zone at its bounds, the bounds as ticks. */
-export interface ZoneBar {
-  /** Each zone, in % of the bar. */
-  segments: { left: number; width: number; state: string }[];
-  /** Each bound, in % of the bar, with its value in the display unit. */
-  ticks: { position: number; text: string }[];
-  /** One line per zone, in the order of the zone states, e.g. "Warn 11 V – 12 V". */
-  legend: string[];
+/** One zone in words, under the bar of the zones: "Warn 11 V – 12 V". */
+export interface ZoneLine {
+  state: TState;
+  text: string;
 }
 
 /** One line of metadata. */
 export interface MetaRow {
   label: string;
-  kind: 'text' | 'lines' | 'missing' | 'yes' | 'no' | 'zones';
+  kind: 'text' | 'lines' | 'missing' | 'yes' | 'no';
   text?: string;
   /** For `lines`: one line each. */
   lines?: string[];
-  zones?: ZoneBar;
 }
 
 /** Related metadata, shown together. */
@@ -40,15 +35,14 @@ const KNOWN_KEYS = new Set<string>([
 /**
  * A path's metadata in related groups, each field in its place, only those the path has. Units show
  * as missing on a number without them: a widget cannot convert it. PUT support always shows. Fields
- * the specification does not define go to an "Out of spec" group.
+ * the specification does not define go to an "Out of spec" group. The zones are not here: they are with the value.
  *
  * @param meta The path's metadata.
  * @param type KIP's type for the value.
- * @param show Writes a value of the path in the display unit chosen, with its symbol (zones, display scale).
- * @param showNumber Writes it without the symbol (the zone bar's ticks, where room is short).
- * @example metadataGroups(entry.meta, entry.type, v => `${convert(v)} V`, v => `${convert(v)}`)
+ * @param show Writes a value of the path in the display unit chosen, with its symbol (display scale).
+ * @example metadataGroups(entry.meta, entry.type, v => `${convert(v)} V`)
  */
-export function metadataGroups(meta: ISkMetadata | undefined, type: string, show: ShowValue, showNumber: ShowValue = show): MetaGroup[] {
+export function metadataGroups(meta: ISkMetadata | undefined, type: string, show: ShowValue): MetaGroup[] {
   const m = (meta ?? {}) as unknown as Record<string, unknown>;
   const has = (key: string) => m[key] !== undefined && m[key] !== null && m[key] !== '';
   const text = (label: string, value: string): MetaRow => ({ label, kind: 'text', text: value });
@@ -65,8 +59,6 @@ export function metadataGroups(meta: ISkMetadata | undefined, type: string, show
     return `${level}: [${listText(m[key])}]`;
   });
   if (methods.length) alerts.push({ label: 'Notification methods', kind: 'lines', lines: methods });
-  const zones = Array.isArray(m['zones']) ? m['zones'] as ISkZone[] : [];
-  if (zones.length) alerts.push({ label: 'Zones', kind: 'zones', zones: zoneBar(zones, meta?.displayScale, show, showNumber) });
 
   const control: MetaRow[] = [{ label: 'PUT support', kind: m['supportsPut'] === true ? 'yes' : 'no' }];
   if (has('type')) control.push(text('Type', String(m['type'])));
@@ -103,32 +95,16 @@ export function metadataGroups(meta: ISkMetadata | undefined, type: string, show
 }
 
 /**
- * The zones on a bar from the display scale's start to its end (else from the lowest to the highest
- * zone bound), with the bounds written in the display unit.
+ * The zones in words, one line each, from the calmest to the most severe, then as they are on the scale.
  *
  * @param zones The path's zones, in its SI unit.
- * @param scale The path's display scale.
- * @param show Writes a bound in the display unit, with its symbol (the legend).
- * @param showNumber Writes it without the symbol (the ticks).
- * @returns The bar; no segments or ticks when no bound gives it an end (the legend stays).
+ * @param show Writes a bound in the display unit, with its symbol.
+ * @example zoneLines(meta.zones, v => `${v} V`) // [{ state: 'warn', text: 'Warn 11 V – 12 V' }]
  */
-export function zoneBar(zones: readonly ISkZone[], scale: ISkMetadata['displayScale'], show: ShowValue, showNumber: ShowValue = show): ZoneBar {
-  const bounds = zones.flatMap(zone => [zone.lower, zone.upper]).filter(isNumber);
-  const lower = isNumber(scale?.lower) ? scale.lower : bounds.length ? Math.min(...bounds) : undefined;
-  const upper = isNumber(scale?.upper) ? scale.upper : bounds.length ? Math.max(...bounds) : undefined;
-  const legend = [...zones]
+export function zoneLines(zones: readonly ISkZone[], show: ShowValue): ZoneLine[] {
+  return [...zones]
     .sort((a, b) => stateOrder(a.state) - stateOrder(b.state) || (isNumber(a.lower) ? a.lower : -Infinity) - (isNumber(b.lower) ? b.lower : -Infinity))
-    .map(zone => {
-      return `${capitalize(String(zone.state ?? 'zone'))} ${bound(zone.lower, show)} – ${bound(zone.upper, show)}`;
-    });
-  if (lower === undefined || upper === undefined || upper <= lower) return { segments: [], ticks: [], legend };
-  const at = (value: number) => Math.min(100, Math.max(0, (value - lower) / (upper - lower) * 100));
-  const segments = zones.map(zone => {
-    const left = at(isNumber(zone.lower) ? zone.lower : lower);
-    return { left, width: Math.max(0, at(isNumber(zone.upper) ? zone.upper : upper) - left), state: String(zone.state ?? '') };
-  }).filter(segment => segment.width > 0);
-  const tickValues = [...new Set([lower, upper, ...bounds.filter(v => v > lower && v < upper)])].sort((a, b) => a - b);
-  return { segments, ticks: tickValues.map(value => ({ position: at(value), text: showNumber(value) })), legend };
+    .map(({ state, lower, upper }) => ({ state, text: `${capitalize(String(state ?? 'zone'))} ${bound(lower, show)} – ${bound(upper, show)}` }));
 }
 
 function isNumber(value: unknown): value is number {

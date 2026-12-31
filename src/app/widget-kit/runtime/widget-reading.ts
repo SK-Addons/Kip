@@ -148,7 +148,7 @@ export function zonesInUnit(zones: readonly ISkZone[], convert: (bound: number) 
  * @param convert Converts one end.
  * @returns The two ends; null without an upper end, or when they are not the numbers of a scale.
  */
-function rangeInUnit(scale: ISkDisplayScale | undefined, convert: (bound: number) => unknown): ReadingRange | null {
+export function rangeInUnit(scale: ISkDisplayScale | undefined, convert: (bound: number) => unknown): ReadingRange | null {
   if (scale?.upper == null) return null;
   const min = scale.lower == null ? 0 : convert(scale.lower);
   const max = convert(scale.upper);

@@ -39,7 +39,7 @@
   margin-left: -2px;
   border-radius: 2px;
   background: var(--mat-sys-on-surface);
-  box-shadow: 0 0 0 2px var(--mat-sys-surface-container);
+  box-shadow: 0 0 0 2px var(--kip-zones-bar-surface-color, var(--mat-sys-surface-container)); // the surface the bar is on
 }
 
 .marks {

@@ -1,15 +1,15 @@
-import { severity, type ISkZone, type TState } from '../../../../core/interfaces/signalk-interfaces';
-import { zoneHighlights } from '../../../../widget-kit/gauges/zones-highlight.util';
-import type { ReadingRange } from '../../../../widget-kit/runtime/widget-reading';
-import { formatNumber } from '../../../../widget-kit/text/number-format.util';
+import { severity, type ISkZone, type TState } from '../../../core/interfaces/signalk-interfaces';
+import { zoneHighlights } from '../../../widget-kit/gauges/zones-highlight.util';
+import type { ReadingRange } from '../../../widget-kit/runtime/widget-reading';
+import { formatNumber } from '../../../widget-kit/text/number-format.util';
 
 /** How much of the span of the limits is shown on each side of them, when Signal K gives no scale. */
 const MARGIN = 0.5;
 
 /** The bar of the zones, all its places in percent of its length. */
 export interface IZonesBar {
-  /** Where the value is. */
-  at: number;
+  /** Where the value is; null without one. */
+  at: number | null;
   bands: { left: number; width: number; color: string }[];
   /** The numbers under the bar: its two ends and the limits of the zones, but for those that would touch. */
   marks: { at: number; text: string; crossed: boolean }[];
@@ -18,19 +18,19 @@ export interface IZonesBar {
 /**
  * Places a value in its zones.
  *
- * @param value The value, in the unit to show.
+ * @param value The value, in the unit to show; null for the zones alone.
  * @param zones The zones, in the same unit.
  * @param range The scale Signal K gives, in the same unit. Without one, the bar goes a little beyond the limits.
  * @param state The state Signal K gives the value: it says which of two zones holds a value on their limit.
  * @returns The bar; null when there is no limit to show.
  * @example zonesBar(11.6, [{ state: 'alarm', upper: 11.8 }], { min: 10, max: 15 }, 'alarm')
  */
-export function zonesBar(value: number, zones: readonly ISkZone[], range: ReadingRange | null, state: TState | null): IZonesBar | null {
+export function zonesBar(value: number | null, zones: readonly ISkZone[], range: ReadingRange | null, state: TState | null): IZonesBar | null {
   const limits = [...new Set(zones.flatMap(({ lower, upper }) => [lower, upper]).filter(limit => limit != null))].sort((a, b) => a - b);
   if (!limits.length) return null;
   const { min, max } = range ?? scaleAround(limits);
   const placeOf = (number: number): number => Math.min(100, Math.max(0, (number - min) / (max - min) * 100));
-  const crossed = crossedLimit(value, zones, state);
+  const crossed = value === null ? null : crossedLimit(value, zones, state);
   const candidates = [
     ...(crossed === null ? [] : [crossed]), min, max, ...limits.filter(limit => limit !== crossed)
   ].filter(number => number >= min && number <= max).map(number => ({ at: placeOf(number), text: formatLimit(number, max - min), crossed: number === crossed }));
@@ -39,7 +39,7 @@ export function zonesBar(value: number, zones: readonly ISkZone[], range: Readin
     if (marks.every(kept => isApart(kept, mark))) marks.push(mark);
   }
   return {
-    at: placeOf(value),
+    at: value === null ? null : placeOf(value),
     bands: zoneHighlights(zones, min, max).map(({ from, to, color }) => ({ left: placeOf(from), width: placeOf(to) - placeOf(from), color })),
     marks
   };

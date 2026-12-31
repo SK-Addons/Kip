@@ -1,6 +1,7 @@
 // The text and sizes that the widget options share: their sections, grids and controls (widget-kit/options/), and the form
 // that holds them (kip-ui/widget-options/). The help texts come with them (`_help-text.scss`).
 @forward 'help-text';
+@use '@angular/material' as mat;
 @use 'help-text';
 
 // The title of a group of options or settings (options-section, settings-section): Material 3's Title Small in primary,
@@ -39,12 +40,23 @@
   }
 }
 
+// A button that opens a menu of choices, beside filter chips or in a panel (mat-stroked-button): it looks like the chips.
+@mixin menu-chip {
+  @include mat.button-overrides((
+    outlined-container-shape: var(--mat-sys-corner-small),
+    outlined-container-height: 32px,
+    // The chips' own outline (Material's chip-outline-color).
+    outlined-outline-color: var(--mat-sys-outline),
+    outlined-label-text-color: var(--mat-sys-on-surface-variant),
+  ));
+}
+
 // An icon in a line of text: an error before a title, an info before a reason.
-@mixin text-icon {
+@mixin text-icon($size: 18px) {
   flex: none;
-  width: 18px;
-  height: 18px;
-  font-size: 18px;
+  width: $size;
+  height: $size;
+  font-size: $size;
 }
 
 // A list of choices with their descriptions, as the paths of a Path field: Material 3's list item, each choice's name
