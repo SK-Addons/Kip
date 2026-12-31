@@ -1,4 +1,5 @@
 import { inject, Injectable, Type } from '@angular/core';
+import { IdleLoaderService, LoadOrder } from '../platform/idle-loader.service';
 import { PluginConfigClientService } from '../plugin/plugin-config-client.service';
 import { AuthenticationService } from '../session/authentication.service';
 import type { WidgetConfig } from './widget-config';
@@ -44,6 +45,7 @@ export class WidgetService {
   private readonly _pluginConfig = inject(PluginConfigClientService);
   private readonly _auth = inject(AuthenticationService);
   private readonly _definitions = inject(WIDGET_DEFINITIONS);
+  private readonly _idle = inject(IdleLoaderService);
   /** Loaded components, one promise per selector, so repeated and concurrent lookups share one `import()`. */
   private readonly _componentTypePromise = new Map<string, Promise<Type<unknown> | undefined>>();
 
@@ -73,6 +75,33 @@ export class WidgetService {
     });
     this._componentTypePromise.set(selector, promise);
     return promise;
+  }
+
+  /**
+   * Loads the components of some widgets ahead of their first use. One that cannot be loaded is tried again when it
+   * is shown.
+   *
+   * @param selectors The widgets' types; one may come several times.
+   * @example widgetService.preload(['widget-numeric', 'widget-position']);
+   */
+  public preload(selectors: readonly string[]): void {
+    for (const selector of selectors) void this.getComponentType(selector);
+  }
+
+  /**
+   * Loads the components of all the widgets once KIP is idle, so that another dashboard or a new widget shows without
+   * waiting for its code. Only the code loads: no widget is created.
+   *
+   * @param first The types that load before KIP's pages, those of the user's dashboards. The others load last.
+   * @example widgetService.preloadAllWhenIdle(['widget-numeric', 'widget-position']);
+   */
+  public preloadAllWhenIdle(first: readonly string[]): void {
+    for (const { selector, load } of this._definitions) {
+      if (!load || this._componentTypePromise.has(selector)) continue;
+      void this._idle.load(async () => {
+        if (!await this.getComponentType(selector)) throw new Error(`${selector} could not be loaded`);
+      }, first.includes(selector) ? LoadOrder.Dashboards : LoadOrder.Rest);
+    }
   }
 
   /** The definition of a widget type; undefined when it is unknown. */

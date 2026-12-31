@@ -18,6 +18,9 @@ import { startFreshPrompt } from '../../kip-ui/session/start-fresh-prompt';
 import { readOnlyUpgradePrompt, templatesUpgradePrompt, upgradePrompt } from '../../kip-ui/session/upgrade-prompt';
 import type { WidgetConfigFile, WidgetDefinition } from '../widget/widget-definition';
 
+/** Loads the code of the widgets' options form, in a chunk of its own. */
+export const importOptionsForm = () => import('../../kip-ui/widget-options/widget-options-form/widget-options-form.component');
+
 /** A widget chosen in the Add Widget dialog, and what the dialog can do next. */
 export interface IWidgetChoice {
   widget: WidgetDefinition;
@@ -150,7 +153,7 @@ export class DialogService {
 
   /** The options form of a widget, its code and the widget's own controls loaded: whether it has anything to show, and its step in the dialog shell. */
   private async loadOptionsForm(widget: WidgetConfigFile): Promise<{ hasOptions: boolean; step: (config: WidgetConfig, title: string, adding?: boolean) => DialogShellData }> {
-    const form = await import('../../kip-ui/widget-options/widget-options-form/widget-options-form.component');
+    const form = await importOptionsForm();
     await form.loadOwnControls(widget.OPTIONS ?? []);
     return {
       hasOptions: form.hasOptions(widget),

@@ -1,4 +1,6 @@
+import { Location } from '@angular/common';
 import { signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +12,7 @@ import { SettingsSyncService } from '../config/settings-sync.service';
 import { AppNetworkInitService, ISessionStartParts, TSessionStartOutcome } from './app-network-init.service';
 import { DataService } from '../data/data.service';
 import { DatasetStreamService } from '../history/dataset-stream.service';
+import { IdleLoaderService } from '../platform/idle-loader.service';
 import { DialogService } from '../ui/dialog.service';
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { AuthenticationService } from './authentication.service';
@@ -17,6 +20,13 @@ import { SignInCheckService } from './sign-in-check.service';
 import { StartupProblem, StartupRetryService } from './startup-retry.service';
 import { SessionStartService } from './session-start.service';
 import { ConfigurationUpgradeService } from '../config/upgrade/configuration-upgrade.service';
+import { WidgetService } from '../widget/widget.service';
+import type { Dashboard } from '../dashboard/dashboard.service';
+
+const widget = (type: string) => ({ props: { widgetProperties: { type, uuid: type, config: {} } } });
+const TWO_DASHBOARDS = [
+  { id: 'first', configuration: [widget('widget-text')] }, { id: 'second', configuration: [widget('widget-numeric')] }
+] as Dashboard[];
 
 describe('SessionStartService', () => {
   let startSession: ReturnType<typeof vi.fn<(parts: ISessionStartParts) => Promise<TSessionStartOutcome>>>;
@@ -30,7 +40,7 @@ describe('SessionStartService', () => {
   const access = signal<Pick<IConfigAccess, 'storage' | 'canReplace'>>({ storage: 'server', canReplace: true });
   const config = {
     loadForSession: vi.fn(), startFresh: vi.fn(), replaceDocument: vi.fn(), visitFresh: vi.fn(), load: vi.fn(), access,
-    keptBrowserConfig: vi.fn(), keepBrowserConfig: vi.fn(), templatesToUpgrade: vi.fn(), upgradeTemplates: vi.fn()
+    dashboards: signal<Dashboard[]>([]), keptBrowserConfig: vi.fn(), keepBrowserConfig: vi.fn(), templatesToUpgrade: vi.fn(), upgradeTemplates: vi.fn()
   };
   const upgrade = { includeTemplates: vi.fn() };
   const signInCheck = { takeAgreement: vi.fn<(identity: string) => boolean>() };
@@ -52,6 +62,11 @@ describe('SessionStartService', () => {
     }
   });
   const datasets = { waitUntilReady: vi.fn() };
+  const preload = vi.fn<(selectors: readonly string[]) => void>();
+  const preloadAllWhenIdle = vi.fn<(first: readonly string[]) => void>();
+  const idleLoad = vi.fn();
+  const router = { navigated: false };
+  const path = vi.fn<() => string>();
 
   const startWith = (outcome: TSessionStartOutcome): SessionStartService => {
     startSession.mockResolvedValue(outcome);
@@ -61,6 +76,10 @@ describe('SessionStartService', () => {
   beforeEach(() => {
     startSession = vi.fn<(parts: ISessionStartParts) => Promise<TSessionStartOutcome>>();
     settingsSynced = vi.fn<() => void>();
+    preload.mockClear();
+    preloadAllWhenIdle.mockClear();
+    idleLoad.mockClear();
+    router.navigated = false;
     openFirstStartDialog = vi.fn();
     config.startFresh.mockReset().mockResolvedValue(true);
     config.replaceDocument.mockReset().mockResolvedValue(true);
@@ -83,6 +102,10 @@ describe('SessionStartService', () => {
         { provide: ConfigurationUpgradeService, useValue: upgrade },
         { provide: StartupRetryService, useValue: { answer, untilDone } },
         { provide: SignInCheckService, useValue: signInCheck },
+        { provide: WidgetService, useValue: { preload, preloadAllWhenIdle } },
+        { provide: IdleLoaderService, useValue: { load: idleLoad } },
+        { provide: Location, useValue: { path } },
+        { provide: Router, useValue: router },
         { provide: SettingsSyncService, useFactory: () => { settingsSynced(); return {}; } }
       ]
     });
@@ -110,6 +133,46 @@ describe('SessionStartService', () => {
     await startWith('refused').start();
 
     expect(settingsSynced).not.toHaveBeenCalled();
+  });
+
+  it('loads the widgets of the dashboard about to open once the configuration is read, those in its groups included', async () => {
+    config.dashboards.set([
+      { id: 'first', configuration: [widget('widget-text')] },
+      { id: 'second', configuration: [{ ...widget('group-widget'), subGridOpts: { children: [widget('widget-numeric')] } }] }
+    ] as Dashboard[]);
+    path.mockReturnValue('/dashboard/1');
+    await startWith('start').start();
+    expect(preload).not.toHaveBeenCalled();
+
+    startSession.mock.calls[0][0].configurationReady();
+
+    expect(preload).toHaveBeenCalledExactlyOnceWith(['group-widget', 'widget-numeric']);
+  });
+
+  it.each([['/dashboard/1', ['widget-text']], ['/options/units', []]])('loads what opens after a change of user on %s: the first dashboard, or nothing', async (address, expected) => {
+    config.dashboards.set(TWO_DASHBOARDS);
+    path.mockReturnValue(address);
+    router.navigated = true;
+    await startWith('start').start();
+
+    startSession.mock.calls[0][0].configurationReady();
+
+    expect(preload).toHaveBeenCalledExactlyOnceWith(expected);
+  });
+
+  it('leaves the other widgets and their options to the idle loader once the session starts', async () => {
+    config.dashboards.set(TWO_DASHBOARDS);
+
+    await startWith('start').start();
+
+    expect(preloadAllWhenIdle).toHaveBeenCalledExactlyOnceWith(['widget-text', 'widget-numeric']);
+    expect(idleLoad).toHaveBeenCalledOnce();
+  });
+
+  it('loads nothing ahead when nothing opens for the user', async () => {
+    await startWith('refused').start();
+
+    expect(preloadAllWhenIdle).not.toHaveBeenCalled();
   });
 
   it('ends what it opened when the session ends', () => {

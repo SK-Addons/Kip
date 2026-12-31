@@ -1,4 +1,6 @@
 import { DestroyRef, inject, Injector, Service } from '@angular/core';
+import { Location } from '@angular/common';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import type { TConfigLoad } from '../config/config-loader';
 import { ConfigService } from '../config/config.service';
@@ -6,13 +8,17 @@ import { upgradeConfig } from '../config/upgrade/upgrade-config.util';
 import { ConfigurationUpgradeService } from '../config/upgrade/configuration-upgrade.service';
 import { SettingsSyncService } from '../config/settings-sync.service';
 import { AppNetworkInitService, CONFIGURATION_NOT_READ, TOlderConfig, TSessionStartOutcome } from './app-network-init.service';
+import { openingDashboard } from '../dashboard/opening-dashboard.util';
+import { widgetsOf } from '../dashboard/dashboard-widgets.util';
 import { DataService } from '../data/data.service';
 import { DatasetStreamService } from '../history/dataset-stream.service';
-import { DialogService } from '../ui/dialog.service';
+import { IdleLoaderService, LoadOrder } from '../platform/idle-loader.service';
+import { DialogService, importOptionsForm } from '../ui/dialog.service';
 import { SignalKDeltaService } from '../signalk/signalk-delta.service';
 import { AuthenticationService } from './authentication.service';
 import { SignInCheckService } from './sign-in-check.service';
 import { StartupProblem, StartupRetryService } from './startup-retry.service';
+import { WidgetService } from '../widget/widget.service';
 
 /**
  * Starts the user's session: the session's part of the startup (`AppNetworkInitService.startSession()`), with the
@@ -31,6 +37,10 @@ export class SessionStartService {
   private readonly injector = inject(Injector);
   private readonly retry = inject(StartupRetryService);
   private readonly signInCheck = inject(SignInCheckService);
+  private readonly widgets = inject(WidgetService);
+  private readonly location = inject(Location);
+  private readonly router = inject(Router);
+  private readonly idle = inject(IdleLoaderService);
 
   /** Whom the session is for: the service is created with it. */
   private readonly identity = this.auth.identity();
@@ -54,11 +64,34 @@ export class SessionStartService {
       firstStart: () => this.firstStart(),
       olderFound: found => this.olderFound(found),
       startFresh: found => this.startFresh(found),
+      configurationReady: () => this.preloadWidgets(),
       datasets: this.datasets
     });
     // The configuration is read: the sounds and the screen start with the user's settings.
-    if (outcome === 'start') this.injector.get(SettingsSyncService);
+    if (outcome === 'start') {
+      this.injector.get(SettingsSyncService);
+      this.preloadTheRest();
+    }
     return outcome;
+  }
+
+  /**
+   * Loads the code of the widgets of the dashboard about to open while the history loads, instead of once its cards
+   * are drawn. The startup does not wait for it. A session that takes the place of another on a dashboard opens the
+   * first one (`SessionScopeService`), whatever the address still says.
+   */
+  private preloadWidgets(): void {
+    const dashboards = this.config.dashboards();
+    const addressed = openingDashboard(this.location.path(), dashboards);
+    const dashboard = addressed && this.router.navigated ? dashboards[0] : addressed;
+    this.widgets.preload(widgetsOf(dashboard?.configuration).map(widget => widget.type));
+  }
+
+  /** Once KIP is idle, loads the code of the other widgets, those of the user's dashboards first, and of their options. */
+  private preloadTheRest(): void {
+    const used = this.config.dashboards().flatMap(({ configuration }) => widgetsOf(configuration)).map(widget => widget.type);
+    this.widgets.preloadAllWhenIdle(used);
+    void this.idle.load(importOptionsForm, LoadOrder.Rest);
   }
 
   /**
