@@ -1,0 +1,68 @@
+@use '../../../../styles/interface/lists';
+@use '../../../../styles/interface/segmented-list';
+@use '../../../../styles/interface/tile';
+
+// A block of the segmented list, with the states of a tile: they come with its rules for a mouse, a finger and the
+// keyboard (`_tile.scss`).
+:host {
+  @include tile.tile(var(--mat-sys-primary));
+  @include segmented-list.segment;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 24px 8px 16px;
+  border: 0;
+  color: var(--mat-sys-on-surface);
+  font: inherit;
+  text-align: start;
+}
+
+:host(:first-of-type) {
+  @include segmented-list.first;
+}
+
+:host(:last-of-type) {
+  @include segmented-list.last;
+}
+
+.icon,
+.end {
+  flex: none;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.texts {
+  @include lists.choice-text;
+  flex: 1;
+}
+
+.name {
+  @include lists.choice-headline;
+  color: inherit; // the row's, selected or not
+}
+
+.detail {
+  @include lists.choice-supporting;
+}
+
+:host(.selected) {
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+
+  .icon,
+  .end,
+  .detail {
+    color: inherit;
+  }
+
+  .name {
+    font-weight: 500;
+  }
+}
+
+:host(:disabled) {
+  opacity: 0.38;
+  pointer-events: none; // no hover either
+}

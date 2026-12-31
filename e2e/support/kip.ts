@@ -262,7 +262,7 @@ export async function openConfigurations(page: Page, view: 'profiles' | 'templat
 }
 
 /** The rows of the list shown in Options › Configurations. */
-const configurationRows = (page: Page): Locator => page.locator('configurations-tab button.row');
+const configurationRows = (page: Page): Locator => page.locator('configurations-tab button[list-row]');
 
 /**
  * A row of the list shown in Options › Configurations: its button opens the entry's actions.

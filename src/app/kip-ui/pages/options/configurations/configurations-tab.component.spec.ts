@@ -59,7 +59,7 @@ describe('ConfigurationsTabComponent', () => {
     fixture.detectChanges();
     return fixture;
   };
-  const rows = (element: HTMLElement) => [...element.querySelectorAll<HTMLButtonElement>('button.row')];
+  const rows = (element: HTMLElement) => [...element.querySelectorAll<HTMLButtonElement>('button[list-row]')];
   const settle = async (fixture: ReturnType<typeof render>) => {
     await fixture.whenStable();
     fixture.detectChanges();
@@ -87,7 +87,7 @@ describe('ConfigurationsTabComponent', () => {
     expect(config.refreshProfiles).toHaveBeenCalled();
     expect(element.querySelector('settings-section:first-of-type h2')?.textContent).toBe('Profiles');
     expect(element.querySelector('mat-button-toggle-group')).toBeNull();
-    expect(rows(element).map(row => [row.querySelector('.lead')?.textContent, row.querySelector('.name')?.textContent, row.getAttribute('aria-current')])).toEqual([
+    expect(rows(element).map(row => [row.querySelector('.icon')?.textContent, row.querySelector('.name')?.textContent, row.getAttribute('aria-current')])).toEqual([
       ['check_circle', 'Cruise', 'true'],
       ['dashboard', 'Race', null]
     ]);
@@ -243,7 +243,7 @@ describe('ConfigurationsTabComponent', () => {
 
       expect(TestBed.inject(Router).url).toBe('/?view=templates');
       expect(element.querySelector('.text')?.textContent).toBe('Starting points anyone can use for a new profile.');
-      expect(rows(element).map(row => row.querySelector('.sub')?.textContent ?? '')).toEqual(['Default template', '']);
+      expect(rows(element).map(row => row.querySelector('.detail')?.textContent ?? '')).toEqual(['Default template', '']);
     });
 
     it('CF-A1 shows the templates when its address names them, where Done comes back to', async () => {

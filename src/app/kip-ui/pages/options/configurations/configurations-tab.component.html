@@ -16,17 +16,8 @@
       <p class="empty">No templates yet.</p>
     }
     @for (row of rows(); track row.id) {
-      <button type="button" class="row" [class.selected]="row.selected" aria-haspopup="dialog" [attr.aria-current]="row.selected ? 'true' : null"
-        [attr.aria-label]="row.label" [disabled]="locked()" (click)="openActions(row)">
-        <mat-icon class="lead" aria-hidden="true">{{ row.icon }}</mat-icon>
-        <span class="names">
-          <span class="name">{{ row.name }}</span>
-          @if (row.sub) {
-            <span class="sub">{{ row.sub }}</span>
-          }
-        </span>
-        <mat-icon class="more" aria-hidden="true">more_vert</mat-icon>
-      </button>
+      <button list-row [icon]="row.icon" [detail]="row.sub" [selected]="row.selected" aria-haspopup="dialog"
+        [attr.aria-label]="row.label" [disabled]="locked()" (click)="openActions(row)">{{ row.name }}</button>
     }
     <div class="buttons">
       <input #picker type="file" class="picker" accept=".json,application/json" tabindex="-1" aria-hidden="true" (change)="upload(picker)" />

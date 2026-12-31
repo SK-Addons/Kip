@@ -16,6 +16,7 @@ import { DialogService } from '../../../../core/ui/dialog.service';
 import { ToastService } from '../../../../core/ui/toast.service';
 import { SettingsItemComponent } from '../shared/settings-item/settings-item.component';
 import { SettingsSectionComponent } from '../shared/settings-section/settings-section.component';
+import { ListRowComponent } from '../../../shared/list-row/list-row.component';
 import { SettingsWarningComponent } from '../../../shared/settings-warning/settings-warning.component';
 import { ConfigurationActionsComponent, IConfigurationAction, IConfigurationActionsData } from './configuration-actions/configuration-actions.component';
 import { ConfigurationQuestionComponent } from './configuration-question/configuration-question.component';
@@ -86,7 +87,7 @@ const FAILED: Partial<Record<TConfigOutcome, string>> = {
   templateUrl: './configurations-tab.component.html',
   styleUrl: './configurations-tab.component.scss',
   imports: [
-    SettingsSectionComponent, SettingsItemComponent, SettingsWarningComponent, MatButton, MatButtonToggleGroup, MatButtonToggle, MatIcon,
+    SettingsSectionComponent, SettingsItemComponent, SettingsWarningComponent, MatButton, MatButtonToggleGroup, MatButtonToggle, ListRowComponent, MatIcon,
     MatSlideToggle, FormField
   ]
 })

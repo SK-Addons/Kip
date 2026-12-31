@@ -22,7 +22,7 @@ Look here before you draw a page. When nothing fits, look for the pattern in Mat
 | I need | Material 3 pattern | In KIP |
 | ------ | ------------------ | ------ |
 | A list of settings | Segmented list, in titled groups | `settings-section` and `settings-item` ([Settings pages](#settings-pages)) |
-| A list to browse, whose items open | Segmented list; the open item on `secondary-container` | `_segmented-list.scss`; models: the Configurations tab (buttons), the Data Inspector (a table) |
+| A list to browse, whose items open | Segmented list; the open item on `secondary-container` | `button[list-row]` (`kip-ui/shared/list-row/`), as in the Configurations tab; with columns, a table on `_segmented-list.scss`, as in the Data Inspector |
 | Details beside a list | List-detail layout: a side panel, a bottom sheet or a page of its own on a phone | `mat-drawer` at the end; model: the Data Inspector |
 | To filter a list | Filter chips; more choices than chips can hold, a menu | `mat-chip-listbox` in `chip-row`; `menu-chip` |
 | To search a list | Filled text field, over the list | `search-field` |
@@ -93,7 +93,7 @@ The settings of a field that belong to it, such as the source and sample time of
 
 ## Settings pages
 
-The settings of the Options page sit in Material 3 Expressive's segmented list (`kip-ui/pages/options/shared/`): a group is a `settings-section`, its title in Title Small and `primary`, its text, if it needs one, 4px under the title; then one `settings-item` per setting, a block on `surface-container-high` with 16px inside, the blocks 2px apart, their corners 4px, 16px at the group's ends. A list whose items are something else, as the buttons of the Configurations tab or the table rows of the Data Inspector, takes the same look from `_segmented-list.scss`. The labels of its switches and radio buttons are Body Large. What depends on a switch is a `settings-dependent` under it, 64px in, in the width left; greyed and disabled while the switch is off. Why settings are greyed or do not work now is a `settings-warning` (`kip-ui/shared/`, on any page of KIP): in a section, a section's text above its settings; under a switch (`control`), a control's hint. A control without a label of its own (radio buttons, a segmented button, a slider) has a field's label over it (`.settings-label`, as over the colour swatches: Body Small in `on-surface-variant`), 16px from what is above and 4px over its choices. Two to five short choices are a segmented button (`mat-button-toggle-group`, `.settings-choice`). A card that no setting's block can hold, as Sign-in and Signal K Traffic, keeps its own look (`settings-card` mixin).
+The settings of the Options page sit in Material 3 Expressive's segmented list (`kip-ui/pages/options/shared/`): a group is a `settings-section`, its title in Title Small and `primary`, its text, if it needs one, 4px under the title; then one `settings-item` per setting, a block on `surface-container-high` with 16px inside, the blocks 2px apart, their corners 4px, 16px at the group's ends. A row to click, such as a profile, is a `button[list-row]` in the section: the same block with the states of a tile. A list whose items are something else, as the table rows of the Data Inspector, takes the same look from `_segmented-list.scss`. The labels of its switches and radio buttons are Body Large. What depends on a switch is a `settings-dependent` under it, 64px in, in the width left; greyed and disabled while the switch is off. Why settings are greyed or do not work now is a `settings-warning` (`kip-ui/shared/`, on any page of KIP): in a section, a section's text above its settings; under a switch (`control`), a control's hint. A control without a label of its own (radio buttons, a segmented button, a slider) has a field's label over it (`.settings-label`, as over the colour swatches: Body Small in `on-surface-variant`), 16px from what is above and 4px over its choices. Two to five short choices are a segmented button (`mat-button-toggle-group`, `.settings-choice`). A card that no setting's block can hold, as Sign-in and Signal K Traffic, keeps its own look (`settings-card` mixin).
 
 ## Help texts
 
@@ -154,6 +154,8 @@ The margin around a page's content, under its header, depends on what the user d
 | To read or fill in: text, forms, settings | `--kip-page-margin` | 24px | Options, Help |
 | To work in: a table, tiles, lists that need the room | `--kip-work-page-margin` | 16px | Data Inspector, Remote Control |
 
+What scrolls goes to the edges of the page, with the margin inside it: the scroll bar of a phone is then in the margin, not over the content.
+
 ## Which shared piece
 
 | I need | I use |
@@ -165,6 +167,7 @@ The margin around a page's content, under its header, depends on what the user d
 | The header of a page or a dialog: its title, back and close buttons, its height | `_header-bar.scss` |
 | Filter chips on one row that scrolls, with arrows and a fade | `chip-row` (`kip-ui/shared/chip-row/`) |
 | A button that opens a menu of choices, beside filter chips or in a panel | `menu-chip` (`_chips.scss`) |
+| A row to click in a list: its icon, its name over a detail, its states | `button[list-row]` (`kip-ui/shared/list-row/`) |
 | Where a value is in its zones | `zones-bar` (`kip-ui/shared/zones-bar/`) |
 | A tab of the Options page, its texts and its segmented buttons | `_settings-page.scss` (global classes) |
 | An 18px icon in a line of text | `text-icon` (`_text.scss`) |
