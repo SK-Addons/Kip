@@ -10,7 +10,7 @@ import { SvgValueLayout } from '../../widget-kit/text/text.util';
 import { range } from '../../widget-kit/gauges/dial-geometry';
 import { ARC_SCALE, IArcScale, buildArcScale } from '../../widget-kit/gauges/arc-scale';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
-import { DEFAULT_CONFIG } from './widget-heel-gauge.config';
+import { DEFAULT_CONFIG } from './widget-clinometer.config';
 
 /** Centre line of the drawing. */
 const CX = 200;
@@ -74,17 +74,17 @@ const VALUE_Y = (() => {
 })();
 
 /**
- * Heel gauge: a fine ±5° scale over a coarse ±40° one, each an arc scale with a needle
+ * Clinometer: a fine ±5° scale over a coarse ±40° one, each an arc scale with a needle
  * (widget-kit arc-scale). Geometry is computed once; the needles move with tween.util
  * and are not bound in the template.
  */
 @Component({
   selector: 'widget-heel-gauge',
-  templateUrl: './widget-heel-gauge.component.html',
-  styleUrls: ['./widget-heel-gauge.component.scss'],
+  templateUrl: './widget-clinometer.component.html',
+  styleUrls: ['./widget-clinometer.component.scss'],
   imports: [StaleReadingDirective, WidgetLayoutComponent],
 })
-export class WidgetHeelGaugeComponent implements OnDestroy {
+export class WidgetClinometerComponent implements OnDestroy {
   // Functional Host2 inputs
   public id = input.required<string>();
   public type = input.required<string>();

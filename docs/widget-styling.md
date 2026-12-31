@@ -134,7 +134,7 @@ Do not take AIS Radar as a model: it creates its elements with D3 selections, be
 | Single reading | A widget from `npm run generate:widget` |
 | Linear gauge | `widget-simple-linear` |
 | Round gauge | `widget-radial` |
-| SVG drawing of its own | `widget-heel-gauge` (without zones) |
+| SVG drawing of its own | `widget-clinometer` (without zones) |
 | Dial with corner readouts | `svg-windsteer` |
 | Devices | `widget-charger`; with bars and arcs, `widget-ac` |
 | Panel of controls | `widget-boolean-switch` |

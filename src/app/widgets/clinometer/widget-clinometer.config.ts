@@ -18,13 +18,13 @@ export const DEFAULT_CONFIG = {
   color: 'contrast'
 } satisfies WidgetConfig;
 
-export type HeelGaugeConfig = ConfigOf<typeof DEFAULT_CONFIG>;
+export type ClinometerConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const PATHS = {
   angle: { description: 'Heel / Roll / Other Angle', pathType: 'number' }
 } satisfies WidgetPaths;
 
-export const OPTIONS: WidgetOptions<HeelGaugeConfig> = [
+export const OPTIONS: WidgetOptions<ClinometerConfig> = [
   {
     kind: 'group', section: 'layout', options: [
       { kind: 'toggle', key: 'gauge.sideLabel', label: 'Show Direction Label' },

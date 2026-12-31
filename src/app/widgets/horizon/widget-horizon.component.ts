@@ -190,7 +190,7 @@ export class WidgetHorizonComponent implements OnDestroy {
 
   /**
    * Readings shown, pitch then heel. Values without sign, as on the arcs: the side word after them
-   * gives the direction, like the Heel gauge's (Port / Stbd / Level). Level when the shown value is zero.
+   * gives the direction, like the Clinometer's (Port / Stbd / Level). Level when the shown value is zero.
    */
   protected readonly readouts = computed<IReadout[]>(() => {
     const out: IReadout[] = [];

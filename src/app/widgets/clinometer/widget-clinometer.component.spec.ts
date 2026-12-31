@@ -1,21 +1,21 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { WidgetHeelGaugeComponent } from './widget-heel-gauge.component';
+import { WidgetClinometerComponent } from './widget-clinometer.component';
 import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
 import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 
-describe('WidgetHeelGaugeComponent', () => {
-  let fixture: ComponentFixture<WidgetHeelGaugeComponent>;
-  let component: WidgetHeelGaugeComponent;
+describe('WidgetClinometerComponent', () => {
+  let fixture: ComponentFixture<WidgetClinometerComponent>;
+  let component: WidgetClinometerComponent;
   let data: FakeWidgetData;
   const send = (value: number | null) => data.setReading('angle', { value });
 
   beforeEach(async () => {
     data = new FakeWidgetData({});
     await TestBed.configureTestingModule({
-      imports: [WidgetHeelGaugeComponent],
+      imports: [WidgetClinometerComponent],
       providers: [
         {
           provide: WidgetRuntimeDirective,
@@ -42,7 +42,7 @@ describe('WidgetHeelGaugeComponent', () => {
       ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(WidgetHeelGaugeComponent);
+    fixture = TestBed.createComponent(WidgetClinometerComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('id', 'heel-1');
     fixture.componentRef.setInput('type', 'widget-heel-gauge');
