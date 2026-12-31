@@ -14,14 +14,15 @@ The Data Inspector is a good way to validate raw data and available paths withou
    - **PUT support**, **Several sources**, **Has zones**.
    - **Stale**: paths with at least one source Signal K has declared stale.
    - **Own boat**, **AIS** or **All**: your vessel's paths, the other vessels', or both.
-3. **Browse**: paths are grouped under their parent path (`electrical.batteries.start`, `navigation`…). Groups start folded: tap one to unfold it, or use the button at the top left to unfold or fold them all. The sort button beside it sorts A to Z or Z to A. Pages hold whole groups: 25 per page on a phone, 50 elsewhere. When the list has little room, it leaves out the sources, type and copy columns, so the names stay readable: the details have them.
-4. **Details**: tap a path, or its details button, to see its details, beside the list on a large screen, from the bottom on a phone. The same button closes them. The copy button copies the path.
+3. **Browse**: paths are grouped under their parent path (`electrical.batteries.start`, `navigation`…). Groups start folded: tap one to unfold it, or use the button at the top left to unfold or fold them all. The sort button beside it sorts A to Z or Z to A. Pages hold whole groups: 25 per page on a phone, 50 elsewhere. When the list has little room, it leaves out the sources, type, copy and PUT columns, so the names stay readable: the details have them.
+4. **Details**: tap a path to see its details, beside the list on a large screen, from the bottom on a phone. Tap it again, or use the X button, to close them. With the keyboard, Tab goes from path to path and Enter opens the details. The copy button copies the path.
 
 ## The Details of a Path
 
 - **Name and path**: the Signal K display name, else the path's own name, and the full path. A red line says when the path, or some of its sources, are stale.
-- **Sources**: each source and its value, with KIP's type for the path on the right. For a number with units, **Show as** shows the values in another unit; this does not change KIP's default units or any widget.
-- **Metadata**: only what Signal K defines for the path, in related groups: units; notification methods and zones (the zones on the display scale, in the unit chosen, then one line per zone); PUT support, type, possible values and properties; update contract and timeout; names, description and display scale. Missing units on a number are pointed out. Fields outside the Signal K specification are listed last, under **Out of spec**.
+- **Value**: the value now and, when the path has zones, where it is among them, then one line per zone. For a number with units, **Show as** shows the values and the zones in another unit; this does not change KIP's default units or any widget.
+- **Sources**: each source and its value, with KIP's type for the path on the right.
+- **Metadata**: only what Signal K defines for the path, in related groups: units; notification methods; PUT support, type, possible values and properties; update contract and timeout; names, description and display scale. Missing units on a number are pointed out. Fields outside the Signal K specification are listed last, under **Out of spec**.
 - **Copy path** copies it for a widget's options; **Open in Signal K** opens the Signal K Data Browser.
 
 ## Stale Data

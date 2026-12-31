@@ -6,7 +6,9 @@
           <span class="band" [style.left.%]="band.left" [style.width.%]="band.width" [style.background]="band.color"></span>
         }
       </div>
-      <span class="marker" [style.left.%]="zones.at"></span>
+      @if (zones.at !== null) {
+        <span class="marker" [style.left.%]="zones.at"></span>
+      }
     </div>
     <div class="marks">
       @for (mark of zones.marks; track mark.at) {

@@ -89,7 +89,7 @@ Every dialog is on `surface-container-high`, as Material 3 asks: `styles.scss` s
 
 ## Phone
 
-KIP has one width breakpoint: a phone, under 600px (Material's compact window). Styles take it from `styles-common/_breakpoints.scss` (`@include breakpoints.phone`, or `phone-portrait`), never a width of their own; code takes CDK's `Breakpoints.XSmall` or `HandsetPortrait`, the same widths, so styles and code switch together.
+KIP has one width breakpoint: a phone, under 600px (Material's compact window). Styles take it from `styles-common/_breakpoints.scss` (`@include breakpoints.phone`, or `phone-portrait`), never a width of their own; code takes CDK's `Breakpoints.XSmall` or `HandsetPortrait`, the same widths, so styles and code switch together. The Data Inspector alone keeps its phone layout on a phone on its side (`Breakpoints.Handset`), too low for the details beside the list: its styles follow a class, not the width.
 
 ## Hover, focus and touch
 
@@ -120,6 +120,8 @@ The margin around a page's content, under its header, depends on what the user d
 | Widgets and containers in edit mode, over gridstack | `_grid-edit.scss` |
 | The header of a page or a dialog: its title, back and close buttons, its height | `_header-bar.scss` |
 | Filter chips on one row that scrolls, with arrows and a fade | `chip-row` (`kip-ui/shared/chip-row/`) |
+| A button that opens a menu of choices, beside filter chips or in a panel | `menu-chip` (`_options.scss`) |
+| Where a value is in its zones | `zones-bar` (`kip-ui/shared/zones-bar/`) |
 | A tab of the Options page, its texts and its segmented buttons | `_settings-page.scss` (global classes) |
 | An 18px icon in a line of text | `text-icon` (`_options.scss`) |
 | An item's name over what it is | `choice-text`, `choice-headline` and `choice-supporting` (`_options.scss`) |

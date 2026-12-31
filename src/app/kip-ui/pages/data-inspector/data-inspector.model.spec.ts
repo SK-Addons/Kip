@@ -56,13 +56,13 @@ describe('Data Inspector model', () => {
     expect(filterCounts(tree, query({ text: 'batteries' }))).toMatchObject({ stale: 2, put: 0, missingUnits: 0 });
   });
 
-  it('lists each open group with its paths sorted, keeps the others folded, and shades every other path', () => {
+  it('lists each open group with its paths sorted, keeps the others folded, and marks the ends of a group', () => {
     const all = filterPaths(tree, query());
     const items = toListItems(all, new Set(all.map(e => e.parent)));
     expect(items.map(i => i.kind === 'group' ? `[${i.label}]` : i.entry.name)).toEqual([
       '[electrical.batteries.start]', 'temperature', 'voltage', '[electrical.switches.anchorLight]', 'state', '[sensors]', 'raw', '[tanks.fuel.0]', 'currentLevel'
     ]);
-    expect(items.filter(i => i.kind === 'path').map(i => i.kind === 'path' && i.odd).slice(0, 2)).toEqual([false, true]);
+    expect(items.filter(i => i.kind === 'path').map(i => i.kind === 'path' && [i.first, i.last]).slice(0, 3)).toEqual([[true, false], [false, true], [true, true]]);
     expect(items[0]).toMatchObject({ count: 2, staleCount: 2 });
 
     const folded = toListItems(all, new Set(['self.electrical.switches.anchorLight']));
@@ -82,22 +82,26 @@ describe('Data Inspector model', () => {
 });
 
 describe('tableLayout', () => {
-  const ALL = ['expand', 'name', 'value', 'put', 'type', 'sources', 'copy', 'open'];
-  const FEWEST = ['expand', 'name', 'value', 'put', 'open'];
+  const ALL = ['expand', 'kind', 'name', 'value', 'put', 'type', 'sources', 'copy', 'open'];
+  const FEWEST = ['expand', 'kind', 'name', 'value', 'open'];
 
   it('shows every column while the names keep 200px, and before the table is measured', () => {
-    expect(tableLayout(808, false)).toEqual({ columns: ALL, narrow: false });
+    expect(tableLayout(738, false)).toEqual({ columns: ALL, narrow: false });
     expect(tableLayout(0, false)).toEqual({ columns: ALL, narrow: false });
   });
 
-  it('drops Sources, then Type, then Copy as the table narrows', () => {
-    expect(tableLayout(807, false).columns).toEqual(['expand', 'name', 'value', 'put', 'type', 'copy', 'open']);
-    expect(tableLayout(717, false).columns).toEqual(['expand', 'name', 'value', 'put', 'copy', 'open']);
-    expect(tableLayout(607, false)).toEqual({ columns: FEWEST, narrow: false });
+  it('drops Sources, Type, Copy, then PUT as the table narrows', () => {
+    expect(tableLayout(737, false).columns).toEqual(['expand', 'kind', 'name', 'value', 'put', 'type', 'copy', 'open']);
+    expect(tableLayout(665, false).columns).toEqual(['expand', 'kind', 'name', 'value', 'put', 'copy', 'open']);
+    expect(tableLayout(577, false).columns).toEqual(['expand', 'kind', 'name', 'value', 'put', 'open']);
+    expect(tableLayout(525, false)).toEqual({ columns: FEWEST, narrow: false });
   });
 
-  it('narrows the columns left once none can go, and always on a phone', () => {
-    expect(tableLayout(551, false)).toEqual({ columns: FEWEST, narrow: true });
-    expect(tableLayout(900, true)).toEqual({ columns: FEWEST, narrow: true });
+  it('narrows the columns left once none can go', () => {
+    expect(tableLayout(469, false)).toEqual({ columns: FEWEST, narrow: true });
+  });
+
+  it('has the fewest columns on a phone, without one for the fold arrows', () => {
+    expect(tableLayout(900, true)).toEqual({ columns: ['kind', 'name', 'value', 'open'], narrow: true });
   });
 });

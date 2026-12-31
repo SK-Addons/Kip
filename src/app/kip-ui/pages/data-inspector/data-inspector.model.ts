@@ -1,6 +1,6 @@
 import { toStaleness, type IPathStaleness } from '../../../core/data/data.service';
 import type { ISkPathData } from '../../../core/interfaces/app-interfaces';
-import type { ISkMetadata } from '../../../core/interfaces/signalk-interfaces';
+import type { ISkMetadata, TState } from '../../../core/interfaces/signalk-interfaces';
 import { formatStaleAge } from '../../../widget-kit/stale/stale-age';
 
 /** The value types KIP detects on a path. */
@@ -51,6 +51,8 @@ export interface InspectorPath {
   meta: ISkMetadata | undefined;
   /** The path's value; while stale, its last good value. */
   value: unknown;
+  /** The zone state Signal K gives the value. */
+  state: TState;
   sources: InspectorSource[];
   /** Every source is stale. */
   stale: boolean;
@@ -70,7 +72,7 @@ const COLLATOR = new Intl.Collator();
 /** A row of the list: a group header or a path. */
 export type InspectorListItem =
   | { kind: 'group'; key: string; label: string; count: number; staleCount: number; collapsed: boolean }
-  | { kind: 'path'; key: string; entry: InspectorPath; odd: boolean; first: boolean };
+  | { kind: 'path'; key: string; entry: InspectorPath; first: boolean; last: boolean };
 
 /**
  * Builds the inspector's view of one path from the data tree.
@@ -102,6 +104,7 @@ export function toInspectorPath(data: ISkPathData, now: number): InspectorPath {
     type: data.type ?? '',
     meta: data.meta,
     value,
+    state: data.state,
     sources,
     stale,
     staleAny: staleCount > 0,
@@ -168,7 +171,7 @@ export function filterCounts(entries: readonly InspectorPath[], query: Omit<Insp
 
 /**
  * The list's rows: each group's header, then its paths while the group is open, sorted by path.
- * Groups start folded. Rows under a group alternate (`odd`) for an easier read.
+ * Groups start folded. The first and the last path of a group say so: they end its block.
  *
  * @param entries The paths to list.
  * @param expanded Keys of the open groups.
@@ -187,7 +190,7 @@ export function toListItems(entries: readonly InspectorPath[], expanded: Readonl
     // A folded group's paths are not shown: no need to sort them.
     const paths = folded ? groups.get(key)! : groups.get(key)!.sort((a, b) => order(a.name, b.name));
     items.push({ kind: 'group', key, label: key.replace(/^self\./, ''), count: paths.length, staleCount: paths.filter(p => p.staleAny).length, collapsed: folded });
-    if (!folded) paths.forEach((entry, index) => items.push({ kind: 'path', key: entry.path, entry, odd: index % 2 === 1, first: index === 0 }));
+    if (!folded) paths.forEach((entry, index) => items.push({ kind: 'path', key: entry.path, entry, first: index === 0, last: index === paths.length - 1 }));
   }
   return items;
 }
@@ -232,38 +235,47 @@ function snapshot(value: unknown): unknown {
 /** The width the table keeps for the paths' names, in px, before a column gives way. */
 const NAME_MIN_WIDTH = 200;
 /** The columns beside the name and their widths in px, the same as in the component's styles. */
-const COLUMN_WIDTHS = { expand: 48, value: 180, put: 64, type: 110, sources: 90, copy: 56, open: 60 } as const;
+const COLUMN_WIDTHS = { expand: 40, kind: 44, value: 150, put: 56, type: 88, sources: 72, copy: 52, open: 36 } as const;
 /** Every column of the table, in order. */
-export const INSPECTOR_COLUMNS = ['expand', 'name', 'value', 'put', 'type', 'sources', 'copy', 'open'];
+export const INSPECTOR_COLUMNS = ['expand', 'kind', 'name', 'value', 'put', 'type', 'sources', 'copy', 'open'];
+/** A phone's: the paths start under the fold arrows, which have no column of their own. */
+const PHONE_COLUMNS = ['kind', 'name', 'value', 'open'];
 /** The columns that give way, first to last: the details of a path show them too. */
-const OPTIONAL_COLUMNS = ['sources', 'type', 'copy'] as const;
+const OPTIONAL_COLUMNS = ['sources', 'type', 'copy', 'put'] as const;
 
 export interface InspectorTableLayout {
   /** The columns shown. */
   columns: string[];
-  /** The columns left take their narrow widths. */
+  /** The columns left take their narrow widths, and a stale path's age goes under its name. */
   narrow: boolean;
 }
 
 /**
- * The columns of the table that leave room for the paths' names: Sources, Type then Copy go as the table narrows, then
- * the others take their narrow widths. A phone always has the fewest columns, narrow.
+ * The columns of the table that leave room for the paths' names: Sources, Type, Copy then PUT go as the table narrows,
+ * then the others take their narrow widths. A phone always has the fewest columns, narrow.
  *
  * @param width The table's width in px; 0 while it is not known: all the columns.
  * @param isPhone The page is on a phone.
  * @returns The columns, in their order, and whether they are narrow.
  *
  * @example
- * tableLayout(720, false); // { columns: ['expand', 'name', 'value', 'put', 'type', 'copy', 'open'], narrow: false }
+ * tableLayout(720, false); // { columns: ['expand', 'kind', 'name', 'value', 'put', 'type', 'copy', 'open'], narrow: false }
  */
 export function tableLayout(width: number, isPhone: boolean): InspectorTableLayout {
+  if (isPhone) return { columns: PHONE_COLUMNS, narrow: true };
   const without = (count: number) => INSPECTOR_COLUMNS.filter(column => !(OPTIONAL_COLUMNS.slice(0, count) as readonly string[]).includes(column));
-  if (!isPhone) {
-    let others = Object.values(COLUMN_WIDTHS).reduce((sum, column) => sum + column, 0);
-    for (let removed = 0; removed <= OPTIONAL_COLUMNS.length; removed++) {
-      if (!width || width - others >= NAME_MIN_WIDTH) return { columns: without(removed), narrow: false };
-      if (removed < OPTIONAL_COLUMNS.length) others -= COLUMN_WIDTHS[OPTIONAL_COLUMNS[removed]];
-    }
+  let others = Object.values(COLUMN_WIDTHS).reduce((sum, column) => sum + column, 0);
+  for (let removed = 0; removed <= OPTIONAL_COLUMNS.length; removed++) {
+    if (!width || width - others >= NAME_MIN_WIDTH) return { columns: without(removed), narrow: false };
+    if (removed < OPTIONAL_COLUMNS.length) others -= COLUMN_WIDTHS[OPTIONAL_COLUMNS[removed]];
   }
   return { columns: without(OPTIONAL_COLUMNS.length), narrow: true };
+}
+
+/** The icon of each type of value. */
+const KIND_ICONS: Record<KipPathType, string> = { number: 'numbers', boolean: 'toggle_on', string: 'match_case', Date: 'schedule', object: 'data_object' };
+
+/** The icon of a path's type of value; a question mark while the type is not known. */
+export function kindIcon(type: string): string {
+  return KIND_ICONS[type as KipPathType] ?? 'question_mark';
 }

@@ -18,9 +18,20 @@ const symbols = new Map<string, string>();
  * @example formatInspectorValue(3.29, 'number', 'knots', units) // "6.4 kn"
  */
 export function formatInspectorValue(value: unknown, type: string, unit: string | null, units: UnitsService, siUnits?: string): string {
-  if (type !== 'number' || typeof value !== 'number') return valueText(value);
-  const text = formatInspectorNumber(value, unit, units);
-  return !unit && siUnits ? `${text} ${siUnits}` : text;
+  const parts = inspectorValueParts(value, type, unit, units, siUnits);
+  return parts.symbol ? `${parts.text} ${parts.symbol}` : parts.text;
+}
+
+/**
+ * The same value with its symbol apart, for a place that shows them in two styles.
+ *
+ * @returns The text, and the symbol; empty for a value without one.
+ * @example inspectorValueParts(3.29, 'number', 'knots', units) // { text: '6.4', symbol: 'kn' }
+ */
+export function inspectorValueParts(value: unknown, type: string, unit: string | null, units: UnitsService, siUnits?: string): { text: string; symbol: string } {
+  if (type !== 'number' || typeof value !== 'number') return { text: valueText(value), symbol: '' };
+  const parts = numberParts(value, unit, units);
+  return unit ? parts : { ...parts, symbol: siUnits ?? '' };
 }
 
 /**
@@ -29,15 +40,16 @@ export function formatInspectorValue(value: unknown, type: string, unit: string 
  * @param value The value, in the path's SI unit.
  * @param unit The display unit, or null to show the value as is.
  * @param units KIP's unit conversions.
- * @param withSymbol Writes the unit's symbol after the number.
  */
-export function formatInspectorNumber(value: number, unit: string | null, units: UnitsService, withSymbol = true): string {
+export function formatInspectorNumber(value: number, unit: string | null, units: UnitsService): string {
+  return formatInspectorValue(value, 'number', unit, units);
+}
+
+function numberParts(value: number, unit: string | null, units: UnitsService): { text: string; symbol: string } {
   const converted = unit ? units.convertToUnit(unit, value) ?? value : value;
   // Some units write a text, whatever the type says: a duration, a latitude.
-  if (typeof converted !== 'number') return String(converted);
-  const symbol = unit && withSymbol ? symbolOf(unit, units) : '';
-  const text = formatNumber(converted, Math.abs(converted) < 10 ? 3 : 2, { trim: true });
-  return symbol ? `${text} ${symbol}` : text;
+  if (typeof converted !== 'number') return { text: String(converted), symbol: '' };
+  return { text: formatNumber(converted, Math.abs(converted) < 10 ? 3 : 2, { trim: true }), symbol: unit ? symbolOf(unit, units) : '' };
 }
 
 /** A unit's symbol, looked up once per unit. */

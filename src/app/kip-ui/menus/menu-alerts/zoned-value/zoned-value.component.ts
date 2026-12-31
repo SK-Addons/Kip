@@ -1,7 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import type { Reading } from '../../../../widget-kit/runtime/widget-reading';
 import { valueText } from '../notification-reading';
-import { ZonesBarComponent } from '../zones-bar/zones-bar.component';
+import { ZonesBarComponent } from '../../../shared/zones-bar/zones-bar.component';
 
 /**
  * The value of a notification's path, in the middle of its space, with its zones at the bottom: a thin bar, to place it, not a gauge (NT-4). A boolean is On

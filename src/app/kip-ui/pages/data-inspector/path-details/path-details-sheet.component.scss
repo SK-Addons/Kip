@@ -1,4 +1,5 @@
-// The bottom sheet's surface, which Material paints: what the stale masks in it cover.
+// The bottom sheet gives the margins on the sides; a little more over the title.
 :host {
-  --kip-stale-surface-color: var(--mat-sys-surface-container-low);
+  display: block;
+  padding-top: 8px;
 }

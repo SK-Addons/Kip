@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ISkZone, TState } from '../../../../core/interfaces/signalk-interfaces';
-import { formatNumber as n } from '../../../../widget-kit/text/number-format.util';
+import type { ISkZone, TState } from '../../../core/interfaces/signalk-interfaces';
+import { formatNumber as n } from '../../../widget-kit/text/number-format.util';
 import { zonesBar } from './zones-bar';
 
 describe('zonesBar', () => {
@@ -44,6 +44,13 @@ describe('zonesBar', () => {
     expect(bar.at).toBeGreaterThan(0);
     expect(bar.bands[0].left).toBe(0);
     expect(zonesBar(5, [{ state: 'alarm', lower: 0 }], null, 'alarm')!.at).toBe(100);
+  });
+
+  it('places the zones alone without a value', () => {
+    const bar = zonesBar(null, battery, { min: 10, max: 15 }, 'alarm')!;
+    expect(bar.at).toBeNull();
+    expect(bar.bands).toHaveLength(2);
+    expect(bar.marks.some(({ crossed }) => crossed)).toBe(false);
   });
 
   it('has no bar without limits', () => {
