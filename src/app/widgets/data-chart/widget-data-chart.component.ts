@@ -14,7 +14,8 @@ import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component'
 import { readingWidthEm, unitWidthEm } from '../../widget-kit/text/text.util';
 import { getColors } from '../../core/theme/theme-colors.util';
 import { gradientFill, withAlpha } from '../../widget-kit/charts/gradient-fill';
-import { chartMarks, drawingScale } from './chart-marks';
+import { CURRENT_POINT_RADIUS, drawingScale } from '../../widget-kit/charts/current-point';
+import { chartMarks } from './chart-marks';
 import { DEFAULT_CONFIG, type DataChartConfig } from './widget-data-chart.config';
 
 interface AnnPlugin {
@@ -48,6 +49,15 @@ function lineStyles(config: DataChartConfig): Record<'value' | 'average', LineSt
   const behind: LineStyle = { order: 1, pointRadius: 0, borderWidth: ({ chart }) => 1.5 * drawingScale(chart), fill: false };
   return tracksAverage(config) ? { value: behind, average: main } : { value: main, average: behind };
 }
+
+/** Length of the scale's ticks, from the chart to its numbers: Chart.js's own. */
+const TICK_LENGTH = 8;
+/**
+ * Space after the ticks that keeps the scale's numbers 3 px away from the mark on the current value. It follows the size
+ * of the chart: Chart.js reads it as any scriptable option, but its types only know a number.
+ */
+const scaleNumbersPadding = (({ chart }: { chart: Chart }) =>
+  Math.max(3, Math.ceil(CURRENT_POINT_RADIUS * drawingScale(chart)) + 3 - TICK_LENGTH)) as unknown as number;
 
 @Component({
   selector: 'widget-data-chart',
@@ -269,6 +279,7 @@ export class WidgetDataChartComponent implements OnDestroy {
           },
           ticks: {
             display: cfg.showYScale,
+            padding: scaleNumbersPadding,
             maxTicksLimit: 8,
             precision: cfg.numDecimal,
             color: this.colors().dim,
@@ -326,6 +337,7 @@ export class WidgetDataChartComponent implements OnDestroy {
           },
           ticks: {
             display: cfg.showYScale,
+            padding: scaleNumbersPadding,
             maxTicksLimit: 8,
             precision: cfg.numDecimal,
             color: this.colors().dim,
@@ -337,9 +349,11 @@ export class WidgetDataChartComponent implements OnDestroy {
         }
       }
     }
-    // Room for the dot on the current value, at the edge where the time scale starts.
+    // Room for the mark on the current value, at the edge where the time scale starts. All of it without a scale: nothing
+    // else then keeps it from the edge of the canvas, which would cut its halo.
+    const room = showScale ? 8 : CURRENT_POINT_RADIUS;
     this.lineChartOptions.layout = {
-      padding: ({ chart }) => ({ [cfg.verticalChart ? 'top' : 'right']: 8 * drawingScale(chart) })
+      padding: ({ chart }) => ({ [cfg.verticalChart ? 'top' : 'right']: Math.ceil(room * drawingScale(chart)) })
     };
     this.lineChartOptions.plugins = {
       // The label and current value are in the HTML header (see the template).

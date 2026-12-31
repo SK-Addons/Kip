@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawingScale, extremes } from './chart-marks';
+import { extremes } from './chart-marks';
 
 describe('extremes', () => {
   it('finds the highest and the lowest point among those shown', () => {
@@ -16,13 +16,5 @@ describe('extremes', () => {
 
   it('finds none without a point shown', () => {
     expect(extremes([{ x: 1, y: Number.NaN }, { x: 50, y: 3 }], false, 0, 30)).toBeNull();
-  });
-});
-
-describe('drawingScale', () => {
-  it('follows the smaller side of the chart, within limits', () => {
-    expect(drawingScale({ width: 480, height: 480 })).toBe(1);
-    expect(drawingScale({ width: 480, height: 180 })).toBe(0.75);
-    expect(drawingScale({ width: 10, height: 10 })).toBe(0.6);
   });
 });

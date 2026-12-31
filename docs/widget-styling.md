@@ -32,7 +32,7 @@ Paths are from `src/app/widget-kit/`, here and in the rest of the page, unless t
 | The zones on a scale of the widget's own | `zoneHighlights()` in `gauges/zones-highlight.util.ts` |
 | A small history chart under a reading | `<minichart>` |
 | A fill that fades under a chart's line | `gradientFill()` in `charts/gradient-fill.ts` |
-| A dot on the current value of a streaming chart | `currentPoint()` in `charts/current-point.ts` gives its place |
+| A dot on the current value of a streaming chart | `drawCurrentPoint()` in `charts/current-point.ts`: a contrast dot in a halo of the line's colour |
 | A theme colour with an opacity, in a canvas | `withAlpha()` in `charts/gradient-fill.ts` |
 | Another widget inside this one | `<widget-embedded>` (Autopilot) |
 | A switch, push button or light | `<boolean-control>` |
