@@ -24,6 +24,12 @@
   ));
 }
 
+// As large as the symbols of the other keys; Material's icon in a button is smaller.
+.home-btn > .home-icon {
+  width: 24px;
+  height: 24px;
+}
+
 .menu-item-container {
   @include side-bar-list;
   position: relative;       // the tiles give their place in the list, see centerActiveTile()

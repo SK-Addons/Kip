@@ -100,6 +100,7 @@ $name-end: calc(#{$name-gap + $bar-margin + 2 * $bar-inset - $pill-margin} + var
 }
 
 $fade: ($lens-height - $icon-size * $zoom) * 0.5; // the free space over and under the pill's icon: at rest, it is not faded
+// stylelint-disable-next-line kip/material-tokens -- in a mask: how much shows, not a colour
 $half-faded: rgb(0 0 0 / 25%); // halfway of the fade at the ends: under 50 %, so that the last icon is clearly faded
 
 .resting {

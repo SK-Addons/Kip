@@ -106,5 +106,11 @@ module.exports = tseslint.config(
       ...angular.configs.templateAccessibility,
     ],
     rules: {},
+  },
+  // The styles of KIP's interface are in its SCSS files, which Stylelint checks (stylelint.config.mjs). A bound style is a
+  // value worked out in the code.
+  {
+    files: ["src/app/kip-ui/**/*.html", "src/app/widget-kit/options/**/*.html", "src/app/widgets/*/*-option/**/*.html"],
+    rules: { "@angular-eslint/template/no-inline-styles": ["error", { allowBindToStyle: true }] },
   }
 );

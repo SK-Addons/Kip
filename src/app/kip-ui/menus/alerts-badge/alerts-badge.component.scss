@@ -65,6 +65,7 @@ $badge-out: 8px;
   background: var(--mat-sys-on-surface);
   color: var(--mat-sys-surface);
   box-shadow: 0 0 0 2px var(--kip-dashboard-background-color);
+  // stylelint-disable-next-line kip/material-tokens -- the size of an icon
   font-size: 16px;
   line-height: $badge-size;
   text-align: center;

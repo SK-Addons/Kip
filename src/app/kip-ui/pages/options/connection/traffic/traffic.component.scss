@@ -24,7 +24,7 @@
 
 .total {
   @include text.type(headline-medium);
-  font-weight: 600;
+  font-weight: var(--mat-sys-label-large-weight);
   font-variant-numeric: tabular-nums;
 }
 

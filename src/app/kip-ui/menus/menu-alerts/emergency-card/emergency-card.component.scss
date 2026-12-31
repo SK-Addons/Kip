@@ -169,9 +169,10 @@ h3 {
 }
 
 .number {
+  // stylelint-disable-next-line kip/material-tokens -- the large figures of an emergency, read from afar
   font-size: var(--figure-size);
   line-height: 1.05;
-  font-weight: 500;
+  font-weight: var(--mat-sys-label-large-weight);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -187,12 +188,14 @@ h3 {
 .degree {
   position: relative;
   top: -0.474em;
+  // stylelint-disable-next-line kip/material-tokens -- a share of its figure
   font-size: 0.6em;
-  font-weight: 700;
+  font-weight: var(--mat-sys-label-large-weight-prominent);
 }
 
 .unit {
   margin-left: 0.3em;
+  // stylelint-disable-next-line kip/material-tokens -- a share of its figure
   font-size: 0.4em;
 }
 
@@ -210,10 +213,7 @@ h3 {
 }
 
 .arrow {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  font-size: 40px;
+  @include text.text-icon(40px);
   color: var(--kip-starboard-color);
   -webkit-text-stroke: 1.5px var(--mat-sys-on-surface);
 

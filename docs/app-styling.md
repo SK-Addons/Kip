@@ -15,6 +15,16 @@ The folder of a file says which rules it follows:
 
 Hover, press and focus are the same for both ([below](#hover-press-and-focus)).
 
+## What the lint checks
+
+`npm run lint` refuses, in the files of the interface only:
+
+- a colour, a text size, a weight, a letter spacing or a corner written by hand, in a style or given to a Material component, and a font without its letter spacing (`kip/material-tokens`);
+- `:active` alone (`kip/press-state`, [Hover, press and focus](#hover-press-and-focus));
+- a `style="…"` in a template.
+
+An exception says why, on the line above: `// stylelint-disable-next-line kip/material-tokens -- the size of an icon`. It is for what has no token: an icon that `text-icon` cannot size, a share of another size, the text of the dashboard tiles. The rules are in `tools/stylelint/`, the files they cover in `stylelint.config.mjs`. They do not see a wrong choice of pattern: the table below is for that.
+
 ## Which Material 3 pattern
 
 Look here before you draw a page. When nothing fits, look for the pattern in Material 3, then ask: a new look is the last choice.

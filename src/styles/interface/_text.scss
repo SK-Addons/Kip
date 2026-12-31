@@ -4,6 +4,7 @@
 // A text of Material 3's type scale: its font (weight, size, line height) with its letter spacing, which the font alone does
 // not hold. Every text of the interface takes its style here: `@include text.type(body-medium);`.
 @mixin type($style) {
+  // stylelint-disable-next-line kip/material-tokens -- the mixin that gives a font its letter spacing
   font: var(--mat-sys-#{$style});
   letter-spacing: var(--mat-sys-#{$style}-tracking);
 }

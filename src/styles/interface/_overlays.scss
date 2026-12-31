@@ -22,7 +22,7 @@
 }
 
 .dialogBackdrop {
-  background-color: rgba(0, 0, 0, 0.75);
+  background-color: color-mix(in srgb, var(--mat-sys-scrim) 75%, transparent);
 }
 
 // Every dialog, as Material 3 draws it: on surface-container-high, where Angular Material has surface, darker than what is

@@ -13,6 +13,7 @@
    Not here: the surface and layout of a group (dashboard.component.scss) and its title (group-widget), which are
    the same in both modes. */
 
+// stylelint-disable kip/press-state -- edit mode has its own rules: what is held shows from the press
 @use '../../../../styles/fonts/material-symbols' as symbols;
 @use '../../../../styles/interface/states';
 
@@ -158,6 +159,7 @@ $corners: (nw top left bottom right), (ne top right bottom left), (se bottom rig
     content: 'resize_window' / '';
     display: grid;
     place-items: center;
+    // stylelint-disable-next-line kip/material-tokens -- the size of an icon
     font-size: 18px;
     color: var(--kip-handle-icon-color);
     -webkit-text-stroke: var(--kip-handle-icon-stroke, 0) currentColor;

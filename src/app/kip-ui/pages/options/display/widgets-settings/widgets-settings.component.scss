@@ -18,9 +18,11 @@
 
   // No tiles here to take a size from: a title of a small widget, and one of a large widget.
   &.kip-titles-proportional widget-title {
+    // stylelint-disable-next-line kip/material-tokens -- the title of a widget, not of the interface
     font-size: 0.9rem;
 
     + widget-title {
+      // stylelint-disable-next-line kip/material-tokens -- the same
       font-size: 2rem;
     }
   }

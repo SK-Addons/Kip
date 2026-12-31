@@ -56,6 +56,7 @@ $active-dashboard-fill: color-mix(in srgb, var(--mat-sys-tertiary-container) 50%
 // stays while it moves (`tile-dragged`). Before, the finger may still scroll; the line goes out at once. A mouse has no
 // hold: the line shows at the press. Works on any element with the line layer of `tile` or `tile-line`.
 @mixin tile-held {
+  // stylelint-disable-next-line kip/press-state -- a tile is held, not tapped: a finger shows it after the hold
   &:active::after {
     @include -line($thick-line, pressed);
   }
@@ -65,6 +66,7 @@ $active-dashboard-fill: color-mix(in srgb, var(--mat-sys-tertiary-container) 50%
       transition: border-color 0s, border-width 0s, background-color 0s;
     }
 
+    // stylelint-disable-next-line kip/press-state -- the same
     &:active::after {
       transition-delay: var(--touch-drag-delay);
     }

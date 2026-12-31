@@ -11,7 +11,7 @@ mat-chip-listbox {
 
 // A device chosen that Signal K does not send now: it can still be taken off.
 .gone {
-  font-weight: 400;
+  font-weight: var(--mat-sys-body-medium-weight);
 }
 
 // What the widget shows with the devices chosen, or that none was found: the hint of the chips.

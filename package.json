@@ -75,15 +75,23 @@
   "engines": {
     "node": ">=22.13.0"
   },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^22.22.2 || ^24.15.0 || >=26.0.0",
+      "onFail": "warn"
+    }
+  },
   "scripts": {
     "test": "ng test --watch=false",
-    "test:lint-rules": "node --test tools/eslint/architecture.test.cjs",
+    "test:lint-rules": "node --test tools/eslint/architecture.test.cjs tools/stylelint/interface-styles.test.mjs",
     "test:schematics": "vitest run --config tools/schematics/vitest.config.mjs",
     "test:e2e": "npm run build:all && playwright test --config e2e/playwright.config.ts",
     "test:plugin": "npm run build:plugin && node --test --test-concurrency=1 kip-plugin/tests/index.test.cjs kip-plugin/tests/ais-status.test.cjs kip-plugin/tests/distress.test.cjs",
     "test:interactive": "ng test",
     "test:headless": "CI=1 ng test --watch=false",
-    "lint": "ng lint",
+    "lint": "ng lint && npm run lint:styles",
+    "lint:styles": "stylelint \"src/**/*.scss\"",
     "dev": "node scripts/dev-server.mjs",
     "build:plugin": "tsc -p ./kip-plugin/tsconfig.plugin.json",
     "build:dev": "ng build --configuration=dev",
@@ -134,9 +142,11 @@
     "jsdom": "^31.3.0",
     "lodash-es": "^4.17.23",
     "ngx-markdown": "^22.0.0",
+    "postcss-scss": "^4.0.9",
     "prismjs": "^1.30.0",
     "rxjs": "^7.8.2",
     "screenfull": "^6.0.2",
+    "stylelint": "^18.3.0",
     "tslib": "^2.6.2",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"

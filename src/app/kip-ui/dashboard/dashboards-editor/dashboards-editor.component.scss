@@ -98,7 +98,8 @@
   align-content: center;
   align-items: center;
   justify-content: center;
-  font-weight: bold;
+  font-weight: var(--mat-sys-label-large-weight-prominent);
+  // stylelint-disable-next-line kip/material-tokens -- the text of the tiles keeps its size: the type scale made it too large
   font-size: 1.25em;
   z-index: 1;
 }
@@ -110,6 +111,7 @@
 .dashboard-name {
   margin-top: 10px;
   margin-bottom: 0;
+  // stylelint-disable-next-line kip/material-tokens -- as above
   font-size: 1.1em;
 }
 

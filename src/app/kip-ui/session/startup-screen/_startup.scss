@@ -48,7 +48,7 @@
 }
 
 #loader .dot::before {
-  border-radius: 100%;
+  border-radius: var(--mat-sys-corner-full);
   content: "";
   height: 87.5px;
   left: 0;
@@ -59,6 +59,7 @@
   width: 87.5px;
 }
 
+/* stylelint-disable kip/material-tokens -- the colours of the startup animation, the same in every theme */
 #loader .dot:nth-child(7n+1) {
   transform: rotate(45deg);
 }
@@ -130,6 +131,7 @@
   animation: 0.8s linear 0.8s normal none infinite running load;
   background: #f8e598 none repeat scroll 0 0;
 }
+/* stylelint-enable kip/material-tokens */
 
 #loader .loading {
   background-position: 50% 50%;

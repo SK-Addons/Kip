@@ -28,6 +28,7 @@
 
 .large-icon-tile-label {
   color: var(--mat-sys-on-surface-variant);
+  // stylelint-disable-next-line kip/material-tokens -- the text of the tiles keeps its size: the type scale made it too large
   font-size: 1.10em;
   margin: 0px 0px 0px 0px;
 }
@@ -46,7 +47,7 @@
   }
 
   .large-icon-tile-label {
-    font-weight: bold;
+    font-weight: var(--mat-sys-label-large-weight-prominent);
   }
 }
 
