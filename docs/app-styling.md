@@ -13,7 +13,7 @@ The folder of a file says which rules it follows:
 | The rest of `src/app/widgets/` and `src/app/widget-kit/`, the card around a widget included (`widget-kit/host/`) | Widget: [widget-styling.md](widget-styling.md) |
 | `src/styles/theme/`, `src/styles/data-state/`, `src/styles/fonts/` | Both use them |
 
-Hover, focus and touch are the same for both ([below](#hover-focus-and-touch)).
+Hover, press and focus are the same for both ([below](#hover-press-and-focus)).
 
 ## Which Material 3 pattern
 
@@ -135,13 +135,26 @@ Every dialog is on `surface-container-high`, as Material 3 asks: `_overlays.scss
 
 KIP has one width breakpoint: a phone, under 600px (Material's compact window). Styles take it from `styles/interface/_breakpoints.scss` (`@include breakpoints.phone`, or `phone-portrait`), never a width of their own; code takes CDK's `Breakpoints.XSmall` or `HandsetPortrait`, the same widths, so styles and code switch together. The Data Inspector alone keeps its phone layout on a phone on its side (`Breakpoints.Handset`), too low for the details beside the list: its styles follow a class, not the width.
 
-## Hover, focus and touch
+## Hover, press and focus
 
-A touch screen keeps a hover after a tap, or a scroll that starts on an item. Three rules hold for the whole app, so a component needs none of its own:
+| The user | KIP's own elements: tiles, rows, cards | Material's controls |
+| -------- | -------------------------------------- | ------------------- |
+| Has the mouse over it | A light tint | A light tint |
+| Presses it with the mouse, or taps it | A 2px frame with a stronger tint; after a tap, for a moment | A stronger tint |
+| Scrolls with a finger that starts on it | Nothing | Nothing; a button may show its tint while the finger is on it |
+| Reaches it with the keyboard | The 2px frame | Material's focus |
 
-- **Hover:** `_touch.scss` sets Material's hover opacity to 0 where nothing hovers. Material's components follow it, and so does a KIP hover drawn as Material's state layer (`on-surface` at `--mat-sys-hover-state-layer-opacity`, on the whole item). Only a hover that changes something else (a line, the colour of an icon or a text) goes in `@media (hover: hover)`.
+What is chosen has a colour of its own (`secondary-container`), not a frame.
+
+A component writes none of this: it includes `states.item` (`_states.scss`), which tiles and `list-row` have, or `hovered`, `pressed` and `framed` when its shape is special, as a table row. Material's controls take theirs from their own styles and `_control-states.scss`. Two choices are KIP's, not Material 3's: no wave (`main.ts`), and the frame of a press.
+
+- **Hover:** a touch screen keeps a hover after a tap, or a scroll that starts on an item, so none shows where nothing hovers. A hover of KIP's goes in `@media (hover: hover)`, as `hovered` does.
+- **Press:** never `:active` alone. With a finger, it starts at the touch, under every finger that scrolls. `showTaps()` (`core/input/tap-feedback.util.ts`) puts `kip-tapped` on what was tapped, once the tap is sure. It knows the buttons, the links and the ARIA roles that take a click; anything else has the class `kip-tappable`.
+- **A tap that changes the page:** when what it opens takes the place of the list, as in Add Widget, `tapSeen()` lets it show first, 120ms, with a finger only.
 - **Focus:** it shows with the keyboard only: `:focus-visible` in KIP's styles, and `provideOverlayDefaults()` for Material's. Where the focus goes, and what each key does: [architecture.md](architecture.md#keyboard-focus).
 - **Tap highlight:** `_app.scss` removes the browser's.
+
+Not these rules: the edit mode of the dashboard (`_grid-edit.scss`), where the outline of a widget says which one is held and what can be done with it, and the controls of the widgets, which act from the touch.
 
 Whatever a finger moves after a hold (300ms, `DRAG_START_DELAY`, the same as gridstack's) says when it can move: the phone vibrates where the browser can (`signalDragHold()`; Chrome on Android, not Safari), and its outline thickens, as a widget's on the dashboard. A dashboard tile in Settings and an item of a list of options share the look of tiles (`tile-held`, then `tile-dragged` while it moves, `_tile.scss`) and `DragHoldDirective`; the dashboard watches gridstack's holds (`watchGridHold()`).
 
@@ -168,6 +181,7 @@ What scrolls goes to the edges of the page, with the margin inside it: the scrol
 | Filter chips on one row that scrolls, with arrows and a fade | `chip-row` (`kip-ui/shared/chip-row/`) |
 | A button that opens a menu of choices, beside filter chips or in a panel | `menu-chip` (`_chips.scss`) |
 | A row to click in a list: its icon, its name over a detail, its states | `button[list-row]` (`kip-ui/shared/list-row/`) |
+| The hover, press and focus of an element of KIP's own | `states.item` (`_states.scss`) |
 | Where a value is in its zones | `zones-bar` (`kip-ui/shared/zones-bar/`) |
 | A tab of the Options page, its texts and its segmented buttons | `_settings-page.scss` (global classes) |
 | An 18px icon in a line of text | `text-icon` (`_text.scss`) |
@@ -188,7 +202,7 @@ Each file's comments say where its mixins go.
 
 ## Tiles
 
-A tile's accent colour says what it is for, and its line says what happens to it.
+A tile's accent colour says what it is for: it is in its frame, and in its icon. Its line says what happens to it.
 
 | Accent | Token | For |
 | ------ | ----- | --- |
@@ -205,12 +219,12 @@ The dashboard indicator (`dashboard-scroller`), shown for a moment on a swipe (o
 
 | Line | Meaning |
 | ---- | ------- |
-| Thin | It can be used; in the accent colour under the mouse |
+| Thin and grey | It can be used |
 | Thick | It is pressed, held or has the keyboard focus |
 | Dashed | Where it will land |
 | Thin, dashed and grey, on no surface | It adds an item: Add Dashboard, the "+ Add" row of a list |
 
-The edit mode of widgets follows the same three lines.
+The edit mode of widgets has the same thick and dashed lines.
 
 ```scss
 .dashboard-item {

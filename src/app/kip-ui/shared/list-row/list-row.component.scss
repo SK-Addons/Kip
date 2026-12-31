@@ -1,12 +1,12 @@
 @use '../../../../styles/interface/lists';
 @use '../../../../styles/interface/segmented-list';
-@use '../../../../styles/interface/tile';
+@use '../../../../styles/interface/states';
 
-// A block of the segmented list, with the states of a tile: they come with its rules for a mouse, a finger and the
-// keyboard (`_tile.scss`).
+// A block of the segmented list, with the states of every element of KIP's.
 :host {
-  @include tile.tile(var(--mat-sys-primary));
+  @include states.item;
   @include segmented-list.segment;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 16px;

@@ -41,7 +41,7 @@ const STATE_TEXT: Record<TPluginState, string> = { on: 'On', off: 'Off', missing
   templateUrl: './widget-list-card.component.html',
   styleUrl: './widget-list-card.component.scss',
   // A press anywhere on the card chooses it; the button in its head is for the keyboard, and its click comes here too.
-  host: { '[class.blocked]': '!widget().isDependencyValid', '[class.busy]': '!!work()', '(click)': 'choose()' }
+  host: { class: 'kip-tappable', '[class.blocked]': '!widget().isDependencyValid', '[class.busy]': '!!work()', '(click)': 'choose()' }
 })
 export class WidgetListCardComponent {
   public readonly widget = input.required<WidgetWithPluginStatus>();

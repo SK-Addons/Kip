@@ -1,6 +1,7 @@
 @use '@angular/material' as mat;
 @use '../../../../styles/interface/lists';
 @use '../../../../styles/interface/text';
+@use '../../../../styles/interface/states';
 @use '../../../../styles/interface/tile' as *;
 @use '../../../../styles/interface/empty-list' as *;
 
@@ -171,20 +172,15 @@ mat-panel-title {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: $add-line;
+  border: 0;
   border-radius: var(--mat-sys-corner-medium);
   background: transparent;
   color: var(--mat-sys-primary);
   @include text.type(label-large);
-  cursor: pointer;
+  @include states.item;
 
-  &:hover {
-    background: color-mix(in srgb, var(--mat-sys-primary) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), transparent);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: 2px;
+  &::after {
+    border: $add-line;
   }
 
   mat-icon {

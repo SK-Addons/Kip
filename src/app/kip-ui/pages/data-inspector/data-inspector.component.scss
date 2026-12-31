@@ -5,6 +5,7 @@
 @use '../../../../styles/interface/search-field';
 @use '../../../../styles/data-state/stale';
 @use '../../../../styles/interface/segmented-list';
+@use '../../../../styles/interface/states';
 
 // Angular Material components, tuned through their own tokens; colours from Material roles.
 :host {
@@ -235,14 +236,7 @@ path-details {
     @include text.text-icon(20px);
   }
 
-  &:hover {
-    background: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), transparent);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: -2px;
-  }
+  @include states.item;
 }
 
 .group-name {
@@ -257,6 +251,15 @@ path-details {
 .group-stale {
   flex: none;
   @include text.type(label-small);
+}
+
+// The frame of a path (`_states.scss`), over the whole of its block.
+@mixin row-frame($state) {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  @include states.framed($state);
 }
 
 // The block of a path, from the icon to the arrow, with the corners of a segmented list. What lies over the whole of it,
@@ -308,15 +311,21 @@ path-details {
   }
 
   &:has(.open:focus-visible) .mat-column-kind::before {
-    content: '';
-    position: absolute;
-    z-index: 1;
-    pointer-events: none;
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: -2px;
+    @include row-frame(focus);
   }
 
-  &:hover {
+  @include states.while-down {
+    // Not when its Copy button is pressed.
+    &:active:not(:has(.copy:active)) .mat-column-kind::before {
+      @include row-frame(pressed);
+    }
+  }
+
+  &:is(.kip-tapped, :has(.open.kip-tapped)) .mat-column-kind::before {
+    @include row-frame(pressed);
+  }
+
+  @include states.hovered {
     --kip-stale-surface-color: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), var(--mat-sys-surface-container-high));
   }
 

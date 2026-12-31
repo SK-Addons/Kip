@@ -4,6 +4,8 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule, MatIconRegistry } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { InputInUseService } from '../../../core/input/input-in-use.service';
+import { tapSeen } from '../../../core/input/tap-feedback.util';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { turnOnPlugins } from '../../../core/plugin/turn-on-plugins';
 import { SignalKConnectionService } from '../../../core/signalk/signalk-connection.service';
@@ -43,6 +45,7 @@ export class WidgetsListComponent implements OnInit {
   private readonly _widgets = inject(WidgetService);
   private readonly plugins = inject(PluginConfigClientService);
   private readonly toast = inject(ToastService);
+  private readonly input = inject(InputInUseService);
   protected readonly work = signal<PluginWork | null>(null);
   private readonly connection = inject(SignalKConnectionService);
   /** The App Store of the server's admin, searched for a plugin by its id (it is in the name of its package). */
@@ -133,6 +136,7 @@ export class WidgetsListComponent implements OnInit {
     if (!selectedWidget.isDependencyValid || this._chosen || this.work()) return;
     this._chosen = true;
     try {
+      if (this.input.isTouch()) await tapSeen();
       await this.choose()(selectedWidget);
     } finally {
       this._chosen = false;

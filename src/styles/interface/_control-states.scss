@@ -1,0 +1,52 @@
+@use './states';
+
+// What Material's controls show when the user acts on them (docs/app-styling.md, Hover, press and focus). KIP's own elements:
+// _states.scss.
+
+// Without Material's wave (`MAT_RIPPLE_GLOBAL_OPTIONS`, main.ts), these show nothing when they are pressed, unlike the buttons:
+// the same tint as theirs. As an image, it lies over the colour of what is chosen.
+.mat-mdc-menu-item,
+.mat-mdc-option.mdc-list-item.mdc-list-item, // wins over Material's own background
+.mat-mdc-list-item-interactive,
+.mat-mdc-tab {
+  @include states.pressed {
+    background-image: linear-gradient(states.tint(pressed) 0 0);
+  }
+}
+
+// The same for those that hold a button, which takes the click.
+.mat-mdc-standard-chip,
+.mat-button-toggle {
+  @include states.while-down {
+    &:has(button:active) {
+      background-image: linear-gradient(states.tint(pressed) 0 0);
+    }
+  }
+
+  &:has(button.kip-tapped) {
+    background-image: linear-gradient(states.tint(pressed) 0 0);
+  }
+}
+
+// A tap or a scroll leaves a hover on what is under the finger. Every hover tint of Material and of KIP has this opacity, so
+// none shows, in each theme.
+@media (hover: none) {
+  html,
+  .light-theme,
+  .night-theme {
+    --mat-sys-hover-state-layer-opacity: 0;
+  }
+
+  // Lists of choices take the focus wherever it comes from; the overlay container makes these rules win over Material's.
+  .cdk-overlay-container {
+    .mat-mdc-menu-item:not([disabled]).cdk-program-focused,
+    .mat-mdc-option.mdc-list-item:focus:not(.mat-mdc-option-active) {
+      background-color: transparent;
+    }
+
+    // Material drops the colour of the option chosen while it has a hover or a focus.
+    .mat-mdc-option.mdc-list-item--selected:not(.mdc-list-item--disabled, .mat-mdc-option-active, .mat-mdc-option-multiple):is(:hover, :focus) {
+      background-color: var(--mat-option-selected-state-layer-color, var(--mat-sys-secondary-container));
+    }
+  }
+}

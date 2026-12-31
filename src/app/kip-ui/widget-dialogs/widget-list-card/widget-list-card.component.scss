@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../styles/interface/states';
 @use '../../../../styles/interface/text';
 
 // What cannot be chosen fades; the verdict that says why stays at full strength.
@@ -28,13 +29,26 @@ $disabled-opacity: 0.38;
   cursor: pointer;
 }
 
-:host(:not(.blocked):hover)::after {
-  background-color: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), transparent);
+@media (hover: hover) {
+  :host(:not(.blocked):hover)::after {
+    background-color: states.tint(hover);
+  }
+}
+
+@include states.while-down {
+  // Not when one of its own buttons is pressed.
+  :host(:not(.blocked):active:not(:has(.action:active)))::after {
+    @include states.framed(pressed);
+  }
+}
+
+:host(:not(.blocked).kip-tapped)::after,
+:host(:not(.blocked):has(.head.kip-tapped))::after {
+  @include states.framed(pressed);
 }
 
 :host(:has(.head:focus-visible))::after {
-  outline: 2px solid var(--mat-sys-primary);
-  outline-offset: -2px;
+  @include states.framed(focus);
 }
 
 :host(.blocked) {

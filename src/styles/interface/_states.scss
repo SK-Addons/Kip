@@ -1,0 +1,81 @@
+// What an element of KIP's own shows when the user acts on it, the same everywhere (docs/app-styling.md, Hover, press and
+// focus): a light tint under the mouse, a thick frame with a stronger tint while it is pressed or once it is tapped, the
+// thick frame with the keyboard focus. Material's controls have theirs (_control-states.scss).
+
+$frame: 2px;
+
+@function tint($state, $color: var(--mat-sys-on-surface)) {
+  @return color-mix(in srgb, #{$color} calc(var(--mat-sys-#{$state}-state-layer-opacity) * 100%), transparent);
+}
+
+// Not on a touch screen, where the last element touched would stay highlighted.
+@mixin hovered {
+  @media (hover: hover) {
+    &:hover {
+      @content;
+    }
+  }
+}
+
+// While the mouse is down, for a selector with `:active`. Not on a screen that also takes a finger: the browser does not say
+// which of the two presses.
+@mixin while-down {
+  @media (hover: hover) and (not (any-pointer: coarse)) {
+    @content;
+  }
+}
+
+// A mouse shows it from the press. A finger shows it once the tap is sure (`kip-tapped`, set by showTaps()): from the touch,
+// it would show under every finger that scrolls.
+@mixin pressed {
+  @include while-down {
+    &:active {
+      @content;
+    }
+  }
+
+  &.kip-tapped {
+    @content;
+  }
+}
+
+// The states of an element that takes the click, drawn over it, so none changes its size. `$accent` is the colour of the
+// frame.
+@mixin item($accent: var(--mat-sys-primary)) {
+  position: relative;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  @include hovered {
+    &::after {
+      background-color: tint(hover);
+    }
+  }
+
+  &:focus-visible {
+    outline: none; // the frame shows it
+
+    &::after {
+      @include framed(focus, $accent);
+    }
+  }
+
+  @include pressed {
+    &::after {
+      @include framed(pressed, $accent);
+    }
+  }
+}
+
+// The frame and its tint, on the layer over an element.
+@mixin framed($state, $accent: var(--mat-sys-primary)) {
+  border: $frame solid #{$accent};
+  background-color: tint($state, $accent);
+}
