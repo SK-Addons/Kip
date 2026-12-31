@@ -12,7 +12,7 @@ import { ConfigService } from '../config/config.service';
  * through here. Swipes only work where `swipesEnabled` says so.
  *
  * @example
- * inject(SidebarsService).toggleNotifications();
+ * inject(SidebarsService).toggleAlerts();
  */
 @Service({ autoProvided: false })
 export class SidebarsService {
@@ -29,41 +29,41 @@ export class SidebarsService {
   });
 
   public readonly actionsOpen = signal(false);
-  public readonly notificationsOpen = signal(false);
+  public readonly alertsOpen = signal(false);
   /**
    * Swipes open and close the bars on a dashboard, and close a bar that is open on any page. On the other
    * pages they are off: a drag there is for the page (fields, sliders, scrolling), and the page has its own close button.
    */
   public readonly swipesEnabled = computed(() =>
-    this._dashboard.isDashboardPage() || this.actionsOpen() || this.notificationsOpen()
+    this._dashboard.isDashboardPage() || this.actionsOpen() || this.alertsOpen()
   );
 
   /** Opens or closes the actions. On a phone held upright, only opens them. */
   public toggleActions(): void {
-    this.toggle(this.actionsOpen, this.notificationsOpen);
+    this.toggle(this.actionsOpen, this.alertsOpen);
   }
 
   /** Opens or closes the notifications. On a phone held upright, only opens them. Never while they and the emergencies are disabled. */
-  public toggleNotifications(): void {
+  public toggleAlerts(): void {
     if (this.notificationsDisabled()) return;
-    this.toggle(this.notificationsOpen, this.actionsOpen);
+    this.toggle(this.alertsOpen, this.actionsOpen);
   }
 
   /** A swipe to the left: closes the notifications when they are open, else opens or closes the actions. It takes a second swipe to go from one bar to the other. */
   public swipeLeft(): void {
-    if (this.notificationsOpen()) this.close();
+    if (this.alertsOpen()) this.close();
     else this.toggleActions();
   }
 
   /** A swipe to the right: closes the actions when they are open, else opens or closes the notifications. */
   public swipeRight(): void {
     if (this.actionsOpen()) this.close();
-    else this.toggleNotifications();
+    else this.toggleAlerts();
   }
 
   public close(): void {
     this.actionsOpen.set(false);
-    this.notificationsOpen.set(false);
+    this.alertsOpen.set(false);
   }
 
   private toggle(bar: WritableSignal<boolean>, other: WritableSignal<boolean>): void {

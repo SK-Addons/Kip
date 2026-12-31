@@ -19,15 +19,15 @@ const SORTS: readonly { value: TNotificationSort; icon: string; text: string; la
  * The notifications panel (`core/notifications/notifications-scenarios.md`): the sort, the cards, and the keys of the sound
  * of this device. It lives as long as the session, and so remembers the sort and the width; its cards and keys are there only while it is shown.
  *
- * @example <menu-notifications [shown]="notificationsShown()" />
+ * @example <menu-alerts [shown]="alertsShown()" />
  */
 @Component({
-  selector: 'menu-notifications',
-  templateUrl: './menu-notifications.component.html',
-  styleUrl: './menu-notifications.component.scss',
+  selector: 'menu-alerts',
+  templateUrl: './menu-alerts.component.html',
+  styleUrl: './menu-alerts.component.scss',
   imports: [MatButton, MatIconButton, MatButtonToggle, MatButtonToggleGroup, MatIcon, NotificationListComponent]
 })
-export class MenuNotificationsComponent {
+export class MenuAlertsComponent {
   /** The side bar is on screen. */
   public readonly shown = input(false);
 

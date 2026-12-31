@@ -54,7 +54,7 @@ export class ShortcutsService {
 
   private readonly shortcuts: readonly Shortcut[] = [
     { key: 'arrowleft', scope: 'anywhere', run: () => this.sidebars.toggleActions() },
-    { key: 'arrowright', scope: 'anywhere', run: () => this.sidebars.toggleNotifications() },
+    { key: 'arrowright', scope: 'anywhere', run: () => this.sidebars.toggleAlerts() },
     { key: 'arrowup', scope: 'dashboard', run: () => this.dashboard.navigateToNextDashboard() },
     { key: 'arrowdown', scope: 'dashboard', run: () => this.dashboard.navigateToPreviousDashboard() },
     { key: 'e', shift: true, scope: 'dashboard', run: () => this.runFromMenu(() => this.dashboard.setEditMode(true)) },
@@ -108,7 +108,7 @@ export class ShortcutsService {
     const observer = new MutationObserver(() => backdrops.set(container.querySelectorAll(BACKDROP).length));
     observer.observe(container, { childList: true, subtree: true });
     const isSomethingOpen = computed(() =>
-      backdrops() > 0 || this.sidebars.actionsOpen() || this.sidebars.notificationsOpen());
+      backdrops() > 0 || this.sidebars.actionsOpen() || this.sidebars.alertsOpen());
 
     // After a request, what is still open needs a new watcher: the browser has ended the one that got it.
     const requests = signal(0);

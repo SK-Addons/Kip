@@ -133,7 +133,7 @@ export async function openPanel(page: Page): Promise<void> {
 }
 
 /** The notifications panel. */
-export const panel = (page: Page): Locator => page.locator('menu-notifications');
+export const panel = (page: Page): Locator => page.locator('menu-alerts');
 
 /** The card of a notification or an emergency, by a text it shows. */
 export const cardOf = (page: Page, text: string): Locator => panel(page).getByRole('article').filter({ hasText: text });

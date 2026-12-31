@@ -2,7 +2,7 @@
 
 What KIP does with the notifications of Signal K: which ones it keeps, sounds and shows, and how the user handles
 them in the notifications panel. Code in `core/notifications/` (the service, the alarm sound, the actions) and
-`kip-ui/menus/` (`menu-notifications/`, the panel; `notification-badge/`, the button that opens it) follows this file.
+`kip-ui/menus/` (`menu-alerts/`, the panel; `alerts-badge/`, the button that opens it) follows this file.
 Who may act on a notification is `core/session/session-scenarios.md`. Each rule has an id (`NT-2`) that its test names.
 
 > Status tags: **[ok]** implemented; what is not names its task.

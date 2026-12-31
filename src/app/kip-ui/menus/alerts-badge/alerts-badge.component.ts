@@ -12,12 +12,12 @@ import { badgeView } from './badge-view';
  * is cut. It opens the notifications panel.
  */
 @Component({
-  selector: 'notification-badge',
-  templateUrl: './notification-badge.component.html',
-  styleUrl: './notification-badge.component.scss',
+  selector: 'alerts-badge',
+  templateUrl: './alerts-badge.component.html',
+  styleUrl: './alerts-badge.component.scss',
   imports: [MatBadge, MatFabButton, MatIcon]
 })
-export class NotificationBadgeComponent {
+export class AlertsBadgeComponent {
   private readonly button = viewChild.required(MatFabButton);
   private readonly input = inject(InputModalityDetector);
   private readonly injector = inject(Injector);

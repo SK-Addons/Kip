@@ -5,10 +5,10 @@ import { NotificationOverlayService } from '../../../core/notifications/notifica
 import { NotificationsService, type INotification, type TAlarmSound } from '../../../core/notifications/notifications.service';
 import { SidebarsService } from '../../../core/ui/sidebars.service';
 import { fakeNotification } from '../../../../test-helpers/notification.test-helper';
-import { NotificationBadgeComponent } from './notification-badge.component';
+import { AlertsBadgeComponent } from './alerts-badge.component';
 
-describe('NotificationBadgeComponent (NT-9)', () => {
-  let fixture: ComponentFixture<NotificationBadgeComponent>;
+describe('AlertsBadgeComponent (NT-9)', () => {
+  let fixture: ComponentFixture<AlertsBadgeComponent>;
   const counted = signal<INotification[]>([]);
   const alarmSound = signal<TAlarmSound>('on');
   const button = (): HTMLButtonElement => fixture.nativeElement.querySelector('button');
@@ -17,14 +17,14 @@ describe('NotificationBadgeComponent (NT-9)', () => {
     counted.set([fakeNotification()]);
     alarmSound.set('on');
     TestBed.overrideProvider(NotificationsService, { useValue: { counted, alarmSound, emergencyMuted: signal(false) } });
-    fixture = TestBed.createComponent(NotificationBadgeComponent);
+    fixture = TestBed.createComponent(AlertsBadgeComponent);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
   });
 
   it('opens the notifications side bar', () => {
     button().click();
-    expect(TestBed.inject(SidebarsService).notificationsOpen()).toBe(true);
+    expect(TestBed.inject(SidebarsService).alertsOpen()).toBe(true);
   });
 
   it('shows the level, the count and the sound that is cut', () => {

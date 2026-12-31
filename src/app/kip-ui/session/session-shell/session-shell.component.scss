@@ -27,7 +27,7 @@ mat-sidenav {
   @include side-bar;
 }
 
-mat-sidenav.sidenav-notifications {
+mat-sidenav.sidenav-alerts {
   width: 400px;
 
   z-index: 1200; // ensure sidenav sits above the notification overlay panel

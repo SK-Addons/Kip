@@ -91,9 +91,9 @@ describe('SessionShellComponent', () => {
     expect(sidebars.actionsOpen()).toBe(false);
 
     swipe(100);
-    expect(sidebars.notificationsOpen()).toBe(true);
+    expect(sidebars.alertsOpen()).toBe(true);
     swipe(100);
-    expect(sidebars.notificationsOpen()).toBe(false);
+    expect(sidebars.alertsOpen()).toBe(false);
   });
 
   it('opens no side bar with a swipe on another page, and closes one that is open', async () => {
@@ -108,7 +108,7 @@ describe('SessionShellComponent', () => {
     expect(sidebars.actionsOpen()).toBe(false);
   });
 
-  it.each(['actions', 'notifications'])('opens the %s side bar with a shortcut, and closes it with Escape', name => {
+  it.each(['actions', 'alerts'])('opens the %s side bar with a shortcut, and closes it with Escape', name => {
     const fixture = TestBed.createComponent(SessionShellComponent);
     fixture.detectChanges();
     const bar: HTMLElement = fixture.nativeElement.querySelector(`.sidenav-${name}`);

@@ -16,7 +16,7 @@ describe('SidebarsService', () => {
   let phonePortrait: BehaviorSubject<BreakpointState>;
   let config: IFakeConfigService;
   let service: SidebarsService;
-  const open = () => ({ actions: service.actionsOpen(), notifications: service.notificationsOpen() });
+  const open = () => ({ actions: service.actionsOpen(), alerts: service.alertsOpen() });
 
   beforeEach(() => {
     isEditMode.set(false);
@@ -37,28 +37,28 @@ describe('SidebarsService', () => {
 
   it('opens a bar, then closes it', () => {
     service.toggleActions();
-    expect(open()).toEqual({ actions: true, notifications: false });
+    expect(open()).toEqual({ actions: true, alerts: false });
 
     service.toggleActions();
-    expect(open()).toEqual({ actions: false, notifications: false });
+    expect(open()).toEqual({ actions: false, alerts: false });
   });
 
   it('closes the other bar', () => {
     service.toggleActions();
-    service.toggleNotifications();
-    expect(open()).toEqual({ actions: false, notifications: true });
+    service.toggleAlerts();
+    expect(open()).toEqual({ actions: false, alerts: true });
 
     service.toggleActions();
-    expect(open()).toEqual({ actions: true, notifications: false });
+    expect(open()).toEqual({ actions: true, alerts: false });
   });
 
   it('keeps an open bar open on a phone held upright', () => {
     phonePortrait.next({ matches: true, breakpoints: {} });
 
-    service.toggleNotifications();
-    service.toggleNotifications();
+    service.toggleAlerts();
+    service.toggleAlerts();
 
-    expect(open()).toEqual({ actions: false, notifications: true });
+    expect(open()).toEqual({ actions: false, alerts: true });
   });
 
   describe.each([{ device: 'a phone held upright', matches: true }, { device: 'any other screen', matches: false }])('swipes on $device', ({ matches }) => {
@@ -66,22 +66,22 @@ describe('SidebarsService', () => {
 
     it('close the notifications, then open the actions, to the left', () => {
       service.swipeRight();
-      expect(open()).toEqual({ actions: false, notifications: true });
+      expect(open()).toEqual({ actions: false, alerts: true });
 
       service.swipeLeft();
-      expect(open()).toEqual({ actions: false, notifications: false });
+      expect(open()).toEqual({ actions: false, alerts: false });
       service.swipeLeft();
-      expect(open()).toEqual({ actions: true, notifications: false });
+      expect(open()).toEqual({ actions: true, alerts: false });
     });
 
     it('close the actions, then open the notifications, to the right', () => {
       service.swipeLeft();
-      expect(open()).toEqual({ actions: true, notifications: false });
+      expect(open()).toEqual({ actions: true, alerts: false });
 
       service.swipeRight();
-      expect(open()).toEqual({ actions: false, notifications: false });
+      expect(open()).toEqual({ actions: false, alerts: false });
       service.swipeRight();
-      expect(open()).toEqual({ actions: false, notifications: true });
+      expect(open()).toEqual({ actions: false, alerts: true });
     });
   });
 
@@ -89,7 +89,7 @@ describe('SidebarsService', () => {
     changeNotificationConfig(config, { disableNotifications: true, disableEmergencies: true });
     service.swipeLeft();
     service.swipeRight();
-    expect(open()).toEqual({ actions: false, notifications: false });
+    expect(open()).toEqual({ actions: false, alerts: false });
   });
 
   it('changes nothing in edit mode, nor during a drag', () => {
@@ -97,30 +97,30 @@ describe('SidebarsService', () => {
     service.toggleActions();
     isEditMode.set(false);
     isDragging.set(true);
-    service.toggleNotifications();
+    service.toggleAlerts();
 
-    expect(open()).toEqual({ actions: false, notifications: false });
+    expect(open()).toEqual({ actions: false, alerts: false });
   });
 
   it('does not open the notifications while they and the emergencies are disabled in the settings', () => {
     changeNotificationConfig(config, { disableNotifications: true, disableEmergencies: true });
     service.toggleActions();
-    service.toggleNotifications();
+    service.toggleAlerts();
 
-    expect(open()).toEqual({ actions: true, notifications: false });
+    expect(open()).toEqual({ actions: true, alerts: false });
 
     changeNotificationConfig(config, { disableEmergencies: false });
-    service.toggleNotifications();
+    service.toggleAlerts();
 
-    expect(open()).toEqual({ actions: false, notifications: true });
+    expect(open()).toEqual({ actions: false, alerts: true });
   });
 
   it('closes both bars', () => {
-    service.toggleNotifications();
+    service.toggleAlerts();
 
     service.close();
 
-    expect(open()).toEqual({ actions: false, notifications: false });
+    expect(open()).toEqual({ actions: false, alerts: false });
   });
 
   it('takes swipes on a dashboard', () => {

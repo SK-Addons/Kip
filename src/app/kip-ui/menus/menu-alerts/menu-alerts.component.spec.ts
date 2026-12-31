@@ -7,10 +7,10 @@ import { NotificationsService, type INotification, type TAlarmSound } from '../.
 import { SidebarsService } from '../../../core/ui/sidebars.service';
 import { changeNotificationConfig, fakeConfigService, type IFakeConfigService } from '../../../../test-helpers/config.test-helper';
 import { fakeNotification } from '../../../../test-helpers/notification.test-helper';
-import { MenuNotificationsComponent } from './menu-notifications.component';
+import { MenuAlertsComponent } from './menu-alerts.component';
 
-describe('MenuNotificationsComponent', () => {
-  let fixture: ComponentFixture<MenuNotificationsComponent>;
+describe('MenuAlertsComponent', () => {
+  let fixture: ComponentFixture<MenuAlertsComponent>;
   let config: IFakeConfigService;
   const shown = signal<INotification[]>([]);
   const alarmSound = signal<TAlarmSound>('on');
@@ -36,7 +36,7 @@ describe('MenuNotificationsComponent', () => {
       { provide: ConfigService, useValue: config },
       { provide: SidebarsService, useValue: { close, notificationsDisabled, phoneUpright: signal(false) } }
     ] });
-    fixture = TestBed.createComponent(MenuNotificationsComponent);
+    fixture = TestBed.createComponent(MenuAlertsComponent);
     fixture.componentRef.setInput('shown', true);
     fixture.detectChanges();
   });

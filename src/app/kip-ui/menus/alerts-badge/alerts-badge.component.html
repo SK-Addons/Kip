@@ -1,7 +1,7 @@
 @let shows = view();
 <div class="badge" [class]="shows.level ? 'level-' + shows.level : ''" [class.acknowledged]="shows.acknowledged"
     [matBadge]="shows.count" matBadgeOverlap>
-  <button matFab type="button" class="button" [attr.aria-label]="shows.label" (click)="sidebars.toggleNotifications()">
+  <button matFab type="button" class="button" [attr.aria-label]="shows.label" (click)="sidebars.toggleAlerts()">
     <mat-icon>{{ shows.icon }}</mat-icon>
   </button>
   @if (shows.soundIcon) { <mat-icon class="sound">{{ shows.soundIcon }}</mat-icon> }

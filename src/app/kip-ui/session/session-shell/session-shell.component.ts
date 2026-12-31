@@ -19,7 +19,7 @@ import { ShortcutsService } from '../../../core/input/shortcuts.service';
 import { SidebarsService } from '../../../core/ui/sidebars.service';
 import { GestureDirective } from '../../../core/input/gesture.directive';
 import { MenuActionsComponent } from '../../menus/menu-actions/menu-actions.component';
-import { MenuNotificationsComponent } from '../../menus/menu-notifications/menu-notifications.component';
+import { MenuAlertsComponent } from '../../menus/menu-alerts/menu-alerts.component';
 import { TemplateBannerComponent } from '../template-banner/template-banner.component';
 
 /** Time the notifications side bar takes to close: the floating button opens after it. */
@@ -34,7 +34,7 @@ const BADGE_OPEN_DELAY_MS = 300;
   selector: 'kip-session-shell',
   templateUrl: './session-shell.component.html',
   styleUrl: './session-shell.component.scss',
-  imports: [MenuNotificationsComponent, MenuActionsComponent, RouterOutlet, MatSidenavModule, GestureDirective, MatProgressSpinnerModule, TemplateBannerComponent]
+  imports: [MenuAlertsComponent, MenuActionsComponent, RouterOutlet, MatSidenavModule, GestureDirective, MatProgressSpinnerModule, TemplateBannerComponent]
 })
 export class SessionShellComponent {
   private readonly config = inject(ConfigService);
@@ -45,7 +45,7 @@ export class SessionShellComponent {
   protected readonly sidebars = inject(SidebarsService);
   protected readonly upgrade = inject(ConfigurationUpgradeService);
   /** The notifications side bar is on screen, its opening and closing included: it draws nothing the rest of the time. */
-  protected readonly notificationsShown = signal(false);
+  protected readonly alertsShown = signal(false);
 
   private readonly upgradeMessagesRef = viewChild<ElementRef<HTMLUListElement> | undefined>('upgradeMessages');
   private readonly countedNotifications = inject(NotificationsService).counted;
@@ -88,7 +88,7 @@ export class SessionShellComponent {
     // notifications side bar: it opens once the bar has finished closing.
     effect(() => {
       const showBadge = this.dashboard.isDashboardPage() && !this.dashboard.isEditMode() && this.countedNotifications().length > 0;
-      if (this.sidebars.notificationsOpen() || !showBadge) {
+      if (this.sidebars.alertsOpen() || !showBadge) {
         this.cancelBadgeOpen();
         this.notificationOverlay.close();
         return;
