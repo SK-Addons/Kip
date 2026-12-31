@@ -14,8 +14,10 @@ export const DEFAULT_CONFIG = {
   numDecimal: 1,
   inverseYAxis: false,
   datasetAverageArray: 'sma' as 'sma' | 'avg',
+  /** The value as points, not as a line. */
   showDataPoints: false,
-  showAverageData: true,
+  series: 'both' as 'value' | 'average' | 'both',
+  /** The moving average is the main series, when both are shown. */
   trackAgainstAverage: false,
   showDatasetMinimumValueLine: false,
   showDatasetMaximumValueLine: false,
@@ -35,13 +37,20 @@ export const DEFAULT_CONFIG = {
 export type DataChartConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const OPTIONS: WidgetOptions<DataChartConfig> = [
+  { kind: 'group', section: 'readout', options: [{ ...DECIMAL_PLACES, label: 'Value Decimal Places' }] },
+  { kind: 'group', section: 'layout', options: [{ kind: 'toggle', key: 'verticalChart', label: 'Vertical Data Graph' }] },
   {
-    kind: 'group', label: 'Series', options: [
-      { ...DECIMAL_PLACES, label: 'Value Decimal Places' },
-      { kind: 'toggle', key: 'showDataPoints', label: 'Display Data Points' },
-      { kind: 'toggle', key: 'showAverageData', label: 'Display Moving Average' },
-      { kind: 'toggle', key: 'trackAgainstAverage', label: 'Track Against Moving Average', enabledWhen: config => config.showAverageData === true },
-      { kind: 'toggle', key: 'verticalChart', label: 'Vertical Data Graph' }
+    kind: 'group', label: 'Displayed Series', options: [
+      {
+        kind: 'select', key: 'series', label: 'Display',
+        choices: [{ value: 'value', label: 'Value' }, { value: 'average', label: 'Moving Average' }, { value: 'both', label: 'Value and Moving Average' }]
+      },
+      {
+        kind: 'select', key: 'trackAgainstAverage', label: 'Main Series',
+        choices: [{ value: false, label: 'Value' }, { value: true, label: 'Moving Average' }],
+        shownWhen: config => config.series === 'both'
+      },
+      { kind: 'toggle', key: 'showDataPoints', label: 'Show Value as Data Points', shownWhen: config => config.series !== 'average' }
     ]
   },
   {

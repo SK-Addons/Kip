@@ -8,7 +8,7 @@ interface IPoint { x: number, y: number }
 export interface IChartMarks {
   /** Index of the dataset whose current value gets the dot. */
   mainLine: number;
-  /** Marks the highest point of the first dataset. */
+  /** Marks the highest point of the first dataset: the value, or the moving average when it is alone. */
   maximum: boolean;
   /** Marks its lowest point. */
   minimum: boolean;

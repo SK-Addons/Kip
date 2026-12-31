@@ -90,7 +90,7 @@ describe('WidgetDataChartComponent', () => {
     yScaleMin: undefined,
     yScaleMax: undefined,
     datasetAverageArray: 'sma',
-    showAverageData: true,
+    series: 'both',
     trackAgainstAverage: false,
     showDatasetMinimumValueLine: false,
     showDatasetMaximumValueLine: false,
@@ -215,20 +215,36 @@ describe('WidgetDataChartComponent', () => {
       expect(look('Value')).toMatchObject({ pointRadius: 0, borderWidth: 5 });
     });
 
-    it('shows the data points on the average while the chart tracks it, and keeps them when another option changes', () => {
+    it('keeps the data points on the value, smaller, while the moving average is the main series', () => {
       change({ trackAgainstAverage: true });
       change({ showDataPoints: true });
       change({ inverseYAxis: true });
 
-      expect(look('Average')).toEqual({ pointRadius: 2.5, borderWidth: 0, order: 0, fill: 'start' });
-      expect(look('Value')).toEqual({ pointRadius: 0, borderWidth: 1.5, order: 1, fill: false });
+      expect(look('Average')).toEqual({ pointRadius: 0, borderWidth: 5, order: 0, fill: 'start' });
+      expect(look('Value')).toEqual({ pointRadius: 1.5, borderWidth: 0, order: 1, fill: false });
+    });
+
+    it('draws the moving average alone as the main series, with its reading, whatever the main series chosen', () => {
+      change({ series: 'average' });
+      live.next(point(2, 6));
+
+      expect(component.lineChartData.datasets.map(dataset => dataset.label)).toEqual(['Average']);
+      expect(line('Average')?.data).toEqual([{ x: 1, y: 4.5 }, { x: 2, y: 6.5 }]);
+      expect(look('Average')).toEqual({ pointRadius: 0, borderWidth: 5, order: 0, fill: 'start' });
+      expect(reading()).toBe(formatNumber(6.5, 1));
+    });
+
+    it('draws the value alone as the main series, whatever the main series chosen', () => {
+      change({ series: 'value', trackAgainstAverage: true });
+      expect(look('Value')).toMatchObject({ borderWidth: 5, order: 0 });
+      expect(reading()).toBe(formatNumber(4, 1));
     });
 
     it('draws the moving average with its history, then with the new points', () => {
-      change({ showAverageData: false });
+      change({ series: 'value' });
       expect(line('Average')).toBeUndefined();
 
-      change({ showAverageData: true });
+      change({ series: 'both' });
       live.next(point(2, 6));
 
       expect(line('Average')?.data).toEqual([{ x: 1, y: 4.5 }, { x: 2, y: 6.5 }]);

@@ -64,6 +64,16 @@ describe('upgradeConfig', () => {
     expect(widgets.map(w => w['props']['widgetProperties']['config'])).toEqual([{ showBgColor: true }, { showBgColor: false }]);
   });
 
+  it('keeps what a Data Chart draws: its value, with its moving average when it was on', () => {
+    const chart = (id: string, config: Record<string, unknown>) => {
+      const { input, ...rest } = widget(id, { w: 1, h: 1 }, config);
+      return { ...rest, input: { widgetProperties: { ...input.widgetProperties, type: 'widget-data-chart' } } };
+    };
+    const { widgets } = upgraded(version11([chart('both', { showAverageData: true }), chart('value', { showAverageData: false })]));
+
+    expect(widgets.map(w => w['props']['widgetProperties']['config'])).toEqual([{ series: 'both' }, { series: 'value' }]);
+  });
+
   it('calls the width of a gauge\'s bands zoneWidth, and where its scale starts startPosition', () => {
     const gauge = { type: 'ngRadial', highlightsWidth: 8, barStartPosition: 'right' };
     const { widgets } = upgraded(version11([widget('gauge', { w: 1, h: 1 }, { gauge })]));

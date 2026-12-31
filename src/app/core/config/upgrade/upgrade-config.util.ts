@@ -20,7 +20,7 @@ const SPLIT_SHELL_DEFAULTS: Partial<IAppConfig> = {
  * - 12 (KIP 4) -> 13: gridstack's widget format, `selector`/`input` become `component`/`props`, the
  *   controls of the Switch and Zones State panels hold their path, a widget's `displayName` and `showLabel`
  *   become `title` and `showTitle`, a gauge's `highlightsWidth` and `barStartPosition` become `zoneWidth` and
- *   `startPosition`, and the Label's `noBgColor` turns into `showBgColor`
+ *   `startPosition`, the Label's `noBgColor` turns into `showBgColor`, and the Data Chart's `showAverageData` into `series`
  * - the notification settings: `disableSound` becomes the mutes of what it silenced, but the emergencies always show and sound;
  *   what KIP 5 has no more goes (`convertNotifications()`)
  * - the name and the Remote Control of the device leave the user's configuration (`instanceName`,
@@ -154,6 +154,7 @@ function toVersion13(widgets: TLegacyWidget[]): NgGridStackWidget[] {
     renameKeys(config, TITLE_KEYS);
     renameKeys(config?.['gauge'], GAUGE_KEYS);
     showBackgroundOf(config);
+    if (properties?.type === 'widget-data-chart') seriesOf(config);
     const children = converted.subGridOpts?.children;
     if (Array.isArray(children)) {
       converted.subGridOpts = { ...converted.subGridOpts, children: toVersion13(children as TLegacyWidget[]) };
@@ -215,4 +216,11 @@ function showBackgroundOf(config: Record<string, unknown> | undefined): void {
   if (!config || !('noBgColor' in config)) return;
   config['showBgColor'] ??= config['noBgColor'] !== true;
   delete config['noBgColor'];
+}
+
+/** The Data Chart always drew the value, and the moving average with it (`showAverageData`): `series` says what it draws. */
+function seriesOf(config: Record<string, unknown> | undefined): void {
+  if (!config || !('showAverageData' in config)) return;
+  config['series'] ??= config['showAverageData'] === false ? 'value' : 'both';
+  delete config['showAverageData'];
 }

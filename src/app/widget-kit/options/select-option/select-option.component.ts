@@ -12,5 +12,5 @@ import type { SelectOption } from '../../../core/widget/widget-options';
 })
 export class SelectOptionComponent {
   public readonly option = input.required<SelectOption>();
-  public readonly field = input.required<FieldTree<string>>();
+  public readonly field = input.required<FieldTree<string | boolean>>();
 }

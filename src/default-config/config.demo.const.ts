@@ -269,7 +269,7 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "convertUnitTo": "knots",
               "inverseYAxis": false,
               "datasetAverageArray": "sma",
-              "showAverageData": true,
+              "series": "both",
               "trackAgainstAverage": false,
               "showDatasetMinimumValueLine": false,
               "showDatasetMaximumValueLine": false,
