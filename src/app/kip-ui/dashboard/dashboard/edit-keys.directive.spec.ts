@@ -42,6 +42,7 @@ describe('EditKeysDirective', () => {
     return item;
   };
   const focused = () => document.activeElement?.id;
+  const tabStops = () => Array.from(grid.querySelectorAll<HTMLElement>('[tabindex="0"]')).map(({ id }) => id);
   const press = (key: string, init: KeyboardEventInit = {}) => {
     const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
     document.activeElement!.dispatchEvent(event);
@@ -89,10 +90,43 @@ describe('EditKeysDirective', () => {
     const order = [focused()];
     while (press('Tab').defaultPrevented) order.push(focused());
     expect(order).toEqual(['group', 'first', 'second', 'right', 'bottom']);
-    // The browser goes on from the only Tab stop, and comes back to it.
-    expect(Array.from(grid.querySelectorAll<HTMLElement>('[tabindex="0"]')).map(({ id }) => id)).toEqual(['bottom']);
+    // The browser goes on from the only Tab stop.
+    expect(tabStops()).toEqual(['bottom']);
     press('Tab', { shiftKey: true });
     expect(focused()).toBe('right');
+  });
+
+  it('comes back from the buttons to the first one with Tab, to the last one with Shift+Tab', () => {
+    edit();
+    while (press('Tab').defaultPrevented);
+    const save = fixture.nativeElement.querySelector('#save') as HTMLElement;
+    save.focus();
+    expect(tabStops()).toEqual(['group']);
+    // As the browser does: from the button to the only Tab stop.
+    items[2].focus();
+    press('Tab');
+    expect(focused()).toBe('first');
+
+    save.focus();
+    press('Tab', { shiftKey: true });
+    items[2].focus();
+    expect(focused()).toBe('bottom');
+    expect(tabStops()).toEqual(['bottom']);
+
+    // Once the key is up, a dialog that closes gives the focus back to its widget.
+    save.focus();
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Tab' }));
+    items[1].focus();
+    expect(focused()).toBe('right');
+    expect(tabStops()).toEqual(['right']);
+  });
+
+  it('shows the first one when the edit starts, until the focus leaves it', () => {
+    const shown = () => Array.from(grid.querySelectorAll('.kip-edit-start')).map(({ id }) => id);
+    edit();
+    expect(shown()).toEqual(['group']);
+    press('Tab');
+    expect(shown()).toEqual([]);
   });
 
   it('asks for the options with Enter and the menu with Space, once per press', () => {

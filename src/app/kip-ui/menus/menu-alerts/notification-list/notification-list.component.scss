@@ -14,15 +14,7 @@
 emergency-card,
 notification-card {
   border-radius: var(--mat-sys-corner-large);
-
-  &:focus {
-    outline: none;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: 2px;
-  }
+  outline: none; // it only holds the place of the focus, as the list: nothing to do with a card itself
 }
 
 .cards {
