@@ -121,7 +121,8 @@ export function choosePath<P extends PathSettings>(path: P, spec: PathSpec, choi
   const count = sourcesOf(data, path.path).length;
   let source = path.source;
   if (count === 1) source = 'default';
-  else if (count > 1 && source === 'default') source = null;
+  // To choose: not '', which says that the path has no data.
+  else if (count > 1 && (source === 'default' || source === '')) source = null;
   return { ...path, source, ...(hasUnit(path, spec) && { convertUnitTo: units.getConversionsForPath(path.path as string).base }) };
 }
 

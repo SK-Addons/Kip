@@ -5,7 +5,7 @@
   }
 </span>
 <mat-form-field class="unit-field" subscriptSizing="dynamic">
-  <mat-select [formField]="unitField()" [attr.aria-labelledby]="id">
+  <mat-select [formField]="unitField()" [attr.aria-labelledby]="id" (selectionChange)="chosen.emit($event.value)">
     @for (group of unitGroups(); track group.group) {
       <mat-optgroup [label]="group.group">
         @for (unit of group.units; track unit.measure) {

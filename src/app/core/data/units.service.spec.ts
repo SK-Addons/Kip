@@ -35,6 +35,29 @@ describe('UnitsService', () => {
     expect(service().convertToUnit('km/J', 1500)).toBeCloseTo(1.5);
   });
 
+  it.each([
+    ['knots', 'kph', 20, 37.04], ['kph', 'knots', 37.04, 20], ['celsius', 'fahrenheit', 100, 212], ['fahrenheit', 'celsius', 32, 0], ['percent', 'ratio', 50, 0.5]
+  ])('converts from %s to %s', (from, to, value, expected) => {
+    expect(service().convertBetween(from, to, value)).toBeCloseTo(expected);
+  });
+
+  it('comes back to the same number from every unit that writes one', () => {
+    const units = service();
+    const measures = units.getConversions().flatMap(group => group.units.map(unit => unit.measure));
+    const numeric = measures.filter(measure => typeof units.convertToUnit(measure, 1) === 'number');
+    expect(numeric.length).toBeGreaterThan(50);
+    for (const measure of numeric) {
+      expect(units.convertBetween(measure, measure, 12.5), measure).toBeCloseTo(12.5, 6);
+    }
+  });
+
+  it('has no conversion with a unit that writes a text, or an unknown one', () => {
+    const units = service();
+    expect(units.convertBetween('s', 'D HH:MM:SS', 90)).toBeNull();
+    expect(units.convertBetween('D HH:MM:SS', 's', 90)).toBeNull();
+    expect(units.convertBetween('', 'knots', 5)).toBeNull();
+  });
+
   it('returns no unit for unitless measures and empty input', () => {
     const units = service();
     expect(units.getSymbol('unitless')).toBe('');

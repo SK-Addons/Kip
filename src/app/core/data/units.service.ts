@@ -593,6 +593,23 @@ export class UnitsService {
   }
 
   /**
+   * Converts a number from one display unit to another of the same quantity.
+   *
+   * @param from The unit of the number.
+   * @param to The unit to give it in.
+   * @param value The number.
+   * @returns The number in the new unit; null when one of the units is not known or writes a text.
+   * @example units.convertBetween('knots', 'kph', 20) // 37.04
+   */
+  public convertBetween(from: string, to: string, value: number): number | null {
+    // Every unit is a factor and an offset from the Signal K one: two points give the way back.
+    const [zero, one]: unknown[] = [this.convertToUnit(from, 0), this.convertToUnit(from, 1)];
+    if (typeof zero !== 'number' || typeof one !== 'number') return null;
+    const converted: unknown = this.convertToUnit(to, (value - zero) / (one - zero));
+    return typeof converted === 'number' ? converted : null;
+  }
+
+  /**
    * Returns the list KIP configured preferred unit conversion settings.
    * as configured by user in KIP's Units configuration.
    *
