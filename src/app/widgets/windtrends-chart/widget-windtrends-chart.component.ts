@@ -34,8 +34,7 @@ const FEWEST_BARS = 6;
 
 /** A number with one decimal, or none when it is whole: `2.5`, `3`. */
 function shortNumber(value: number): string {
-  const rounded = Math.round(value * 10) / 10;
-  return formatNumber(rounded, Number.isInteger(rounded) ? 0 : 1);
+  return formatNumber(value, 1, { trim: true });
 }
 
 @Component({

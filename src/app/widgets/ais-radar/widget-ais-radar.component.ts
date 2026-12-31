@@ -4,6 +4,7 @@ import { ITheme } from '../../core/theme/theme.service';
 import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';
 import { getColors } from '../../core/theme/theme-colors.util';
 import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
+import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { IKipResizeEvent, KipResizeObserverDirective } from '../../core/utils/kip-resize-observer.directive';
 import { MatButtonModule } from '@angular/material/button';
 import { bearingBetween, distanceBetween } from '../../core/utils/geo.util';
@@ -529,7 +530,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       .attr('y', d => d.y)
       .attr('text-anchor', 'middle')
       .attr('dominant-baseline', 'middle')
-      .text(d => `${d.value}`);
+      .text(d => formatNumber(d.value, 2, { trim: true }));
 
     labelSelection.exit().remove();
 

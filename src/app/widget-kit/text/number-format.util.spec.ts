@@ -15,6 +15,11 @@ describe('formatNumber', () => {
     expect(formatNumber(7, 0, { integers: 5 })).toBe('00007');
   });
 
+  it('leaves out the zeros that end the decimals when asked', () => {
+    expect(formatNumber(12, 2, { trim: true })).toBe('12');
+    expect(formatNumber(12.5, 2, { trim: true })).toBe(local(12.5));
+  });
+
   it('puts a plus sign before a number above zero when asked, and never a sign before zero', () => {
     expect(formatNumber(18, 0, { signed: true })).toBe('+18');
     expect(formatNumber(0.04, 1, { signed: true })).toBe(local(0, { minimumFractionDigits: 1 }));

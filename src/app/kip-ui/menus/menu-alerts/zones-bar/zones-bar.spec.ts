@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ISkZone, TState } from '../../../../core/interfaces/signalk-interfaces';
+import { formatNumber as n } from '../../../../widget-kit/text/number-format.util';
 import { zonesBar } from './zones-bar';
 
 describe('zonesBar', () => {
@@ -30,11 +31,11 @@ describe('zonesBar', () => {
   });
 
   it('writes small limits with the decimals they need', () => {
-    expect(marks(0.001, [{ state: 'warn', lower: 0.002, upper: 0.004 }], { min: 0, max: 0.006 }, 'normal')).toEqual(['0', '0.002', '0.004', '0.006']);
+    expect(marks(0.001, [{ state: 'warn', lower: 0.002, upper: 0.004 }], { min: 0, max: 0.006 }, 'normal')).toEqual(['0', n(0.002, 3), n(0.004, 3), n(0.006, 3)]);
   });
 
   it('leaves out a number that would touch another one, never the one that was crossed', () => {
-    expect(marks(11.6, [{ state: 'alarm', upper: 11.8 }, { state: 'warn', lower: 11.8, upper: 11.9 }], { min: 11.7, max: 15 })).toEqual(['15', '[11.8]']);
+    expect(marks(11.6, [{ state: 'alarm', upper: 11.8 }, { state: 'warn', lower: 11.8, upper: 11.9 }], { min: 11.7, max: 15 })).toEqual(['15', `[${n(11.8, 1)}]`]);
   });
 
   it('goes a little beyond the limits when Signal K gives no scale', () => {

@@ -9,6 +9,7 @@ import { States } from '../../core/interfaces/signalk-interfaces';
 import { formatNumber as n } from '../../widget-kit/text/number-format.util';
 import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
+import { elementText } from '../../../test-helpers/element-text';
 import { WidgetAlternatorComponent } from './widget-alternator.component';
 import { PATHS } from './widget-alternator.config';
 
@@ -66,19 +67,18 @@ describe('WidgetAlternatorComponent', () => {
     fixture.detectChanges();
   };
   const host = () => fixture.nativeElement as HTMLElement;
-  const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const masked = () => [...host().querySelectorAll('.kip-stale-mask')]
-    .map(part => part.className.split(' ').find(name => !name.startsWith('kip-')) ?? text(part));
+    .map(part => part.className.split(' ').find(name => !name.startsWith('kip-')) ?? elementText(part));
   /** The alternators as shown, in rows or dials. */
   const shown = () => [...host().querySelectorAll('[role=listitem]')].map(item => ({
-    name: text(item.querySelector('.name')),
-    state: text(item.querySelector('.chip')),
+    name: elementText(item.querySelector('.name')),
+    state: elementText(item.querySelector('.chip')),
     stateColor: item.querySelector<HTMLElement>('.chip')?.style.getPropertyValue('--chip-color'),
-    current: text(item.querySelector('.big')),
-    limit: text(item.querySelector('.limit')),
-    temperature: text(item.querySelector('.temperature')),
+    current: elementText(item.querySelector('.big')),
+    limit: elementText(item.querySelector('.limit')),
+    temperature: elementText(item.querySelector('.temperature')),
     pct: Number.parseFloat(item.querySelector<HTMLElement>('level-bar i')?.style.width ?? ''),
-    readings: Object.fromEntries([...item.querySelectorAll('.label')].map(label => [text(label), text(label.nextElementSibling)])),
+    readings: Object.fromEntries([...item.querySelectorAll('.label')].map(label => [elementText(label), elementText(label.nextElementSibling)])),
     off: item.classList.contains('off')
   }));
   const first = () => shown()[0];
@@ -137,7 +137,7 @@ describe('WidgetAlternatorComponent', () => {
 
   it('colours only the reading in a zone', async () => {
     await create([...boat, update(`${MAIN}.temperature`, 381.15, States.Warn)]);
-    expect([...host().querySelectorAll<HTMLElement>('widget-value')].filter(value => value.style.color).map(text)).toEqual(['108°C']);
+    expect([...host().querySelectorAll<HTMLElement>('widget-value')].filter(value => value.style.color).map(elementText)).toEqual(['108°C']);
   });
 
   it.each([['fault', 'var(--kip-zone-alarm-color)'], ['standby', 'var(--kip-contrast-dim-color)'], ['float', 'var(--value-color)']])(
@@ -194,7 +194,7 @@ describe('WidgetAlternatorComponent', () => {
 
   it('says so without an alternator', async () => {
     await create([update(`${MAIN}.name`, 'Main alternator')]);
-    expect(text(host().querySelector('.elec-empty-title'))).toBe('No alternators detected');
+    expect(elementText(host().querySelector('.elec-empty-title'))).toBe('No alternators detected');
   });
 
   describe('stale data', () => {

@@ -41,6 +41,11 @@ export class DialogAisTargetComponent implements OnInit, OnDestroy {
     return `${formatNumber(value, 0)}°`;
   }
 
+  /** A length or a beam, with the decimals it has; `?m` when it is not known. */
+  protected formatMeters(value: number | null | undefined): string {
+    return value ? `${formatNumber(value, 2, { trim: true })}m` : '?m';
+  }
+
   /** A Signal K value in a unit, as the browser's language writes it; `--` without one. */
   private format(value: number | null | undefined, unit: string, decimals: number, suffix = ''): string {
     const converted = value === null || value === undefined ? null : this.units.convertToUnit(unit, value);

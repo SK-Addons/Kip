@@ -104,8 +104,7 @@ export function formatTicks(values: number[]): string[] {
 
 /** A number as the language of the browser writes it, with the decimals it needs. */
 function tickText(v: number): string {
-  const rounded = Number(v.toFixed(MAX_TICK_DECIMALS));
-  return formatNumber(rounded, fractionDigits(rounded));
+  return formatNumber(v, MAX_TICK_DECIMALS, { trim: true });
 }
 
 function calcNiceNumber(range: number, round: boolean): number {

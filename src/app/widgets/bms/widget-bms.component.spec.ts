@@ -8,6 +8,7 @@ import { States, type TState } from '../../core/interfaces/signalk-interfaces';
 import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
+import { elementText } from '../../../test-helpers/element-text';
 import { WidgetBmsComponent } from './widget-bms.component';
 
 const ROOT = 'self.electrical.batteries';
@@ -30,7 +31,7 @@ describe('WidgetBmsComponent', () => {
 
   const host = () => fixture.nativeElement as HTMLElement;
   /** The text of each element, without the spaces around it. */
-  const texts = (selector: string) => [...host().querySelectorAll(selector)].map(element => element.textContent?.replace(/\s+/g, ' ').trim());
+  const texts = (selector: string) => [...host().querySelectorAll(selector)].map(elementText);
   const volts = (value: number) => `${formatNumber(value, 1)}V`;
   const amps = (value: number) => `${formatNumber(value, 1, { signed: true })}A`;
 

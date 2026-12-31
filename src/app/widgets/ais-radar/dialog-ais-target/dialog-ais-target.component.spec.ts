@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import type { AisTrack } from '../../../core/data/ais-processing.service';
 import { formatNumber } from '../../../widget-kit/text/number-format.util';
+import { elementText } from '../../../../test-helpers/element-text';
 import { DialogAisTargetComponent } from './dialog-ais-target.component';
 
 describe('DialogAisTargetComponent', () => {
@@ -9,13 +10,19 @@ describe('DialogAisTargetComponent', () => {
     const fixture = TestBed.createComponent(DialogAisTargetComponent);
     fixture.componentRef.setInput('track', { type: 'vessel', id: 'v', mmsi: '366123456', ais: {}, ...track } as unknown as AisTrack);
     fixture.detectChanges();
-    const text = (e: Element | null) => e?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
     return Object.fromEntries(Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.ais-dialog-value'))
-      .map(value => [text(value.previousElementSibling), text(value)]));
+      .map(value => [elementText(value.previousElementSibling), elementText(value)]));
   }
 
   it('shows the speed in knots, from the metres per second of Signal K', () => {
     expect(Object.values(values({ speedOverGround: 5 }))).toContain(`${formatNumber(9.7, 1)} kn`);
+  });
+
+  it('shows the length and the beam with the decimals they have', () => {
+    const fixture = TestBed.createComponent(DialogAisTargetComponent);
+    fixture.componentRef.setInput('track', { type: 'vessel', id: 'v', ais: {}, design: { length: { overall: 42 }, beam: 12.5 } } as unknown as AisTrack);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.ais-vessel-description')?.textContent?.trim()).toBe(`42m x ${formatNumber(12.5, 1)}m`);
   });
 
   it('shows dashes without a speed', () => {

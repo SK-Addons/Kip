@@ -1,11 +1,9 @@
 import type { Clipboard } from '@angular/cdk/clipboard';
 import type { UnitsService } from '../../../core/data/units.service';
 import type { ToastService } from '../../../core/ui/toast.service';
+import { formatNumber } from '../../../widget-kit/text/number-format.util';
 import { valueText } from './data-inspector.model';
 
-// Built once: a NumberFormat with options is not cached by the browser.
-const SMALL_NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
-const NUMBER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const symbols = new Map<string, string>();
 
 /**
@@ -35,8 +33,10 @@ export function formatInspectorValue(value: unknown, type: string, unit: string 
  */
 export function formatInspectorNumber(value: number, unit: string | null, units: UnitsService, withSymbol = true): string {
   const converted = unit ? units.convertToUnit(unit, value) ?? value : value;
+  // Some units write a text, whatever the type says: a duration, a latitude.
+  if (typeof converted !== 'number') return String(converted);
   const symbol = unit && withSymbol ? symbolOf(unit, units) : '';
-  const text = (Math.abs(converted) < 10 ? SMALL_NUMBER : NUMBER).format(converted);
+  const text = formatNumber(converted, Math.abs(converted) < 10 ? 3 : 2, { trim: true });
   return symbol ? `${text} ${symbol}` : text;
 }
 

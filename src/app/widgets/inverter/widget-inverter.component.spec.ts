@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject, filter } from 'rxjs';
+import { elementText } from '../../../test-helpers/element-text';
 import { WidgetInverterComponent } from './widget-inverter.component';
 import { PATHS } from './widget-inverter.config';
 import type { IPathUpdateWithPath } from '../../core/data/data.service';
@@ -86,8 +87,6 @@ describe('WidgetInverterComponent', () => {
     fixture.detectChanges();
   };
   const host = () => fixture.nativeElement as HTMLElement;
-  /** Without the spaces around, nor the non-breaking ones. */
-  const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const push = (...updates: IPathUpdateWithPath[]) => {
     updates.forEach(item => live.next(item));
     fixture.detectChanges();
@@ -99,23 +98,23 @@ describe('WidgetInverterComponent', () => {
     const [batteryArrow, outputArrow] = row.querySelectorAll('.flow-arrow');
     const [battery, , output] = row.querySelectorAll('.node');
     return {
-      name: text(row.querySelector('.name')),
-      state: text(row.querySelector('.chip')),
+      name: elementText(row.querySelector('.name')),
+      state: elementText(row.querySelector('.chip')),
       stateColor: row.querySelector<HTMLElement>('.chip')?.style.getPropertyValue('--chip-color'),
-      power: text(row.querySelector('.big')),
+      power: elementText(row.querySelector('.big')),
       powerColor: row.querySelector<HTMLElement>('.big')!.style.color,
-      battery: text(battery?.querySelector('.side-strong')),
-      batteryDetails: text(battery?.querySelector('widget-details')),
-      output: [...output?.querySelectorAll('widget-value') ?? []].map(text),
-      details: text(row.querySelector('.details')),
+      battery: elementText(battery?.querySelector('.side-strong')),
+      batteryDetails: elementText(battery?.querySelector('widget-details')),
+      output: [...output?.querySelectorAll('widget-value') ?? []].map(elementText),
+      details: elementText(row.querySelector('.details')),
       charging: batteryArrow?.classList.contains('reverse'),
       feedingIn: outputArrow?.classList.contains('reverse'),
       off: row.classList.contains('off'),
       bars: Object.fromEntries([...row.querySelectorAll('.bar-label')].map(label => {
         const bar = label.nextElementSibling!;
         const fill = bar.querySelector<HTMLElement>('i')!;
-        return [text(label), {
-          text: text(bar.nextElementSibling), pct: Number.parseFloat(fill.style.width), color: fill.style.background,
+        return [elementText(label), {
+          text: elementText(bar.nextElementSibling), pct: Number.parseFloat(fill.style.width), color: fill.style.background,
           idle: bar.classList.contains('idle'), bands: bar.querySelectorAll('b').length
         }];
       }))
@@ -157,7 +156,7 @@ describe('WidgetInverterComponent', () => {
   it('shows the same in rows', async () => {
     options.inverterLayout = 'rows';
     await create(boat);
-    expect(text(host().querySelector('.side'))).toBe(`${n(12.8, 1)}V${n(-58, 1)}A · 742W`);
+    expect(elementText(host().querySelector('.side'))).toBe(`${n(12.8, 1)}V${n(-58, 1)}A · 742W`);
     expect(first()).toMatchObject({ power: '710W', details: `230V · ${n(50, 1)}Hz · 38°C` });
   });
 
@@ -456,7 +455,7 @@ describe('WidgetInverterComponent', () => {
     // Without a current, which would give a live power.
     await create([update(`${MULTI}.dc.voltage`, 12.8), update(`${MULTI}.acout.power`, -150)]);
     push(staleUpdate(`${MULTI}.acout.power`, -150));
-    const feedIn = () => [...host().querySelectorAll('span')].find(span => text(span) === 'Feeding in');
+    const feedIn = () => [...host().querySelectorAll('span')].find(span => elementText(span) === 'Feeding in');
     expect(feedIn()?.classList.contains('kip-stale-mask')).toBe(true);
 
     push(update(`${MULTI}.inverterMode`, 'off'));
@@ -468,7 +467,7 @@ describe('WidgetInverterComponent', () => {
     await create([update(`${MULTI}.dc.voltage`, 12.8), update(`${MULTI}.acout.current`, -5)]);
     expect(first().feedingIn).toBe(true);
     push(staleUpdate(`${MULTI}.acout.current`, -5));
-    const feedIn = [...host().querySelectorAll('span')].find(span => text(span) === 'Feeding in');
+    const feedIn = [...host().querySelectorAll('span')].find(span => elementText(span) === 'Feeding in');
     expect(feedIn?.classList.contains('kip-stale-mask')).toBe(true);
   });
 
@@ -525,7 +524,7 @@ describe('WidgetInverterComponent', () => {
       await create(boat);
       push(staleUpdate(`${MULTI}.dc.current`, -50));
       expect(first().batteryDetails).toBe(`${n(-50, 1)}A · 640W`);
-      expect([...host().querySelectorAll('.kip-stale-mask')].map(text)).toEqual([`${n(-50, 1)}A`, '640W']);
+      expect([...host().querySelectorAll('.kip-stale-mask')].map(elementText)).toEqual([`${n(-50, 1)}A`, '640W']);
       push(staleUpdate(`${MULTI}.dc.voltage`, 12.8), staleUpdate(`${MULTI}.acout.current`, 3), staleUpdate(`${MULTI}.inverterMode`, 'inverting'));
       expect(masked()).toEqual(['chip', 'node', 'level-bar', 'load-text']);
     });

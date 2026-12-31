@@ -89,7 +89,7 @@ The unit after a main reading has one style, in `src/styles.scss`: `.kip-degree`
 - Put the symbol inside the value's element: its size follows the value's.
 - It takes the dim shade of the widget's colour. Zones colour the value, never the symbol. A widget, or a part of one, with its own colour sets `--kip-unit-color`.
 - A symbol in its own SVG `<text>`: `SvgValueLayout`. The width of a symbol, in a calculation: `unitWidthEm()`.
-- Numbers are written as the language of the browser does (`1,234.5`, `1 234,5`): `<widget-value>` and the gauges do it, and `formatNumber()` (`text/number-format.util.ts`) elsewhere. A power of an electrical widget goes to kW from 1000 W up (`power` on `<widget-value>`), but stays in watts beside the maximum it is compared to.
+- Numbers are written as the language of the browser does (`1,234.5`, `1 234,5`): `<widget-value>` and the gauges do it, and `formatNumber()` (`text/number-format.util.ts`) elsewhere. Coordinates keep a point in every language, to compare and copy between devices. A power of an electrical widget goes to kW from 1000 W up (`power` on `<widget-value>`), but stays in watts beside the maximum it is compared to.
 - Units inside small detail lines ("12.3 A · 160 W") stay plain text: `<widget-details>` does it, and `plainUnit` on `<widget-value>`.
 
 ## Spacing and text size

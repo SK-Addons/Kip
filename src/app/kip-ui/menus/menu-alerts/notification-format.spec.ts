@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { UnitsService } from '../../../core/data/units.service';
+import { formatNumber as n } from '../../../widget-kit/text/number-format.util';
 import { formatDirection, formatDuration, formatMeasure, formatPosition, formatTime } from './notification-format';
 
 const MINUTE = 60_000;
@@ -30,7 +31,7 @@ describe('notification formats', () => {
   });
 
   it('gives a measure the decimals its size needs, and a direction three digits', () => {
-    expect([0.336, -3.24, 11.62, 100.4].map(formatMeasure)).toEqual(['0.34', '-3.2', '11.6', '100']);
+    expect([0.336, -3.24, 11.62, 100.4].map(formatMeasure)).toEqual([n(0.34, 2), n(-3.2, 1), n(11.6, 1), '100']);
     expect([48.2, 359.7, 0].map(formatDirection)).toEqual(['048', '000', '000']);
   });
 });

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { of } from 'rxjs';
+import { formatNumber } from '../../../widget-kit/text/number-format.util';
 import { WidgetHistoryChartDialogComponent } from './widget-history-chart-dialog.component';
 import { ThemeService } from '../../../core/theme/theme.service';
 import { WidgetHistorySeriesService } from '../../../core/history/widget-history-series.service';
@@ -436,6 +437,13 @@ describe('WidgetHistoryChartDialogComponent', () => {
 
     await vi.waitFor(() => expect(valuesOfMock).toHaveBeenCalledWith(seriesDefinitions[1], 'PT8H'));
     expect(concreteSeriesMock).toHaveBeenCalledWith(seriesDefinitions[0], 'PT8H');
+  });
+
+  it('writes the numbers of the axes as the browser does, without the noise of their calculation', () => {
+    const tick = (value: number, unit: string) => (component as unknown as { formatAxisTick: (value: number, unit: string) => string }).formatAxisTick(value, unit);
+    expect(tick(0.1 + 0.2, 'kW')).toBe(`${formatNumber(0.3, 1)} kW`);
+    expect(tick(0.0005, 'kW')).toBe(`${formatNumber(0.0005, 4)} kW`);
+    expect(tick(40, '%')).toBe('40%');
   });
 
   it('builds AC scales with frequency on the left axis', () => {

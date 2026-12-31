@@ -4,6 +4,7 @@ import { DataService } from '../../../../core/data/data.service';
 import { UnitsService } from '../../../../core/data/units.service';
 import type { IEmergency } from '../../../../core/notifications/emergency';
 import { NO_READING, type Reading } from '../../../../widget-kit/runtime/widget-reading';
+import { formatNumber as n } from '../../../../widget-kit/text/number-format.util';
 import { fakeEmergency, fakeNotification, NO_SITUATION, type FakeNotification } from '../../../../../test-helpers/notification.test-helper';
 import { emergencyView, type IEmergencySource, type IEmergencyView } from './emergency-view';
 
@@ -43,12 +44,12 @@ describe('emergencyView', () => {
     it('says the essentials: who, what, where and in how long', () => {
       const shows = show();
       expect(shows).toMatchObject({ icon: 'directions_boat', heading: 'Blue Heron', title: 'Fire', turn: null, eta: { time: '3 min', speed: '' }, facts: [], position: [] });
-      expect(figures(shows)).toEqual(['Bearing 048°', 'Distance 0.30 nm']);
+      expect(figures(shows)).toEqual(['Bearing 048°', `Distance ${n(0.3, 2)} nm`]);
     });
 
     it('adds the detail once large: the way to turn, and what is said on the radio', () => {
       const shows = show({}, {}, { large: true });
-      expect(shows).toMatchObject({ turn: { angle: 96.4, text: '96° to starboard' }, eta: { time: '3 min', speed: 'at 2.1 kn' }, readOut: false, updates: false });
+      expect(shows).toMatchObject({ turn: { angle: 96.4, text: '96° to starboard' }, eta: { time: '3 min', speed: `at ${n(2.1, 1)} kn` }, readOut: false, updates: false });
       expect(facts(shows)).toEqual([
         'Call sign: VE4GHJ', 'MMSI: 316 000 002', `Position: ${POSITION.join('\n')}`, 'Since: 07:21 UTC', 'Type: Pleasure craft, 11 m'
       ]);
@@ -115,17 +116,17 @@ describe('emergencyView', () => {
 
     it('goes back to who fell overboard: the way to the place, at once', () => {
       const shows = view({ path: 'notifications.mob' }, { vessel: kestrel, lastKnown: true, ...way });
-      expect(figures(shows)).toEqual(['Bearing 048°', 'Distance 0.30 nm']);
-      expect(shows).toMatchObject({ heading: 'Man overboard', turn: { text: '96° to starboard' }, eta: { speed: 'at 2.1 kn' }, readOut: false, updates: false });
+      expect(figures(shows)).toEqual(['Bearing 048°', `Distance ${n(0.3, 2)} nm`]);
+      expect(shows).toMatchObject({ heading: 'Man overboard', turn: { text: '96° to starboard' }, eta: { speed: `at ${n(2.1, 1)} kn` }, readOut: false, updates: false });
       expect(facts(shows)).toEqual(['Vessel: Kestrel', 'Call sign: VA2ABC', 'MMSI: 316 000 000', `Last known: ${POSITION.join('\n')}`, 'Since: 07:21 UTC']);
     });
 
     it.each([
-      ['fire', [], ['Course 308°', 'Speed 2.1 kn'], []],
-      ['flooding', [], ['Course 308°', 'Speed 2.1 kn'], ['Heel: 18° to port']],
-      ['listing', ['Heel 18° to port'], ['Heel 18° to port'], ['Course: 308°', 'Speed: 2.1 kn']],
-      ['grounding', ['Depth 1.2 m'], ['Depth 1.2 m'], []],
-      ['adrift', ['Drift 2.1 kn', 'Toward 308°'], ['Drift 2.1 kn', 'Toward 308°'], ['Wind: 347°, 18.4 kn']]
+      ['fire', [], ['Course 308°', `Speed ${n(2.1, 1)} kn`], []],
+      ['flooding', [], ['Course 308°', `Speed ${n(2.1, 1)} kn`], ['Heel: 18° to port']],
+      ['listing', ['Heel 18° to port'], ['Heel 18° to port'], ['Course: 308°', `Speed: ${n(2.1, 1)} kn`]],
+      ['grounding', [`Depth ${n(1.2, 1)} m`], [`Depth ${n(1.2, 1)} m`], []],
+      ['adrift', [`Drift ${n(2.1, 1)} kn`, 'Toward 308°'], [`Drift ${n(2.1, 1)} kn`, 'Toward 308°'], [`Wind: 347°, ${n(18.4, 1)} kn`]]
     ])('measures what %s is about at the first call, then what changes', (type, firstCall, updates, others) => {
       expect(figures(show(type))).toEqual(firstCall);
       const shows = show(type, { large: true });
@@ -144,10 +145,10 @@ describe('emergencyView', () => {
     it('shows the number of the path when it is none of the known types, else what changes', () => {
       const reading: Reading<unknown> = { ...NO_READING, value: 0.34, unit: 'm' };
       const more = { reading, pathName: 'Bilge level' };
-      expect(show('tanks.bilge', more)).toMatchObject({ heading: 'Bilge level', untyped: true, figures: [{ label: '', value: '0.34' }] });
-      expect(figures(show('tanks.bilge', more, { message: 'High water' }))).toEqual(['Bilge level 0.34 m']);
-      expect(figures(show('tanks.bilge', { ...more, large: true }, { message: 'High water' }))).toEqual(['Bilge level 0.34 m']);
-      expect(figures(show('tanks.bilge', { large: true }))).toEqual(['Course 308°', 'Speed 2.1 kn']);
+      expect(show('tanks.bilge', more)).toMatchObject({ heading: 'Bilge level', untyped: true, figures: [{ label: '', value: n(0.34, 2) }] });
+      expect(figures(show('tanks.bilge', more, { message: 'High water' }))).toEqual([`Bilge level ${n(0.34, 2)} m`]);
+      expect(figures(show('tanks.bilge', { ...more, large: true }, { message: 'High water' }))).toEqual([`Bilge level ${n(0.34, 2)} m`]);
+      expect(figures(show('tanks.bilge', { large: true }))).toEqual(['Course 308°', `Speed ${n(2.1, 1)} kn`]);
       expect(figures(show('tanks.bilge', { reading: { ...reading, value: 'high' } }))).toEqual([]);
     });
   });

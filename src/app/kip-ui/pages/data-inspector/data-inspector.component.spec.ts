@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject } from 'rxjs';
+import { formatNumber as n } from '../../../widget-kit/text/number-format.util';
 import { DataInspectorComponent } from './data-inspector.component';
 import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
@@ -65,13 +66,13 @@ describe('DataInspectorComponent', () => {
     const details: HTMLElement = fixture.nativeElement.querySelector('path-details');
     expect(details.querySelector('.title')?.textContent?.trim()).toBe('Start battery voltage');
     const sources = [...details.querySelectorAll('.source')] as HTMLElement[];
-    expect(sources.map(s => s.querySelector('.source-value')?.textContent?.trim())).toEqual(['12.7 V', '12.8 V']);
+    expect(sources.map(s => s.querySelector('.source-value')?.textContent?.trim())).toEqual([`${n(12.7, 1)} V`, `${n(12.8, 1)} V`]);
     expect(sources[1].classList.contains('kip-stale-mask')).toBe(true);
     expect(details.querySelector('.stale-line')?.textContent).toContain('1 of 2 sources stale');
 
     component().setUnit('mV');
     fixture.detectChanges();
-    expect(details.querySelector('.source-value')?.textContent?.trim()).toBe(`${(12700).toLocaleString()} mV`);
+    expect(details.querySelector('.source-value')?.textContent?.trim()).toBe(`${n(12700, 0)} mV`);
   });
 
   /** The width of the table, as its resize observer gives it. */
