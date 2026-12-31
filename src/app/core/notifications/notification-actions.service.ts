@@ -24,6 +24,6 @@ export class NotificationActionsService {
     const ids = items.map(({ value }) => value.id).filter(id => id !== undefined);
     const results = await Promise.all(ids.map(id => this.api[action](id)));
     const refused = results.find(result => !result.ok);
-    if (refused) this.toast.show(`${label} failed: ${refused.error.message}`, 5000, true, 'problem');
+    if (refused) this.toast.error(`${label} failed: ${refused.error.message}`);
   }
 }

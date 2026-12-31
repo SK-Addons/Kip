@@ -37,7 +37,8 @@ describe('ConfigurationsTabComponent', () => {
   };
   const openShellDialog = vi.fn();
   const sheetOpen = vi.fn();
-  const toastShow = vi.fn();
+  const toastError = vi.fn();
+  const toastCompleted = vi.fn();
 
   /** The action the bottom sheet closes with. */
   const chooseInSheet = (key: string | undefined) => sheetOpen.mockReturnValue({ afterDismissed: () => of(key) });
@@ -51,7 +52,7 @@ describe('ConfigurationsTabComponent', () => {
         { provide: DataService, useValue: { dataStreamLost: lost } },
         { provide: DialogService, useValue: { openShellDialog } },
         { provide: MatBottomSheet, useValue: { open: sheetOpen } },
-        { provide: ToastService, useValue: { show: toastShow } }
+        { provide: ToastService, useValue: { error: toastError, completed: toastCompleted } }
       ]
     });
     const fixture = TestBed.createComponent(ConfigurationsTabComponent);
@@ -102,7 +103,7 @@ describe('ConfigurationsTabComponent', () => {
     const [, options] = sheetOpen.mock.calls[0];
     expect(options.data.actions.map(({ key }: { key: string }) => key)).toEqual(['open', 'rename', 'duplicate', 'delete', 'download']);
     expect(config.openProfile).toHaveBeenCalledWith('p-2');
-    expect(toastShow).toHaveBeenCalledWith('“Race” opened.', 3000, true, 'confirmation');
+    expect(toastCompleted).toHaveBeenCalledWith('“Race” opened.');
   });
 
   it('CF-B2 gives the open profile no Open and no Delete', async () => {
@@ -126,7 +127,7 @@ describe('ConfigurationsTabComponent', () => {
 
     expect(openShellDialog.mock.calls[0][0]).toMatchObject({ title: 'Delete “Race”?', action: 'Delete', focusAction: true });
     expect(config.deleteProfile).toHaveBeenCalledWith('p-2');
-    expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('could not be saved'), 0, false, 'problem');
+    expect(toastError).toHaveBeenCalledWith('Changes not saved. Check the connection and try again.');
   });
 
   it('CF-B3 makes a new profile from what is chosen: None, the templates, Demo', async () => {
@@ -195,7 +196,7 @@ describe('ConfigurationsTabComponent', () => {
 
       expect(config.refreshProfiles).toHaveBeenCalled();
       expect(config.uploadProfile).toHaveBeenCalledWith(JSON.parse(kip5), 'Race', 'keep-both');
-      await vi.waitFor(() => expect(toastShow).toHaveBeenCalledWith('“Race 2” uploaded and opened.', 3000, true, 'confirmation'));
+      await vi.waitFor(() => expect(toastCompleted).toHaveBeenCalledWith('“Race 2” uploaded and opened.'));
     });
 
     it.each([
@@ -225,7 +226,7 @@ describe('ConfigurationsTabComponent', () => {
 
     expect(config.readProfile).toHaveBeenCalledWith('p-2');
     expect((click.mock.instances[0] as unknown as HTMLAnchorElement).download).toBe('Race.json');
-    expect(toastShow).toHaveBeenCalledWith('Race.json downloaded.', 3000, true, 'confirmation');
+    expect(toastCompleted).toHaveBeenCalledWith('Race.json downloaded.');
     click.mockRestore();
   });
 

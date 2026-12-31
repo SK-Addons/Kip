@@ -260,8 +260,8 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
 
   private warnIfRemoteDataDisabled(): void {
     if (!this.localConfig.unsubscribeRemoteSources()) return;
-    this.toast.show(
-      'AIS data is turned off for this display. To see radar targets, turn on "Receive other vessels" in Options › Connection.', 0, false, 'issue'
+    this.toast.warning(
+      'This device does not receive other vessels. Turn on “Receive other vessels” in Options › Connection.'
     );
   }
 

@@ -81,7 +81,7 @@ describe('config rules', () => {
     expect(examineUpload({ name: ' Race ', ...config('a') })).toEqual({ kind: 'current', config: config('a'), name: 'Race' });
     expect(examineUpload({ ...config('a'), app: { configVersion: 12 } })).toMatchObject({ kind: 'older', name: null });
     expect(examineUpload({ ...config('a'), app: { configVersion: 99 } })).toEqual({ kind: 'unusable', why: expect.stringContaining('newer'), reason: 'newer' });
-    expect(examineUpload({ hello: 'world' })).toEqual({ kind: 'unusable', why: expect.stringContaining('not a KIP configuration'), reason: 'not-kip' });
+    expect(examineUpload({ hello: 'world' })).toEqual({ kind: 'unusable', why: expect.stringContaining('not a valid configuration'), reason: 'not-kip' });
     expect(examineUpload({ ...config('a'), app: { configVersion: 10 } })).toMatchObject({ kind: 'unusable', reason: 'too-old' });
   });
 

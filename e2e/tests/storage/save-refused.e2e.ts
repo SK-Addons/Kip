@@ -17,7 +17,7 @@ test.afterEach(async () => { await admin.dispose(); });
  */
 async function expectSaveRefused(page: Page): Promise<void> {
   const { before } = await changeSpeedUnit(page);
-  await expect(toast(page, /no longer lets you save|cannot save/)).toBeVisible();
+  await expect(toast(page, /can no longer save|cannot save/)).toBeVisible();
 
   await page.reload();
   await expect(await speedUnit(page)).toHaveText(before);

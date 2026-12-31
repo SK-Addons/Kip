@@ -9,13 +9,12 @@ import { ToastService } from '../ui/toast.service';
 describe('SignalkRequestsService', () => {
   let service: SignalkRequestsService;
   let fromServer: Subject<ISignalKDeltaMessage>;
-  let dismissed: Subject<void>;
   let answers: skRequest[];
   const publishDelta = vi.fn();
-  const show = vi.fn();
+  const error = vi.fn();
   const answer = (requestId: string | null, statusCode: number, message?: string) =>
     fromServer.next({ requestId, state: statusCode === 202 ? 'PENDING' : 'COMPLETED', statusCode, message } as ISignalKDeltaMessage);
-  const shown = () => show.mock.calls.map(([text]) => text);
+  const shown = () => error.mock.calls.map(([text]) => text);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -23,14 +22,10 @@ describe('SignalkRequestsService', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     fromServer = new Subject();
-    show.mockImplementation(() => {
-      dismissed = new Subject();
-      return { afterDismissed: () => dismissed };
-    });
     TestBed.configureTestingModule({
       providers: [
         { provide: SignalKDeltaService, useValue: { subscribeRequestUpdates: () => fromServer, publishDelta } },
-        { provide: ToastService, useValue: { show } }
+        { provide: ToastService, useValue: { error } }
       ]
     });
     service = TestBed.inject(SignalkRequestsService);
@@ -51,16 +46,15 @@ describe('SignalkRequestsService', () => {
 
     it.each([
       [400, 'Bad value', 'Toggle Widget Lights: Bad value'],
-      [403, undefined, 'Toggle Widget Lights: 403 - DENIED'],
+      [403, undefined, 'Toggle Widget Lights: you are not allowed to send commands.'],
       [405, 'PUT not supported for lights.state', 'Toggle Widget Lights: PUT not supported for lights.state'],
-      [405, undefined, 'Toggle Widget Lights: 405 - The server does not support the request.'],
+      [405, undefined, 'Toggle Widget Lights: this command is not supported.'],
       [502, 'No answer from the device', 'Toggle Widget Lights: No answer from the device'],
-      [418, undefined, 'Toggle Widget Lights: 418 - Unknown status']
+      [418, undefined, 'Toggle Widget Lights: the command was refused.']
     ])('tells the user once that it was refused: %i %s', (statusCode, message, expected) => {
       answer(send(), statusCode, message);
 
       expect(shown()).toEqual([expect.stringContaining(expected)]);
-      expect(show).toHaveBeenCalledWith(expect.any(String), 0, false, 'problem');
       expect(answers).toHaveLength(1);
     });
 
@@ -70,7 +64,7 @@ describe('SignalkRequestsService', () => {
       answer(slow, 202);
       answer(slow, 200);
 
-      expect(show).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
     });
 
     it('tells a refusal that comes after some time', () => {
@@ -80,31 +74,30 @@ describe('SignalkRequestsService', () => {
 
       expect(shown()).toEqual(['Toggle Widget Lights: No answer from the device']);
     });
-
-    it('does not show again a refusal that is on the screen, until it is closed', () => {
-      answer(send(), 405);
-      answer(send(), 405);
-      expect(show).toHaveBeenCalledTimes(1);
-
-      dismissed.next();
-      answer(send(), 405);
-      expect(show).toHaveBeenCalledTimes(2);
-    });
   });
 
   it('leaves the refusal of another command to who asked', () => {
     answer(service.putRequest('self.lights.state', true, 'widget-1'), 403);
 
-    expect(show).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
     expect(answers).toEqual([expect.objectContaining({ statusCode: 403 })]);
   });
 
   it.each([
     [400, 'Bad value', 'Bad value'],
-    [502, 'No answer', 'Unknown Request Status Code received: 502 - Something went wrong carrying out the request on the server. - No answer']
+    [502, 'No answer', 'No answer'],
+    [502, undefined, 'The command failed.'],
+    [418, undefined, 'The command was refused.']
   ])('tells the user a refusal no caller handles: %i', (statusCode, message, expected) => {
     answer(service.putRequest('self.lights.state', true, 'widget-1'), statusCode, message);
 
     expect(shown()).toEqual([expected]);
+  });
+
+  it('keeps an answer to an unknown request out of the screen', () => {
+    answer('someone-else', 400, 'Bad value');
+
+    expect(error).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalled();
   });
 });

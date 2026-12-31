@@ -8,6 +8,7 @@ import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.direct
 import { SignalkRequestsService } from '../../core/signalk/signalk-requests.service';
 import { UnitsService } from '../../core/data/units.service';
 import { DataService } from '../../core/data/data.service';
+import { ToastService } from '../../core/ui/toast.service';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 
 describe('WidgetAutopilotComponent', () => {
@@ -65,6 +66,8 @@ describe('WidgetAutopilotComponent', () => {
     subscribePath: vi.fn(() => EMPTY)
   };
 
+  const toastMock = { error: vi.fn() };
+
   beforeEach(async () => {
     runtimeOptions.autopilot.apiVersion = 'v2';
     runtimeOptions.autopilot.headingDirectionTrue = false;
@@ -73,6 +76,8 @@ describe('WidgetAutopilotComponent', () => {
     streamsMock.observe.mockClear();
     observers.clear();
     data = new FakeWidgetData({});
+    requestsMock.putRequest.mockClear();
+    toastMock.error.mockClear();
     Object.values(autopilotMock).forEach(mock => mock.mockClear());
 
     TestBed.configureTestingModule({
@@ -82,7 +87,8 @@ describe('WidgetAutopilotComponent', () => {
         { provide: SignalkRequestsService, useValue: requestsMock },
         { provide: AutopilotApiClientService, useValue: autopilotMock },
         { provide: UnitsService, useValue: unitsMock },
-        { provide: DataService, useValue: dataMock }
+        { provide: DataService, useValue: dataMock },
+        { provide: ToastService, useValue: toastMock }
       ]
     });
 
@@ -121,6 +127,16 @@ describe('WidgetAutopilotComponent', () => {
     again.startWidget();
     again.startWidget();
     expect(requestsMock.subscribeRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells a command V1 does not know, and sends nothing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    runtimeOptions.autopilot.apiVersion = 'v1';
+
+    await (component as unknown as { buildAndSendCommand(cmd: string): Promise<void> }).buildAndSendCommand('gybe');
+
+    expect(toastMock.error).toHaveBeenCalledTimes(1);
+    expect(requestsMock.putRequest).not.toHaveBeenCalled();
   });
 
   it('reads the v1 mode on the state path', () => {

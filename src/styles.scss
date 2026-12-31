@@ -97,6 +97,10 @@
   /* The waves around an AIS vessel that may collide: one for a low risk, two for a high one. */
   --kip-ais-risk-low-color: var(--kip-yellow-color);
   --kip-ais-risk-high-color: var(--kip-zone-alarm-color);
+  /* The icons of the toasts, filled shapes: brighter than the roles for text where those are pale or dark. */
+  --kip-toast-error-color: #{map.get(dark.$primary-palette, error, 60)};
+  --kip-toast-warning-color: var(--mat-sys-tertiary);
+  --kip-toast-completed-color: var(--kip-green-color);
   --kip-state-tint-strength: 20%; /* zone colour over the card of a notification or zone row */
 }
 
@@ -140,6 +144,9 @@ body.light-theme {
   --kip-zone-emergency-color: #{light.$zone-emergency};
   --kip-ais-risk-low-color: var(--kip-yellow-color);
   --kip-ais-risk-high-color: var(--kip-zone-alarm-color);
+  --kip-toast-error-color: var(--mat-sys-error);
+  --kip-toast-warning-color: #{map.get(dark.$tertiary-palette, 70)};
+  --kip-toast-completed-color: var(--kip-green-color);
   --kip-state-tint-strength: 10%; /* zone colour over the card of a notification or zone row */
 }
 
@@ -185,6 +192,9 @@ body.night-theme {
   /* Both in the brightest red: only their number tells the risk. */
   --kip-ais-risk-low-color: var(--kip-zone-emergency-color);
   --kip-ais-risk-high-color: var(--kip-zone-emergency-color);
+  --kip-toast-error-color: var(--mat-sys-error);
+  --kip-toast-warning-color: var(--mat-sys-on-primary-container);
+  --kip-toast-completed-color: var(--mat-sys-on-surface);
   --kip-state-tint-strength: 12%; /* zone colour over the card of a notification or zone row */
 }
 
@@ -266,18 +276,25 @@ html {
   ));
 
   @include mat.theme-overrides(night.$scheme);
-
-  // A toast is a dark surface too: Material's inverse surface would be the brightest area of the screen.
-  @include mat.snack-bar-overrides((
-    container-color: var(--mat-sys-surface-container-highest),
-    supporting-text-color: var(--mat-sys-on-surface),
-    button-color: var(--mat-sys-primary),
-  ));
 }
 
-// A toast in the middle of the screen (`ToastService`).
-.cdk-overlay-pane:has(> .kip-toast-centered) {
-  align-self: center;
+// A toast is a surface of the theme, as KIP's cards: Material's inverse surface would light up a dark screen.
+.mat-mdc-snack-bar-container {
+  @include mat.snack-bar-overrides((
+    container-color: var(--mat-sys-surface-bright),
+    container-shape: var(--mat-sys-corner-medium),
+    supporting-text-color: var(--mat-sys-on-surface-variant),
+    button-color: var(--mat-sys-primary),
+  ));
+
+  .mat-mdc-snackbar-surface {
+    border: 1px solid var(--mat-sys-outline-variant);
+  }
+}
+
+// A toast that tells the state of KIP itself (`ToastService`): its middle at 30% of the screen's height, never above its top.
+.cdk-overlay-pane:has(> .kip-toast-state) {
+  transform: translateY(max(0px, 30vh - 50%));
 }
 
 // Unit symbol after a value, in HTML or SVG: put it inside the value's element (or beside it, in an

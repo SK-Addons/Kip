@@ -4,8 +4,8 @@ import { LocalConfigService } from '../local-config.service';
 import { deviceSettingsOf } from './upgrade-config.util';
 import type { IConfig } from '../../interfaces/app-settings.interfaces';
 
-const NOT_UPGRADED = '[Upgrade] Your configuration was not upgraded and has not changed. Reload KIP to try again.';
-const TEMPLATES_NOT_UPGRADED = '[Upgrade] Global\'s configurations were not all made templates, and yours has not changed. Reload KIP to try again.';
+const NOT_UPGRADED = '[Upgrade] Your configuration was not upgraded and has not changed. Restart the app or this device to try again.';
+const TEMPLATES_NOT_UPGRADED = '[Upgrade] Global\'s configurations were not all made templates, and yours has not changed. Restart the app or this device to try again.';
 
 /**
  * Runs the upgrade from KIP 3 and 4 that the startup's questions accepted (E9, CF-U1), on its screen: `ConfigService`

@@ -69,7 +69,7 @@ test('E7 device access denied from the Sign-in section: a toast says so, and the
 
   await admin.answerAccessRequest(clientId, 'denied');
 
-  await expect(page.locator('.mat-mdc-snack-bar-container')).toContainText('denied');
+  await expect(page.locator('.mat-mdc-snack-bar-container')).toContainText('refused');
   await expect(action(page, 'request-device-access')).toBeVisible();
 });
 

@@ -73,19 +73,18 @@ export class AppComponent {
   private readonly activationPrompt = computed(() =>
     activationPromptMessage([...this.startupNeeds(), ...this._activation.waiting()], this.isTouchDevice)
   );
-  /** Why the connection fails, with the count of retries, until it is back; null while it is good. */
-  private readonly connectionProblem = toSignal(this._connectionStateMachine.status$.pipe(
+  /** Whether the connection fails, until it is back. */
+  private readonly connectionFailed = toSignal(this._connectionStateMachine.status$.pipe(
     filter(({ state }) => CONNECTION_FAILED.has(state) || CONNECTION_GOOD.has(state)), // the other states are steps
-    map(({ state, message }) => CONNECTION_FAILED.has(state) ? message : null)
-  ), { initialValue: null });
+    map(({ state }) => CONNECTION_FAILED.has(state))
+  ), { initialValue: false });
   /** The message that stays now: a failed connection comes before the touch. */
   private readonly pinnedMessage = computed<PinnedToast | null>(() => {
     // Without a session, the startup screen tells what happens.
-    const problem = this.sessionInjector() ? this.connectionProblem() : null;
-    if (problem) return { message: problem, severity: 'disconnected', closable: true };
+    if (this.sessionInjector() && this.connectionFailed()) return { message: 'Trying to reconnect…', severity: 'disconnected', closable: true };
     const prompt = this.activationPrompt();
     // Without a close button: any touch takes it away.
-    return prompt ? { message: prompt, severity: 'issue', closable: false } : null;
+    return prompt ? { message: prompt, severity: 'info', closable: false } : null;
   });
   /** The severity of the message pinned last, which tells the two messages apart. */
   private pinnedSeverity: ToastSeverity | null = null;
@@ -93,7 +92,7 @@ export class AppComponent {
   constructor() {
     this._destroyRef.onDestroy(blockBrowserSwipes());
 
-    // One toast for a lost connection, its text following the retries, and one for everything that waits for a touch.
+    // One toast for a lost connection, however many retries follow, and one for everything that waits for a touch.
     effect(() => {
       const pinned = this.pinnedMessage();
       untracked(() => this.showPinned(pinned));

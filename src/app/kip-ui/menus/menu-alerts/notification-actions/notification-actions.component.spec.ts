@@ -16,7 +16,7 @@ describe('NotificationActionsComponent (NT-6)', () => {
   const phone = new BehaviorSubject<BreakpointState>({ matches: false, breakpoints: {} });
   const done = () => Promise.resolve({ ok: true as const, statusCode: 200, data: null });
   const api = { silence: vi.fn(done), acknowledge: vi.fn(done), clear: vi.fn(done) };
-  const toast = { show: vi.fn() };
+  const toast = { error: vi.fn() };
   const EMERGENCY: FakeNotification = { path: 'notifications.mob', value: { state: 'emergency', message: 'Person overboard', status: { ...NOTIFICATION_STATUS, canClear: true } } };
 
   beforeEach(() => {
@@ -96,10 +96,10 @@ describe('NotificationActionsComponent (NT-6)', () => {
     const { value: { id } } = show();
     press('Silence');
     expect(api.silence).toHaveBeenCalledWith(id);
-    expect(toast.show).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
 
     press('Acknowledge');
-    await vi.waitFor(() => expect(toast.show).toHaveBeenCalledWith('Acknowledge failed: Alarm already acknowledged!', 5000, true, 'problem'));
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith('Acknowledge failed: Alarm already acknowledged!'));
   });
 
   it('clears a notification at once, and an emergency after a confirmation', () => {

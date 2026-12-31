@@ -20,7 +20,8 @@ describe('DeviceAccessService', () => {
   };
   const localConfig = { kipUUID: () => 'kip-1', deviceName: signal('Mast'), setDevice: vi.fn() };
   const dialogs = { openRenameDeviceDialog: vi.fn() };
-  const toast = { show: vi.fn() };
+  const notice = { dismiss: vi.fn() };
+  const toast = { error: vi.fn(), warning: vi.fn(() => notice) };
   let service: DeviceAccessService;
 
   beforeEach(() => {
@@ -48,7 +49,8 @@ describe('DeviceAccessService', () => {
 
     expect(localConfig.setDevice).toHaveBeenCalledExactlyOnceWith({ deviceName: 'Helm' });
     expect(auth.requestDeviceAccess).toHaveBeenCalledWith('kip-1', 'Helm');
-    expect(toast.show).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 
   it('U-A7 D20 gives the device the name of the request approved, which may be an earlier one\'s', async () => {
@@ -77,7 +79,8 @@ describe('DeviceAccessService', () => {
     expect(dialogs.openRenameDeviceDialog).toHaveBeenCalledWith('Helm');
     expect(auth.requestDeviceAccess).toHaveBeenCalledWith('kip-1', 'Helm');
     expect(localConfig.setDevice).toHaveBeenCalledExactlyOnceWith({ deviceName: 'Helm' });
-    expect(toast.show).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 
   it('U-A6 Cancel keeps the old name and sends nothing', async () => {
@@ -125,27 +128,33 @@ describe('DeviceAccessService', () => {
 
   it('U-A4 U-A6 follows a new name sent earlier that still decides, instead of sending another', async () => {
     auth.waitingAccessRequestName.mockResolvedValue('Helm');
-    auth.followDeviceAccessRequest.mockResolvedValue({ outcome: 'approved', approvedName: 'Helm' });
+    let answer: (result: IDeviceAccessResult | null) => void = () => undefined;
+    auth.followDeviceAccessRequest.mockReturnValue(new Promise(resolve => answer = resolve));
 
-    await service.rename('Deck');
+    const renamed = service.rename('Deck');
+    await vi.waitFor(() => expect(toast.warning).toHaveBeenCalledExactlyOnceWith('The name “Helm” is already waiting for approval.'));
+    expect(notice.dismiss).not.toHaveBeenCalled();
+    answer({ outcome: 'approved', approvedName: 'Helm' });
+    await renamed;
+
+    expect(notice.dismiss).toHaveBeenCalledOnce();
 
     expect(dialogs.openRenameDeviceDialog).not.toHaveBeenCalled();
     expect(auth.requestDeviceAccess).not.toHaveBeenCalled();
     expect(auth.followDeviceAccessRequest).toHaveBeenCalledWith('kip-1');
-    expect(toast.show.mock.calls[0][0]).toContain('"Helm" was sent already');
     expect(localConfig.setDevice).toHaveBeenCalledExactlyOnceWith({ deviceName: 'Helm' });
   });
 
   it.each([
-    ['denied', 'denied the new name'],
-    ['failed', 'no longer has its request']
+    ['denied', 'refused the new name'],
+    ['failed', 'not accepted']
   ] as const)('U-A6 E8 keeps the old name when the request is %s, and says why', async (outcome, message) => {
     auth.requestDeviceAccess.mockResolvedValue({ outcome, approvedName: null });
 
     await service.rename('Helm');
 
     expect(localConfig.setDevice).not.toHaveBeenCalled();
-    expect(toast.show.mock.calls[0][0]).toContain(message);
+    expect(toast.error.mock.calls[0][0]).toContain(message);
   });
 
   it('U-A6 follows again, at the start of the session, the request of a new name, and says when it was denied meanwhile', async () => {
@@ -156,7 +165,7 @@ describe('DeviceAccessService', () => {
     expect(auth.followDeviceAccessRequest).toHaveBeenCalledWith('kip-1');
     expect(auth.requestDeviceAccess).not.toHaveBeenCalled();
     expect(dialogs.openRenameDeviceDialog).not.toHaveBeenCalled();
-    expect(toast.show.mock.calls[0][0]).toContain('denied the new name');
+    expect(toast.error.mock.calls[0][0]).toContain('refused the new name');
   });
 
   it('U-A6 follows nothing at the start of a session that is not a device', async () => {

@@ -75,12 +75,12 @@ export class WidgetEditService {
     } catch (error) {
       this._isOpen = false;
       console.error('[WidgetEditService] Failed to load the options dialog', error);
-      this._toast.show('The options could not be loaded. Please try again.', 0, false, 'problem');
+      this._toast.error('The options could not be loaded. Try again.');
       return;
     }
     if (!dialog) {
       this._isOpen = false;
-      this._toast.show(`${definition?.name ?? 'This widget'} has no options.`);
+      this._toast.info(`${definition?.name ?? 'This widget'} has no options.`);
       return;
     }
     dialog.afterClosed().subscribe(saved => {

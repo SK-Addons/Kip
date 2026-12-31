@@ -498,7 +498,7 @@ export class AuthenticationService {
    * KIP can tell the user, also after a reload. Reading it clears it.
    *
    * @returns Whether device access just ended.
-   * @example if (auth.consumeDeviceAccessEnded()) toast.show('Device access ended…');
+   * @example if (auth.consumeDeviceAccessEnded()) toast.announce('Device access ended…');
    */
   public consumeDeviceAccessEnded(): boolean {
     const ended = sessionStorage.getItem(DEVICE_ACCESS_ENDED_KEY) !== null;

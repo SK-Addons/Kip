@@ -24,35 +24,28 @@ export function autoNightModeCheck(): (stillWanted: () => boolean) => Promise<bo
   const derivedData = inject(DerivedDataService);
 
   /** Asks to turn on what the plugin lacks. Resolves to true once it is on. */
-  const askToTurnOnSun = ({ plugin, pluginOn, sunOn }: Extract<TSunDataState, { status: 'to-turn-on' }>, stillWanted: () => boolean): Promise<boolean> => {
+  const askToTurnOnSun = async ({ plugin, pluginOn, sunOn }: Extract<TSunDataState, { status: 'to-turn-on' }>, stillWanted: () => boolean): Promise<boolean> => {
     let message: string;
     if (!pluginOn && !sunOn) {
-      message = "To enable Automatic Night Mode, the Derived Data plugin must be enabled and the environment.sun path must be set to true. Do you wish to enable the plugin and activate the path?";
+      message = 'Automatic Night Mode needs the Derived Data plugin and its sun data. Turn them on?';
     } else if (!pluginOn) {
-      message = "To enable Automatic Night Mode, the Derived Data plugin must be enabled. Do you wish to enable the plugin?";
+      message = 'Automatic Night Mode needs the Derived Data plugin. Turn it on?';
     } else {
-      message = "To enable Automatic Night Mode, the environment.sun path in the Derived Data plugin must be activated. Do you wish to activate the path?";
+      message = 'Automatic Night Mode needs the sun data of the Derived Data plugin. Turn it on?';
     }
 
-    return new Promise<boolean>(resolve => {
-      const promptRef = toast.show(message, 0, false, 'issue', 'Ok');
-      promptRef.onAction().subscribe(() => {
-        void turnOnSun(plugin, stillWanted).then(resolve);
-      });
-      promptRef.afterDismissed().subscribe(dismissal => {
-        if (!dismissal.dismissedByAction) resolve(false);
-      });
-    });
+    return await toast.ask(message, 'OK') && turnOnSun(plugin, stillWanted);
   };
 
   const turnOnSun = async (plugin: ISignalkPlugin, stillWanted: () => boolean): Promise<boolean> => {
     const failure = await derivedData.turnOnSun(plugin);
     if (!stillWanted()) return false;
     if (failure !== null) {
-      toast.show(`Failed to enable and configure Derived Data plugin: ${failure}`, 0, false, 'problem');
+      console.error('[Auto Night Mode] The Derived Data plugin was not turned on', failure);
+      toast.error('The Derived Data plugin could not be turned on. Check it on the server.');
       return false;
     }
-    toast.show('Automatic Night Mode dependency enabled and configured.', 3000, true, 'confirmation');
+    toast.completed('The Derived Data plugin is on.');
     return true;
   };
 
@@ -66,17 +59,12 @@ export function autoNightModeCheck(): (stillWanted: () => boolean) => Promise<bo
     if (sun.status === 'ready') return true;
     if (sun.status === 'to-turn-on') return askToTurnOnSun(sun, stillWanted);
     if (sun.status === 'failed') {
-      toast.show(`Failed to validate Automatic Night Mode requirements: ${sun.message}`, 0, false, 'problem');
+      console.error('[Auto Night Mode] The Derived Data plugin could not be checked', sun.message);
+      toast.error('Automatic Night Mode could not be checked. Try again.');
     } else if (isAdmin) {
-      toast.show(
-        'Automatic Night Mode requires the Signal K Derived Data plugin. This requirement is missing and must be installed manually by the user.',
-        0,
-        false,
-        'problem'
-      );
+      toast.error('Automatic Night Mode needs the Derived Data plugin. Install it on the server.');
     } else {
-      const [lacks, action] = sun.status === 'disabled' ? ['enabled', 'enable'] : ['installed', 'install'];
-      toast.acknowledge(`Automatic Night Mode needs the Derived Data plugin, which is not ${lacks}. You are not an administrator: ask one to ${action} it.`);
+      toast.error(`Automatic Night Mode needs the Derived Data plugin. Ask an administrator to ${sun.status === 'disabled' ? 'turn it on' : 'install it'}.`);
     }
     return false;
   };

@@ -94,7 +94,7 @@ describe('sessionView', () => {
 
 describe('SettingsSessionComponent', () => {
   const request = vi.fn().mockResolvedValue('cancelled');
-  const show = vi.fn();
+  const error = vi.fn();
   const removeDeviceAccessToken = vi.fn();
   const setSignInExpected = vi.fn();
   const openSignInDialog = vi.fn().mockReturnValue(of(undefined));
@@ -112,7 +112,7 @@ describe('SettingsSessionComponent', () => {
         { provide: AuthenticationService, useValue: { session: signal(session), removeDeviceAccessToken, logout, cancelDeviceAccessRequest, requestedDeviceName: signal(requested) } },
         { provide: DeviceAccessService, useValue: { request } },
         { provide: LocalConfigService, useValue: { setSignInExpected, deviceName: signal('Mast') } },
-        { provide: ToastService, useValue: { show } },
+        { provide: ToastService, useValue: { error } },
         { provide: DialogService, useValue: { openSignInDialog, openDeviceAccessDialog } },
         { provide: SsoSignInService, useValue: { signIn: ssoSignIn } },
         { provide: ConnectionStateMachine, useValue: { dataStreamLost } },
@@ -178,7 +178,7 @@ describe('SettingsSessionComponent', () => {
 
     await click(fixture, 'request-device-access');
 
-    expect(show).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledTimes(1);
   });
 
   it.each([['sign-in', 'anonymous'], ['switch-user', 'user']] as const)('%s opens the sign-in dialog over KIP', async (action, kind) => {

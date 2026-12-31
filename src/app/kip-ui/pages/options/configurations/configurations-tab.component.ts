@@ -68,12 +68,12 @@ const REFUSALS: Record<TUploadRefusal, string> = {
 
 /** What a failed operation tells, by its outcome. */
 const FAILED: Partial<Record<TConfigOutcome, string>> = {
-  'name-required': 'A name is required.',
+  'name-required': 'Enter a name.',
   'name-taken': 'This name is already in use.',
-  'not-found': 'This item no longer exists. It may have been deleted on another device.',
-  unusable: 'This configuration cannot be used with this version of KIP.',
+  'not-found': 'This no longer exists. It may have been deleted on another device.',
+  unusable: 'This configuration does not work with this version of the app.',
   refused: 'You do not have permission to do this.',
-  failed: 'Your changes could not be saved. Check the connection to Signal K and try again.'
+  failed: 'Changes not saved. Check the connection and try again.'
 };
 
 /**
@@ -192,7 +192,7 @@ export class ConfigurationsTabComponent {
       case 'save-as-template': return this.tell(this.config.saveAsTemplate(row.id), `${name} saved as a template.`);
       case 'set-default':
       case 'update-default': return this.tell(this.config.setDefaultTemplate(row.id), `${name} is now the default template.`);
-      case 'remove-default': return this.tell(this.config.removeDefaultTemplate(), 'No default template: newcomers start empty.');
+      case 'remove-default': return this.tell(this.config.removeDefaultTemplate(), 'Default template removed. New users start empty.');
       case 'download': return this.download(row, templates);
       case 'rename': return this.rename(row, templates);
       case 'delete': return this.delete(row, templates);
@@ -201,7 +201,7 @@ export class ConfigurationsTabComponent {
 
   private async rename(row: IRow, templates: boolean): Promise<void> {
     const named = await this.askName(templates, templates ? 'Rename template' : 'Rename profile', 'Rename', row.name, row.id, null);
-    if (named) await this.tell(templates ? this.config.renameTemplate(row.id, named.name) : this.config.renameProfile(row.id, named.name), `Renamed “${named.name}”.`);
+    if (named) await this.tell(templates ? this.config.renameTemplate(row.id, named.name) : this.config.renameProfile(row.id, named.name), `Renamed to “${named.name}”.`);
   }
 
   private async delete(row: IRow, templates: boolean): Promise<void> {
@@ -220,7 +220,7 @@ export class ConfigurationsTabComponent {
   private async download(row: IRow, templates: boolean): Promise<void> {
     const read = templates ? await this.config.readTemplate(row.id) : await this.config.readProfile(row.id);
     if (!read.ok) {
-      this.toast.show(FAILED.failed!, 0, false, 'problem');
+      this.toast.error(FAILED.failed!);
       return;
     }
     const file = `${row.name}.json`;
@@ -231,7 +231,7 @@ export class ConfigurationsTabComponent {
     link.click();
     // Some browsers read the file after the click: the address goes once they have.
     setTimeout(() => URL.revokeObjectURL(address));
-    this.toast.show(`${file} downloaded.`, 3000, true, 'confirmation');
+    this.toast.completed(`${file} downloaded.`);
   }
 
   /**
@@ -330,9 +330,9 @@ export class ConfigurationsTabComponent {
     try {
       const outcome = await operation;
       if (outcome === 'ok') {
-        if (done) this.toast.show(done, 3000, true, 'confirmation');
+        if (done) this.toast.completed(done);
       } else {
-        this.toast.show(FAILED[outcome] ?? FAILED.failed!, 0, false, 'problem');
+        this.toast.error(FAILED[outcome] ?? FAILED.failed!);
       }
     } finally {
       this.busy.set(false);

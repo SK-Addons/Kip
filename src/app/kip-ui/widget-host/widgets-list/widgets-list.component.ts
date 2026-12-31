@@ -99,20 +99,20 @@ export class WidgetsListComponent implements OnInit {
       const result = await turnOnPlugins(this.plugins, plugins, { onEnabled: () => this.work.update(work => work && { ...work, step: 1 }), cancelled: gone });
       if (gone()) return;
       if ('failed' in result) {
-        this.toast.show(`${result.failed.join(', ')} could not be turned on. Check ${result.failed.length > 1 ? 'them' : 'it'} in the Signal K server.`, 0, false, 'problem');
+        this.toast.error(`${result.failed.join(', ')} could not be turned on. Check ${result.failed.length > 1 ? 'them' : 'it'} on the server.`);
         return;
       }
       await this.refresh();
       if (gone()) return;
       if (!result.started) {
-        this.toast.show(`${named} did not start. Check ${plugins.length > 1 ? 'them' : 'it'} in the Signal K server.`, 0, false, 'problem');
+        this.toast.error(`${named} did not start. Check ${plugins.length > 1 ? 'them' : 'it'} on the server.`);
         return;
       }
       this.work.update(work => work && { ...work, step: 2 });
       await delay(DONE_MS);
     } catch (error) {
       console.error('[WidgetsList] Failed to turn plugins on', error);
-      if (!gone()) this.toast.show(`${named} could not be turned on. Please try again.`, 0, false, 'problem');
+      if (!gone()) this.toast.error(`${named} could not be turned on. Try again.`);
     } finally {
       this.work.set(null);
     }

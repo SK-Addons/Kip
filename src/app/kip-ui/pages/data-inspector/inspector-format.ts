@@ -57,8 +57,8 @@ function symbolOf(unit: string, units: UnitsService): string {
  * @example copyPathToClipboard(entry.path, this.clipboard, this.toast)
  */
 export function copyPathToClipboard(path: string, clipboard: Clipboard, toast: ToastService): void {
-  if (clipboard.copy(path)) toast.show('Path copied to clipboard', 1000, true, 'confirmation');
-  else toast.show('Copy to clipboard failed', 1500, false, 'problem');
+  if (clipboard.copy(path)) toast.copied('Path copied.');
+  else toast.error('The path could not be copied.');
 }
 
 /** The text with a capital first letter. */

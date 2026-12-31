@@ -83,7 +83,7 @@ test('U-A6 a new name denied: the device keeps its name and its access, and KIP 
 
   await admin.answerAccessRequest(clientId, 'denied');
 
-  await expect(page.getByText('The server administrator denied the new name.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('The administrator refused the new name.')).toBeVisible({ timeout: 30_000 });
   const session = shownSessionBlock(page);
   await expect(session.locator('h3')).toHaveText(`Device access: ${E2E_DEVICE_NAME}`);
   await expect(session.locator('mat-chip')).toHaveText('Read/Write');

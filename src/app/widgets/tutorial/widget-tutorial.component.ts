@@ -22,6 +22,6 @@ export class WidgetTutorialComponent  {
   private readonly toast = inject(ToastService);
 
   public async loadDemoConfig(): Promise<void> {
-    if (await this.config.loadDemo()) this.toast.show('Demo configuration loaded.', 3000, true, 'confirmation');
+    if (await this.config.loadDemo()) this.toast.completed('Demo loaded.');
   }
 }

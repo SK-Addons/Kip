@@ -63,7 +63,7 @@ describe('ConfigService profiles and templates', () => {
   let flushNow: ReturnType<typeof vi.fn>;
   let discard: ReturnType<typeof vi.fn>;
   let queue: ReturnType<typeof vi.fn>;
-  let toastShow: ReturnType<typeof vi.fn>;
+  let toastError: ReturnType<typeof vi.fn>;
   const conflicts = signal(0);
   const conflictedEntries = signal<{ collection: string; id: string }[]>([]);
   const names = (list: IEntryRef[] | null) => list?.map(({ name }) => name);
@@ -74,13 +74,13 @@ describe('ConfigService profiles and templates', () => {
     flushNow = vi.fn().mockResolvedValue(undefined);
     discard = vi.fn();
     queue = vi.fn();
-    toastShow = vi.fn();
+    toastError = vi.fn();
     conflicts.set(0);
     access = signal(configAccessFor(sessionOf('user', { name: 'skipper', level: 'admin' })));
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthenticationService, useValue: { identity: signal('user:skipper'), session: signal(sessionOf('user', { name: 'skipper', level: 'admin' })) } },
-        { provide: ToastService, useValue: { show: toastShow } },
+        { provide: ToastService, useValue: { error: toastError } },
         {
           provide: ConfigWriterService, useValue: {
             access, conflicts, conflictedEntries, setActive: vi.fn(), queue, queueDashboards: vi.fn(), discard, flushNow,
@@ -101,7 +101,7 @@ describe('ConfigService profiles and templates', () => {
 
   describe('a conflict of the open profile (CF-P1)', () => {
     const shown = () => config.dashboards().map(({ id }) => id);
-    const LOST = 'The profile "Mine" was changed on another device. Your recent changes to it were not saved.';
+    const LOST = '“Mine” was changed on another device. Your last changes to it were not saved.';
 
     /** The open profile meets a conflict; its next read waits until the test answers it. */
     const conflictReadSlowly = async (): Promise<() => Promise<void>> => {
@@ -115,7 +115,7 @@ describe('ConfigService profiles and templates', () => {
       await vi.waitFor(() => expect(profiles.read).toHaveBeenCalledWith('p-1'));
       return async () => {
         release();
-        await vi.waitFor(() => expect(toastShow).toHaveBeenCalled());
+        await vi.waitFor(() => expect(toastError).toHaveBeenCalled());
       };
     };
 
@@ -128,7 +128,7 @@ describe('ConfigService profiles and templates', () => {
       expect(config.profile()?.id).toBe('p-2');
       expect(shown()).toEqual(['d-Race']);
       expect(config.status()).toBe('ready');
-      expect(toastShow).toHaveBeenCalledExactlyOnceWith(LOST, 0, false, 'issue');
+      expect(toastError).toHaveBeenCalledExactlyOnceWith(LOST);
     });
 
     it('stays on the template edited before the answer', async () => {
@@ -140,7 +140,7 @@ describe('ConfigService profiles and templates', () => {
 
       expect(config.editing()?.id).toBe('t-1');
       expect(shown()).toEqual(['d-Club']);
-      expect(toastShow).toHaveBeenCalledExactlyOnceWith(LOST, 0, false, 'issue');
+      expect(toastError).toHaveBeenCalledExactlyOnceWith(LOST);
     });
 
     it('keeps the profile as it was opened again before the answer', async () => {
@@ -162,7 +162,7 @@ describe('ConfigService profiles and templates', () => {
 
       expect(config.profile()?.id).toBe('p-1');
       expect(shown()).toEqual(['d-Elsewhere']);
-      expect(toastShow).toHaveBeenCalledExactlyOnceWith('The profile "Mine" was changed on another device. KIP loaded the latest version. Your recent changes were not saved.', 0, false, 'issue');
+      expect(toastError).toHaveBeenCalledExactlyOnceWith('“Mine” was changed on another device. You now see that version. Your last changes were not saved.');
     });
 
     it('CF-G4 opens the profile the session has now when the one shown was deleted', async () => {
@@ -535,8 +535,8 @@ describe('ConfigService profiles and templates', () => {
       TestBed.tick();
 
       await vi.waitFor(() => expect(config.editing()).toBeNull());
-      expect(toastShow).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('no longer have permission to edit templates'), 0, false, 'issue');
-      expect(flushNow).not.toHaveBeenCalledAfter(toastShow);
+      expect(toastError).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('can no longer edit templates'));
+      expect(flushNow).not.toHaveBeenCalledAfter(toastError);
     });
 
     it('CF-P1 reads the template being edited again when it changed elsewhere, and gives the profile back when it is gone', async () => {

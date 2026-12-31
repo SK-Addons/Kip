@@ -51,7 +51,7 @@ describe('ThisDeviceSettingsComponent', () => {
         { provide: AuthenticationService, useValue: auth },
         { provide: DeviceAccessService, useValue: { rename } },
         { provide: SessionScopeService, useValue: { signInIfNeeded } },
-        { provide: ToastService, useValue: { show: vi.fn() } }
+        { provide: ToastService, useValue: { completed: vi.fn() } }
       ]
     });
     fixture = TestBed.createComponent(ThisDeviceSettingsComponent);

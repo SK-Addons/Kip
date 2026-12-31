@@ -7,16 +7,17 @@ import { SignalKDeltaService } from './signalk-delta.service';
 import { UUID } from '../utils/uuid.util'
 import { ToastService } from '../ui/toast.service';
 
+/** What the user reads, after the name of the command, when the server gives no reason of its own. */
 const deltaStatusCodes: Record<number, string> = {
-  200: "The request was successfully.",
-  202: "Request accepted and pending completion.",
-  400: "Something is wrong with the client's request.",
-  401: "Login failed. Your User ID or Password is incorrect.",
-  403: "DENIED: Authorization with R/W or Admin permission level is required to send commands. Sign in with such a user in Options › Connection.",
-  405: "The server does not support the request.",
-  500: "The request failed.",
-  502: "Something went wrong carrying out the request on the server.",
-  504: "Timeout on the server side trying to carry out the request."
+  200: 'done.',
+  202: 'accepted, waiting for its result.',
+  400: 'the command was refused.',
+  401: 'sign in to send commands.',
+  403: 'you are not allowed to send commands. Sign in with another account in Options › Connection.',
+  405: 'this command is not supported.',
+  500: 'the command failed.',
+  502: 'the command failed.',
+  504: 'no answer. Try again.'
 }
 /** Refusals told by the caller, for a command sent without `errorLabel`. */
 const LEFT_TO_CALLER = [401, 403, 405];
@@ -40,8 +41,6 @@ export class SignalkRequestsService {
 
   private requestStatus$ = new Subject<skRequest>(); // public Observable passing message post processing
   private requests: skRequest[] = []; // Private array of all requests.
-  /** The refusal on the screen. A button that is held repeats its command, and would show it again each time. */
-  private shownRefusal: string | null = null;
 
   constructor() {
       // Observer to get all signalk-delta messages of type request type.
@@ -108,9 +107,7 @@ export class SignalkRequestsService {
   private updateRequest(delta: ISignalKDeltaMessage): void {
     const request = this.requests.find(({ requestId }) => requestId === delta.requestId);
     if (!request) {
-      const text = `A request message that contains an unknown Request ID was received. Request Delta:\n${JSON.stringify(delta)}`;
-      this.toast.show(text, 0, false, 'issue');
-      console.error(`[Request Service] ${text}`);
+      console.error(`[Request Service] Answer to an unknown request: ${JSON.stringify(delta)}`);
       return;
     }
 
@@ -132,24 +129,12 @@ export class SignalkRequestsService {
   }
 
   private tellRefusal({ statusCode, statusCodeDescription, message, errorLabel }: skRequest): void {
-    const status = `${statusCode} - ${statusCodeDescription ?? 'Unknown status'}`;
-    if (statusCode === null) {
-      this.toast.show('Unknown Request Status Code received: undefined', 0, false, 'problem');
-    } else if (errorLabel) {
-      this.showRefusal(`${errorLabel}: ${message || status}`);
-    } else if (statusCode === 400) {
-      this.toast.show(message ?? 'Status Code 400 with missing return message received', 0, false, 'problem');
-    } else if (!LEFT_TO_CALLER.includes(statusCode)) {
-      this.toast.show(`Unknown Request Status Code received: ${status} - ${message}`, 0, false, 'problem');
+    const reason = message || statusCodeDescription || deltaStatusCodes[400];
+    if (errorLabel) {
+      this.toast.error(`${errorLabel}: ${reason}`);
+    } else if (statusCode === null || !LEFT_TO_CALLER.includes(statusCode)) {
+      this.toast.error(reason.charAt(0).toUpperCase() + reason.slice(1));
     }
-  }
-
-  private showRefusal(text: string): void {
-    if (text === this.shownRefusal) return;
-    this.shownRefusal = text;
-    this.toast.show(text, 0, false, 'problem').afterDismissed().subscribe(() => {
-      if (this.shownRefusal === text) this.shownRefusal = null;
-    });
   }
 
   /**

@@ -9,11 +9,11 @@ describe('WidgetTutorialComponent', () => {
   let component: WidgetTutorialComponent;
   let fixture: ComponentFixture<WidgetTutorialComponent>;
   const config = { loadDemo: vi.fn() };
-  const toast = { show: vi.fn() };
+  const toast = { completed: vi.fn() };
 
   beforeEach(async () => {
     config.loadDemo.mockReset().mockResolvedValue(true);
-    toast.show.mockReset();
+    toast.completed.mockReset();
     await TestBed.configureTestingModule({
       imports: [WidgetTutorialComponent],
       providers: [
@@ -38,7 +38,7 @@ describe('WidgetTutorialComponent', () => {
   it('confirms the demo once it is loaded', async () => {
     await component.loadDemoConfig();
 
-    expect(toast.show).toHaveBeenCalledWith('Demo configuration loaded.', 3000, true, 'confirmation');
+    expect(toast.completed).toHaveBeenCalledWith('Demo loaded.');
   });
 
   it('confirms nothing when the demo is refused: the configuration service tells why', async () => {
@@ -46,6 +46,6 @@ describe('WidgetTutorialComponent', () => {
 
     await component.loadDemoConfig();
 
-    expect(toast.show).not.toHaveBeenCalled();
+    expect(toast.completed).not.toHaveBeenCalled();
   });
 });

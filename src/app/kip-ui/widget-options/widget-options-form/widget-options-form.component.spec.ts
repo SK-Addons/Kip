@@ -133,7 +133,7 @@ describe('WidgetOptionsFormComponent', () => {
         { provide: MAT_DIALOG_DATA, useFactory: () => data },
         { provide: MatDialogRef, useValue: { close } },
         DragStateService,
-        { provide: ToastService, useValue: { show: toast } },
+        { provide: ToastService, useValue: { undo: toast } },
         {
           provide: PathDiscoveryService, useValue: {
             register: ({ patterns }: { patterns: string[] }) => patterns[0],
@@ -888,7 +888,7 @@ describe('WidgetOptionsFormComponent', () => {
       await openPanel(control('pump'), control('fan'));
 
       await press('Delete pump');
-      expect(toast).toHaveBeenCalledWith('pump deleted', 4000, true, 'message', 'Undo');
+      expect(toast).toHaveBeenCalledWith('“pump” deleted.');
       expect(rows().map(row => row.querySelector('.title')?.textContent?.trim())).toEqual(['fan']);
       await openRow('fan');
       await (await input('Label')).setValue('Vent');

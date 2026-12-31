@@ -122,6 +122,7 @@ Each file's comments say where its mixins go.
 `src/assets/svg/icons.svg` holds the icons of KIP's screens and, named `dashboard-<name>`, those a user can give a dashboard. They follow the rules of a widget's icon ([widget-styling.md](widget-styling.md#icon)), except:
 
 - The accent is `var(--mat-sys-primary)`, or `var(--mat-sys-tertiary)` for a dashboard. An icon may have one tone only.
+- `toast-<severity>`, the icons of the toasts, are filled shapes in one tone, `currentColor`: the toast gives the colour of its severity (`--kip-toast-…-color` in `styles.scss`), and the sign is a hole. Each severity has its own outline, which tells them apart in the night theme, where all is red.
 - `dashboard-sos` alone has a colour of its own: the red of an alarm (`--kip-zone-alarm-color`), darkened for its letters to be read.
 
 `kip-ui/kip-icons.spec.ts` checks every icon.

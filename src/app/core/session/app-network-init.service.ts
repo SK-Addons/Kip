@@ -28,7 +28,7 @@ const SIGN_IN_NOT_KEPT_NOTICE = 'The server accepted the sign-in, but this brows
 const SSO_BLOCKED_NOTICE = 'The page KIP is shown in does not let it open the sign-in page. Open KIP in its own tab to sign in this way.';
 
 /** Told when this display's device access has just ended (E6). */
-const DEVICE_ACCESS_ENDED_NOTICE = 'This display\'s device access was removed or has expired. Sign in, or request device access again.';
+const DEVICE_ACCESS_ENDED_NOTICE = 'This device\'s access was removed or has expired. Sign in, or request device access again.';
 
 /** How the sign-in ended: someone is signed in or continues without, or the page is leaving for the SSO provider. */
 export type TSignInOutcome = 'done' | 'leaving';
