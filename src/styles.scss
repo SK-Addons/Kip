@@ -784,12 +784,6 @@ widget-ais-radar {
     ));
   }
 
-  .radar-rings .radar-ownship .ownship-shape {
-    fill: var(--kip-contrast-color);
-    stroke: var(--kip-contrast-color);
-    stroke-width: 1;
-  }
-
   .radar-vectors line {
     stroke-width: 2;
     opacity: 1;
@@ -802,42 +796,6 @@ widget-ais-radar {
 
   .target {
     cursor: pointer;
-  }
-
-  // Aids to navigation and base stations have no orientation: upright in course-up too, where the view turns.
-  .type-aton .target-icon,
-  .type-basestation .target-icon {
-    transform: rotate(var(--radar-view-rotation, 0deg));
-  }
-
-  .target-shape {
-    stroke-width: 1.4;
-    stroke: var(--kip-contrast-color);
-  }
-
-  .target-label {
-    font-size: 7px;
-    text-anchor: middle;
-    dominant-baseline: middle;
-    fill: var(--kip-contrast-color);
-  }
-
-  .status-confirmed .target-shape {
-    fill: var(--kip-green-color);
-  }
-
-  .status-unconfirmed .target-shape {
-    fill: none;
-  }
-
-  .status-lost .target-shape {
-    fill: none;
-    stroke-dasharray: 4 3;
-  }
-
-  .type-aton .target-shape {
-    fill: var(--kip-green-color);
-    stroke: var(--kip-green-color);
   }
 
   .selected-ring {

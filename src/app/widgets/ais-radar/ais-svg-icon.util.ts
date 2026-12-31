@@ -29,16 +29,16 @@ const DEFAULT_SVG_ICON_COLORS = {
 
 const DEFAULT_ICON_SIZE_PX = 24;
 const DEFAULT_STROKE_WIDTH = 1.6;
-const UNCONFIRMED_FILL = 'var(--kip-grey-color, #e6e6e6)';
 const UNCONFIRMED_OPACITY = 0.4;
 const DEFAULT_FILL_OPACITY = 1;
 const DEFAULT_STROKE_OPACITY = 1;
-export const COLLISION_RISK_HIGH_THRESHOLD = 15000;
-export const COLLISION_RISK_LOW_THRESHOLD = 25000;
+const COLLISION_RISK_HIGH_THRESHOLD = 15000;
+const COLLISION_RISK_LOW_THRESHOLD = 25000;
 /** The colours of a collision risk: the waves around the icon and the target's vector. */
-export const HIGH_RISK_COLOR = 'var(--kip-ais-risk-high-color, red)';
-export const LOW_RISK_COLOR = 'var(--kip-ais-risk-low-color, yellow)';
-const CARD_COLOR = 'var(--kip-widget-card-background-color, black)';
+export const RISK_COLORS = {
+  low: 'var(--kip-ais-risk-low-color, yellow)',
+  high: 'var(--kip-ais-risk-high-color, red)'
+} as const satisfies Record<Exclude<AisIconCollisionRisk, 'none'>, string>;
 /** Size of an icon with waves, for a vessel of the same size as without: they need room around it. */
 const WAVES_ROOM = 1.5;
 /** Widths of the strokes that draw the waves, from the outer one in: a wave, then the gap inside it. */
@@ -47,14 +47,14 @@ const HIGH_RISK_WAVES = [12.6, 9.4, ...LOW_RISK_WAVES];
 
 export function buildAisIconTheme(input: AisIconThemeInput): AisIconTheme {
   const isConfirmed = input.targetState === 'confirmed';
-  const collisionRisk = isConfirmed ? resolveCollisionRiskFactor(input.collisionRiskRating) : 'none';
+  const collisionRisk = isConfirmed ? collisionRiskOf(input.collisionRiskRating) : 'none';
 
   let fill: string | undefined;
   let fillOpacity: number | undefined;
   let strokeOpacity: number | undefined;
 
   if (!isConfirmed) {
-    fill = UNCONFIRMED_FILL;
+    fill = DEFAULT_SVG_ICON_COLORS.fill;
     fillOpacity = UNCONFIRMED_OPACITY;
     strokeOpacity = UNCONFIRMED_OPACITY;
   }
@@ -105,7 +105,8 @@ export function svgToDataUrl(svg: string): string {
   return `data:image/svg+xml;charset=UTF-8,${encoded}`;
 }
 
-function resolveCollisionRiskFactor(rating?: number): AisIconCollisionRisk {
+/** The level of a collision risk, from its rating in Signal K: the lower, the more risky. None without a rating. */
+export function collisionRiskOf(rating?: number): AisIconCollisionRisk {
   if (typeof rating !== 'number' || !Number.isFinite(rating)) return 'none';
   if (rating < COLLISION_RISK_HIGH_THRESHOLD) return 'high';
   if (rating < COLLISION_RISK_LOW_THRESHOLD) return 'low';
@@ -197,17 +198,19 @@ function buildSvgTokenStyle(tokens: {
  */
 function injectWaves(svg: string, risk: 'low' | 'high'): string {
   const box = extractViewBox(svg) ?? { minX: 0, minY: 0, width: 24, height: 24 };
-  const color = risk === 'high' ? HIGH_RISK_COLOR : LOW_RISK_COLOR;
-  const shape = extractHull(svg) ?? `<circle cx="${box.minX + box.width / 2}" cy="${box.minY + box.height / 2}" r="${box.width * 0.43}" fill="${CARD_COLOR}" />`; // a distress beacon is round
+  const shape = extractHull(svg) ?? `<circle cx="${box.minX + box.width / 2}" cy="${box.minY + box.height / 2}" r="${box.width * 0.43}" />`; // a distress beacon is round
+  // A mask, so that what is under the radar's icon shows between the waves: white is a wave, black the gap inside it.
   const waves = (risk === 'high' ? HIGH_RISK_WAVES : LOW_RISK_WAVES)
-    .map((width, i) => `<g class="icon-wave" fill="none" stroke-linejoin="round" stroke="${i % 2 ? CARD_COLOR : color}" stroke-width="${width}">${shape}</g>`)
+    .map((width, i) => `<g fill="black" stroke-linejoin="round" stroke="${i % 2 ? 'black' : 'white'}" stroke-width="${width}">${shape}</g>`)
     .join('');
 
   const margin = (WAVES_ROOM - 1) / 2;
-  const viewBox = [box.minX - box.width * margin, box.minY - box.height * margin, box.width * WAVES_ROOM, box.height * WAVES_ROOM].join(' ');
+  const [x, y, width, height] = [box.minX - box.width * margin, box.minY - box.height * margin, box.width * WAVES_ROOM, box.height * WAVES_ROOM];
+  const area = `x="${x}" y="${y}" width="${width}" height="${height}"`;
+  const drawn = `<mask id="icon-waves" maskUnits="userSpaceOnUse" ${area}>${waves}</mask><rect class="icon-waves" ${area} fill="${RISK_COLORS[risk]}" mask="url(#icon-waves)" />`;
   return svg
-    .replace(/viewBox="[^"]*"/i, `viewBox="${viewBox}"`)
-    .replace(/<svg[^>]*>/i, match => `${match}${waves}`);
+    .replace(/viewBox="[^"]*"/i, `viewBox="${x} ${y} ${width} ${height}"`)
+    .replace(/<svg[^>]*>/i, match => `${match}${drawn}`);
 }
 
 /** The outline of the vessel, without its colours: what the icon fills with `--icon-fill`, a path or a group of shapes. */

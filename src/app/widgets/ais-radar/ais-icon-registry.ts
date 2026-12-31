@@ -92,6 +92,14 @@ export interface AisIconRenderInput extends AisIconInput {
   targetKind?: AisIconTargetKind;
 }
 
+/** An icon ready to show. */
+export interface ThemedIcon {
+  /** Its data URL. */
+  href: string;
+  /** How much larger it is than its vessel, for the waves of a collision risk (`aisIconRoom()`). */
+  room: number;
+}
+
 const rawSvgCache = new Map<IconKey, string>();
 const pendingFetch = new Map<IconKey, Promise<string | null>>();
 /** When an icon whose download failed may be downloaded again. */
@@ -241,33 +249,35 @@ const AIS_SHIP_TYPE_ICON_RANGES: { min: number; max: number; key: IconKey }[] = 
 ];
 
 /**
- * Resolve the icon SVG, apply AIS target theming (state + collision risk), and return a data URL.
+ * Resolve the icon SVG, apply AIS target theming (state + collision risk), and return its data URL.
  *
  * @param input The target.
  * @param theme The colours of KIP's theme: an icon is an image of its own, out of reach of the page's CSS variables.
- * @returns The data URL, or null when the icon could not be downloaded: show `fallbackIconUrl()` and ask again later.
+ * @returns The icon, or null when the icon could not be downloaded: show `fallbackIconUrl()` and ask again later.
  */
-export async function resolveThemedIconDataUrl(input: AisIconRenderInput, theme: ITheme): Promise<string | null> {
-  return getThemedDataUrl(resolveIconKey(input), buildAisIconTheme(buildAisIconThemeInput(input)), theme);
-}
-
-/** How much larger the icon of a target is than its vessel, for the waves of a collision risk (`aisIconRoom()`). */
-export function resolveIconRoom(input: AisIconRenderInput): number {
-  return aisIconRoom(buildAisIconTheme(buildAisIconThemeInput(input)));
+export async function resolveThemedIcon(input: AisIconRenderInput, theme: ITheme): Promise<ThemedIcon | null> {
+  const key = resolveIconKey(input);
+  const svg = await getIconSvg(key);
+  if (!svg) return null;
+  const iconTheme = buildAisIconTheme(buildAisIconThemeInput(input));
+  return {
+    href: cachedDataUrl(theme, buildThemedCacheKey(key, iconTheme), () => applyAisIconTheme(svg, iconTheme)),
+    room: aisIconRoom(iconTheme)
+  };
 }
 
 /** The icon shown while the one of a target cannot be downloaded, in the colours of the theme. */
 export function fallbackIconUrl(theme: ITheme): string {
-  return svgToDataUrl(applyKipColors(FALLBACK_ICON_SVG, theme));
+  return cachedDataUrl(theme, 'fallback', () => FALLBACK_ICON_SVG);
 }
 
 /**
  * Resolve the ownship icon as an SVG data URL, in the colours of the theme. It has no state and no risk.
- * Null when it could not be downloaded, as for `resolveThemedIconDataUrl()`.
+ * Null when it could not be downloaded, as for `resolveThemedIcon()`.
  */
 export async function resolveOwnShipIconDataUrl(theme: ITheme): Promise<string | null> {
   const svg = await getIconSvg('vessel/self');
-  return svg && svgToDataUrl(applyKipColors(svg, theme));
+  return svg && cachedDataUrl(theme, 'vessel/self', () => svg);
 }
 
 /** The raw SVG of an icon, or null when its download failed: the next call tries again, after a while. */
@@ -301,40 +311,17 @@ async function getIconSvg(key: IconKey): Promise<string | null> {
   return request;
 }
 
-async function getThemedDataUrl(key: IconKey, iconTheme: AisIconTheme, theme: ITheme): Promise<string | null> {
+/** The data URL of an icon in the colours of a theme, made once for each key. */
+function cachedDataUrl(theme: ITheme, key: string, svg: () => string): string {
   const cache = themedDataUrlCache.get(theme) ?? new Map<string, string>();
   themedDataUrlCache.set(theme, cache);
-  const cacheKey = buildThemedCacheKey(key, iconTheme);
-  const cached = cache.get(cacheKey);
-  if (cached) return cached;
-
-  const svg = await getIconSvg(key);
-  if (!svg) return null;
-  const dataUrl = svgToDataUrl(applyKipColors(applyAisIconTheme(svg, iconTheme), theme));
-  cache.set(cacheKey, dataUrl);
+  const dataUrl = cache.get(key) ?? svgToDataUrl(applyKipColors(svg(), theme));
+  cache.set(key, dataUrl);
   return dataUrl;
 }
 
-function buildThemedCacheKey(key: IconKey, theme: AisIconTheme): string {
-  return `${key}|${buildThemeHash(theme)}`;
-}
-
-function buildThemeHash(theme: AisIconTheme): string {
-  return [
-    stringToKey(theme.fill),
-    theme.risk,
-    numberToKey(theme.fillOpacity),
-    numberToKey(theme.strokeOpacity)
-  ].join('|');
-}
-
-function stringToKey(value: string | undefined): string {
-  return value ?? '';
-}
-
-function numberToKey(value: number | undefined): string {
-  if (value === undefined || !Number.isFinite(value)) return '';
-  return value.toFixed(4);
+function buildThemedCacheKey(key: IconKey, { fill, risk, fillOpacity, strokeOpacity }: AisIconTheme): string {
+  return [key, fill, risk, fillOpacity, strokeOpacity].join('|');
 }
 
 /**

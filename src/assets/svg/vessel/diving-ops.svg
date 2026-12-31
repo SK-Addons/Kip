@@ -21,7 +21,7 @@
      transform="matrix(1.0989109,0,0,1.1103836,-1.2673173,0.3807347)">
     <path
        id="rect1"
-       style="fill:var(--kip-grey-color, #ffffff);fill-opacity:0.983957;stroke:none;stroke-width:0.252692;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:0"
+       style="fill:var(--kip-widget-card-background-color, #ffffff);fill-opacity:0.983957;stroke:none;stroke-width:0.252692;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:0"
        d="m 9.7519531,8.9785156 v 0.3535156 l 4.1874999,2.6171878 h 0.451172 V 11.619141 L 10.164062,8.9785156 Z" />
     <path
        id="rect1-3"

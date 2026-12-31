@@ -16,8 +16,8 @@ import { ToastService } from '../../core/ui/toast.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { type AisIconRenderInput, fallbackIconUrl, isStationaryNavState, resolveIconKey, resolveIconRoom, resolveOwnShipIconDataUrl, resolveThemedIconDataUrl, VESSEL_ICON_KEYS, VesselIconKey, vesselTypeLabel } from './ais-icon-registry';
-import { COLLISION_RISK_HIGH_THRESHOLD, COLLISION_RISK_LOW_THRESHOLD, HIGH_RISK_COLOR, LOW_RISK_COLOR } from './ais-svg-icon.util';
+import { fallbackIconUrl, isStationaryNavState, resolveIconKey, resolveOwnShipIconDataUrl, resolveThemedIcon, VESSEL_ICON_KEYS, VesselIconKey, vesselTypeLabel } from './ais-icon-registry';
+import { collisionRiskOf, RISK_COLORS } from './ais-svg-icon.util';
 import { StaleReadingDirective } from '../../widget-kit/stale/stale-reading.directive';
 import { DEFAULT_CONFIG, type AisRadarConfig, type ViewMode } from './widget-ais-radar.config';
 
@@ -44,7 +44,8 @@ interface RenderTarget {
   raw: AisTrack;
   x: number;
   y: number;
-  heading: number;
+  /** Null for what has no orientation, such as a buoy: upright whichever way the view is turned. */
+  heading: number | null;
   status: string | undefined;
   aisClass: string | undefined;
   type: string;
@@ -171,6 +172,8 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   private rotationGroup?: Selection<SVGGElement, unknown, null, undefined>;
   private vectorsLayer?: Selection<SVGGElement, unknown, null, undefined>;
   private targetsLayer?: Selection<SVGGElement, unknown, null, undefined>;
+  /** The icons that turn back as the view turns, to stay upright. */
+  private uprightIcons?: Selection<SVGImageElement, RenderTarget, SVGGElement, unknown>;
   private selectedLayer?: Selection<SVGGElement, unknown, null, undefined>;
   private ownShipLayer?: Selection<SVGGElement, unknown, null, undefined>;
   private viewRotationSmoothed: number | null = null;
@@ -401,8 +404,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     this.svg.attr('viewBox', `${-width / 2} ${-height / 2} ${width} ${height}`);
     this.root.attr('transform', `scale(${scale})`);
     this.rotationGroup.attr('transform', `rotate(${normalizeAngle(-viewRotation)})`);
-    // Turns back what has no orientation of its own, such as buoys (styles.scss): it stays upright.
-    this.rotationGroup.style('--radar-view-rotation', `${normalizeAngle(viewRotation)}deg`);
+    this.uprightIcons?.attr('transform', `rotate(${normalizeAngle(viewRotation)})`);
     const ownShipRotation = normalizeAngle((orientation ?? 0) - viewRotation);
     // Rings/labels/own-ship icon only change with data (size/range/theme/showSelf),
     // never with rotation — so rebuild them only on a data change and just
@@ -749,7 +751,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       const angle = normalizeAngle(cached.bearing - viewRotation);
       const { x, y } = this.polarToCartesian(angle, cached.distanceNm, rangeNm, radius);
       const heading = track.type === 'aton' || track.type === 'basestation'
-        ? 0
+        ? null
         : normalizeAngle((cached.trackHeading ?? cached.trackCog ?? 0) - viewRotation);
       const className = this.buildClassName({
         id: track.id,
@@ -963,10 +965,12 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
     const merged = enter.merge(selection as Selection<SVGGElement, RenderTarget, SVGGElement, unknown>);
 
     merged
-      .attr('transform', d => `translate(${d.x}, ${d.y}) rotate(${d.heading})`)
+      .attr('transform', d => `translate(${d.x}, ${d.y}) rotate(${d.heading ?? 0})`)
       .attr('class', d => `target ${d.className}`);
 
-    merged.select<SVGImageElement>('image.target-icon')
+    const icons = merged.select<SVGImageElement>('image.target-icon');
+    icons
+      .attr('transform', d => d.heading === null ? `rotate(${normalizeAngle(this.lastViewRotation)})` : null)
       .attr('href', d => d.iconHref ?? null)
       .attr('xlink:href', d => d.iconHref ?? null)
       .attr('display', d => (d.iconHref ? null : 'none'))
@@ -974,6 +978,8 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
       .attr('height', d => baseSize * d.iconScale)
       .attr('x', d => -(baseSize * d.iconScale) / 2)
       .attr('y', d => -(baseSize * d.iconScale) / 2);
+
+    this.uprightIcons = icons.filter(d => d.heading === null);
 
     merged.select('title')
       .text(d => `${d.raw.name ?? d.raw.mmsi ?? 'AIS Target'}`);
@@ -1026,7 +1032,9 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   private handleTargetClick(event: MouseEvent, target: RenderTarget): void {
     const menuItems = this.resolveMenuItems(event, target);
     if (menuItems.length <= 1) {
-      this.openTargetDialog(target.raw, target.iconHref);
+      // The nearest one: the click may be on the empty part of the icon of another.
+      const nearest = menuItems[0];
+      this.openTargetDialog(nearest.target, nearest.iconHref);
       return;
     }
 
@@ -1155,7 +1163,7 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
 
     const iconStatus = track.ais.status === 'remove' ? undefined : track.ais.status;
     this.ngZone.runOutsideAngular(() => {
-      const input: AisIconRenderInput = {
+      void resolveThemedIcon({
         mmsi: track.mmsi ?? '',
         type: track.type,
         navState: this.isVesselLike(track) ? track.navState : undefined,
@@ -1163,15 +1171,14 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
         atonTypeId: this.isAton(track) ? track.typeId : undefined,
         status: iconStatus,
         collisionRiskRating: this.isVesselLike(track) ? track.closestApproach?.collisionRiskRating : undefined
-      };
-      void resolveThemedIconDataUrl(input, theme).then(href => {
+      }, theme).then(icon => {
         const current = this.iconCache.get(track.id);
         if (!current || current.signature !== signature || current.theme !== theme) return;
         // Not downloaded: a later render asks again.
-        if (!href) current.signature = '';
-        const shown = href ?? fallbackIconUrl(theme);
-        if (shown === current.icon.href) return;
-        current.icon = { href: shown, scale: href ? scale * resolveIconRoom(input) : scale };
+        if (!icon) current.signature = '';
+        const { href, room } = icon ?? { href: fallbackIconUrl(theme), room: 1 };
+        if (href === current.icon.href) return;
+        current.icon = { href, scale: scale * room };
         this.scheduleRenderDebounced();
       });
     });
@@ -1230,12 +1237,8 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
 
   private resolveTargetVectorStroke(track: AisVessel | AisSar): string {
     if (track.ais.status !== 'confirmed') return DEFAULT_VECTOR_COLOR;
-    const rating = track.closestApproach?.collisionRiskRating;
-    const numericRating = typeof rating === 'number' ? rating : Number(rating);
-    if (!Number.isFinite(numericRating)) return DEFAULT_VECTOR_COLOR;
-    if (numericRating < COLLISION_RISK_HIGH_THRESHOLD) return HIGH_RISK_COLOR;
-    if (numericRating < COLLISION_RISK_LOW_THRESHOLD) return LOW_RISK_COLOR;
-    return DEFAULT_VECTOR_COLOR;
+    const risk = collisionRiskOf(track.closestApproach?.collisionRiskRating);
+    return risk === 'none' ? DEFAULT_VECTOR_COLOR : RISK_COLORS[risk];
   }
 
   private shouldFilterTarget(track: AisTrack): boolean {
@@ -1282,14 +1285,10 @@ export class WidgetAisRadarComponent implements AfterViewInit, OnDestroy {
   }
 
   private isNoCollisionRisk(track: AisVessel | AisSar): boolean {
-    const rating = track.closestApproach?.collisionRiskRating;
     if (!Object.prototype.hasOwnProperty.call(track.closestApproach ?? {}, 'collisionRiskRating')) {
       return false;
     }
-    if (rating === null || rating === undefined) return true;
-    const numericRating = typeof rating === 'number' ? rating : Number(rating);
-    if (!Number.isFinite(numericRating)) return true;
-    return numericRating >= COLLISION_RISK_LOW_THRESHOLD;
+    return collisionRiskOf(track.closestApproach?.collisionRiskRating) === 'none';
   }
 
   private resolveVesselIconKey(track: AisTrack): VesselIconKey | null {
