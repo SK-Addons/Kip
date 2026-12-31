@@ -1,7 +1,7 @@
-@use '../../../../../styles/interface/blocks';
 @use '../../../../../styles/interface/lists';
 @use '../../../../../styles/interface/text';
 @use '../../../../../styles/interface/tile';
+@use '../../../../../styles/interface/segmented-list';
 
 // The switch of the lists, as wide as a phone's screen, 420px on a larger one (CF-S1).
 .view {
@@ -25,7 +25,7 @@
 // item.
 .row {
   @include tile.tile(var(--mat-sys-primary));
-  @include blocks.segment;
+  border-radius: segmented-list.$corner; // the surface is the tile's
   width: 100%;
   min-height: 56px;
   padding: 8px 24px 8px 16px;
@@ -38,11 +38,11 @@
   font: inherit;
 
   &:first-of-type {
-    @include blocks.segment-first;
+    @include segmented-list.first;
   }
 
   &:last-of-type {
-    @include blocks.segment-last;
+    @include segmented-list.last;
   }
 
   .lead, .more {

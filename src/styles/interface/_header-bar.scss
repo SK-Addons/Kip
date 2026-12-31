@@ -1,3 +1,5 @@
+@use './text';
+
 // The header of KIP's pages and dialogs (page-header, dialog-shell): (←) · title · ✕, the title in Headline Small. The
 // title starts 24px in; the back button's 40px target overhangs that by 12px, and Close keeps 12px to the other edge.
 $inset-start: 24px;
@@ -10,8 +12,7 @@ $page-height: 63px;
 }
 
 @mixin title {
-  font: var(--mat-sys-headline-small);
-  letter-spacing: var(--mat-sys-headline-small-tracking);
+  @include text.type(headline-small);
 }
 
 // A part of the title on one line, cut with an ellipsis when it must give way.

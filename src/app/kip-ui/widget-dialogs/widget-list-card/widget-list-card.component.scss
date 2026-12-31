@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../styles/interface/text';
 
 // What cannot be chosen fades; the verdict that says why stays at full strength.
 $disabled-opacity: 0.38;
@@ -80,8 +81,7 @@ $disabled-opacity: 0.38;
 }
 
 .name {
-  font: var(--mat-sys-title-medium);
-  letter-spacing: var(--mat-sys-title-medium-tracking);
+  @include text.type(title-medium);
 }
 
 .description {
@@ -89,8 +89,7 @@ $disabled-opacity: 0.38;
   -webkit-line-clamp: 6;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
+  @include text.type(body-small);
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -106,13 +105,11 @@ $disabled-opacity: 0.38;
   border-radius: var(--mat-sys-corner-small);
   background-color: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
+  @include text.type(body-small);
 }
 
 .role {
-  font: var(--mat-sys-label-small);
-  letter-spacing: var(--mat-sys-label-small-tracking);
+  @include text.type(label-small);
 }
 
 .plugin {
@@ -176,8 +173,7 @@ $disabled-opacity: 0.38;
 }
 
 .work-text {
-  font: var(--mat-sys-label-medium);
-  letter-spacing: var(--mat-sys-body-small-tracking);
+  @include text.type(label-medium);
 
   &.done {
     color: var(--mat-sys-primary);
@@ -186,8 +182,7 @@ $disabled-opacity: 0.38;
 
 .work-step {
   flex: none;
-  font: var(--mat-sys-label-small);
-  letter-spacing: var(--mat-sys-label-small-tracking);
+  @include text.type(label-small);
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -219,8 +214,7 @@ $disabled-opacity: 0.38;
   align-items: center;
   gap: 8px;
   margin: -4px 12px 12px;
-  font: var(--mat-sys-label-small);
-  letter-spacing: var(--mat-sys-label-small-tracking);
+  @include text.type(label-small);
   color: var(--mat-sys-on-surface-variant);
 
   &.fixable {

@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../styles/interface/text';
 
 .template-banner {
   display: flex;
@@ -21,7 +22,6 @@
 
   .text {
     flex: 1 1 240px;
-    font: var(--mat-sys-body-medium);
-    letter-spacing: var(--mat-sys-body-medium-tracking);
+    @include text.type(body-medium);
   }
 }

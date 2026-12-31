@@ -175,8 +175,7 @@ mat-panel-title {
   border-radius: var(--mat-sys-corner-medium);
   background: transparent;
   color: var(--mat-sys-primary);
-  font: var(--mat-sys-label-large);
-  letter-spacing: var(--mat-sys-label-large-tracking);
+  @include text.type(label-large);
   cursor: pointer;
 
   &:hover {

@@ -1,3 +1,5 @@
+@use './text';
+
 /*************************************************************************
 *  Loading Spinner styles. Used by index.html while KIP starts, before Angular runs,
 *  then by StartupScreenComponent between two sessions
@@ -30,8 +32,7 @@
   width: min(90%, 480px);
   margin: 0;
   text-align: center;
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
+  @include text.type(body-medium);
   color: var(--mat-sys-on-surface-variant);
 }
 

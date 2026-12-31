@@ -1,4 +1,5 @@
 @use '../../../../../styles/interface/side-bar' as *;
+@use '../../../../../styles/interface/text';
 
 :host {
   --box-strength: 12%;
@@ -27,8 +28,7 @@ h3 {
   align-items: center;
   gap: 8px;
   margin-bottom: calc(var(--kip-card-title-gap) - 8px);
-  font: var(--mat-sys-headline-small);
-  letter-spacing: var(--mat-sys-headline-small-tracking);
+  @include text.type(headline-small);
 
   // A message in the place of the type: all of it, on several lines.
   &.wraps {
@@ -97,19 +97,16 @@ h3 {
 
 .title {
   text-box: trim-start cap alphabetic;
-  font: var(--mat-sys-headline-large);
-  letter-spacing: var(--mat-sys-headline-large-tracking);
+  @include text.type(headline-large);
   overflow-wrap: anywhere;
 
   &.untyped {
-    font: var(--mat-sys-headline-small);
-    letter-spacing: var(--mat-sys-headline-small-tracking);
+    @include text.type(headline-small);
   }
 }
 
 .message {
-  font: var(--mat-sys-title-large);
-  letter-spacing: var(--mat-sys-title-large-tracking);
+  @include text.type(title-large);
   overflow-wrap: anywhere;
 
   // With the essentials only, it comes after them.
@@ -124,8 +121,7 @@ h3 {
 }
 
 .label {
-  font: var(--mat-sys-body-large);
-  letter-spacing: var(--mat-sys-body-large-tracking);
+  @include text.type(body-large);
 }
 
 // Larger than any token: to be read from afar.
@@ -209,8 +205,7 @@ h3 {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: var(--mat-sys-headline-small);
-  letter-spacing: var(--mat-sys-headline-small-tracking);
+  @include text.type(headline-small);
   white-space: nowrap;
 }
 
@@ -231,8 +226,7 @@ h3 {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 24px;
-  font: var(--mat-sys-title-large);
-  letter-spacing: var(--mat-sys-title-large-tracking);
+  @include text.type(title-large);
 }
 
 .other {
@@ -247,8 +241,7 @@ h3 {
 .age {
   margin: 0;
   text-align: center;
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
+  @include text.type(body-medium);
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -263,8 +256,7 @@ h3 {
   }
 
   .time {
-    font: var(--mat-sys-headline-small);
-    letter-spacing: var(--mat-sys-headline-small-tracking);
+    @include text.type(headline-small);
   }
 }
 
@@ -356,8 +348,7 @@ h3 {
     }
 
     .eta .time {
-      font: var(--mat-sys-headline-large);
-      letter-spacing: var(--mat-sys-headline-large-tracking);
+      @include text.type(headline-large);
     }
 
     .box {

@@ -1,13 +1,12 @@
 @use '@angular/material' as mat;
-@use '../../../../../../styles/interface/blocks';
+@use '../../../../../../styles/interface/segmented-list';
 
 // A block of the segmented list on surface-container-high, 16px in. Its corners are 4px, 16px at the group's ends.
 // The labels of its switches and radio buttons are Material 3's Body Large, a size above what they explain.
 :host {
   display: block;
   padding: 8px 16px;
-  @include blocks.segment;
-  background: var(--mat-sys-surface-container-high);
+  @include segmented-list.segment;
 
   @include mat.slide-toggle-overrides((
     label-text-size: var(--mat-sys-body-large-size),
@@ -22,9 +21,9 @@
 }
 
 :host(:first-child) {
-  @include blocks.segment-first;
+  @include segmented-list.first;
 }
 
 :host(:last-child) {
-  @include blocks.segment-last;
+  @include segmented-list.last;
 }

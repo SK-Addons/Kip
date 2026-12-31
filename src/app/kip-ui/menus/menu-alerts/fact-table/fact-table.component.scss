@@ -1,3 +1,5 @@
+@use '../../../../../styles/interface/text';
+
 :host {
   display: block;
   min-width: 0;
@@ -16,13 +18,11 @@ dl {
   flex-direction: column;
   gap: 2px;
   margin: 0;
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
+  @include text.type(body-medium);
   font-variant-numeric: tabular-nums;
 
   :host(:is(.medium, .large)) & {
-    font: var(--mat-sys-body-large);
-    letter-spacing: var(--mat-sys-body-large-tracking);
+    @include text.type(body-large);
   }
 }
 
@@ -48,6 +48,5 @@ dd {
 }
 
 :host(.large) dd {
-  font: var(--mat-sys-title-large);
-  letter-spacing: var(--mat-sys-title-large-tracking);
+  @include text.type(title-large);
 }

@@ -53,7 +53,7 @@
 
   h3 {
     margin: 0;
-    font: var(--mat-sys-title-medium);
+    @include text.type(title-medium);
   }
 
   // A device's id, in monospace and Material's Body Small: long, and only there to be found in the Admin UI.

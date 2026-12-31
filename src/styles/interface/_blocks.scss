@@ -4,22 +4,6 @@
   background: var(--mat-sys-surface-container-high);
 }
 
-// A block of Material 3 Expressive's segmented list (`settings-item`, a row of the Configurations list): 4px corners,
-// 16px at the list's ends, given by `segment-first` and `segment-last` on the first and last block.
-@mixin segment {
-  border-radius: var(--mat-sys-corner-extra-small);
-}
-
-@mixin segment-first {
-  border-top-left-radius: var(--mat-sys-corner-large);
-  border-top-right-radius: var(--mat-sys-corner-large);
-}
-
-@mixin segment-last {
-  border-bottom-left-radius: var(--mat-sys-corner-large);
-  border-bottom-right-radius: var(--mat-sys-corner-large);
-}
-
 // A card of the Options page that a setting's block cannot hold, as Sign-in and Signal K Traffic: Material 3's filled
 // card on surface-container-high, 20px by 24px inside, medium corners.
 @mixin settings-card {

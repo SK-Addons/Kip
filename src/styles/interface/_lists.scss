@@ -30,8 +30,7 @@
 
 // The name of an item: Body Large in on-surface; a long one breaks rather than being cut.
 @mixin choice-headline {
-  font: var(--mat-sys-body-large);
-  letter-spacing: var(--mat-sys-body-large-tracking);
+  @include text.type(body-large);
   color: var(--mat-sys-on-surface);
   overflow-wrap: anywhere;
 }

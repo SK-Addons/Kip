@@ -6,6 +6,7 @@
 // pill takes the size of the name at once.
 
 @use '../../../../styles/interface/tile' as *;
+@use '../../../../styles/interface/text';
 
 // A light tint of the pill's colour: the pill stands out, and the bar goes with it.
 $bar-color: color-mix(in srgb, var(--mat-sys-tertiary-container) 10%, var(--mat-sys-surface-container-high));
@@ -81,8 +82,7 @@ $name-end: calc(#{$name-gap + $bar-margin + 2 * $bar-inset - $pill-margin} + var
   flex: none;
   max-width: calc(100cqw - #{$name-start} - #{$name-end} - #{2 * $pill-margin});
   margin: auto calc(#{$name-end} - #{$pill-line}) auto calc(#{$name-start} - #{$pill-line}); // the pill's line is part of them
-  font: var(--mat-sys-headline-small);
-  letter-spacing: var(--mat-sys-headline-small-tracking);
+  @include text.type(headline-small);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

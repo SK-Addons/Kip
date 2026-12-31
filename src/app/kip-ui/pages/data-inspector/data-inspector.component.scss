@@ -4,6 +4,7 @@
 @use '../../../../styles/interface/text';
 @use '../../../../styles/interface/search-field';
 @use '../../../../styles/data-state/stale';
+@use '../../../../styles/interface/segmented-list';
 
 // Angular Material components, tuned through their own tokens; colours from Material roles.
 :host {
@@ -77,8 +78,7 @@
 .live {
   padding: 0 16px;
   white-space: nowrap;
-  font: var(--mat-sys-label-small);
-  letter-spacing: var(--mat-sys-label-small-tracking);
+  @include text.type(label-small);
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -146,7 +146,7 @@ path-details {
   // Fixed columns: they keep their width from page to page.
   table-layout: fixed;
   border-collapse: separate;
-  border-spacing: 0 2px;
+  border-spacing: 0 segmented-list.$gap;
 
   @include mat.table-overrides((
     background-color: transparent,
@@ -256,16 +256,15 @@ path-details {
 
 .group-stale {
   flex: none;
-  font: var(--mat-sys-label-small);
-  letter-spacing: var(--mat-sys-label-small-tracking);
+  @include text.type(label-small);
 }
 
-// The block of a path, from the icon to the arrow, with the corners of a segmented list (`blocks.segment`). What lies over
-// the whole of it, the mask of a stale path and the outline of the keyboard focus, belongs to its first cell: a browser
-// makes one more column for a pseudo-element of the row itself.
+// The block of a path, from the icon to the arrow, with the corners of a segmented list. What lies over the whole of it,
+// the mask of a stale path and the outline of the keyboard focus, belongs to its first cell: a browser makes one more
+// column for a pseudo-element of the row itself.
 .path-row {
-  --path-top-corner: var(--mat-sys-corner-extra-small);
-  --path-bottom-corner: var(--mat-sys-corner-extra-small);
+  --path-top-corner: #{segmented-list.$corner};
+  --path-bottom-corner: #{segmented-list.$corner};
   --kip-stale-surface-color: var(--mat-sys-surface-container-high);
   // No grey filter on a stale path: the text has little colour, and a table full of filters would be slow to scroll.
   --kip-stale-mask-filter: none;
@@ -273,11 +272,11 @@ path-details {
   cursor: pointer;
 
   &.first {
-    --path-top-corner: var(--mat-sys-corner-large);
+    --path-top-corner: #{segmented-list.$end-corner};
   }
 
   &.last {
-    --path-bottom-corner: var(--mat-sys-corner-large);
+    --path-bottom-corner: #{segmented-list.$end-corner};
   }
 
   td:not(.mat-column-expand) {
@@ -367,8 +366,7 @@ path-details {
 
 .age {
   margin-left: 8px;
-  font: var(--mat-sys-label-small);
-  letter-spacing: var(--mat-sys-label-small-tracking);
+  @include text.type(label-small);
 }
 
 .put {

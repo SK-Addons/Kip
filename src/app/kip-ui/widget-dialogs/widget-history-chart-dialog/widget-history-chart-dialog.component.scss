@@ -1,4 +1,5 @@
 @use '../../../../styles/interface/header-bar';
+@use '../../../../styles/interface/text';
 
 :host {
   display: block;
@@ -58,8 +59,7 @@ mat-dialog-content.history-dialog-content {
   padding: 1rem;
   max-width: 48ch;
   text-align: center;
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
+  @include text.type(body-medium);
   color: var(--mat-sys-on-surface-variant);
 }
 

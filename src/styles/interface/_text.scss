@@ -1,6 +1,13 @@
 // The texts of KIP's interface, on every page and dialog but the widgets themselves: titles, items, and the help texts, two
 // levels set by what they explain (`docs/app-styling.md`, Help texts).
 
+// A text of Material 3's type scale: its font (weight, size, line height) with its letter spacing, which the font alone does
+// not hold. Every text of the interface takes its style here: `@include text.type(body-medium);`.
+@mixin type($style) {
+  font: var(--mat-sys-#{$style});
+  letter-spacing: var(--mat-sys-#{$style}-tracking);
+}
+
 // A disabled control's texts: on-surface at 38 %, as Material greys a disabled control.
 $disabled-text-color: color-mix(in srgb, var(--mat-sys-on-surface) 38%, transparent);
 
@@ -15,8 +22,7 @@ $control-text-color: var(--kip-control-text-color, var(--mat-sys-on-surface-vari
 // place keeps it close to its title and 16px above the controls it explains.
 @mixin section-text {
   margin: 0;
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
+  @include type(body-medium);
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -28,30 +34,26 @@ $control-text-color: var(--kip-control-text-color, var(--mat-sys-on-surface-vari
   min-height: 20px;
   margin: 0;
   padding: 4px 0 0 $inset;
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
+  @include type(body-small);
   color: $control-text-color;
 }
 
 // The title of a group of options or settings (options-section, settings-section): Material 3's Title Small in primary,
 // as a group is headed.
 @mixin section-title {
-  font: var(--mat-sys-title-small);
-  letter-spacing: var(--mat-sys-title-small-tracking);
+  @include type(title-small);
   color: var(--mat-sys-primary);
 }
 
 // The text of an item on a line, Body Medium in on-surface. A name over what it is: `_lists.scss`.
 @mixin item-name {
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
+  @include type(body-medium);
   color: var(--mat-sys-on-surface);
 }
 
 // Also any small secondary text beside or under what it details: a count, a path under its name.
 @mixin item-detail {
-  font: var(--mat-sys-body-small);
-  letter-spacing: var(--mat-sys-body-small-tracking);
+  @include type(body-small);
   color: $control-text-color;
 }
 

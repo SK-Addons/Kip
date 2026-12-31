@@ -11,8 +11,7 @@
 }
 
 @mixin empty-list-title {
-  font: var(--mat-sys-title-medium);
-  letter-spacing: var(--mat-sys-title-medium-tracking);
+  @include text.type(title-medium);
   color: var(--mat-sys-on-surface);
 }
 

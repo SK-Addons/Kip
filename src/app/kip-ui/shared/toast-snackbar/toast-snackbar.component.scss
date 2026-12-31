@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../styles/interface/text';
 
 :host {
   display: block;
@@ -50,14 +51,12 @@
 }
 
 .title {
-  font: var(--mat-sys-title-medium);
-  letter-spacing: var(--mat-sys-title-medium-tracking);
+  @include text.type(title-medium);
   color: var(--mat-sys-on-surface);
 }
 
 .message {
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
+  @include text.type(body-medium);
   color: var(--mat-sys-on-surface-variant);
   overflow-wrap: anywhere;
 }

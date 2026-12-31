@@ -16,8 +16,7 @@
 }
 
 .name {
-  font: var(--mat-sys-title-small);
-  letter-spacing: var(--mat-sys-title-small-tracking);
+  @include text.type(title-small);
 }
 
 .line {

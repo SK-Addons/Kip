@@ -1,5 +1,6 @@
 @use '../../../../../styles/interface/empty-list' as *;
 @use '../../../../../styles/interface/side-bar' as *;
+@use '../../../../../styles/interface/text';
 
 :host {
   @include side-bar-list;
@@ -40,14 +41,12 @@ notification-card {
   align-items: center;
   gap: 10px;
   margin: 2px 8px;
-  font: var(--mat-sys-title-medium);
-  letter-spacing: var(--mat-sys-title-medium-tracking);
+  @include text.type(title-medium);
 }
 
 .group {
   margin: 8px 8px 0;
-  font: var(--mat-sys-title-small);
-  letter-spacing: var(--mat-sys-title-small-tracking);
+  @include text.type(title-small);
   color: var(--mat-sys-primary);
 }
 

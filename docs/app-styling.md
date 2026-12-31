@@ -15,6 +15,30 @@ The folder of a file says which rules it follows:
 
 Hover, focus and touch are the same for both ([below](#hover-focus-and-touch)).
 
+## Which Material 3 pattern
+
+Look here before you draw a page. When nothing fits, look for the pattern in Material 3, then ask: a new look is the last choice.
+
+| I need | Material 3 pattern | In KIP |
+| ------ | ------------------ | ------ |
+| A list of settings | Segmented list, in titled groups | `settings-section` and `settings-item` ([Settings pages](#settings-pages)) |
+| A list to browse, whose items open | Segmented list; the open item on `secondary-container` | `_segmented-list.scss`; models: the Configurations tab (buttons), the Data Inspector (a table) |
+| Details beside a list | List-detail layout: a side panel, a bottom sheet or a page of its own on a phone | `mat-drawer` at the end; model: the Data Inspector |
+| To filter a list | Filter chips; more choices than chips can hold, a menu | `mat-chip-listbox` in `chip-row`; `menu-chip` |
+| To search a list | Filled text field, over the list | `search-field` |
+| One of two to five short choices | Segmented button | `mat-button-toggle-group` (`.settings-choice`) |
+| One of a few choices that need a sentence each | Radio buttons | `mat-radio-group` |
+| One of many choices | Select, or autocomplete when it is to be searched | `mat-select`, `mat-autocomplete` ([Lists of choices](#lists-of-choices)) |
+| On or off | Switch; checkbox in a list or over a set | [Checkbox or switch](#checkbox-or-switch) |
+| The main action of a page or a dialog | Filled button, one at most | `matButton="filled"` |
+| The other actions | Outlined or text button; icon button where space is short | `matButton="outlined"`, `matButton`, `matIconButton` |
+| The actions on an item | Menu, or bottom sheet | `mat-menu`; the bottom sheets of widgets and dashboards |
+| To ask, or to fill in a few fields | Dialog | `DialogService` ([Dialogs](#dialogs)) |
+| To say that something happened | Snackbar | `ToastService` |
+| To say why something does not work here | Supporting text, with an icon | `settings-warning` |
+| To group what belongs together | Filled card on `surface-container-high` | `block` (`_blocks.scss`), `options-section` |
+| An empty list | Title and supporting text, centred | `_empty-list.scss` |
+
 ## Where a style belongs
 
 | Level | Place | What it holds |
@@ -40,6 +64,8 @@ Hover, focus and touch are the same for both ([below](#hover-focus-and-touch)).
 | Secondary: descriptions, hints, tab intros, field labels, placeholders, details | `--mat-sys-on-surface-variant` |
 | Section titles, text buttons | `--mat-sys-primary` |
 | Errors | `--mat-sys-error` (Material's `mat-error` in a field) |
+
+A text takes its size, weight, line height and letter spacing together from Material 3's type scale: `@include text.type(body-medium)` (`_text.scss`), never `font: var(--mat-sys-body-medium)` alone, which has no letter spacing. A role with a mixin of its own (`section-title`, `section-text`, `item-detail`, `choice-headline`…) takes that one.
 
 `--mat-sys-outline` is for borders and the unselected switch, never for text: it is not a text role, and its contrast is too low for small text in some themes.
 
@@ -67,7 +93,7 @@ The settings of a field that belong to it, such as the source and sample time of
 
 ## Settings pages
 
-The settings of the Options page sit in Material 3 Expressive's segmented list (`kip-ui/pages/options/shared/`): a group is a `settings-section`, its title in Title Small and `primary`, its text, if it needs one, 4px under the title; then one `settings-item` per setting, a block on `surface-container-high` with 16px inside, the blocks 2px apart, their corners 4px, 16px at the group's ends. The labels of its switches and radio buttons are Body Large. What depends on a switch is a `settings-dependent` under it, 64px in, in the width left; greyed and disabled while the switch is off. Why settings are greyed or do not work now is a `settings-warning` (`kip-ui/shared/`, on any page of KIP): in a section, a section's text above its settings; under a switch (`control`), a control's hint. A control without a label of its own (radio buttons, a segmented button, a slider) has a field's label over it (`.settings-label`, as over the colour swatches: Body Small in `on-surface-variant`), 16px from what is above and 4px over its choices. Two to five short choices are a segmented button (`mat-button-toggle-group`, `.settings-choice`). A card that no setting's block can hold, as Sign-in and Signal K Traffic, keeps its own look (`settings-card` mixin).
+The settings of the Options page sit in Material 3 Expressive's segmented list (`kip-ui/pages/options/shared/`): a group is a `settings-section`, its title in Title Small and `primary`, its text, if it needs one, 4px under the title; then one `settings-item` per setting, a block on `surface-container-high` with 16px inside, the blocks 2px apart, their corners 4px, 16px at the group's ends. A list whose items are something else, as the buttons of the Configurations tab or the table rows of the Data Inspector, takes the same look from `_segmented-list.scss`. The labels of its switches and radio buttons are Body Large. What depends on a switch is a `settings-dependent` under it, 64px in, in the width left; greyed and disabled while the switch is off. Why settings are greyed or do not work now is a `settings-warning` (`kip-ui/shared/`, on any page of KIP): in a section, a section's text above its settings; under a switch (`control`), a control's hint. A control without a label of its own (radio buttons, a segmented button, a slider) has a field's label over it (`.settings-label`, as over the colour swatches: Body Small in `on-surface-variant`), 16px from what is above and 4px over its choices. Two to five short choices are a segmented button (`mat-button-toggle-group`, `.settings-choice`). A card that no setting's block can hold, as Sign-in and Signal K Traffic, keeps its own look (`settings-card` mixin).
 
 ## Help texts
 

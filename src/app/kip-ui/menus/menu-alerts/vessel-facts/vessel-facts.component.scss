@@ -1,3 +1,5 @@
+@use '../../../../../styles/interface/text';
+
 :host {
   display: block;
 }
@@ -15,13 +17,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: var(--mat-sys-title-large);
-  letter-spacing: var(--mat-sys-title-large-tracking);
+  @include text.type(title-large);
 }
 
 .class {
   flex: none;
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
+  @include text.type(body-medium);
   color: var(--mat-sys-on-surface-variant);
 }
