@@ -49,10 +49,18 @@
     enabled-icon-color: var(--mat-sys-on-surface-variant),
   ));
 
-  ::ng-deep .mat-mdc-icon-button:is(:hover, :active, :focus-visible):not([disabled]) {
+  ::ng-deep .mat-mdc-icon-button:is(:active, :focus-visible):not([disabled]) {
     @include mat.paginator-overrides((
       enabled-icon-color: var(--mat-sys-primary),
     ));
+  }
+
+  @media (hover: hover) {
+    ::ng-deep .mat-mdc-icon-button:hover:not([disabled]) {
+      @include mat.paginator-overrides((
+        enabled-icon-color: var(--mat-sys-primary),
+      ));
+    }
   }
 }
 
@@ -340,8 +348,10 @@ td.mat-column-put {
   }
 
   // Only the path's own cells react, not the group's strip on its left.
-  &:has(td:not(.mat-column-expand):hover) {
-    --kip-stale-surface-color: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), var(--mat-sys-surface-container-highest));
+  @media (hover: hover) {
+    &:has(td:not(.mat-column-expand):hover) {
+      --kip-stale-surface-color: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), var(--mat-sys-surface-container-highest));
+    }
   }
 
   &.selected {
@@ -385,12 +395,19 @@ td.mat-column-put {
     icon-color: var(--mat-sys-on-surface-variant),
   ));
 
-  &:hover,
   &:active,
   &:focus-visible {
     @include mat.icon-button-overrides((
       icon-color: var(--mat-sys-primary),
     ));
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      @include mat.icon-button-overrides((
+        icon-color: var(--mat-sys-primary),
+      ));
+    }
   }
 }
 

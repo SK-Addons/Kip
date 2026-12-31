@@ -1,22 +1,31 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { computed, DestroyRef, effect, inject, Service, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { ToastService } from '../ui/toast.service';
+import { ConfigService } from '../config/config.service';
 import { ThemeService } from '../theme/theme.service';
 import { DashboardService } from '../dashboard/dashboard.service';
+import { DragStateService } from '../dashboard/drag-state.service';
 import { SidebarsService } from '../ui/sidebars.service';
 import { ScreenService } from '../platform/screen.service';
 
-/** A key that asks for an action, always with Ctrl. */
+/** A key that asks for an action. */
 interface Shortcut {
   /** `KeyboardEvent.key`, in lower case. */
   key: string;
-  /** Needs Shift too. Without it, Shift makes no difference. */
-  shift?: true;
+  /** Works with Ctrl, or needs Shift too. With `ctrl`, Shift makes no difference. The only way over a page in an iframe. */
+  combo?: 'ctrl' | 'ctrl+shift';
+  /** Also works alone, unless what has the focus uses the key. */
+  alone?: true;
   /**
    * Where the key works. A gesture or a button has a place on the screen, a key does not.
-   * - `dashboard`: a dashboard is shown, with no dialog or menu over it.
+   * - `dashboard`: a locked dashboard is shown, with no dialog or menu over it.
+   * - `bare-dashboard`: the same, with no side bar over it either.
+   * - `edit`: a dashboard is edited, with no dialog, menu or side bar over it, and nothing is dragged.
+   * - `page`: a page that is no dashboard is shown, such as Settings, with no dialog, menu or side bar over it.
    * - `anywhere`: on every page, also over a dialog.
    */
-  scope: 'dashboard' | 'anywhere';
+  scope: 'dashboard' | 'bare-dashboard' | 'edit' | 'page' | 'anywhere';
   run: () => void;
 }
 
@@ -30,8 +39,14 @@ type CloseWatcherConstructor = new () => CloseWatcher;
 /** Dialogs, menus and bottom sheets put one between them and what is under them, and close when it is tapped. */
 const BACKDROP = '.cdk-overlay-backdrop';
 
-/** Where Ctrl and the arrows move the cursor by word or by paragraph. */
-const TEXT_FIELDS = 'textarea, [contenteditable], input:not([type=range], [type=checkbox], [type=radio])';
+/** Where the user writes, as the browser knows it: every kind of field, and nothing else. */
+const TEXT = ':read-write';
+
+/** The browser's own controls, some of which use the arrows (a slider, radio buttons) without telling. */
+const NATIVE_CONTROLS = 'input, select';
+
+/** Lists of choices where a letter goes to a choice: Material does not tell that it takes it. By their ARIA roles. */
+const TYPED_LISTS = '[role=combobox], [role=menu]';
 
 /**
  * The keyboard shortcuts of the app, and the close requests. A shortcut only says which action a key asks for, and
@@ -48,18 +63,30 @@ const TEXT_FIELDS = 'textarea, [contenteditable], input:not([type=range], [type=
 export class ShortcutsService {
   private readonly sidebars = inject(SidebarsService);
   private readonly dashboard = inject(DashboardService);
+  private readonly drag = inject(DragStateService);
   private readonly themeService = inject(ThemeService);
   private readonly screen = inject(ScreenService);
   private readonly overlays = inject(OverlayContainer);
+  private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
+  private told = false;
+  /** The letters work alone too: an option, as WCAG asks for (2.1.4), since dictated words can press them. */
+  private readonly letters = inject(ConfigService).settings.singleKeyShortcuts;
 
   private readonly shortcuts: readonly Shortcut[] = [
-    { key: 'arrowleft', scope: 'anywhere', run: () => this.sidebars.toggleActions() },
-    { key: 'arrowright', scope: 'anywhere', run: () => this.sidebars.toggleAlerts() },
-    { key: 'arrowup', scope: 'dashboard', run: () => this.dashboard.navigateToNextDashboard() },
-    { key: 'arrowdown', scope: 'dashboard', run: () => this.dashboard.navigateToPreviousDashboard() },
-    { key: 'e', shift: true, scope: 'dashboard', run: () => this.runFromMenu(() => this.dashboard.setEditMode(true)) },
-    { key: 'f', shift: true, scope: 'anywhere', run: () => this.runFromMenu(() => this.screen.toggleFullScreen()) },
-    { key: 'n', shift: true, scope: 'anywhere', run: () => this.runFromMenu(() => this.themeService.toggleNightMode()) }
+    { key: 'arrowleft', combo: 'ctrl', alone: true, scope: 'dashboard', run: () => this.sidebars.toggleActions() },
+    { key: 'arrowright', combo: 'ctrl', alone: true, scope: 'dashboard', run: () => this.sidebars.toggleAlerts() },
+    { key: 'arrowup', combo: 'ctrl', alone: true, scope: 'bare-dashboard', run: () => this.dashboard.navigateToNextDashboard() },
+    { key: 'arrowdown', combo: 'ctrl', alone: true, scope: 'bare-dashboard', run: () => this.dashboard.navigateToPreviousDashboard() },
+    { key: 'e', combo: 'ctrl+shift', alone: true, scope: 'dashboard', run: () => this.startEdit() },
+    { key: 'f', combo: 'ctrl+shift', alone: true, scope: 'anywhere', run: () => this.runFromMenu(() => this.screen.toggleFullScreen()) },
+    { key: 'n', combo: 'ctrl+shift', alone: true, scope: 'anywhere', run: () => this.runFromMenu(() => this.themeService.toggleNightMode()) },
+    { key: 'a', combo: 'ctrl+shift', alone: true, scope: 'edit', run: () => this.dashboard.requestInEdit('add') },
+    { key: 'e', combo: 'ctrl+shift', alone: true, scope: 'edit', run: () => this.dashboard.requestInEdit('save') },
+    { key: 'escape', alone: true, scope: 'edit', run: () => this.dashboard.requestInEdit('cancel') },
+    { key: 'escape', alone: true, scope: 'page', run: () => this.dashboard.navigateToActive() },
+    // As the back button of the page headers. On Settings itself, it goes nowhere.
+    { key: 'arrowleft', alone: true, scope: 'page', run: () => void this.router.navigate(['/settings']) }
   ];
 
   constructor() {
@@ -76,23 +103,56 @@ export class ShortcutsService {
    * @returns Whether KIP took the key. If not, it is for what has the focus.
    */
   public handle(event: KeyboardEvent): boolean {
-    if (!event.ctrlKey) return false;
-    const key = event.key.toLowerCase();
-    const shortcut = this.shortcuts.find(candidate => candidate.key === key && (!candidate.shift || event.shiftKey));
-    if (!shortcut || this.movesTextCursor(event)) return false;
-    if (shortcut.scope === 'dashboard' && !this.isDashboardInFront()) return false;
+    // The browser sends keys without a name when it fills a form.
+    const key = (event.key as string | undefined)?.toLowerCase();
+    if (!key) return false;
+    this.tellOfChange(key, event);
+    const shortcut = this.shortcuts.find(candidate => candidate.key === key && this.isAsked(candidate, event) && this.worksHere(candidate));
+    if (!shortcut) return false;
     shortcut.run();
     return true;
   }
 
-  private movesTextCursor({ key, target }: KeyboardEvent): boolean {
-    // No `instanceof`: an element of an iframe is of the Element class of its own window.
-    return key.startsWith('Arrow') && !!(target as Partial<Element> | null)?.closest?.(TEXT_FIELDS);
+  /** Once, to who still uses the combinations of KIP 4 where one key is enough: they may not know. They work all the same. */
+  private tellOfChange(key: string, event: KeyboardEvent): void {
+    const isArrow = key.startsWith('arrow');
+    const isOld = isArrow || (event.shiftKey && this.letters() && ['e', 'f', 'n'].includes(key));
+    if (this.told || !event.ctrlKey || !isOld || !(event.target instanceof Node) || this.isIn(event, TEXT)) return;
+    this.told = true;
+    this.toast.offer('The shortcut keys have changed: one key is now enough.', 'See the keys')
+      .onAction().subscribe(() => void this.router.navigate(['/help', 'welcome.md']));
   }
 
-  /** What keeps the pointer from the dashboard is a backdrop: dialogs and menus have one, toasts do not. */
-  private isDashboardInFront(): boolean {
-    return this.dashboard.isDashboardPage() && !document.querySelector(BACKDROP);
+  private isAsked({ key, combo, alone }: Shortcut, event: KeyboardEvent): boolean {
+    // With Ctrl, the arrows move the cursor of a text by word or by paragraph.
+    if (event.ctrlKey) return !!combo && (combo === 'ctrl' || event.shiftKey) && !(key.startsWith('arrow') && this.isIn(event, TEXT));
+    if (!alone || !this.isFree(event)) return false;
+    // It writes nothing, and closes what is in front from a field too.
+    if (key === 'escape') return true;
+    const isLetter = key.length === 1;
+    return (isLetter ? this.letters() : !this.isIn(event, NATIVE_CONTROLS)) && !this.isIn(event, `${TEXT}, ${TYPED_LISTS}`);
+  }
+
+  /**
+   * A key alone can be for something else: a page in an iframe, or a control, a dialog or a panel that has just used it
+   * and says so with `preventDefault()`, as Material's do.
+   */
+  private isFree(event: KeyboardEvent): boolean {
+    return event.target instanceof Node && !event.defaultPrevented && !event.repeat && !event.shiftKey && !event.altKey && !event.metaKey;
+  }
+
+  private isIn({ target }: KeyboardEvent, selector: string): boolean {
+    // No `instanceof`: an element of an iframe is of the Element class of its own window.
+    return !!(target as Partial<Element> | null)?.closest?.(selector);
+  }
+
+  private worksHere({ scope }: Shortcut): boolean {
+    if (scope === 'anywhere') return true;
+    // What keeps the pointer from the page is a backdrop: dialogs and menus have one, toasts do not.
+    if (this.dashboard.isDashboardPage() === (scope === 'page') || document.querySelector(BACKDROP) || this.drag.isDragging()) return false;
+    const underSideBar = this.sidebars.actionsOpen() || this.sidebars.alertsOpen();
+    if (underSideBar && scope !== 'dashboard') return false;
+    return scope === 'page' || this.dashboard.isEditMode() === (scope === 'edit');
   }
 
   /**
@@ -140,6 +200,12 @@ export class ShortcutsService {
     const backdrop = Array.from(container.querySelectorAll<HTMLElement>(BACKDROP)).at(-1);
     if (backdrop) backdrop.click();
     else this.sidebars.close();
+  }
+
+  /** The dashboard is edited with no side bar over it. */
+  private startEdit(): void {
+    this.sidebars.close();
+    this.dashboard.setEditMode(true);
   }
 
   /** The action also has a button in the actions side bar, which closes when one is used. */

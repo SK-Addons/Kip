@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, linkedSignal, signal, ElementRef, viewChild, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ConfigService } from '../../../core/config/config.service';
+import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { WidgetFreeboardskComponent } from '../../../widgets/freeboardsk/widget-freeboardsk.component';
 import { DashboardComponent } from '../dashboard/dashboard.component';
@@ -19,6 +20,7 @@ export class SplitShellComponent implements OnDestroy {
   private readonly panelEl = viewChild.required<ElementRef<HTMLElement>>('panel');
   private readonly _config = inject(ConfigService);
   private readonly _dashboard = inject(DashboardService);
+  private readonly _drag = inject(DragStateService);
   private readonly breakpointObserver = inject(BreakpointObserver);
   public readonly side = this._config.settings.splitShellSide;
   // Stored as ratio (0-1); a drag changes it here until the layout is saved.
@@ -120,6 +122,7 @@ export class SplitShellComponent implements OnDestroy {
   public startResize(ev: PointerEvent): void {
     if (!this.canResize()) return;
     this.resizing = true;
+    this._drag.isDragging.set(true);
     this.startX = ev.clientX;
     this.startW = this.panelWidth();
     this.ghostWidth = this.startW; // initial
@@ -128,6 +131,7 @@ export class SplitShellComponent implements OnDestroy {
     (ev.target as HTMLElement).setPointerCapture(ev.pointerId);
     window.addEventListener('pointermove', this.boundMove, { passive: true });
     window.addEventListener('pointerup', this.boundUp, { passive: true });
+    window.addEventListener('pointercancel', this.boundUp, { passive: true });
   }
 
   protected onMove(ev: PointerEvent): void {
@@ -148,9 +152,11 @@ export class SplitShellComponent implements OnDestroy {
   protected onUp(): void {
     if (!this.resizing) return;
     this.resizing = false;
+    this._drag.isDragging.set(false);
     // Remove transient listeners
     window.removeEventListener('pointermove', this.boundMove);
     window.removeEventListener('pointerup', this.boundUp);
+    window.removeEventListener('pointercancel', this.boundUp);
     // Commit ghost width to actual panel now
     const finalW = this.ghostWidth;
     this.ghostActive.set(false);
@@ -182,8 +188,10 @@ export class SplitShellComponent implements OnDestroy {
   ngOnDestroy(): void {
     window.removeEventListener('resize', this.recomputeWidth);
     if (this.resizing) {
+      this._drag.isDragging.set(false);
       window.removeEventListener('pointermove', this.boundMove);
       window.removeEventListener('pointerup', this.boundUp);
+      window.removeEventListener('pointercancel', this.boundUp);
     }
   }
 }

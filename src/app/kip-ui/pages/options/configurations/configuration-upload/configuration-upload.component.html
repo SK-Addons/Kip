@@ -15,7 +15,7 @@
     <form [formGroup]="form" (ngSubmit)="submit()">
       <mat-form-field>
         <mat-label>Name</mat-label>
-        <input matInput formControlName="name" autocomplete="off" />
+        <input matInput formControlName="name" cdkFocusInitial autocomplete="off" />
         @if (nameControl.hasError('required')) {
           <mat-error>A name is required.</mat-error>
         } @else if (hint()) {

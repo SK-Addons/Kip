@@ -17,8 +17,16 @@ export interface Dashboard {
 
 export type widgetOperation =
   | { id: string; operation: 'delete' | 'duplicate' | 'copy' | 'cut' }
-  /** `point`: where, in pixels from the top left corner of the window. */
-  | { id: string; operation: 'add' | 'paste'; point: { x: number; y: number } };
+  | { id: string; operation: 'add' | 'paste'; point: TGroupPlace };
+
+/**
+ * Where a widget goes in a group: at a press, in pixels from the top left corner of the window, or, from the keyboard,
+ * wherever there is room.
+ */
+export type TGroupPlace = { x: number; y: number } | 'anywhere';
+
+/** What a key asks of the edit in progress. */
+export type TEditRequest = 'add' | 'save' | 'cancel';
 
 /** Marks a navigation, for `lastCycle`. The router keeps it through a redirect. */
 const CYCLE = 'cycle-dashboards';
@@ -33,6 +41,9 @@ export class DashboardService {
   public readonly activeDashboard = signal<number | null>(null);
   private readonly _widgetAction = new Subject<widgetOperation>();
   public widgetAction$ = this._widgetAction.asObservable();
+  private readonly _editRequest = new Subject<TEditRequest>();
+  /** What the keyboard asks of the edit in progress: the dashboard shown does it. */
+  public readonly editRequest$ = this._editRequest.asObservable();
   /** The active dashboard is being edited. Its widgets take no input: see `WidgetHost2Component`. */
   public isEditMode = signal<boolean>(false);
   /**
@@ -327,12 +338,22 @@ export class DashboardService {
    * Emits an operation that puts a new or the copied widget in an empty area of a group.
    * @param groupId The ID of the group.
    * @param operation `add` to choose a new widget, `paste` for the copied one.
-   * @param point Where the press was, in pixels from the top left corner of the window.
+   * @param point Where it goes.
    * @example
    * dashboardService.fillGroup(groupUuid, 'paste', { x: 120, y: 80 });
    */
-  public fillGroup(groupId: string, operation: 'add' | 'paste', point: { x: number; y: number }): void {
+  public fillGroup(groupId: string, operation: 'add' | 'paste', point: TGroupPlace): void {
     this._widgetAction.next({ id: groupId, operation, point });
+  }
+
+  /**
+   * Asks the dashboard shown to add a widget, or to save or cancel its edit. Does nothing outside an edit.
+   * @param request What to do.
+   * @example
+   * dashboardService.requestInEdit('add');
+   */
+  public requestInEdit(request: TEditRequest): void {
+    if (this.isEditMode()) this._editRequest.next(request);
   }
 
   /**

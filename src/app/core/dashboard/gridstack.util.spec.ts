@@ -1,9 +1,9 @@
 import { Component, viewChild, ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { GridStack, GridStackNode } from 'gridstack';
+import { GridStackEngine, type GridStack, type GridStackNode } from 'gridstack';
 import type { NgGridStackNode } from 'gridstack/dist/angular';
 import { describe, expect, it, vi } from 'vitest';
-import { adoptWidgetView, GroupGridEngine, cancelPendingWidgetMove, findGridItem, findNearestFreePlace, syncGroupCellHeight, watchGridHold } from './gridstack.util';
+import { adoptWidgetView, GroupGridEngine, cancelPendingWidgetMove, findGridItem, findNearestFreePlace, findNextPlace, findNextSize, itemsInOrder, syncGroupCellHeight, watchGridHold } from './gridstack.util';
 
 describe('cancelPendingWidgetMove', () => {
   function createItem(): { item: HTMLElement; content: HTMLElement; prepareDragDrop: ReturnType<typeof vi.fn> } {
@@ -211,5 +211,42 @@ describe('watchGridHold', () => {
     child.classList.add('ui-draggable-armed');
     await changes();
     expect(onHold).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('with the keyboard', () => {
+  /** A grid of 10 by 10 with these widgets. */
+  const gridOf = (...nodes: GridStackNode[]) => {
+    const engine = new GridStackEngine({ column: 10, maxRow: 10, mode: 'float', nodes: nodes.map((node, index) => Object.assign(node, { _id: index + 1 })) });
+    return { getColumn: () => 10, opts: { maxRow: 10 }, engine } as unknown as GridStack;
+  };
+
+  it('lists the widgets as they are read, those of a group after it', () => {
+    const item = (id: string, x: number, y: number, held?: unknown[]) => ({ gridstackNode: { id, x, y, subGrid: held && { getGridItems: () => held } } });
+    const grid = { getGridItems: () => [item('low', 0, 5), item('right', 4, 0), item('group', 0, 0, [item('b', 1, 1), item('a', 1, 0)])] } as unknown as GridStack;
+    expect(itemsInOrder(grid).map(({ gridstackNode }) => gridstackNode?.id)).toEqual(['group', 'a', 'b', 'right', 'low']);
+  });
+
+  it('moves a widget to the next cell, past those in the way, and not out of the grid', () => {
+    const moved: GridStackNode = { x: 0, y: 0, w: 2, h: 2 };
+    const grid = gridOf(moved, { x: 3, y: 0, w: 3, h: 1 });
+    expect(findNextPlace(grid, moved, 1, 0)).toEqual({ x: 1, y: 0 });
+    moved.x = 1;
+    expect(findNextPlace(grid, moved, 1, 0)).toEqual({ x: 6, y: 0 });
+    expect(findNextPlace(grid, moved, 0, 1)).toEqual({ x: 1, y: 1 });
+    expect(findNextPlace(grid, moved, 0, -1)).toBeNull();
+    moved.x = 8;
+    expect(findNextPlace(grid, moved, 1, 0)).toBeNull();
+  });
+
+  it('resizes a widget within its limits and the free room', () => {
+    const resized: GridStackNode = { x: 0, y: 7, w: 2, h: 3, minW: 2, minH: 2 };
+    const grid = gridOf(resized, { x: 3, y: 9, w: 3, h: 1 });
+    expect(findNextSize(grid, resized, 1, 0)).toEqual({ w: 3, h: 3 });
+    expect(findNextSize(grid, resized, 0, -1)).toEqual({ w: 2, h: 2 });
+    expect(findNextSize(grid, resized, -1, 0)).toBeNull();
+    expect(findNextSize(grid, resized, 0, 1)).toBeNull();
+    resized.w = 3;
+    expect(findNextSize(grid, resized, 1, 0)).toBeNull();
   });
 });

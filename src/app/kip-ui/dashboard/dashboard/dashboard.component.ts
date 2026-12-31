@@ -3,7 +3,7 @@ import { GestureDirective, GesturePoint, TOUCH_DOUBLE_TAP_MS } from '../../../co
 import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
 import { GridstackComponent, NgGridStackNode, NgGridStackWidget, NgGridStackOptions, elementCB, GridItemCompHTMLElement, nodesCB } from 'gridstack/dist/angular';
 import { GridItemHTMLElement, GridStack, GridStackNode, GridStackOptions } from 'gridstack';
-import { Dashboard, DashboardService } from '../../../core/dashboard/dashboard.service';
+import { Dashboard, DashboardService, type TGroupPlace } from '../../../core/dashboard/dashboard.service';
 import { DashboardScrollerComponent } from "../dashboard-scroller/dashboard-scroller.component";
 import { UUID } from '../../../core/utils/uuid.util';
 import { ToastService } from '../../../core/ui/toast.service';
@@ -25,8 +25,9 @@ import { WidgetHost2Component } from '../../widget-host/widget-host2/widget-host
 import { groupWidget } from '../../widget-host/group-widget/group-widget.definition';
 import { GroupWidgetComponent } from '../../widget-host/group-widget/group-widget.component';
 import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
-import { adoptWidgetView, findGridItem, findGroups, findNearestFreePlace, GroupGridEngine, syncGroupCellHeight, watchGridHold } from '../../../core/dashboard/gridstack.util';
+import { adoptWidgetView, findGridItem, findGroups, findNearestFreePlace, findNextPlace, findNextSize, GroupGridEngine, syncGroupCellHeight, watchGridHold } from '../../../core/dashboard/gridstack.util';
 import { signalDragHold } from '../../../core/input/drag-hold.directive';
+import { EditKeysDirective, type IArrowStep } from './edit-keys.directive';
 import { hideHandlesAround, isTooSmallForHandles, showHandlesAround } from './handles-out.util';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { DataService } from '../../../core/data/data.service';
@@ -46,7 +47,7 @@ const TAP_LIGHT_MS = 150;
 
 @Component({
   selector: 'dashboard',
-  imports: [GridstackComponent, DashboardScrollerComponent, MatIconModule, MatButtonModule, GestureDirective, KipResizeObserverDirective],
+  imports: [GridstackComponent, DashboardScrollerComponent, MatIconModule, MatButtonModule, GestureDirective, KipResizeObserverDirective, EditKeysDirective],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
   host: {
@@ -68,6 +69,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   protected readonly _router = inject(Router);
   protected readonly gridIsEmpty = signal<boolean>(true);
   private readonly _gridstack = viewChild.required<GridstackComponent>('grid');
+  private readonly _editKeys = viewChild.required(EditKeysDirective);
   private _previousEditMode = false;
   /** The dashboard the grid shows, and the saved widgets it was loaded from. */
   private _loadedIndex: number | null = null;
@@ -220,6 +222,12 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       }
       this.publishDraft();
     });
+
+    this.dashboard.editRequest$.pipe(takeUntilDestroyed(this._destroyRef)).subscribe(request => {
+      if (request === 'add') this.addFromKeyboard();
+      else if (request === 'save') this.saveLayoutChanges();
+      else this.cancelLayoutChanges();
+    });
   }
 
   /**
@@ -361,9 +369,45 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     if (item === this.chosenItem()) this.choose(item);
   }
 
+  private getWidget(item: GridItemHTMLElement): unknown {
+    return (item as GridItemCompHTMLElement)._gridItemComp?.childWidget;
+  }
+
   private getGroup(item: GridItemHTMLElement): GroupWidgetComponent | undefined {
-    const widget = (item as GridItemCompHTMLElement)._gridItemComp?.childWidget;
+    const widget = this.getWidget(item);
     return widget instanceof GroupWidgetComponent ? widget : undefined;
+  }
+
+  /** The options of the widget or group that has the keyboard focus. */
+  protected openOptions(item: GridItemHTMLElement): void {
+    const widget = this.getWidget(item);
+    if (widget instanceof WidgetHost2Component || widget instanceof GroupWidgetComponent) widget.openOptions();
+  }
+
+  /** Its menu; the one of a group also adds and pastes in it, as a press on its empty area. */
+  protected openMenu(item: GridItemHTMLElement): void {
+    const widget = this.getWidget(item);
+    if (widget instanceof GroupWidgetComponent) widget.openFullMenu();
+    else if (widget instanceof WidgetHost2Component) widget.openMenu();
+  }
+
+  /** Moves or resizes it by one cell, in its own grid. The others stay where they are. */
+  protected moveOrResize({ item, dx, dy, resize }: IArrowStep): void {
+    const node = item.gridstackNode;
+    const grid = this.getGridOf(item);
+    if (!node || !grid) return;
+    if (!resize) {
+      const place = findNextPlace(grid, node, dx, dy);
+      if (place) grid.update(item, place);
+    } else {
+      // A group keeps the room that its widgets take.
+      const group = this.getGroup(item);
+      group?.startResize({ left: false, top: false });
+      const size = findNextSize(grid, node, dx, dy);
+      if (size) grid.update(item, size);
+      group?.stopResize();
+    }
+    void this.chooseAgain(item);
   }
 
   protected onInteractionStop(): void {
@@ -388,11 +432,13 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   protected onGridItemsAdded({ nodes }: nodesCB): void {
     nodes.forEach(adoptWidgetView);
     this.syncGridEmptyState();
+    this._editKeys().refresh();
     this.publishDraft();
   }
 
   protected onGridItemsChanged(): void {
     this.syncGridEmptyState();
+    this._editKeys().refresh();
     this.publishDraft();
   }
 
@@ -469,19 +515,33 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  /** Adds a new widget, or pastes the copied one, where the user pressed in a group. */
-  private fillGroup(group: GridItemHTMLElement, operation: 'add' | 'paste', point: { x: number; y: number }): void {
-    const grid = group.gridstackNode?.subGrid;
-    if (!grid || !this.isStillEditable(grid)) return;
-    const { x, y } = grid.getCellFromPixel({ left: point.x, top: point.y }, true);
-    if (operation === 'paste') {
-      this.pasteCopiedWidget(grid, x, y);
+  /** Adds a new widget, or pastes the copied one, as near as there is room to the widget that has or had the focus, in its grid. */
+  private addFromKeyboard(): void {
+    const item = this._editKeys().current;
+    const grid = item ? this.getGridOf(item) : this._gridstack().grid;
+    if (!grid || !this.dashboard.isEditMode()) return;
+    const { x = 0, y = 0 } = item?.gridstackNode ?? {};
+    if (this.dashboard.widgetClipboard()) {
+      this.openClipboardBottomSheet(grid, x, y, true);
     } else {
-      this.openAddWidgetDialog(grid, x, y);
+      this.openAddWidgetDialog(grid, x, y, true);
     }
   }
 
-  private openClipboardBottomSheet(grid: GridStack, x: number, y: number): void {
+  /** Adds a new widget, or pastes the copied one, in a group. */
+  private fillGroup(group: GridItemHTMLElement, operation: 'add' | 'paste', point: TGroupPlace): void {
+    const grid = group.gridstackNode?.subGrid;
+    if (!grid || !this.isStillEditable(grid)) return;
+    const anywhere = point === 'anywhere';
+    const { x, y } = anywhere ? { x: 0, y: 0 } : grid.getCellFromPixel({ left: point.x, top: point.y }, true);
+    if (operation === 'paste') {
+      this.pasteCopiedWidget(grid, x, y);
+    } else {
+      this.openAddWidgetDialog(grid, x, y, anywhere);
+    }
+  }
+
+  private openClipboardBottomSheet(grid: GridStack, x: number, y: number, anywhere = false): void {
     const sheetRef = this._bottomSheet.open(DashboardClipboardBottomSheetComponent);
     sheetRef.afterDismissed().subscribe(action => {
       switch (action) {
@@ -492,7 +552,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
           this.dashboard.clearWidgetClipboard();
           break;
         case 'add':
-          if (this.isStillEditable(grid)) this.openAddWidgetDialog(grid, x, y);
+          if (this.isStillEditable(grid)) this.openAddWidgetDialog(grid, x, y, anywhere);
           break;
         default:
           break;
@@ -500,8 +560,9 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private openAddWidgetDialog(grid: GridStack, x: number, y: number): void {
-    this._dialog.openAddWidgetDialog(choice => this.addChosenWidget(grid, choice, x, y));
+  /** @param anywhere The cell is only where to start looking for room: from the keyboard, the user pressed no place. */
+  private openAddWidgetDialog(grid: GridStack, x: number, y: number, anywhere = false): void {
+    this._dialog.openAddWidgetDialog(choice => this.addChosenWidget(grid, choice, x, y, anywhere));
   }
 
   /**
@@ -509,7 +570,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
    * fails says why, and the list stays open for another choice. The list lets choose only a widget whose plugins are on:
    * they are read again here, in case one was turned off meanwhile.
    */
-  private async addChosenWidget(grid: GridStack, choice: IWidgetChoice, x: number, y: number): Promise<void> {
+  private async addChosenWidget(grid: GridStack, choice: IWidgetChoice, x: number, y: number, anywhere = false): Promise<void> {
     const { widget } = choice;
     const needsPlugins = (widget.requiredPlugins?.length ?? 0) + (widget.anyOfPlugins?.length ?? 0) > 0;
     const states = needsPlugins ? await choice.whileLoading(this._pluginConfig.getPluginStates()) : null;
@@ -523,7 +584,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       choice.close();
       return;
     }
-    await this.addWidgetToGrid(grid, choice, x, y);
+    await this.addWidgetToGrid(grid, choice, x, y, anywhere);
   }
 
   /** Tells the user when a place they chose is gone. A grid that gridstack has destroyed has no engine. */
@@ -538,9 +599,9 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
    * the pressed cell; Cancel adds nothing, and the back arrow goes back to the list. A dashboard without room for it
    * says so before the options show.
    */
-  private async addWidgetToGrid(grid: GridStack, choice: IWidgetChoice, x: number, y: number): Promise<void> {
+  private async addWidgetToGrid(grid: GridStack, choice: IWidgetChoice, x: number, y: number, anywhere: boolean): Promise<void> {
     const { widget } = choice;
-    if (!this.findWidgetPlace(grid, widget, x, y)) {
+    if (!this.findWidgetPlace(grid, widget, x, y, anywhere)) {
       this.showNoPlaceFor(widget);
       return;
     }
@@ -566,9 +627,9 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       return;
     }
     if (!saved || !this.isStillEditable(grid)) return;
-    const place = this.findWidgetPlace(grid, widget, x, y);
+    const place = this.findWidgetPlace(grid, widget, x, y, anywhere);
     if (place) {
-      grid.addWidget(this.createNewWidget(widget, isGroup, place, saved));
+      this._editKeys().focus(grid.addWidget(this.createNewWidget(widget, isGroup, place, saved)));
     } else {
       this.showNoPlaceFor(widget);
     }
@@ -596,9 +657,9 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     };
   }
 
-  private findWidgetPlace(grid: GridStack, widget: WidgetDefinition, x: number, y: number): { x: number; y: number; w: number; h: number } | null {
+  private findWidgetPlace(grid: GridStack, widget: WidgetDefinition, x: number, y: number, anywhere: boolean): { x: number; y: number; w: number; h: number } | null {
     const size = widgetSize(widget);
-    return this.findBestWidgetPlace(grid, x, y, size.minWidth, size.minHeight, size.defaultWidth, size.defaultHeight);
+    return this.findBestWidgetPlace(grid, x, y, size.minWidth, size.minHeight, size.defaultWidth, size.defaultHeight, !anywhere);
   }
 
   private showNoPlaceFor(widget: WidgetDefinition): void {
@@ -606,11 +667,12 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Finds the biggest place for a widget that covers the cell (x, y), from its minimum to its maximum size.
+   * Finds the biggest place for a widget that covers the cell (x, y), or without `mustCover` the nearest to it, from its
+   * minimum to its maximum size.
    * The widget starts at that cell if it can, else further up or left: gridstack would push others.
    * Prefers larger area, then height, then width.
    */
-  private findBestWidgetPlace(grid: GridStack, x: number, y: number, minW: number, minH: number, maxW: number, maxH: number): { x: number; y: number; w: number; h: number } | null {
+  private findBestWidgetPlace(grid: GridStack, x: number, y: number, minW: number, minH: number, maxW: number, maxH: number, mustCover: boolean): { x: number; y: number; w: number; h: number } | null {
     const loW = Math.max(1, Math.floor(minW));
     const loH = Math.max(1, Math.floor(minH));
     const hiW = Math.min(grid.getColumn(), Math.max(loW, Math.floor(maxW)));
@@ -624,7 +686,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
         const bestArea = best ? best.w * best.h : 0;
         if (area < bestArea || (area === bestArea && best && h <= best.h)) continue;
 
-        const place = findNearestFreePlace(grid, { x, y }, { w, h }, true);
+        const place = findNearestFreePlace(grid, { x, y }, { w, h }, mustCover);
         if (place) best = { ...place, w, h };
       }
     }
@@ -639,7 +701,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     const newItem = this.dashboard.createWidgetCopy(this.withLiveChildren(node));
     if (!newItem) return;
     if (grid.willItFit(newItem)) {
-      grid.addWidget(newItem);
+      this._editKeys().focus(grid.addWidget(newItem));
     } else {
       this.showNoSpace(grid);
     }
@@ -659,7 +721,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       this.showNoSpace(grid);
       return;
     }
-    grid.addWidget({ ...newItem, ...place });
+    this._editKeys().focus(grid.addWidget({ ...newItem, ...place }));
     this.dashboard.clearWidgetClipboard();
   }
 
@@ -680,7 +742,10 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   private deleteWidget(item: GridItemHTMLElement): void {
+    // The menu has given the focus back to the widget: it would go with it.
+    const heir = item === document.activeElement ? this._editKeys().heirOf(item) : undefined;
     this.getGridOf(item)?.removeWidget(item);
+    this._editKeys().focus(heir);
   }
 
   private getGroupChildren(node: NgGridStackNode): NgGridStackWidget[] {

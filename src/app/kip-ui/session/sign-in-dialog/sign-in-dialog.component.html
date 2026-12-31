@@ -1,7 +1,9 @@
 <form [formGroup]="form" (ngSubmit)="signIn()">
   <h2 mat-dialog-title>Sign in to Signal K</h2>
-  @if (!data.startup) {
-    <button mat-icon-button type="button" class="dialog-close-icon" mat-dialog-close aria-label="Close" data-action="close">
+  <!-- From the form, back to the ways to sign in; from those, out of the dialog, once KIP runs. -->
+  @if (canGoBack() || !data.startup) {
+    <button mat-icon-button type="button" class="dialog-close-icon" [attr.aria-label]="canGoBack() ? 'Back' : 'Close'"
+      [disabled]="canGoBack() && signingIn()" (click)="leave()" data-action="close">
       <mat-icon>close</mat-icon>
     </button>
   }
@@ -45,7 +47,7 @@
   } @else {
   <mat-dialog-content>
     <p class="intro">Your dashboards and settings follow you on every device.</p>
-    <button mat-flat-button type="button" class="sso-button" [mat-dialog-close]="'sso'" data-action="sso">
+    <button #sso mat-flat-button type="button" class="sso-button" cdkFocusInitial [mat-dialog-close]="'sso'" data-action="sso">
       <mat-icon>login</mat-icon>
       Sign in
     </button>

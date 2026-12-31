@@ -4,7 +4,7 @@ import { cloneDeep } from 'lodash-es';
 import { WidgetHostBottomSheetComponent, WidgetMenuData } from '../../kip-ui/widget-host/widget-host-bottom-sheet/widget-host-bottom-sheet.component';
 import type { WidgetConfig } from '../widget/widget-config';
 import { cancelPendingWidgetMove } from './gridstack.util';
-import { DashboardService } from './dashboard.service';
+import { DashboardService, type TGroupPlace } from './dashboard.service';
 import { ToastService } from '../ui/toast.service';
 import { DialogService } from '../ui/dialog.service';
 import { WidgetService } from '../widget/widget.service';
@@ -31,11 +31,11 @@ export class WidgetEditService {
    *
    * @param element The widget's element, or any element inside it.
    * @param uuid The widget's UUID.
-   * @param emptyArea For a press on an empty area of a group: where, in pixels from the top left corner of the window.
+   * @param emptyArea To also offer Add and Paste in a group: where they put the widget.
    * @example
    * this.widgetEdit.openMenu(this.host.nativeElement, this.widgetProperties().uuid);
    */
-  public openMenu(element: Element, uuid: string, emptyArea?: { x: number; y: number }): void {
+  public openMenu(element: Element, uuid: string, emptyArea?: TGroupPlace): void {
     if (!this._dashboard.isEditMode() || this._drag.isDragging() || this._isOpen) return;
 
     cancelPendingWidgetMove(element);

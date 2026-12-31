@@ -42,3 +42,12 @@
     </mat-slide-toggle>
   </settings-item>
 </settings-section>
+
+<settings-section label="Keyboard">
+  <settings-item>
+    <mat-slide-toggle [formField]="form.singleKeyShortcuts">
+      Single-letter shortcuts
+      <span class="settings-hint">N, F, E and A work without Ctrl and Shift. Turn this off if you dictate to this device.</span>
+    </mat-slide-toggle>
+  </settings-item>
+</settings-section>

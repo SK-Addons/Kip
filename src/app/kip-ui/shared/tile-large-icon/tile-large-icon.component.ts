@@ -22,6 +22,8 @@ export class TileLargeIconComponent {
   public compact = input<boolean>(false);
   /** The current one of its list (the dashboard shown, the screen chosen): marked for screen readers too. */
   public active = input<boolean>(false);
+  /** Takes the focus when the panel it is in opens. */
+  public initialFocus = input<boolean>(false);
 
   protected onKeyboardActivate(event: Event): void {
     if (event instanceof KeyboardEvent) {

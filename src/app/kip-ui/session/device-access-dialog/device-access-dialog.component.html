@@ -18,7 +18,7 @@
 
   <mat-form-field class="name">
     <mat-label>Name of this device</mat-label>
-    <input matInput [formField]="form.deviceName" (keydown.enter)="send()" />
+    <input matInput cdkFocusInitial [formField]="form.deviceName" (keydown.enter)="send()" />
     @if (form.deviceName().errors()[0]; as error) {
       <mat-error>{{ error.message }}</mat-error>
     } @else if (waitingName.value()) {

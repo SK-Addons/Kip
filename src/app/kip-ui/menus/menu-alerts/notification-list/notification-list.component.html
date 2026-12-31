@@ -7,7 +7,7 @@
   <div #urgent class="cards emergencies" [class.pinned]="pinned()">
     @for (emergency of emergencies(); track keyOf(emergency.item)) {
       @let item = emergency.item;
-      <emergency-card [emergency]="emergency" [situation]="situation()" [now]="now()" [vessel]="vesselOf(item)" [large]="isLarge(item)"
+      <emergency-card tabindex="-1" [attr.cdkFocusInitial]="first() === keyOf(item) ? '' : null" [emergency]="emergency" [situation]="situation()" [now]="now()" [vessel]="vesselOf(item)" [large]="isLarge(item)"
           [inPlace]="inPlace()" (details)="toggleDetails(item, $event)" />
     }
     @if (hasOthers()) { <mat-divider /> }
@@ -37,7 +37,7 @@
     <div class="cards">
       @if (group.title) { <h3 class="group">{{ group.title }}</h3> }
       @for (item of group.items; track keyOf(item)) {
-        <notification-card [item]="item" [now]="now()" [vessel]="vesselOf(item)" [large]="isLarge(item)" [inPlace]="inPlace()"
+        <notification-card tabindex="-1" [attr.cdkFocusInitial]="first() === keyOf(item) ? '' : null" [item]="item" [now]="now()" [vessel]="vesselOf(item)" [large]="isLarge(item)" [inPlace]="inPlace()"
         (details)="toggleDetails(item, $event)" />
       }
     </div>

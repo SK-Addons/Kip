@@ -106,9 +106,11 @@
     text-decoration: underline;
   }
 
-  a:hover {
-    text-decoration: none;
-    color: var(--mat-sys-secondary);
+  @media (hover: hover) {
+    a:hover {
+      text-decoration: none;
+      color: var(--mat-sys-secondary);
+    }
   }
 
   ul,

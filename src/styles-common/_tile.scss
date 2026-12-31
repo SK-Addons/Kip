@@ -43,7 +43,6 @@ $active-dashboard-fill: color-mix(in srgb, var(--mat-sys-tertiary-container) 50%
   border-radius: var(--mat-sys-corner-medium);
   background-color: var(--mat-sys-surface-container);
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   @include tile-line;
 
   // Not on a touch screen, where the last tile touched would stay highlighted.

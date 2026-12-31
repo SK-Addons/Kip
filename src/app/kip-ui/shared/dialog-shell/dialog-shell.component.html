@@ -32,7 +32,7 @@
     <mat-progress-bar mode="indeterminate" aria-label="Loading" />
   }
 </div>
-<mat-dialog-content class="body">
+<mat-dialog-content #bodyHost class="body">
   <ng-container *ngComponentOutlet="current.content; inputs: current.inputs ?? {}; injector: injector()" />
 </mat-dialog-content>
 @if (current.action && !compact()) {

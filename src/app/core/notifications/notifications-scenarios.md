@@ -282,6 +282,8 @@ notification that Signal K does not manage (without `id` or `status`) has only D
   or a DSC call, and this does not change while the alarm lasts. So the button is there or not, never disabled.
 - **Done already:** the button stays in its place, disabled as Material draws it, and says so ("Silenced", "Acknowledged",
   "Alarm stopped"). The keyboard focus goes to the last button of the card that works.
+- **Keyboard:** the first card has the focus when the panel opens, not one of its buttons. When a card goes, the next one
+  takes the focus, else the one before, else the list; a card that moves keeps it. Nothing of this shows after a touch.
 - **Order:** as in the table, the rarest on the left, the main one on the right. They share the row equally; Details keeps
   its size, at the end.
 - **Shape:** Angular Material's button, as on the Configurations page. Three have no icon. With three, or on a phone

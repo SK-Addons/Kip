@@ -1,3 +1,4 @@
+import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { signal } from '@angular/core';
@@ -88,5 +89,18 @@ describe('SplitShellComponent', () => {
 
         dashboard.setCollapseSplitShell(false);
         expect(comp.panelCollapsed()).toBe(false);
+    });
+
+    it('tells the app while the border of the panel is dragged: Escape then does not cancel the edit', () => {
+        const fixture = TestBed.createComponent(SplitShellComponent);
+        fixture.detectChanges();
+        const comp = fixture.componentInstance;
+        Object.assign(comp, { canResize: () => true });
+        const isDragging = TestBed.inject(DragStateService).isDragging;
+
+        comp.startResize({ clientX: 10, pointerId: 1, target: { setPointerCapture: () => undefined } } as unknown as PointerEvent);
+        expect(isDragging()).toBe(true);
+        window.dispatchEvent(new Event('pointerup'));
+        expect(isDragging()).toBe(false);
     });
 });

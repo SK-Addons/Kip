@@ -22,6 +22,11 @@ test.describe('SSO sign-in from the dialog', () => {
   test('D13 Use another account shows the form, and a local account signs in as usual', async ({ page }) => {
     await openKip(page);
 
+    // The way back from the form, then the form again.
+    await action(page, 'use-account').click();
+    await page.keyboard.press('Escape');
+    await expect(action(page, 'sso')).toBeVisible();
+
     await action(page, 'use-account').click();
     await opensDashboard(page, () => signIn(page, bench.users.readWrite));
 

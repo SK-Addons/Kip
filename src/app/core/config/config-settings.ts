@@ -16,6 +16,8 @@ export interface IKipSettings {
   splitShellEnabled: boolean;
   splitShellSide: 'left' | 'right';
   splitShellSwipeDisabled: boolean;
+  /** The shortcuts that are a letter work without Ctrl. */
+  singleKeyShortcuts: boolean;
   /** Share of the screen the dashboard takes beside the chartplotter, from 0.1 to 0.9. */
   splitShellWidth: number;
   widgetHistoryDisabled: boolean;
@@ -38,6 +40,7 @@ export const DEFAULT_SETTINGS: Readonly<IKipSettings> = {
   splitShellEnabled: DefaultAppConfig.splitShellEnabled ?? true,
   splitShellSide: DefaultAppConfig.splitShellSide ?? 'left',
   splitShellSwipeDisabled: DefaultAppConfig.splitShellSwipeDisabled ?? false,
+  singleKeyShortcuts: DefaultAppConfig.singleKeyShortcuts ?? true,
   splitShellWidth: DefaultAppConfig.splitShellWidth ?? 0.5,
   widgetHistoryDisabled: DefaultAppConfig.widgetHistoryDisabled ?? false,
   historyProvider: DefaultAppConfig.historyProvider ?? 'kip',
@@ -81,6 +84,7 @@ const RULES: { [K in TSettingKey]: TRule<IKipSettings[K]> } = {
   splitShellEnabled: bool,
   splitShellSide: oneOf('left', 'right'),
   splitShellSwipeDisabled: bool,
+  singleKeyShortcuts: bool,
   splitShellWidth: between(0.1, 0.9),
   widgetHistoryDisabled: bool,
   historyProvider: oneOf<THistoryProviderChoice>('kip', 'default'),

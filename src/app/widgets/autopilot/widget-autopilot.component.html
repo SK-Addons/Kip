@@ -108,8 +108,10 @@
 @if (menuOpen()) {
   <!-- Mode menu -->
   <div class="ap-menu-overlay" tabindex="0" role="button" aria-label="Close menu"
-    (click)="toggleMenu()" (keyup.enter)="toggleMenu()" (keyup.space)="toggleMenu()">
-    <div class="ap-menu" role="menu" tabindex="-1" aria-label="Autopilot mode"
+    (click)="toggleMenu()" (keyup.enter)="toggleMenu()" (keyup.space)="toggleMenu()"
+    (keydown.escape)="toggleMenu(); $event.preventDefault()">
+    <!-- It takes the focus, and gives it back: the arrows are then for the menu, not for the dashboard. -->
+    <div class="ap-menu" role="menu" cdkTrapFocus cdkTrapFocusAutoCapture tabindex="-1" aria-label="Autopilot mode"
       (click)="$event.stopPropagation()" (keyup.enter)="$event.stopPropagation()" (keyup.space)="$event.stopPropagation()">
       <div class="ap-menu-title">Mode</div>
       @for (item of menuItems(); track $index) {

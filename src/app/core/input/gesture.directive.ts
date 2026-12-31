@@ -118,7 +118,7 @@ function distance(a: GesturePoint, b: GesturePoint): number {
   selector: '[kipGestures]',
   host: {
     // The browser must not select text or show its own long press menu, nor scroll unless the host lets it.
-    style: 'user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent',
+    style: 'user-select: none; -webkit-user-select: none; -webkit-touch-callout: none',
     '[style.touch-action]': 'scrollable() ? "pan-y" : "none"',
     '(contextmenu)': '$event.preventDefault()'
   }

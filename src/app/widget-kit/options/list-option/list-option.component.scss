@@ -81,11 +81,9 @@
 }
 
 // Material 3's list item: 16px before the icon and 16px between it and the text, the icon in the middle of the two
-// lines. Material leaves the header's state layers to the pointers that hover and to the keyboard; nor the browser's
-// tap colour.
+// lines.
 mat-expansion-panel-header {
   padding-left: 16px;
-  -webkit-tap-highlight-color: transparent;
 }
 
 mat-panel-title {
@@ -179,12 +177,9 @@ mat-panel-title {
   font: var(--mat-sys-label-large);
   letter-spacing: var(--mat-sys-label-large-tracking);
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 
-  @media (hover: hover) {
-    &:hover {
-      background: color-mix(in srgb, var(--mat-sys-primary) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), transparent);
-    }
+  &:hover {
+    background: color-mix(in srgb, var(--mat-sys-primary) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), transparent);
   }
 
   &:focus-visible {

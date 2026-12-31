@@ -51,6 +51,7 @@ export interface IAppConfig {
   splitShellEnabled?: boolean;
   splitShellSide?: 'left' | 'right';
   splitShellSwipeDisabled?: boolean;
+  singleKeyShortcuts?: boolean;
   splitShellWidth?: number;
   widgetHistoryDisabled?: boolean;
   /**

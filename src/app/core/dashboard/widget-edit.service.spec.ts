@@ -70,6 +70,14 @@ describe('WidgetEditService', () => {
     expect(actions.fillGroup).toHaveBeenCalledExactlyOnceWith('group-1', action, { x: 120, y: 80 });
   });
 
+  it('adds where the group has room, from the keyboard', () => {
+    service.openMenu(document.createElement('div'), 'group-1', 'anywhere');
+
+    dismissed.next('add');
+
+    expect(actions.fillGroup).toHaveBeenCalledExactlyOnceWith('group-1', 'add', 'anywhere');
+  });
+
   it('also deletes a group from its empty area', () => {
     service.openMenu(document.createElement('div'), 'group-1', { x: 120, y: 80 });
 

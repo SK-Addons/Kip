@@ -6,7 +6,8 @@
      corners, a group by the other two, so a widget in the corner of a group never shares it. With a mouse, both
      have all four. The rest of a widget or group moves it.
    - The controls show on the item in use: the one under the mouse, or on a touch screen the one pressed last.
-   - A thin line can be edited. A thick line in the primary colour is held. A dashed line is where it will land.
+   - A thin line can be edited. A thick line in the primary colour is held, or has the
+     keyboard focus. A dashed line is where it will land.
    - A widget is never changed: the veil and the controls are drawn over it.
 
    Not here: the surface and layout of a group (dashboard.component.scss) and its title (group-widget), which are
@@ -448,7 +449,13 @@ $small: 2.5 * $handle-area + 2 * $cell-margin;
   }
 }
 
-.grid-stack-item.kip-handles-out {
+/* A widget that has the keyboard focus, as a held one; a click or a touch does not show it. */
+.grid-stack-item:focus {
+  outline: none;
+}
+
+.grid-stack-item.kip-handles-out,
+.grid-stack-item:focus-visible {
   @include held-outline;
 }
 

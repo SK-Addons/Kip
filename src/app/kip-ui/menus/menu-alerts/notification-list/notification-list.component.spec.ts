@@ -1,6 +1,7 @@
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { InputInUseService } from '../../../../core/input/input-in-use.service';
 import { ConfigService } from '../../../../core/config/config.service';
 import { AisProcessingService } from '../../../../core/data/ais-processing.service';
 import { EmergenciesService } from '../../../../core/notifications/emergencies.service';
@@ -172,6 +173,71 @@ describe('NotificationListComponent', () => {
       const pinned = measure(600, 400);
       fixture.componentRef.setInput('wide', false);
       expect(pinned(fire, own('engine'))).toBe(false);
+    });
+  });
+
+  describe('the keyboard focus', () => {
+    const touch = signal(false);
+    const card = (message: string) => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('notification-card, emergency-card')).find(element => element.textContent!.includes(message))!;
+    const update = (...items: INotification[]) => {
+      show(...items);
+      TestBed.tick();
+    };
+    const [engine, battery, water] = [own('engine'), own('battery'), own('water')];
+
+    beforeEach(() => {
+      touch.set(false);
+      vi.spyOn(TestBed.inject(InputInUseService), 'isTouch').mockImplementation(touch);
+      document.body.append(fixture.nativeElement);
+    });
+
+    it('starts on the first card, not on one of its buttons', () => {
+      update(engine, own('fire', { state: 'emergency' }));
+      const marked = (fixture.nativeElement as HTMLElement).querySelectorAll('[cdkFocusInitial]');
+      expect(Array.from(marked).map(element => element.localName)).toEqual(['emergency-card']);
+      update(engine);
+      expect(card('engine').hasAttribute('cdkFocusInitial')).toBe(true);
+    });
+
+    it('goes to the next card when its own goes, else to the one before, else to the list', () => {
+      // In the order of their paths.
+      update(battery, engine, water);
+      card('engine').querySelector('button')!.focus();
+      update(battery, water);
+      expect(document.activeElement).toBe(card('water'));
+      update(battery);
+      expect(document.activeElement).toBe(card('battery'));
+      update();
+      expect(document.activeElement).toBe(fixture.nativeElement);
+    });
+
+    it('stays on the same button when its card moves', () => {
+      update(battery, engine);
+      const button = card('engine').querySelector('button')!;
+      button.focus();
+      update(battery, own('engine', { state: 'alarm' }), water);
+      expect(document.activeElement).toBe(button);
+      const last = card('battery').querySelector('button')!;
+      last.focus();
+      update(own('battery', { state: 'alarm' }), own('engine', { state: 'warn' }));
+      expect(document.activeElement).toBe(last);
+    });
+
+    it('goes from Silence all, once it has nothing left, to the last card above it', () => {
+      update(engine, { ...own('gearbox'), context: HERON });
+      silenceAll()!.focus();
+      update(own('engine', { method: ['visual'] }), { ...own('gearbox'), context: HERON });
+      expect(document.activeElement).toBe(card('engine'));
+    });
+
+    it('does not move for what is not in the list, nor after a touch', () => {
+      update(battery, engine);
+      update(engine);
+      expect(document.activeElement).toBe(document.body);
+      touch.set(true);
+      card('engine').querySelector('button')!.focus();
+      update(battery);
+      expect(document.activeElement).toBe(document.body);
     });
   });
 

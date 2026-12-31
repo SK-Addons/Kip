@@ -1,5 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { By } from '@angular/platform-browser';
+import { MatSidenav } from '@angular/material/sidenav';
+import { InputInUseService } from '../../../core/input/input-in-use.service';
 import { provideRouter, Router } from '@angular/router';
 import { SessionShellComponent } from './session-shell.component';
 import { LATEST_CONFIG_VERSION } from '../../../core/config/config-file';
@@ -8,6 +11,7 @@ import { AuthenticationService } from '../../../core/session/authentication.serv
 import { ToastService } from '../../../core/ui/toast.service';
 import { ConfigWriterService } from '../../../core/config/config-writer.service';
 import type { IAppConfig } from '../../../core/interfaces/app-settings.interfaces';
+import { DashboardService } from '../../../core/dashboard/dashboard.service';
 import { SidebarsService } from '../../../core/ui/sidebars.service';
 import { NotificationOverlayService } from '../../../core/notifications/notification-overlay.service';
 import { WIDGET_DEFINITIONS } from '../../../core/widget/widget-definition';
@@ -65,9 +69,11 @@ describe('SessionShellComponent', () => {
     expect(close).toHaveBeenCalled();
   });
 
+  let lastShell: HTMLElement;
   /** Shows KIP at an address, and gives a swipe over the whole app. */
   const showAt = async (url: string) => {
     const fixture = TestBed.createComponent(SessionShellComponent);
+    lastShell = fixture.nativeElement;
     await TestBed.inject(Router).navigateByUrl(url);
     fixture.detectChanges();
     const container: HTMLElement = fixture.nativeElement.querySelector('mat-sidenav-container');
@@ -108,17 +114,44 @@ describe('SessionShellComponent', () => {
     expect(sidebars.actionsOpen()).toBe(false);
   });
 
-  it.each(['actions', 'alerts'])('opens the %s side bar with a shortcut, and closes it with Escape', name => {
+  it.each([[false, 'first-tabbable'], [true, 'menu-actions']])('gives the focus of a side bar to its main item, or to its whole panel after a touch (%s)', (touch, focus) => {
+    vi.spyOn(TestBed.inject(InputInUseService), 'isTouch').mockReturnValue(touch);
     const fixture = TestBed.createComponent(SessionShellComponent);
+    TestBed.inject(SidebarsService).toggleActions();
+    fixture.detectChanges();
+
+    const bar = fixture.debugElement.query(By.css('.sidenav-actions')).componentInstance as MatSidenav;
+    expect(bar.autoFocus).toBe(focus);
+  });
+
+  it('closes a side bar with Escape, not the page under it, then the page', async () => {
+    await showAt('/settings');
+    const closePage = vi.spyOn(TestBed.inject(DashboardService), 'navigateToActive').mockReturnValue();
+    const escape = (target: Element) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    const sidebars = TestBed.inject(SidebarsService);
+    sidebars.toggleActions();
+    TestBed.tick();
+    const bar = lastShell.querySelector('.sidenav-actions')!;
+
+    escape(bar);
+    expect(sidebars.actionsOpen()).toBe(false);
+    expect(closePage).not.toHaveBeenCalled();
+    escape(document.body);
+    expect(closePage).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['actions', 'alerts'])('opens the %s side bar with a shortcut, and closes it with Escape', async name => {
+    const fixture = TestBed.createComponent(SessionShellComponent);
+    await TestBed.inject(Router).navigateByUrl('/');
     fixture.detectChanges();
     const bar: HTMLElement = fixture.nativeElement.querySelector(`.sidenav-${name}`);
     const isOpen = () => bar.classList.contains('mat-drawer-opened');
     const press = (target: HTMLElement, init: KeyboardEventInit) => {
-      target.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true }));
+      target.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }));
       fixture.detectChanges();
     };
 
-    press(document.body, { key: name === 'actions' ? 'ArrowLeft' : 'ArrowRight', ctrlKey: true, shiftKey: true });
+    press(document.body, { key: name === 'actions' ? 'ArrowLeft' : 'ArrowRight' });
     expect(isOpen()).toBe(true);
 
     press(bar, { key: 'Escape' });

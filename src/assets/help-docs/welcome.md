@@ -3,18 +3,46 @@ KIP supports multiple input modes for seamless navigation across devices.
 
 | Actions                    | Touch         | Mouse                        | Keyboard Shortcuts                                 |
 |----------------------------|--------------|------------------------------|----------------------------------------------------|
-| Open Actions sidenav          | Swipe left    | Click, drag left, and release| <kbd>Shift</kbd> + <kbd>Ctrl</kbd> + <kbd>←</kbd> (Left Arrow) |
-| Open Notification sidenav     | Swipe right   | Click, drag right, and release| <kbd>Shift</kbd> + <kbd>Ctrl</kbd> + <kbd>→</kbd> (Right Arrow)  |
-| Cycle through dashboards   | Swipe up/down | Click, drag up/down, and release| <kbd>Shift</kbd> + <kbd>Ctrl</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd> (Up/Down Arrow) |
-| Toggle Fullscreen          | N/A           | N/A                          | <kbd>Shift</kbd> + <kbd>Ctrl</kbd> + <kbd>F</kbd>  |
-| Toggle Night mode          | N/A           | N/A                          | <kbd>Shift</kbd> + <kbd>Ctrl</kbd> + <kbd>N</kbd>  |
-| Edit the dashboard         | N/A           | N/A                          | <kbd>Shift</kbd> + <kbd>Ctrl</kbd> + <kbd>E</kbd>  |
+| Open Actions sidenav          | Swipe left    | Click, drag left, and release| <kbd>←</kbd> |
+| Open Notification sidenav     | Swipe right   | Click, drag right, and release| <kbd>→</kbd>  |
+| Cycle through dashboards   | Swipe up/down | Click, drag up/down, and release| <kbd>↑</kbd> / <kbd>↓</kbd> |
+| Toggle Fullscreen          | N/A           | N/A                          | <kbd>F</kbd>  |
+| Toggle Night mode          | N/A           | N/A                          | <kbd>N</kbd>  |
+| Edit the dashboard         | N/A           | N/A                          | <kbd>E</kbd>  |
+| Close what is open: a dialog, a menu, a sidenav, then the page | Close button | Close button | <kbd>Esc</kbd> |
+| Go back to Settings from a page, such as Options | Back arrow in the header | Back arrow in the header | <kbd>←</kbd> |
 
-Swiping left or right opens the sidenavs on a dashboard, and closes an open sidenav anywhere. Other pages, such as Settings or the Data Inspector, keep your swipes for their own fields and lists: close the page first, or use the keyboard shortcut.
+Swiping left or right opens the sidenavs on a dashboard, and closes an open sidenav anywhere. Other pages, such as Settings or the Data Inspector, keep your swipes for their own fields and lists: close the page first.
 
 > Note that the words Touch and Tap are synonymous with mouse click.
 
-> The shortcuts that edit or change the dashboard work while a dashboard is shown, with no dialog or menu open over it. The others work on every page. In a text field, the arrow keys move the cursor instead.
+### Editing a Dashboard with the Keyboard
+These keys work once the dashboard is in edit mode (<kbd>E</kbd>). The first widget has the focus: a thick outline shows it once you use the keyboard.
+
+| Key | Action |
+|-----|--------|
+| <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> | Next / previous widget. After the last one, the X (discard) and Check (save) buttons |
+| <kbd>Enter</kbd> | Open the options of the widget |
+| <kbd>Space</kbd> | Open its menu: duplicate, copy, cut or delete. The menu of a container also adds or pastes a widget in it |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | Move the widget by one cell. It goes past the widgets in its way |
+| <kbd>Shift</kbd> + arrows | Resize the widget by one cell, from its right or bottom side |
+| <kbd>A</kbd> | Add a widget near the one that has the focus. When a widget is copied, a menu offers to paste it |
+| <kbd>E</kbd> | Save the changes and leave edit mode |
+| <kbd>Esc</kbd> | Discard the changes and leave edit mode |
+
+To move a widget in or out of a container, cut it, then paste it there. For everything edit mode can do, see [Dashboards](#/help/dashboards.md).
+
+### Where the Shortcuts Work
+- Before version 5, the shortcuts needed <kbd>Ctrl</kbd> + <kbd>Shift</kbd>. One key is now enough.
+- The arrows and <kbd>E</kbd> work on a dashboard, with no dialog or menu open over it. In edit mode, they do what the table above says. On the other pages, only <kbd>←</kbd> does something: it goes back. <kbd>F</kbd> and <kbd>N</kbd> work on every page.
+- In a text field or a list of choices, the keys write or choose as usual. A control that uses the arrows, such as a slider, keeps them.
+- Over a page inside a dashboard, such as the chart, the keys go to that page. Add <kbd>Ctrl</kbd> + <kbd>Shift</kbd> to the arrows, <kbd>E</kbd>, <kbd>F</kbd> or <kbd>N</kbd> to reach KIP from there, or from a text field for <kbd>F</kbd> and <kbd>N</kbd>. The browser keeps some of these combinations for itself, such as <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>N</kbd> in Chrome on Windows and Linux.
+- To use the letters only with <kbd>Ctrl</kbd> + <kbd>Shift</kbd>, turn off **Single-letter shortcuts** in **Options › Display › Keyboard**: useful when you dictate to your device.
+
+### Moving Around with the Keyboard
+- <kbd>Tab</kbd> goes to the next button, field or item, and <kbd>Shift</kbd> + <kbd>Tab</kbd> to the one before.
+- <kbd>Enter</kbd> or <kbd>Space</kbd> uses the button or item that has the focus.
+- With a keyboard or a mouse, the Data Inspector and Add Widget open on their search: start typing. After a touch, the keyboard of the screen stays closed until you tap a field.
 
 ## General Layout
 <img src="assets/help-docs/img/general-layout.png" alt="Sidebar Menus" title="Sidebar Menus" width="100%">
@@ -56,7 +84,7 @@ KIP is now installed and available on your home screen.
 > When Signal K is served over plain HTTP, Android may only add a shortcut that opens KIP in a browser tab. Serving Signal K over HTTPS gives the full app.
 
 ## Fullscreen
-Toggle fullscreen mode on and off with the small Expand/Reduce button in the upper left corner of the Actions menu, or with the keyboard shortcut <kbd>Shift</kbd> + <kbd>Ctrl</kbd> + <kbd>F</kbd>. The button is shown only where the browser can go fullscreen: computers, Android and iPad, not iPhone. Installed as an app, KIP already starts without the browser's bars.
+Toggle fullscreen mode on and off with the small Expand/Reduce button in the upper left corner of the Actions menu, or with the <kbd>F</kbd> key. The button is shown only where the browser can go fullscreen: computers, Android and iPad, not iPhone. Installed as an app, KIP already starts without the browser's bars.
 
 ## Keeping the Screen On
 KIP stops the screen from dimming and locking:

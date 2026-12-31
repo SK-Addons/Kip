@@ -1,6 +1,7 @@
+import { InteractivityChecker } from '@angular/cdk/a11y';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, Injector, signal, type Signal, type StaticProvider, type Type, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, signal, type Signal, type StaticProvider, type Type, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -8,6 +9,10 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { map } from 'rxjs';
+import { InputInUseService } from '../../../core/input/input-in-use.service';
+
+/** What can take the focus in a body. */
+const CONTROLS = 'input, textarea, select, button, a[href], [tabindex]';
 
 /** What a dialog shows in KIP's dialog shell: a title, and a component for its body with that component's inputs. */
 export interface DialogShellData {
@@ -55,7 +60,8 @@ export interface DialogShellContent {
  * KIP's dialog shell: a header with the title and a close button, a body that scrolls under it, and, when the dialog
  * has a main action, Cancel and that action at the bottom. The body is a component given by the caller, with its inputs.
  * The close button and Cancel close the dialog with `false`. A dialog of several steps shows the next one in the same
- * panel (`show()`), with a progress bar while it loads (`whileLoading()`).
+ * panel (`show()`), with a progress bar while it loads (`whileLoading()`). The focus starts in the body, not on the close
+ * button: on what the body marks `cdkFocusInitial`, else on its first control.
  *
  * @example
  * dialog.open(DialogShellComponent, { data: { title: 'Target', content: DialogAisTargetComponent, inputs: { track } } });
@@ -83,6 +89,25 @@ export class DialogShellComponent {
   protected readonly compact = computed(() => this.fullScreenOnPhone && this.phone());
 
   private readonly outlet = viewChild(NgComponentOutlet);
+  private readonly bodyHost = viewChild.required<string, ElementRef<HTMLElement>>('bodyHost', { read: ElementRef });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly checker = inject(InteractivityChecker);
+  private readonly input = inject(InputInUseService);
+
+  constructor() {
+    // Before the dialog has finished opening: Material then gives the focus to what is marked.
+    afterNextRender(() => this.markMain());
+  }
+
+  /** Marks where the focus starts in the body, for Material too: what the body marked itself, else its first control. */
+  private markMain(): HTMLElement | undefined {
+    if (this.step().focusAction) return undefined;
+    const body = this.bodyHost().nativeElement;
+    const main = body.querySelector<HTMLElement>('[cdkFocusInitial]')
+      ?? Array.from(body.querySelectorAll<HTMLElement>(CONTROLS)).find(control => this.checker.isFocusable(control) && this.checker.isTabbable(control));
+    main?.setAttribute('cdkFocusInitial', '');
+    return main;
+  }
 
   /**
    * Shows another step in the same dialog: its title, body and action replace those of the step before.
@@ -92,6 +117,12 @@ export class DialogShellComponent {
    */
   public show(step: DialogShellData): void {
     this.step.set(step);
+    // What had the focus went with the step before: without this, it would leave the dialog.
+    afterNextRender(() => {
+      const main = this.markMain();
+      const target = this.input.isTouch() ? undefined : main;
+      (target ?? this.host.closest<HTMLElement>('mat-dialog-container'))?.focus();
+    }, { injector: this.parent });
   }
 
   /**

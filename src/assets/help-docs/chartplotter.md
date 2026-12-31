@@ -50,7 +50,7 @@ The transition is automatic; no manual toggle is required. The per‑dashboard c
 ## Swipes over the Chart
 Over the chart, KIP's swipes start near an edge of the chart, as on a phone, and go in any direction. Every movement that starts in the middle moves the chart, even a quick one.
 
-If you change dashboards by accident near the edges of the chart, turn on **Disable swipe gestures over the chart** in Options › Display › Chartplotter. Keyboard shortcuts still work.
+If you change dashboards by accident near the edges of the chart, turn on **Disable swipe gestures over the chart** in Options › Display › Chartplotter. Keyboard shortcuts still work: with <kbd>Ctrl</kbd> + <kbd>Shift</kbd> after you click in the chart.
 
 
 ## Per‑Dashboard Collapse

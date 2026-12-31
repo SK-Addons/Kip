@@ -10,6 +10,7 @@ const TOAST_VOLUME = 0.3;
 /** How long a toast stays, in milliseconds. */
 const BRIEF = 3000;
 const TIME_TO_UNDO = 5000;
+const TIME_TO_READ = 8000;
 const UNTIL_CLOSED = 0;
 
 /** How many errors wait for the user to close them: the latest ones. */
@@ -33,7 +34,7 @@ type ToastRef = MatSnackBarRef<ToastSnackbarComponent>;
  * - `completed()`: an action of the user is done, told by the UI that started it. Brief, silent. The error it covers is settled.
  * - `copied()`: the same look, for a copy to the clipboard, which settles no error.
  * - `info()`: everything else. Brief, silent.
- * - `undo()` and `ask()`: the toasts with a button.
+ * - `undo()`, `offer()` and `ask()`: the toasts with a button.
  * - `announce()` and `pin()`: the state of KIP itself, while the user did nothing. Lower on the screen than the others.
  *
  * One toast is shown at a time, and a new one replaces it.
@@ -120,6 +121,18 @@ export class ToastService {
    */
   public undo(message: string): ToastRef {
     return this.open({ message, severity: 'info', action: 'Undo' }, TIME_TO_UNDO);
+  }
+
+  /**
+   * Something to know, with a button to go further, such as to a page of the help.
+   *
+   * @param message Text to be displayed.
+   * @param action Label of the button.
+   * @returns The toast: `onAction()` tells that the user pressed the button.
+   * @example this.toast.offer('The shortcut keys have changed.', 'See the keys').onAction().subscribe(() => this.openHelp());
+   */
+  public offer(message: string, action: string): ToastRef {
+    return this.open({ message, severity: 'info', action }, TIME_TO_READ);
   }
 
   /**

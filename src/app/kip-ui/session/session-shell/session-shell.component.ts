@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -15,6 +15,7 @@ import { EmergenciesService } from '../../../core/notifications/emergencies.serv
 import { NotificationOverlayService } from '../../../core/notifications/notification-overlay.service';
 import { NotificationsService } from '../../../core/notifications/notifications.service';
 import { RemoteDashboardsService } from '../../../core/dashboard/remote-dashboards.service';
+import { InputInUseService } from '../../../core/input/input-in-use.service';
 import { ShortcutsService } from '../../../core/input/shortcuts.service';
 import { SidebarsService } from '../../../core/ui/sidebars.service';
 import { GestureDirective } from '../../../core/input/gesture.directive';
@@ -42,10 +43,19 @@ export class SessionShellComponent {
   private readonly dialog = inject(DialogService);
   private readonly notificationOverlay = inject(NotificationOverlayService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly input = inject(InputInUseService);
   protected readonly sidebars = inject(SidebarsService);
   protected readonly upgrade = inject(ConfigurationUpgradeService);
   /** The notifications side bar is on screen, its opening and closing included: it draws nothing the rest of the time. */
   protected readonly alertsShown = signal(false);
+
+  /** A side bar is opened by touch: its panel takes the focus, and nothing in it shows one. */
+  private readonly openedByTouch = computed(() => {
+    // Read again each time a side bar opens or closes.
+    this.sidebars.actionsOpen();
+    this.sidebars.alertsOpen();
+    return this.input.isTouch();
+  });
 
   private readonly upgradeMessagesRef = viewChild<ElementRef<HTMLUListElement> | undefined>('upgradeMessages');
   private readonly countedNotifications = inject(NotificationsService).counted;
@@ -103,6 +113,11 @@ export class SessionShellComponent {
       this.cancelBadgeOpen();
       this.notificationOverlay.close();
     });
+  }
+
+  /** Where the focus goes when a side bar opens: its main item (`cdkFocusInitial`), or its whole panel after a touch. */
+  protected focusOf(panel: string): string {
+    return this.openedByTouch() ? panel : 'first-tabbable';
   }
 
   private cancelBadgeOpen(): void {
