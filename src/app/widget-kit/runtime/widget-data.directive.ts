@@ -363,9 +363,15 @@ export class WidgetDataDirective implements OnDestroy {
     // With nothing known yet, the first update is delivered at once too; later ones are sampled.
     let subscribing = true;
     let delivered = false;
+    // Staleness counts with the value, never before: otherwise the card and the readings in it would
+    // disagree until the sample, and the masks would jump from one to the other.
+    const deliver = (path: string, update: IPathUpdate) => {
+      this.staleTracker.arrive(pathName, path, update);
+      this.staleTracker.delivered(pathName, path, callback.next(update, path) !== false);
+    };
     const deliverPending = () => {
       timer = null;
-      for (const [path, update] of pending) this.staleTracker.delivered(pathName, path, callback.next(update, path) !== false);
+      for (const [path, update] of pending) deliver(path, update);
       pending.clear();
     };
 
@@ -373,11 +379,9 @@ export class WidgetDataDirective implements OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ path, update }) => {
-          // Staleness counts at once: the host's indicator does not wait for the sample.
-          this.staleTracker.arrive(pathName, path, update);
           if (subscribing || !delivered) {
             delivered = true;
-            this.staleTracker.delivered(pathName, path, callback.next(update, path) !== false);
+            deliver(path, update);
             return;
           }
           pending.set(path, update);
@@ -585,6 +589,7 @@ export class WidgetDataDirective implements OnDestroy {
         wildcardCallback.next = next;
         // The new callback (e.g. a new device selection) gets each path's latest update, the ones
         // waiting for the sample included, and decides again which paths it uses.
+        for (const [treePath, update] of wildcardCallback.pending) this.staleTracker.arrive(pathName, treePath, update);
         wildcardCallback.pending.clear();
         for (const [treePath, update] of this.staleTracker.latest(pathName)) {
           this.staleTracker.delivered(pathName, treePath, next(update, treePath) !== false);

@@ -818,16 +818,19 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
         expect(hits).toEqual([30, 31]);
     });
 
-    it('tracks staleness per path found under the prefix, without waiting for the sample', () => {
+    it('tracks staleness per path found under the prefix', async () => {
+        vi.useFakeTimers();
         directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*' }));
         directive.observe('p', () => undefined);
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
 
         dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T00:02:00.000Z', lastValue: 30 }));
+        await vi.advanceTimersByTimeAsync(1000);
         expect(directive.staleness().level).not.toBe('none');
 
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 29));
+        await vi.advanceTimersByTimeAsync(1000);
         expect(directive.staleness().level).toBe('none');
     });
 
@@ -862,7 +865,8 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
         expect(subscribeTree).toHaveBeenCalledTimes(1);
     });
 
-    it('reports partial when some used paths are stale, all when every one is, with the last good reading', () => {
+    it('reports partial when some used paths are stale, all when every one is, with the last good reading', async () => {
+        vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
         directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*' }));
@@ -871,14 +875,17 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
 
         dataPathUpdates$.next(reading('propulsion.port.revolutions', null,
             { timestamp: '2026-01-01T10:00:00.000Z', staleSince: '2026-01-01T10:01:15.000Z', lastValue: 30 }));
+        await vi.advanceTimersByTimeAsync(1000);
         expect(directive.staleness().level).toBe('partial');
 
         dataPathUpdates$.next(reading('propulsion.starboard.revolutions', null,
             { timestamp: '2026-01-01T10:02:00.000Z', staleSince: '2026-01-01T10:03:15.000Z', lastValue: 31 }));
+        await vi.advanceTimersByTimeAsync(1000);
         expect(directive.staleness()).toEqual({ level: 'all', lastUpdate: new Date('2026-01-01T10:02:00.000Z') });
     });
 
-    it('does not count a path the widget does not use', () => {
+    it('does not count a path the widget does not use', async () => {
+        vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         dataPathUpdates$.next(reading('propulsion.starboard.revolutions', 31));
         directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*' }));
@@ -886,9 +893,11 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
         directive.observe('p', (_update, path) => path.startsWith('self.propulsion.port.'));
 
         dataPathUpdates$.next(reading('propulsion.starboard.revolutions', null, { staleSince: '2026-01-01T10:01:15.000Z', lastValue: 31 }));
+        await vi.advanceTimersByTimeAsync(1000);
         expect(directive.staleness().level).toBe('none');
 
         dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T10:01:15.000Z', lastValue: 30 }));
+        await vi.advanceTimersByTimeAsync(1000);
         expect(directive.staleness().level).toBe('all');
     });
 
@@ -934,19 +943,35 @@ describe('WidgetDataDirective wildcard paths (real DataService)', () => {
         expect(second).toEqual([31]);
     });
 
-    it('marks a path stale on arrival, before the sample delivers its value', async () => {
+    it('changes the staleness together with the value, when data goes stale and when it comes back', async () => {
+        vi.useFakeTimers();
+        const stale = { staleSince: '2026-01-01T00:02:00.000Z', lastValue: 30 };
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
+        directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
+        let widgetStale = false;
+        directive.observe('p', update => { widgetStale = update.staleness.stale; });
+        const seen = () => ({ card: directive.staleness().level, widgetStale });
+
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', null, stale));
+        expect(seen()).toEqual({ card: 'none', widgetStale: false });
+        await vi.advanceTimersByTimeAsync(500);
+        expect(seen()).toEqual({ card: 'all', widgetStale: true });
+
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', 31));
+        expect(seen()).toEqual({ card: 'all', widgetStale: true });
+        await vi.advanceTimersByTimeAsync(500);
+        expect(seen()).toEqual({ card: 'none', widgetStale: false });
+    });
+
+    it('counts the staleness of a pending sample when the callback is swapped', () => {
         vi.useFakeTimers();
         dataPathUpdates$.next(reading('propulsion.port.revolutions', 30));
         directive.applyDataConfigDiff(makeCfg({ path: 'self.propulsion.*', sampleTime: 500 }));
-        const values: unknown[] = [];
-        directive.observe('p', update => values.push(update.data.value));
+        directive.observe('p', () => undefined);
+        dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T00:02:00.000Z', lastValue: 30 })); // pending
 
-        dataPathUpdates$.next(reading('propulsion.port.revolutions', null, { staleSince: '2026-01-01T00:02:00.000Z', lastValue: 30 }));
-        expect(directive.staleness().level).not.toBe('none');
-        expect(values).toEqual([30]);
-
-        await vi.advanceTimersByTimeAsync(500);
-        expect(values).toEqual([30, null]);
+        directive.observe('p', () => true);
+        expect(directive.staleness().level).toBe('all');
     });
 
     it('drops a pending sample when the directive is destroyed', async () => {
