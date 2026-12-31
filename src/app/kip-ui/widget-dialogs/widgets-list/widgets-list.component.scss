@@ -1,5 +1,5 @@
 @use '../../../../styles/interface/text';
-@use '../../../../styles/interface/search-field';
+@use '../../../../styles/interface/lists';
 
 // The search and the categories stay at the top, the cards scroll under them.
 :host {
@@ -16,7 +16,7 @@
 }
 
 .search {
-  @include search-field.search-field;
+  @include lists.search-field;
 }
 
 .panel {

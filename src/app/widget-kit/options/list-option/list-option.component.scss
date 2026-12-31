@@ -3,7 +3,6 @@
 @use '../../../../styles/interface/text';
 @use '../../../../styles/interface/states';
 @use '../../../../styles/interface/tile' as *;
-@use '../../../../styles/interface/empty-list' as *;
 
 :host {
   display: flex;
@@ -22,16 +21,16 @@
 
 // No item yet: the same space above and under it.
 .empty {
-  @include empty-list;
+  @include lists.empty-list;
   padding: 40px 16px;
 }
 
 .empty-title {
-  @include empty-list-title;
+  @include lists.empty-list-title;
 }
 
 .empty-text {
-  @include empty-list-text;
+  @include lists.empty-list-text;
 }
 
 .items {

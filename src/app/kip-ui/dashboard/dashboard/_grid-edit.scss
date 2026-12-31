@@ -13,7 +13,7 @@
    Not here: the surface and layout of a group (dashboard.component.scss) and its title (group-widget), which are
    the same in both modes. */
 
-@use '../fonts/material-symbols' as symbols;
+@use '../../../../styles/fonts/material-symbols' as symbols;
 
 /* Colours. On the body, where the themes set the ones these use: on :root they would keep the dark theme's. */
 body {

@@ -1,9 +1,6 @@
-// The global styles of KIP's interface, loaded once by styles.scss. The other files of this folder are mixins: a component
-// takes the ones it needs.
+// The global styles that the whole interface shares, loaded once by styles.scss. The other files of this folder are mixins: a
+// component takes the ones it needs. What serves one part of KIP only is in the folder of that part.
 @use './app';
-@use './grid-edit';
-@use './settings-page';
 @use './overlays';
 @use './controls';
 @use './control-states';
-@use './startup';

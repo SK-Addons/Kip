@@ -1,5 +1,5 @@
 @use '@angular/material' as mat;
-@use '../../../../styles/interface/side-bar' as *;
+@use '../side-bar' as *;
 
 .actions-container {
   display:flex;

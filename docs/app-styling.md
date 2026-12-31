@@ -25,7 +25,7 @@ Look here before you draw a page. When nothing fits, look for the pattern in Mat
 | A list to browse, whose items open | Segmented list; the open item on `secondary-container` | `button[list-row]` (`kip-ui/shared/list-row/`), as in the Configurations tab; with columns, a table on `_segmented-list.scss`, as in the Data Inspector |
 | Details beside a list | List-detail layout: a side panel, a bottom sheet or a page of its own on a phone | `mat-drawer` at the end; model: the Data Inspector |
 | To filter a list | Filter chips; more choices than chips can hold, a menu | `mat-chip-listbox` in `chip-row`; `menu-chip` |
-| To search a list | Filled text field, over the list | `search-field` |
+| To search a list | Filled text field, over the list | `search-field` (`_lists.scss`) |
 | One of two to five short choices | Segmented button | `mat-button-toggle-group` (`.settings-choice`) |
 | One of a few choices that need a sentence each | Radio buttons | `mat-radio-group` |
 | One of many choices | Select, or autocomplete when it is to be searched | `mat-select`, `mat-autocomplete` ([Lists of choices](#lists-of-choices)) |
@@ -37,7 +37,7 @@ Look here before you draw a page. When nothing fits, look for the pattern in Mat
 | To say that something happened | Snackbar | `ToastService` |
 | To say why something does not work here | Supporting text, with an icon | `settings-warning` |
 | To group what belongs together | Filled card on `surface-container-high` | `block` (`_blocks.scss`), `options-section` |
-| An empty list | Title and supporting text, centred | `_empty-list.scss` |
+| An empty list | Title and supporting text, centred | `empty-list` (`_lists.scss`) |
 
 ## Where a style belongs
 
@@ -45,12 +45,13 @@ Look here before you draw a page. When nothing fits, look for the pattern in Mat
 | ----- | ----- | ------------- |
 | Values | Material system tokens (`--mat-sys-*`), then `src/styles/theme/` for what Material does not have | Colours, corners, elevation, state layer opacities |
 | State of the data | `src/styles/data-state/` | The zone a value is in (`_zones.scss`) and stale data (`_stale.scss`), as global classes |
-| Shared pieces of the interface | `src/styles/interface/` | One SCSS partial per subject, as mixins; the global ones are listed in its `_index.scss` |
+| Shared pieces of the interface | `src/styles/interface/` | What several parts of KIP use: one SCSS partial per subject, as mixins; the global ones are listed in its `_index.scss` |
+| Shared pieces of one part of KIP | The folder of that part in `src/app/kip-ui/` | What only its components use, as the side bars (`menus/_side-bar.scss`), the Options page or the edit mode of the dashboard |
 | Shared pieces of the widgets | `src/app/widget-kit/`, in the folder of the subject | Components and SCSS partials |
 | Component | Its own `.scss` file | Its size, spacing and content, and the pieces it uses |
 
 - `src/styles.scss` only lists the global files, in the order the browser reads them.
-- A style used in one place stays in its component. When a second place needs it, it moves to the shared pieces of its side, interface or widgets. Only what tells the state of a piece of data goes in `data-state/`.
+- A style used in one place stays in its component. When a second place needs it, it moves to the folder that holds both: that of their part of KIP, else the shared pieces of its side, interface or widgets. Only what tells the state of a piece of data goes in `data-state/`.
 - The browser gets a mixin once for each component that includes it: keep it short.
 - To show the zone of a card or a row, put `kip-state-bar` and `state-<state>` on it, with `kip-state-border`, `kip-state-tint` or `kip-state-blink`: nothing to import. Stale data: `[kipStale]` ([widget-styling.md](widget-styling.md#stale-data)).
 - Use the Material token, or the component's `mat.*-overrides` mixin, before any KIP token; never a hex value. A new KIP token needs a value in each theme.
@@ -174,16 +175,16 @@ What scrolls goes to the edges of the page, with the margin inside it: the scrol
 | I need | I use |
 | ------ | ----- |
 | Something to click, hold or drag: a dashboard, a large icon button | `_tile.scss` |
-| A side bar, its scrolling list, its cards and its full-width keys | `_side-bar.scss` |
+| A side bar, its scrolling list, its cards and its full-width keys | `kip-ui/menus/_side-bar.scss` |
 | A card or row with the bar and the border of its alarm state, tinted or blinking if needed | The `kip-state-…` classes (`data-state/_zones.scss`) |
-| Widgets and containers in edit mode, over gridstack | `_grid-edit.scss` |
+| Widgets and containers in edit mode, over gridstack | `kip-ui/dashboard/dashboard/_grid-edit.scss` |
 | The header of a page or a dialog: its title, back and close buttons, its height | `_header-bar.scss` |
 | Filter chips on one row that scrolls, with arrows and a fade | `chip-row` (`kip-ui/shared/chip-row/`) |
 | A button that opens a menu of choices, beside filter chips or in a panel | `menu-chip` (`_chips.scss`) |
 | A row to click in a list: its icon, its name over a detail, its states | `button[list-row]` (`kip-ui/shared/list-row/`) |
 | The hover, press and focus of an element of KIP's own | `states.item` (`_states.scss`) |
 | Where a value is in its zones | `zones-bar` (`kip-ui/shared/zones-bar/`) |
-| A tab of the Options page, its texts and its segmented buttons | `_settings-page.scss` (global classes) |
+| A tab of the Options page, its texts and its segmented buttons | `kip-ui/pages/options/_settings-page.scss` (global classes) |
 | An 18px icon in a line of text | `text-icon` (`_text.scss`) |
 | An item's name over what it is | `choice-text`, `choice-headline` and `choice-supporting` (`_lists.scss`) |
 | A small secondary text: a count, a path under its name | `item-detail` (`_text.scss`) |

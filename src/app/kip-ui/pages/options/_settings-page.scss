@@ -1,7 +1,7 @@
 // The classes of the Options page (kip-ui/pages/options/), global because the components of its tabs share them: the tab
 // and its texts. Its blocks are components (settings-section, settings-item) and its cards a mixin (_blocks.scss).
-@use './breakpoints';
-@use './text';
+@use '../../../../styles/interface/breakpoints';
+@use '../../../../styles/interface/text';
 
 // The tabs of the Options page: the page margin on the sides of their names. A tab has it inside, so what scrolls goes to
 // the edges of the page: the scroll bar is in the margin, not over the blocks, and nothing is cut at the content's edge.

@@ -54,3 +54,33 @@
 @mixin menu-trailing-text {
   color: var(--mat-sys-on-surface-variant);
 }
+
+// A search field over a list (the Data Inspector, Add Widget): the whole width, its example shown in the empty field until
+// it is clicked into. On the mat-form-field.
+@mixin search-field {
+  width: 100%;
+
+  input:focus::placeholder {
+    color: transparent;
+  }
+}
+
+// What a list says when it has nothing to show: a title, and under it, when it helps, why or what to do. Centred, without
+// an icon: it would look like an item. The list gives it its space.
+@mixin empty-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+@mixin empty-list-title {
+  @include text.type(title-medium);
+  color: var(--mat-sys-on-surface);
+}
+
+@mixin empty-list-text {
+  @include text.section-text;
+  max-width: 320px;
+}

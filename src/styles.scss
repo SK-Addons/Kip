@@ -2,9 +2,12 @@
 // style goes is in docs/app-styling.md, "Where a style belongs".
 @use './styles/fonts';
 @use './app/widget-kit/layout/title/title-tokens';
-// Before KIP's look of edit mode (interface/_grid-edit.scss), which overrides it.
+// Before KIP's look of edit mode (_grid-edit.scss), which overrides it.
 @use 'gridstack/dist/gridstack.min.css';
 @use './styles/data-state';
 @use './styles/theme';
 @use './app/widget-kit/text/units';
 @use './styles/interface';
+@use './app/kip-ui/dashboard/dashboard/grid-edit';
+@use './app/kip-ui/pages/options/settings-page';
+@use './app/kip-ui/session/startup-screen/startup';

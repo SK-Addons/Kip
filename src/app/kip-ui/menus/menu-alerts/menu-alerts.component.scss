@@ -1,6 +1,6 @@
 @use '../../../../styles/interface/breakpoints';
 @use '../../../../styles/interface/text';
-@use '../../../../styles/interface/side-bar' as *;
+@use '../side-bar' as *;
 
 :host {
   display: flex;

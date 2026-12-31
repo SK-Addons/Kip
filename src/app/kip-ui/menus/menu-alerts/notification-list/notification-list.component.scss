@@ -1,5 +1,5 @@
-@use '../../../../../styles/interface/empty-list' as *;
-@use '../../../../../styles/interface/side-bar' as *;
+@use '../../../../../styles/interface/lists';
+@use '../../side-bar' as *;
 @use '../../../../../styles/interface/text';
 
 :host {
@@ -51,14 +51,14 @@ notification-card {
 }
 
 .empty {
-  @include empty-list;
+  @include lists.empty-list;
   margin: auto;
 }
 
 .empty-title {
-  @include empty-list-title;
+  @include lists.empty-list-title;
 }
 
 .empty-text {
-  @include empty-list-text;
+  @include lists.empty-list-text;
 }

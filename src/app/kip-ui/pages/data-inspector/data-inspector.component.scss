@@ -2,7 +2,7 @@
 @use '../../../../styles/interface/header-bar';
 @use '../../../../styles/interface/chips';
 @use '../../../../styles/interface/text';
-@use '../../../../styles/interface/search-field';
+@use '../../../../styles/interface/lists';
 @use '../../../../styles/data-state/stale';
 @use '../../../../styles/interface/segmented-list';
 @use '../../../../styles/interface/states';
@@ -33,7 +33,7 @@
 }
 
 .search {
-  @include search-field.search-field;
+  @include lists.search-field;
   flex: 1 1 280px;
 }
 
