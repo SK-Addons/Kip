@@ -6,9 +6,9 @@ import { Observable, firstValueFrom, map, of } from 'rxjs';
 import { DialogDashboardPageEditorData } from '../interfaces/dialog-data';
 import type { WidgetConfig } from '../widget/widget-config';
 import { DialogShellComponent, type DialogShellData } from '../../kip-ui/shared/dialog-shell/dialog-shell.component';
-import { WidgetsListComponent } from '../../kip-ui/widget-host/widgets-list/widgets-list.component';
+import { WidgetsListComponent } from '../../kip-ui/widget-dialogs/widgets-list/widgets-list.component';
 import { DialogDashboardPageEditorComponent } from '../../kip-ui/dashboard/dialog-dashboard-page-editor/dialog-dashboard-page-editor.component';
-import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component';
+import type { IWidgetHistoryChartDialogData, WidgetHistoryChartDialogComponent } from '../../kip-ui/widget-dialogs/widget-history-chart-dialog/widget-history-chart-dialog.component';
 import { ISignInDialogData, SignInDialogComponent, TSignInDialogResult } from '../../kip-ui/session/sign-in-dialog/sign-in-dialog.component';
 import { DeviceAccessDialogComponent, IDeviceAccessDialogData } from '../../kip-ui/session/device-access-dialog/device-access-dialog.component';
 import { IRenameDeviceDialogData, RenameDeviceDialogComponent } from '../../kip-ui/session/rename-device-dialog/rename-device-dialog.component';
@@ -38,11 +38,11 @@ export interface IWidgetChoice {
   close(): void;
 }
 
-/** The panel class of the dialog shell's dialogs: their colours (`styles.scss`). */
+/** The panel class of the dialog shell's dialogs: their colours (`styles/interface/_overlays.scss`). */
 const SHELL_PANEL = 'kip-dialog-shell';
 /**
  * Add Widget and the options of a widget: one size for every step, so the dialog does not jump; full screen on a phone
- * (`styles.scss`), where the body's content pads itself.
+ * (`styles/interface/_overlays.scss`), where the body's content pads itself.
  */
 const FLOW_DIALOG: MatDialogConfig = {
   panelClass: [SHELL_PANEL, 'kip-dialog-flow'],
@@ -425,7 +425,7 @@ export class DialogService {
    * const ref = await dialogService.openWidgetHistoryDialog({ title: 'History', widget, seriesDefinitions });
    */
   public async openWidgetHistoryDialog(data: IWidgetHistoryChartDialogData): Promise<MatDialogRef<WidgetHistoryChartDialogComponent>> {
-    const { WidgetHistoryChartDialogComponent } = await import('../../kip-ui/widget-host/widget-history-chart-dialog/widget-history-chart-dialog.component');
+    const { WidgetHistoryChartDialogComponent } = await import('../../kip-ui/widget-dialogs/widget-history-chart-dialog/widget-history-chart-dialog.component');
     return this.open(WidgetHistoryChartDialogComponent,
       {
         data,

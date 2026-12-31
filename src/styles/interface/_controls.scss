@@ -1,0 +1,66 @@
+// Material's controls as every page and dialog of KIP shows them: fields, switches, lists of choices, menus.
+@use '@angular/material' as mat;
+@use './text';
+
+// Every field of KIP's pages and dialogs that keeps its supporting line (Material's default `subscriptSizing: 'fixed'`):
+// 8px after that line, so a hint or an error that fills it never touches the next field. The same space under every
+// field, with a hint or without one, so the rows of a form keep one rhythm and nothing moves when an error shows. A
+// compact field (`dynamic`, toolbars) has no line and no space.
+.mat-mdc-form-field-subscript-wrapper:not(.mat-mdc-form-field-subscript-dynamic-size) {
+  margin-bottom: 8px;
+}
+
+// A field as wide as its place, in the options of a widget.
+.full-width {
+  width: 100%;
+}
+
+// The hint of a disabled field, greyed as the rest of the field: Material 3 greys its supporting text to on-surface at
+// 38 %, Angular Material leaves it as it is.
+.mat-mdc-form-field.mat-form-field-disabled .mat-mdc-form-field-hint {
+  color: text.$disabled-text-color;
+}
+
+// Every switch of KIP's pages and dialogs, as in the widget options: the switch at the start, its label 12px after it,
+// the row as tall as its touch target and the whole label a target. The label is text, bold words included; what to
+// know under it is a block of its own. Disabled, its label is greyed as every disabled control of KIP, on-surface at
+// 38 % (Material leaves it at full strength). No widget has one.
+.mat-mdc-slide-toggle {
+  @include mat.slide-toggle-overrides((
+    disabled-label-text-color: text.$disabled-text-color,
+  ));
+
+  .mat-internal-form-field {
+    min-height: 48px;
+    gap: 12px;
+
+    > label {
+      padding: 4px 0;
+    }
+  }
+
+  // Disabled, the texts in its label that Material does not grey, its hint or its remark, follow its label.
+  .mdc-switch--disabled + label {
+    --kip-control-text-color: #{text.$disabled-text-color};
+  }
+
+  // A switch as wide as its row (`fullWidth`, the widget options): the whole row is its target, but Material puts the
+  // label's text at the row's end. It stays by the switch, on every width.
+  &.mat-slide-toggle-full-width .mat-internal-form-field > label {
+    text-align: start;
+  }
+}
+
+// A list of choices with their descriptions, as the paths of a Path field (`class="kip-choice-list"` on the
+// mat-autocomplete): its items are two or three lines high, so it takes up to 40 % of the screen instead of Material's 256px.
+div.mat-mdc-autocomplete-panel.kip-choice-list {
+  max-height: max(256px, 40vh);
+}
+
+// The menus of the Help page, outlined, one surface above Material's.
+.mat-mdc-menu-panel.help-menu-panel {
+  border: 1px solid var(--mat-sys-outline);
+  @include mat.menu-overrides((
+    container-color: var(--mat-sys-surface-container-high),
+  ));
+}

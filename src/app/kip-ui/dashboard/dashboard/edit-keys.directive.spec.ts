@@ -42,6 +42,7 @@ describe('EditKeysDirective', () => {
     return item;
   };
   const focused = () => document.activeElement?.id;
+  const tabStops = () => Array.from(grid.querySelectorAll<HTMLElement>('[tabindex="0"]')).map(({ id }) => id);
   const press = (key: string, init: KeyboardEventInit = {}) => {
     const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
     document.activeElement!.dispatchEvent(event);
@@ -89,10 +90,96 @@ describe('EditKeysDirective', () => {
     const order = [focused()];
     while (press('Tab').defaultPrevented) order.push(focused());
     expect(order).toEqual(['group', 'first', 'second', 'right', 'bottom']);
-    // The browser goes on from the only Tab stop, and comes back to it.
-    expect(Array.from(grid.querySelectorAll<HTMLElement>('[tabindex="0"]')).map(({ id }) => id)).toEqual(['bottom']);
+    // The browser goes on from the only Tab stop.
+    expect(tabStops()).toEqual(['bottom']);
     press('Tab', { shiftKey: true });
     expect(focused()).toBe('right');
+  });
+
+  it('comes back from the buttons to the first one with Tab, to the last one with Shift+Tab', () => {
+    edit();
+    while (press('Tab').defaultPrevented);
+    const save = fixture.nativeElement.querySelector('#save') as HTMLElement;
+    save.focus();
+    expect(tabStops()).toEqual(['group']);
+    // As the browser does: from the button to the only Tab stop.
+    items[2].focus();
+    press('Tab');
+    expect(focused()).toBe('first');
+
+    save.focus();
+    press('Tab', { shiftKey: true });
+    items[2].focus();
+    expect(focused()).toBe('bottom');
+    expect(tabStops()).toEqual(['bottom']);
+
+    // Once the key is up, a dialog that closes gives the focus back to its widget.
+    save.focus();
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Tab' }));
+    items[1].focus();
+    expect(focused()).toBe('right');
+    expect(tabStops()).toEqual(['right']);
+  });
+
+  describe('shows the one in use, alone', () => {
+    const shown = () => Array.from(grid.querySelectorAll('.kip-edit-current')).map(({ id }) => id);
+    const pressOn = (target: Element, pointerType: string) =>
+      target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType }));
+
+    it('from the start of the edit, then the one that Tab reaches, and none once Tab leaves for the buttons', () => {
+      edit();
+      expect(shown()).toEqual(['group']);
+      press('Tab');
+      expect(shown()).toEqual(['first']);
+      while (press('Tab').defaultPrevented);
+      expect(shown()).toEqual([]);
+    });
+
+    it('takes the focus with the mouse as soon as a corner that resizes it is pressed, and keeps it', () => {
+      edit();
+      const corner = items[1].appendChild(document.createElement('span'));
+      corner.addEventListener('mousedown', event => event.stopPropagation()); // as gridstack
+      pressOn(corner, 'mouse');
+      corner.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      expect(focused()).toBe('right');
+      expect(shown()).toEqual(['right']);
+    });
+
+    it('with a finger too, without the focus, and still when a menu takes the focus', () => {
+      touch.set(true);
+      edit();
+      expect(shown()).toEqual([]);
+      pressOn(items[1], 'touch');
+      expect(document.activeElement).toBe(document.body);
+      (fixture.nativeElement.querySelector('#save') as HTMLElement).focus();
+      expect(shown()).toEqual(['right']);
+      expect(keys.current).toBe(items[1]);
+    });
+
+    it('with the focus back after a drop in another grid took it, but never taken from what has it now', () => {
+      edit();
+      pressOn(items[1], 'mouse');
+      items[1].blur();
+      keys.giveBackFocus(items[1]);
+      expect(focused()).toBe('right');
+
+      press('Tab');
+      keys.giveBackFocus(items[1]);
+      expect(focused()).toBe('bottom');
+      (fixture.nativeElement.querySelector('#save') as HTMLElement).focus();
+      keys.giveBackFocus(items[0]);
+      expect(focused()).toBe('save');
+    });
+
+    it('none after a press beside them, nor once the edit ends', () => {
+      edit();
+      pressOn(grid, 'mouse');
+      expect(shown()).toEqual([]);
+      expect(document.activeElement).toBe(document.body);
+      pressOn(items[1], 'mouse');
+      edit(false);
+      expect(shown()).toEqual([]);
+    });
   });
 
   it('asks for the options with Enter and the menu with Space, once per press', () => {
@@ -120,6 +207,13 @@ describe('EditKeysDirective', () => {
     content.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     expect(focused()).toBe('bottom');
     expect(keys.current).toBe(items[0]);
+  });
+
+  it.each([true, false])('leaves Space to the buttons of the page, whose click is what its release does (edit: %s)', editing => {
+    edit(editing);
+    const release = new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true });
+    fixture.nativeElement.querySelector('#save').dispatchEvent(release);
+    expect(release.defaultPrevented).toBe(false);
   });
 
   it('does nothing while something is dragged', () => {

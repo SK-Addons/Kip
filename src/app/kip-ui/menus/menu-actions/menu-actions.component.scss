@@ -1,5 +1,5 @@
 @use '@angular/material' as mat;
-@use '../../../../styles-common/side-bar' as *;
+@use '../side-bar' as *;
 
 .actions-container {
   display:flex;
@@ -17,10 +17,6 @@
 }
 
 .home-btn {
-  @include mat.icon-button-overrides((
-    icon-size: 24px,
-  ));
-
   @include mat.button-overrides((
     filled-icon-offset: 0px,
     filled-icon-spacing: 0px,
@@ -28,10 +24,10 @@
   ));
 }
 
-.home-icon {
-  .mat-mdc-unelevated-button>.mat-icon {
-    font-size: 0px;
-  }
+// As large as the symbols of the other keys; Material's icon in a button is smaller.
+.home-btn > .home-icon {
+  width: 24px;
+  height: 24px;
 }
 
 .menu-item-container {

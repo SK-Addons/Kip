@@ -1,6 +1,6 @@
 @use '@angular/material' as mat;
-@use '../../../../styles-common/options';
-@use '../../../../styles-common/breakpoints';
+@use '../../../../styles/interface/text';
+@use '../../../../styles/interface/breakpoints';
 
 // A row of a list: the path's name, its error under it, and the unit at the end, 16px apart.
 :host {
@@ -25,11 +25,11 @@
 }
 
 .leaf {
-  @include options.item-name;
+  @include text.item-name;
 }
 
 .error {
-  @include options.item-detail;
+  @include text.item-detail;
   color: var(--mat-sys-error);
 }
 

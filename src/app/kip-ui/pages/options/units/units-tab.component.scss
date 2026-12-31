@@ -1,5 +1,5 @@
 // The fields in columns of at least 180px, Material 3's 24px between them. The space between rows is the one each
-// field keeps under it: its supporting line and 8px (`styles.scss`).
+// field keeps under it: its supporting line and 8px (`_controls.scss`).
 .unit-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));

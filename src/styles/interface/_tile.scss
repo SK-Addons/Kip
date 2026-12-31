@@ -1,0 +1,97 @@
+@use './states';
+
+// A tile: a surface that the user clicks, holds or drags, like a dashboard or a large icon button.
+// Every tile has the same effects; only its accent colour says what it is: tertiary for a dashboard
+// to open, primary for an action or for what is managed.
+//
+// Its states are those of every element of KIP's (_states.scss), over a thin grey line. What is held and dragged says the
+// same as the edit mode of widgets (_grid-edit.scss): a thick line is held, a dashed line is where it will land. A thin
+// dashed grey line adds an item.
+//
+// Only the look: the size, the spacing and the content of a tile belong to its component.
+
+$line: 1px;
+$thick-line: states.$frame;
+// The outline at rest of what adds an item: the Add Dashboard tile, the "+ Add" row of a list of options.
+$add-line: $line dashed var(--mat-sys-outline);
+/// The fill of the dashboard shown: its tile, and the dashboard indicator. Half the container's colour: a whole tile of it is too strong.
+$active-dashboard-fill: color-mix(in srgb, var(--mat-sys-tertiary-container) 50%, var(--mat-sys-surface-container));
+
+// The line and the veil are one layer over the tile, so no state changes its size.
+@mixin -line($width, $state) {
+  border: $width solid var(--tile-accent);
+  background-color: states.tint($state, var(--tile-accent));
+}
+
+// The thin line of a tile alone, on an element that has its own surface and states (a Material expansion panel),
+// so that it can be held and dragged as a tile. Its colour may change with the element's state (`border-color`).
+@mixin tile-line {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: $line solid var(--mat-sys-outline-variant);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+}
+
+// On the element that takes the click.
+@mixin tile($accent) {
+  --tile-accent: #{$accent};
+  box-sizing: border-box;
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface-container);
+  @include states.item(var(--tile-accent));
+
+  &::after {
+    border: $line solid var(--mat-sys-outline-variant);
+  }
+}
+
+// On a tile that a finger moves after a hold (`DRAG_START_DELAY`, given by `DragHoldDirective` as
+// `--touch-drag-delay`): its thick line shows once the hold lets it move, as a widget's outline on the dashboard, and
+// stays while it moves (`tile-dragged`). Before, the finger may still scroll; the line goes out at once. A mouse has no
+// hold: the line shows at the press. Works on any element with the line layer of `tile` or `tile-line`.
+@mixin tile-held {
+  // stylelint-disable-next-line kip/press-state -- a tile is held, not tapped: a finger shows it after the hold
+  &:active::after {
+    @include -line($thick-line, pressed);
+  }
+
+  @media (pointer: coarse) {
+    &::after {
+      transition: border-color 0s, border-width 0s, background-color 0s;
+    }
+
+    // stylelint-disable-next-line kip/press-state -- the same
+    &:active::after {
+      transition-delay: var(--touch-drag-delay);
+    }
+  }
+}
+
+// On the tile that follows the pointer: `.cdk-drag-preview` with the Angular CDK.
+@mixin tile-dragged {
+  box-shadow: var(--mat-sys-level4);
+
+  &::after {
+    @include -line($thick-line, pressed);
+  }
+}
+
+// On the place where the tile will land: `.cdk-drag-placeholder` with the Angular CDK.
+@mixin tile-landing {
+  background: none;
+
+  > * {
+    visibility: hidden;
+  }
+
+  &::after {
+    @include -line($thick-line, dragged);
+    border-style: dashed;
+  }
+}

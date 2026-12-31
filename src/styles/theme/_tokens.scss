@@ -1,0 +1,175 @@
+// KIP's own variables, for what Material does not have: a value for each theme. The dark theme's are on :root.
+@use 'sass:map';
+@use './m3dark' as dark;
+@use './m3light' as light;
+@use './m3night' as night;
+
+:root {
+  // Create KIP M3 token variables
+  --mat-sys-background: #{dark.$background};
+
+  // Behind the widgets.
+  --kip-dashboard-background-color: #{dark.$background};
+  // The unfilled part of the widgets' bars and rings.
+  --kip-widget-track-color: var(--kip-dashboard-background-color);
+  --kip-widget-card-background-color: #{dark.$kip-widget-card-background-color};
+  --kip-group-background-color: var(--mat-sys-surface-container-high);
+  // The second tone of the widget icons; the first is currentColor.
+  --kip-icon-accent-color: var(--mat-sys-primary);
+  --kip-widget-card-border-color: #{dark.$kip-widget-card-border-color};
+  --kip-widget-card-border-style: solid;
+  --kip-widget-card-border-width: 2px;
+  // Padding inside a widget tile, the same on every side and at every tile size.
+  --kip-widget-card-padding: 10px;
+  // Space between the rows and keys inside a widget tile, fixed at every tile size: the same as
+  // the gap between tiles on the dashboard (Gridstack margin 4 px on each side).
+  --kip-widget-card-gap: 8px;
+  // Page layout, which Material has no token for: the margin around a page's content (Material 3 layout
+  // margin), narrower on a page to work in than on one to read, and the space between its sections.
+  // Which one to use: docs/app-styling.md, Page margins.
+  --kip-page-margin: 24px;
+  --kip-work-page-margin: 16px;
+  --kip-page-gap: 16px;
+
+  --kip-blue-color: #{dark.$blue};
+  --kip-blue-dim-color: #{dark.$blueDim};
+  --kip-blue-dimmer-color: #{dark.$blueDimmer};
+
+  --kip-green-color: #{dark.$green};
+  --kip-green-dim-color: #{dark.$greenDim};
+  --kip-green-dimmer-color: #{dark.$greenDimmer};
+
+  --kip-purple-color: #{dark.$purple};
+  --kip-purple-dim-color: #{dark.$purpleDim};
+  --kip-purple-dimmer-color: #{dark.$purpleDimmer};
+
+  --kip-yellow-color: #{dark.$yellow};
+  --kip-yellow-dim-color: #{dark.$yellowDim};
+  --kip-yellow-dimmer-color: #{dark.$yellowDimmer};
+
+  --kip-pink-color: #{dark.$pink};
+  --kip-pink-dim-color: #{dark.$pinkDim};
+  --kip-pink-dimmer-color: #{dark.$pinkDimmer};
+
+  --kip-orange-color: #{dark.$orange};
+  --kip-orange-dim-color: #{dark.$orangeDim};
+  --kip-orange-dimmer-color: #{dark.$orangeDimmer};
+
+  --kip-contrast-color: #{dark.$contrast};
+  --kip-contrast-dim-color: #{dark.$contrastDim};
+  --kip-contrast-dimmer-color: #{dark.$contrastDimmer};
+
+  --kip-grey-color: #{dark.$grey};
+  --kip-grey-dim-color: #{dark.$greyDim};
+  --kip-grey-dimmer-color: #{dark.$greyDimmer};
+
+  --kip-port-color: #{dark.$port};
+  --kip-starboard-color: #{dark.$starboard};
+  --kip-zone-nominal-color: #{dark.$zone-nominal};
+  --kip-zone-alert-color: #{dark.$zone-alert};
+  --kip-zone-warn-color: #{dark.$zone-warn};
+  --kip-zone-alarm-color: #{dark.$zone-alarm};
+  --kip-zone-emergency-color: #{dark.$zone-emergency};
+  /* The waves around an AIS vessel that may collide: one for a low risk, two for a high one. */
+  --kip-ais-risk-low-color: var(--kip-yellow-color);
+  --kip-ais-risk-high-color: var(--kip-zone-alarm-color);
+  /* The icons of the toasts, filled shapes: brighter than the roles for text where those are pale or dark. */
+  --kip-toast-error-color: #{map.get(dark.$primary-palette, error, 60)};
+  --kip-toast-warning-color: var(--mat-sys-tertiary);
+  --kip-toast-completed-color: var(--kip-green-color);
+  --kip-state-tint-strength: 20%; /* zone colour over the card of a notification or zone row */
+}
+
+body.light-theme {
+  --kip-widget-track-color: var(--kip-dashboard-background-color);
+  --kip-widget-card-background-color: #{light.$kip-widget-card-background-color};
+  --kip-group-background-color: var(--mat-sys-surface-container-high); /* between the dashboard and white cards */
+  --kip-icon-accent-color: var(--mat-sys-primary);
+  --kip-widget-card-border-color: #{light.$kip-widget-card-border-color};
+
+  --kip-contrast-color: #{light.$contrast};
+  --kip-contrast-dim-color: #{light.$contrastDim};
+  --kip-contrast-dimmer-color: #{light.$contrastDimmer};
+  --kip-grey-color: #{light.$grey};
+  --kip-grey-dim-color: #{light.$greyDim};
+  --kip-grey-dimmer-color: #{light.$greyDimmer};
+  --kip-blue-color: #{light.$blue};
+  --kip-blue-dim-color: #{light.$blueDim};
+  --kip-blue-dimmer-color: #{light.$blueDimmer};
+  --kip-green-color: #{light.$green};
+  --kip-green-dim-color: #{light.$greenDim};
+  --kip-green-dimmer-color: #{light.$greenDimmer};
+  --kip-purple-color: #{light.$purple};
+  --kip-purple-dim-color: #{light.$purpleDim};
+  --kip-purple-dimmer-color: #{light.$purpleDimmer};
+  --kip-yellow-color: #{light.$yellow};
+  --kip-yellow-dim-color: #{light.$yellowDim};
+  --kip-yellow-dimmer-color: #{light.$yellowDimmer};
+  --kip-pink-color: #{light.$pink};
+  --kip-pink-dim-color: #{light.$pinkDim};
+  --kip-pink-dimmer-color: #{light.$pinkDimmer};
+  --kip-orange-color: #{light.$orange};
+  --kip-orange-dim-color: #{light.$orangeDim};
+  --kip-orange-dimmer-color: #{light.$orangeDimmer};
+  --kip-port-color: #{light.$port};
+  --kip-starboard-color: #{light.$starboard};
+  --kip-zone-nominal-color: #{light.$zone-nominal};
+  --kip-zone-alert-color: #{light.$zone-alert};
+  --kip-zone-warn-color: #{light.$zone-warn};
+  --kip-zone-alarm-color: #{light.$zone-alarm};
+  --kip-zone-emergency-color: #{light.$zone-emergency};
+  --kip-ais-risk-low-color: var(--kip-yellow-color);
+  --kip-ais-risk-high-color: var(--kip-zone-alarm-color);
+  --kip-toast-error-color: var(--mat-sys-error);
+  --kip-toast-warning-color: #{map.get(dark.$tertiary-palette, 70)};
+  --kip-toast-completed-color: var(--kip-green-color);
+  --kip-state-tint-strength: 10%; /* zone colour over the card of a notification or zone row */
+}
+
+body.night-theme {
+  --kip-dashboard-background-color: var(--mat-sys-background); /* gives as little light as the pages */
+  --kip-widget-track-color: #{night.$kip-widget-track-color};
+  --kip-widget-card-background-color: #{night.$kip-widget-card-background-color};
+  --kip-group-background-color: var(--mat-sys-surface-container); /* a little lighter than the dashboard */
+  --kip-icon-accent-color: var(--mat-sys-primary);
+  --kip-widget-card-border-color: #{night.$kip-widget-card-border-color};
+
+  --kip-contrast-color: #{night.$contrast};
+  --kip-contrast-dim-color: #{night.$contrastDim};
+  --kip-contrast-dimmer-color: #{night.$contrastDimmer};
+  --kip-grey-color: #{night.$grey};
+  --kip-grey-dim-color: #{night.$greyDim};
+  --kip-grey-dimmer-color: #{night.$greyDimmer};
+  --kip-blue-color: #{night.$blue};
+  --kip-blue-dim-color: #{night.$blueDim};
+  --kip-blue-dimmer-color: #{night.$blueDimmer};
+  --kip-green-color: #{night.$green};
+  --kip-green-dim-color: #{night.$greenDim};
+  --kip-green-dimmer-color: #{night.$greenDimmer};
+  --kip-purple-color: #{night.$purple};
+  --kip-purple-dim-color: #{night.$purpleDim};
+  --kip-purple-dimmer-color: #{night.$purpleDimmer};
+  --kip-yellow-color: #{night.$yellow};
+  --kip-yellow-dim-color: #{night.$yellowDim};
+  --kip-yellow-dimmer-color: #{night.$yellowDimmer};
+  --kip-pink-color: #{night.$pink};
+  --kip-pink-dim-color: #{night.$pinkDim};
+  --kip-pink-dimmer-color: #{night.$pinkDimmer};
+  --kip-orange-color: #{night.$orange};
+  --kip-orange-dim-color: #{night.$orangeDim};
+  --kip-orange-dimmer-color: #{night.$orangeDimmer};
+  --kip-port-color: #{night.$port};
+  --kip-starboard-color: #{night.$starboard};
+  --kip-zone-nominal-color: #{night.$zone-nominal};
+  --kip-zone-alert-color: #{night.$zone-alert};
+  --kip-zone-warn-color: #{night.$zone-warn};
+  --kip-zone-alarm-color: #{night.$zone-alarm};
+  --kip-zone-emergency-color: #{night.$zone-emergency};
+  /* Both in the brightest red: only their number tells the risk. */
+  --kip-ais-risk-low-color: var(--kip-zone-emergency-color);
+  --kip-ais-risk-high-color: var(--kip-zone-emergency-color);
+  --kip-toast-error-color: var(--mat-sys-error);
+  --kip-toast-warning-color: var(--mat-sys-on-primary-container);
+  --kip-toast-completed-color: var(--mat-sys-on-surface);
+  --kip-state-tint-strength: 12%; /* zone colour over the card of a notification or zone row */
+}

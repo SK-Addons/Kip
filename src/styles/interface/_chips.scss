@@ -1,0 +1,26 @@
+@use '@angular/material' as mat;
+
+// On a mat-chip-listbox of filter chips: Material 3's chips, 8px apart, each row as tall as a touch target.
+@mixin filter-chips {
+  ::ng-deep {
+    .mdc-evolution-chip-set__chips {
+      gap: 0 8px;
+      margin-left: 0;
+    }
+
+    .mat-mdc-chip-option.mdc-evolution-chip { // over Material's own margin, whatever holds the chips
+      margin: 8px 0;
+    }
+  }
+}
+
+// A button that opens a menu of choices, beside filter chips or in a panel (mat-stroked-button): it looks like the chips.
+@mixin menu-chip {
+  @include mat.button-overrides((
+    outlined-container-shape: var(--mat-sys-corner-small),
+    outlined-container-height: 32px,
+    // The chips' own outline (Material's chip-outline-color).
+    outlined-outline-color: var(--mat-sys-outline),
+    outlined-label-text-color: var(--mat-sys-on-surface-variant),
+  ));
+}

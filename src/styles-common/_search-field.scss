@@ -1,9 +1,0 @@
-// A search field over a list (the Data Inspector, Add Widget): the whole width, its example shown in the empty field until
-// it is clicked into. On the mat-form-field.
-@mixin search-field {
-  width: 100%;
-
-  input:focus::placeholder {
-    color: transparent;
-  }
-}

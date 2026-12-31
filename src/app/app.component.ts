@@ -12,6 +12,8 @@ import { SoundService } from './core/platform/sound.service';
 import { TActivationNeed, UserActivationService } from './core/platform/user-activation.service';
 import { ScreenService } from './core/platform/screen.service';
 import { blockBrowserSwipes } from './core/input/browser-swipes.util';
+import { InputInUseService } from './core/input/input-in-use.service';
+import { showTaps } from './core/input/tap-feedback.util';
 
 /**
  * The message that asks the user to touch the screen, or null when nothing waits for it.
@@ -35,7 +37,7 @@ const CONNECTION_FAILED: ReadonlySet<ConnectionState> = new Set([ConnectionState
 const CONNECTION_GOOD: ReadonlySet<ConnectionState> = new Set([ConnectionState.HTTPConnected, ConnectionState.Connected]);
 
 /**
- * KIP's root: what lasts as long as the app, whoever is signed in. The browser's swipes kept away, the
+ * KIP's root: what lasts as long as the app, whoever is signed in. The browser's swipes kept away, what a tap shows, the
  * message that asks for a touch, the connection's toast and chimes, and the startup screen between two sessions. What the user's session shows is
  * in `SessionShellComponent`, created from the session's injector: everything in it injects the session's services.
  */
@@ -91,6 +93,7 @@ export class AppComponent {
 
   constructor() {
     this._destroyRef.onDestroy(blockBrowserSwipes());
+    this._destroyRef.onDestroy(showTaps(inject(InputInUseService)));
 
     // One toast for a lost connection, however many retries follow, and one for everything that waits for a touch.
     effect(() => {

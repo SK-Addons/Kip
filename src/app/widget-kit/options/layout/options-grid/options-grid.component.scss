@@ -1,7 +1,7 @@
-@use '../../../../../styles-common/breakpoints';
+@use '../../../../../styles/interface/breakpoints';
 
 // Two columns with Material 3's 24px gutter; the space between rows is the one each field keeps under it: its line for
-// a hint or an error, and 8px (`styles.scss`). One column on a phone, the size where the dialog goes full screen.
+// a hint or an error, and 8px (`_controls.scss`). One column on a phone, the size where the dialog goes full screen.
 :host {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -30,10 +30,12 @@ describe('ThemeService', () => {
 
   it('dims the screen in night mode to the saved brightness, follows its changes, and shows a preview first', () => {
     const config = TestBed.inject(ConfigService);
-    const brightness = () => document.body.style.getPropertyValue('--kip-nightModeBrightness');
+    const brightness = () => document.body.classList.contains('kip-dimmed')
+      ? document.body.style.getPropertyValue('--kip-nightModeBrightness')
+      : 'no filter';
     config.setSettings({ nightModeBrightness: 0.4, redNightMode: false });
     TestBed.tick();
-    expect(brightness()).toBe('1');
+    expect(brightness()).toBe('no filter');
 
     service.isNightMode.set(true);
     TestBed.tick();
@@ -50,6 +52,23 @@ describe('ThemeService', () => {
     service.brightnessPreview.set(null);
     config.setSettings({ redNightMode: true });
     TestBed.tick();
-    expect(brightness()).toBe('1');
+    expect(brightness()).toBe('no filter');
+
+    config.setSettings({ redNightMode: false });
+    TestBed.tick();
+    expect(brightness()).toBe('0.6');
+
+    service.isNightMode.set(false);
+    TestBed.tick();
+    expect(brightness()).toBe('no filter');
+
+    service.brightnessPreview.set(0.3);
+    TestBed.tick();
+    expect(brightness()).toBe('0.3');
+    expect(document.body.classList.contains('kip-dimmed-warm')).toBe(false);
+
+    service.brightnessPreview.set(null);
+    TestBed.tick();
+    expect(brightness()).toBe('no filter');
   });
 });

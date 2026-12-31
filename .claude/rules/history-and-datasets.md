@@ -3,7 +3,7 @@ paths:
   - "src/app/core/history/**"
   - "src/app/core/dashboard/dashboard.service*.ts"
   - "src/app/kip-ui/dashboard/dashboard/**"
-  - "src/app/kip-ui/widget-host/widget-history-chart-dialog/**"
+  - "src/app/kip-ui/widget-dialogs/widget-history-chart-dialog/**"
 ---
 
 # History series and dataset rules

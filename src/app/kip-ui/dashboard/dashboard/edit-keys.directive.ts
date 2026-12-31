@@ -1,4 +1,4 @@
-import { afterNextRender, Directive, effect, inject, Injector, input, output, untracked } from '@angular/core';
+import { afterNextRender, Directive, effect, ElementRef, inject, Injector, input, output, untracked } from '@angular/core';
 import { GridstackComponent, type NgGridStackWidget } from 'gridstack/dist/angular';
 import type { GridItemHTMLElement } from 'gridstack';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
@@ -16,14 +16,20 @@ export interface IArrowStep {
   resize: boolean;
 }
 
+/** On the item in use: its outline shows (`_grid-edit.scss`). */
+const CURRENT_CLASS = 'kip-edit-current';
+
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]
 };
 
 /**
- * The keyboard on the widgets and groups of a dashboard in edit mode. The first one takes the focus when the edit
- * starts, but not after a touch. Tab goes from one to the next as they are read on the screen, then to what comes after
- * the grid. Enter asks for the options, Space for the menu, an arrow for a move, and Shift with an arrow for a resize.
+ * The widget or group in use on a dashboard in edit mode, and the keyboard on it. The first one takes the focus when the
+ * edit starts, but not after a touch. What is pressed, to be moved, resized or opened, is the one in use from then on: its
+ * outline shows, one at a time, and stays when a menu or its options open. It has the focus too, but not after a touch. A
+ * press beside them leaves none. Tab goes from one to the next as they are read on the
+ * screen, then to what comes after the grid; it comes back to the first one, and Shift+Tab to the last one. Enter asks
+ * for the options, Space for the menu, an arrow for a move, and Shift with an arrow for a resize.
  *
  * Only one of them is a Tab stop at a time: gridstack keeps them in the order they were added, not in the order of
  * their places.
@@ -35,8 +41,13 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   selector: '[kipEditKeys]',
   host: {
     '(keydown)': 'onKey($event)',
-    '(mousedown)': 'onPress($event)',
-    '(focusin)': 'onFocus($event)'
+    '(pointerdown)': 'onPress($event)',
+    '(mousedown)': 'onMouseDown($event)',
+    '(focusin)': 'onFocus($event)',
+    '(focusout)': 'onBlur($event)',
+    '(document:keydown.shift.tab)': 'goBackwards(true)',
+    '(document:keyup)': 'goBackwards(false)',
+    '(window:blur)': 'goBackwards(false)'
   }
 })
 export class EditKeysDirective {
@@ -47,12 +58,17 @@ export class EditKeysDirective {
   public readonly arrowKey = output<IArrowStep>();
 
   private readonly gridstack = inject(GridstackComponent);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly widgets = inject(WidgetService);
   private readonly input = inject(InputInUseService);
   private readonly drag = inject(DragStateService);
   private readonly injector = inject(Injector);
-  /** The Tab stop: the item that has the focus, or had it last. */
+  /** The item that has the focus, or had it last. It is the Tab stop while the focus is in the grid. */
   private stop: GridItemHTMLElement | undefined;
+  /** The item whose outline shows. */
+  private shown: GridItemHTMLElement | undefined;
+  /** Shift+Tab is down: a focus that comes from outside the grid comes from what is after it. */
+  private backwards = false;
 
   constructor() {
     effect(() => {
@@ -75,19 +91,20 @@ export class EditKeysDirective {
     if (!this.kipEditKeys()) return;
     const items = this.items();
     if (!this.stop || !items.includes(this.stop)) this.stop = items[0];
-    items.forEach(item => {
-      item.tabIndex = item === this.stop ? 0 : -1;
-      item.setAttribute('role', 'group');
-      item.setAttribute('aria-label', this.nameOf(item));
-    });
+    this.setTabStop(this.stop, items);
+    items.forEach(item => this.describe(item));
   }
 
   /** Gives the focus to an item, but not after a touch. */
   public focus(item: GridItemHTMLElement | undefined): void {
     if (!item || !this.kipEditKeys() || this.input.isTouch()) return;
-    this.stop = item;
-    this.refresh();
+    this.use(item);
     item.focus({ preventScroll: true });
+  }
+
+  /** Gives the focus back to the item in use if a move took it away: into a group, or out of one, it leaves the page a moment. */
+  public giveBackFocus(item: GridItemHTMLElement): void {
+    if (item === this.shown && document.activeElement === document.body) this.focus(item);
   }
 
   /** The item that takes the focus when this one goes: the next, else the one before. What a group holds goes with it. */
@@ -97,15 +114,41 @@ export class EditKeysDirective {
     return items.slice(index + 1).find(other => !item.contains(other)) ?? items[index - 1];
   }
 
-  /** A click gives the keyboard to a widget: gridstack, which has just had the event, keeps the browser from doing it. */
-  protected onPress({ target }: MouseEvent): void {
-    this.focus((target as Element).closest<GridItemHTMLElement>('.grid-stack-item') ?? undefined);
+  /** From the press, before gridstack: it keeps the mouse events of the corners that resize for itself. */
+  protected onPress({ target, pointerType }: PointerEvent): void {
+    if (!this.kipEditKeys()) return;
+    const item = this.itemAt(target);
+    if (item) this.use(item);
+    else this.show(undefined);
+    if (item && pointerType !== 'touch') item.focus({ preventScroll: true });
+    // The keys would act on another one than the one shown.
+    else if (document.activeElement !== item && this.isItem(document.activeElement)) document.activeElement.blur();
   }
 
-  protected onFocus({ target }: FocusEvent): void {
-    if (!this.kipEditKeys() || !this.isItem(target) || target === this.stop) return;
-    this.stop = target;
-    this.refresh();
+  /** Gridstack, which has just had the event, takes the focus away from the widget it starts to move. */
+  protected onMouseDown({ target }: MouseEvent): void {
+    this.focus(this.itemAt(target));
+  }
+
+  protected onFocus({ target, relatedTarget }: FocusEvent): void {
+    if (!this.kipEditKeys() || !this.isItem(target)) return;
+    if (this.backwards && this.isOutside(relatedTarget)) {
+      this.backwards = false;
+      this.focus(this.items().at(-1));
+      return;
+    }
+    this.use(target);
+  }
+
+  protected onBlur({ target, relatedTarget }: FocusEvent): void {
+    if (!this.isItem(target)) return;
+    // Tab comes back to the first one, whatever it goes through before.
+    if (this.isOutside(relatedTarget)) this.setTabStop(this.items()[0]);
+  }
+
+  /** Returns nothing: Angular cancels an event whose listener gives false, and Space would press no button of the page. */
+  protected goBackwards(backwards: boolean): void {
+    this.backwards = backwards;
   }
 
   protected onKey(event: KeyboardEvent): void {
@@ -114,7 +157,10 @@ export class EditKeysDirective {
     if (key === 'Tab') {
       const items = this.items();
       const next = items[items.indexOf(target) + (shiftKey ? -1 : 1)];
-      if (!next) return; // the browser leaves the grid
+      if (!next) { // the browser leaves the grid
+        this.show(undefined);
+        return;
+      }
       event.preventDefault();
       this.focus(next);
       return;
@@ -133,14 +179,50 @@ export class EditKeysDirective {
     this.focus(this.stop);
   }
 
+  /** Makes an item the one in use. */
+  private use(item: GridItemHTMLElement): void {
+    if (item !== this.stop || item.tabIndex !== 0) {
+      this.stop = item;
+      this.setTabStop(item);
+      this.describe(item); // its title may have changed
+    }
+    this.show(item);
+  }
+
+  /** Shows the outline of one item only, or of none. */
+  private show(item: GridItemHTMLElement | undefined): void {
+    this.shown?.classList.remove(CURRENT_CLASS);
+    this.shown = item;
+    item?.classList.add(CURRENT_CLASS);
+  }
+
+  private setTabStop(stop: GridItemHTMLElement | undefined, items = this.items()): void {
+    if (this.kipEditKeys()) items.forEach(item => item.tabIndex = item === stop ? 0 : -1);
+  }
+
+  /** What the screen readers say of it. */
+  private describe(item: GridItemHTMLElement): void {
+    item.setAttribute('role', 'group');
+    item.setAttribute('aria-label', this.nameOf(item));
+  }
+
   private end(): void {
     this.stop = undefined;
+    this.show(undefined);
     this.items().forEach(item => ['tabindex', 'role', 'aria-label'].forEach(name => item.removeAttribute(name)));
   }
 
   private items(): GridItemHTMLElement[] {
     const grid = this.gridstack.grid;
     return grid ? itemsInOrder(grid) : [];
+  }
+
+  private itemAt(target: EventTarget | null): GridItemHTMLElement | undefined {
+    return (target instanceof Element && target.closest<GridItemHTMLElement>('.grid-stack-item')) || undefined;
+  }
+
+  private isOutside(target: EventTarget | null): boolean {
+    return !(target instanceof Node && this.host.contains(target));
   }
 
   private isItem(target: EventTarget | null): target is GridItemHTMLElement {

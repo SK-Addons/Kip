@@ -1,3 +1,5 @@
+@use '../../../../styles/interface/text';
+
 .split-root {
   position: relative;
   width: 100%;
@@ -51,7 +53,7 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--mat-sys-surface-container, #111);
+  background: var(--mat-sys-surface-container);
   transition: width 0.2s ease;
 }
 .fsk-shell.collapsed {
@@ -90,10 +92,7 @@
   pointer-events: auto; /* participate in drag start */
 }
 .drag-handle .drag-fab mat-icon {
-  font-size: 20px;
-  width: 20px;
-  height: 20px;
-  line-height: 20px;
+  @include text.text-icon(20px);
 }
 .side-left .drag-handle {
   right: -2px;
@@ -105,12 +104,6 @@
   .drag-handle:hover {
     background: var(--mat-sys-error-container);
   }
-}
-.side-left .collapse-toggle {
-  left: 0.25rem;
-}
-.side-right .collapse-toggle {
-  right: 0.25rem;
 }
 .fsk-shell.drag-disabled .drag-handle {
   cursor: not-allowed;

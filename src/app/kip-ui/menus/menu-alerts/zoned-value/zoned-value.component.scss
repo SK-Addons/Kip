@@ -1,3 +1,5 @@
+@use '../../../../../styles/interface/text';
+
 // The space between its parts is measured from their letters, where the browser can.
 :host {
   display: flex;
@@ -22,28 +24,24 @@
 }
 
 .label {
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
+  @include text.type(body-medium);
   color: var(--mat-sys-on-surface-variant);
   text-align: center;
   overflow-wrap: anywhere;
 }
 
 .value {
-  font: var(--mat-sys-display-medium);
-  letter-spacing: var(--mat-sys-display-medium-tracking);
+  @include text.type(display-medium);
   font-variant-numeric: tabular-nums;
   text-align: center;
   overflow-wrap: anywhere;
 
   &.text {
-    font: var(--mat-sys-headline-small);
-    letter-spacing: var(--mat-sys-headline-small-tracking);
+    @include text.type(headline-small);
   }
 }
 
 .unit {
   margin-inline-start: 0.3em;
-  font: var(--mat-sys-title-large);
-  letter-spacing: var(--mat-sys-title-large-tracking);
+  @include text.type(title-large);
 }

@@ -1,0 +1,86 @@
+@use './text';
+
+// A list of choices with their descriptions, as the paths of a Path field: Material 3's list item, each choice's name
+// (`.choice-headline`, Body Large in on-surface; a path has no space and breaks anywhere instead of being cut) over its
+// whole description (`.choice-supporting`), 8px above and under. The classes the panel's options use, in their component.
+@mixin choice-list {
+  .choice {
+    padding-block: 8px;
+  }
+
+  .choice-text {
+    @include choice-text;
+  }
+
+  .choice-headline {
+    @include choice-headline;
+  }
+
+  .choice-supporting {
+    @include choice-supporting;
+  }
+}
+
+// The text of a two-line item, its name over what it is.
+@mixin choice-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+// The name of an item: Body Large in on-surface; a long one breaks rather than being cut.
+@mixin choice-headline {
+  @include text.type(body-large);
+  color: var(--mat-sys-on-surface);
+  overflow-wrap: anywhere;
+}
+
+// What an item is, under its name: Body Medium in on-surface-variant, as a section's text.
+@mixin choice-supporting {
+  @include text.section-text;
+}
+
+// A one-line menu item with a second piece of text, as the symbol of a unit or the default template's mark: the
+// item's text, then the trailing text in on-surface-variant at the end of the row. On the item's content and its
+// trailing part.
+@mixin menu-item-with-trailing {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+}
+
+@mixin menu-trailing-text {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// A search field over a list (the Data Inspector, Add Widget): the whole width, its example shown in the empty field until
+// it is clicked into. On the mat-form-field.
+@mixin search-field {
+  width: 100%;
+
+  input:focus::placeholder {
+    color: transparent;
+  }
+}
+
+// What a list says when it has nothing to show: a title, and under it, when it helps, why or what to do. Centred, without
+// an icon: it would look like an item. The list gives it its space.
+@mixin empty-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+@mixin empty-list-title {
+  @include text.type(title-medium);
+  color: var(--mat-sys-on-surface);
+}
+
+@mixin empty-list-text {
+  @include text.section-text;
+  max-width: 320px;
+}

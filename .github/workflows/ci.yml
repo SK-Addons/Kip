@@ -29,6 +29,9 @@ jobs:
     - name: Lint
       run: ng lint
 
+    - name: Lint the styles
+      run: npm run lint:styles
+
     - name: Test KIP's lint rules
       run: npm run test:lint-rules
 

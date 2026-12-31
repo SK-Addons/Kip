@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
-@use '../../../../styles-common/header-bar';
+@use '../../../../styles/interface/header-bar';
+@use '../../../../styles/interface/text';
 
 .sidenav-remote-control-container {
   height: calc(100% - #{header-bar.$page-height} - var(--kip-work-page-margin));
@@ -71,9 +72,7 @@ tile-large-icon {
 }
 
 .empty-state-icon {
-  font-size: 4rem;
-  width: 4rem;
-  height: 4rem;
+  @include text.text-icon(4rem);
   color: var(--mat-sys-outline-variant);
   margin-bottom: 1rem;
 }

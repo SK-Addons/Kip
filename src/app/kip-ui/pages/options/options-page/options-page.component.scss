@@ -1,4 +1,4 @@
-@use '../../../../../styles-common/header-bar';
+@use '../../../../../styles/interface/header-bar';
 
 :host {
   display: block;
@@ -10,5 +10,4 @@
   height: calc(100% - #{header-bar.$page-height});
   overflow: hidden;
   width: 100%;
-  padding-inline: var(--kip-page-margin);
 }

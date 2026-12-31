@@ -1,5 +1,6 @@
-@use '../../../../../styles-common/empty-list' as *;
-@use '../../../../../styles-common/side-bar' as *;
+@use '../../../../../styles/interface/lists';
+@use '../../side-bar' as *;
+@use '../../../../../styles/interface/text';
 
 :host {
   @include side-bar-list;
@@ -14,15 +15,7 @@
 emergency-card,
 notification-card {
   border-radius: var(--mat-sys-corner-large);
-
-  &:focus {
-    outline: none;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: 2px;
-  }
+  outline: none; // it only holds the place of the focus, as the list: nothing to do with a card itself
 }
 
 .cards {
@@ -48,26 +41,23 @@ notification-card {
   align-items: center;
   gap: 10px;
   margin: 2px 8px;
-  font: var(--mat-sys-title-medium);
-  letter-spacing: var(--mat-sys-title-medium-tracking);
+  @include text.type(title-medium);
 }
 
 .group {
   margin: 8px 8px 0;
-  font: var(--mat-sys-title-small);
-  letter-spacing: var(--mat-sys-title-small-tracking);
-  color: var(--mat-sys-primary);
+  @include text.section-title;
 }
 
 .empty {
-  @include empty-list;
+  @include lists.empty-list;
   margin: auto;
 }
 
 .empty-title {
-  @include empty-list-title;
+  @include lists.empty-list-title;
 }
 
 .empty-text {
-  @include empty-list-text;
+  @include lists.empty-list-text;
 }

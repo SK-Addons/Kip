@@ -1,3 +1,5 @@
+@use '../../../../styles/interface/text';
+
 :host {
   display: block;
 
@@ -37,7 +39,7 @@
   bottom: -4px;
   width: 4px;
   margin-left: -2px;
-  border-radius: 2px;
+  border-radius: var(--mat-sys-corner-full);
   background: var(--mat-sys-on-surface);
   box-shadow: 0 0 0 2px var(--kip-zones-bar-surface-color, var(--mat-sys-surface-container)); // the surface the bar is on
 }
@@ -51,8 +53,7 @@
   position: absolute;
   top: 0;
   text-box: trim-both cap alphabetic;
-  font: var(--mat-sys-label-small);
-  letter-spacing: var(--mat-sys-label-small-tracking);
+  @include text.type(label-small);
   font-variant-numeric: tabular-nums;
   color: var(--mat-sys-on-surface-variant);
 

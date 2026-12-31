@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
-@use '../../../../../styles-common/options';
+@use '../../../../../styles/interface/blocks';
+@use '../../../../../styles/interface/text';
 
 // A block as those of the Options page (`settings-item`): surface-container-high, large corners, no line. Its border shows
 // only an error. Its title bar is 48px; only its body has space below, so a closed section is its title bar.
@@ -7,7 +8,7 @@
   display: block;
   padding: 0 16px;
   border: 1px solid transparent;
-  @include options.block;
+  @include blocks.block;
 }
 
 .title {
@@ -16,7 +17,7 @@
   gap: 4px;
   height: 48px;
   margin: 0;
-  @include options.section-title;
+  @include text.section-title;
 
   // The checkbox's label is the title: the whole bar toggles it, and its box lines up with the content (the 40px target
   // around the 18px box overhangs by 11px); its text starts after the target and Material's 4px.
@@ -71,7 +72,7 @@
 }
 
 .line {
-  @include options.section-text;
+  @include text.section-text;
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -91,7 +92,7 @@
 // checkbox's 40px target, less its 11px overhang, and Material's 4px), 4px under it: its line ends 14px above the bar's
 // bottom. 16px above the controls.
 .checkbox-hint {
-  @include options.control-hint(33px);
+  @include text.control-hint(33px);
   margin: -14px 0 16px;
 
   &:last-child {
@@ -100,7 +101,7 @@
 }
 
 .line-icon {
-  @include options.text-icon;
+  @include text.text-icon;
   margin-top: 1px;
 }
 
@@ -116,9 +117,9 @@
 // Disabled: the title in on-surface at 38 %, as Material dims a disabled control; the checkbox dims itself, and its hint
 // follows. Why it is disabled stays readable.
 :host(.disabled) {
-  --kip-control-text-color: #{options.$disabled-text-color};
+  --kip-control-text-color: #{text.$disabled-text-color};
 
   .title {
-    color: options.$disabled-text-color;
+    color: text.$disabled-text-color;
   }
 }

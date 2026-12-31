@@ -122,8 +122,8 @@
 
           <tr mat-header-row class="head" *matHeaderRowDef="columns(); sticky: true"></tr>
           <tr mat-row class="group-row" *matRowDef="let item; columns: ['group']; when: isGroup"></tr>
-          <tr mat-row class="path-row" *matRowDef="let item; columns: columns()"
-            [class.first]="item.first" [class.last]="item.last" [class.selected]="item.entry.path === selectedPath()"
+          <tr mat-row class="path-row kip-tappable" *matRowDef="let item; columns: columns()"
+            [class.first]="item.first" [class.last]="item.last" [class.selected]="!isPhone() && item.entry.path === selectedPath()"
             [kipStale]="item.entry.stale" (click)="select(item.entry)"></tr>
         </table>
         @if (!items().length) {

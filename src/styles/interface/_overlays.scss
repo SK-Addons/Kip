@@ -1,0 +1,87 @@
+// What opens over the app: toasts, dialogs, and the floating button of the notifications.
+@use '@angular/material' as mat;
+@use './breakpoints';
+
+// A toast is a surface of the theme, as KIP's cards: Material's inverse surface would light up a dark screen.
+.mat-mdc-snack-bar-container {
+  @include mat.snack-bar-overrides((
+    container-color: var(--mat-sys-surface-bright),
+    container-shape: var(--mat-sys-corner-medium),
+    supporting-text-color: var(--mat-sys-on-surface-variant),
+    button-color: var(--mat-sys-primary),
+  ));
+
+  .mat-mdc-snackbar-surface {
+    border: 1px solid var(--mat-sys-outline-variant);
+  }
+}
+
+// A toast that tells the state of KIP itself (`ToastService`): its middle at 30% of the screen's height, never above its top.
+.cdk-overlay-pane:has(> .kip-toast-state) {
+  transform: translateY(max(0px, 30vh - 50%));
+}
+
+.dialogBackdrop {
+  background-color: color-mix(in srgb, var(--mat-sys-scrim) 75%, transparent);
+}
+
+// Every dialog, as Material 3 draws it: on surface-container-high, where Angular Material has surface, darker than what is
+// behind it. Not on html, where it would keep the dark theme's colour.
+.cdk-overlay-container {
+  @include mat.dialog-overrides((
+    container-color: var(--mat-sys-surface-container-high),
+  ));
+}
+
+// The panel of KIP's dialog shell: its text in on-surface (secondary text sets on-surface-variant itself); its tabs show
+// the active one in primary, the others in on-surface-variant.
+.kip-dialog-shell {
+  @include mat.dialog-overrides((
+    supporting-text-color: var(--mat-sys-on-surface),
+  ));
+  @include mat.tabs-overrides((
+    active-label-text-color: var(--mat-sys-primary),
+    active-focus-label-text-color: var(--mat-sys-primary),
+    active-hover-label-text-color: var(--mat-sys-primary),
+    inactive-label-text-color: var(--mat-sys-on-surface-variant),
+    inactive-focus-label-text-color: var(--mat-sys-on-surface),
+    inactive-hover-label-text-color: var(--mat-sys-on-surface),
+  ));
+}
+
+// Add Widget and the options of a widget: pages in a dialog, on the background of KIP's pages, so their blocks stand out
+// as on the Options page. Their body's content pads itself, its tabs edge to edge. On a phone, the dialog takes the whole
+// screen, without corners (Material 3's full-screen dialog).
+.kip-dialog-flow {
+  @include mat.dialog-overrides((
+    container-color: var(--mat-sys-background),
+    content-padding: 0,
+    with-actions-content-padding: 0,
+  ));
+}
+
+@include breakpoints.phone {
+  .cdk-overlay-pane.kip-dialog-flow {
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-width: none !important;
+    max-height: none !important;
+
+    @include mat.dialog-overrides((
+      container-shape: 0,
+      container-small-max-width: 100vw,
+    ));
+  }
+}
+
+.notification-overlay-panel {
+  position: fixed;              /* ensure it lives in the viewport, not in ancestor stacking contexts */
+  bottom: 20px;
+  left: 20px;
+  pointer-events: auto;
+}
+
+/* More specific rule to avoid being overridden by library rules */
+.cdk-overlay-container .cdk-overlay-pane.notification-overlay-panel {
+  z-index: 1100 !important;
+}

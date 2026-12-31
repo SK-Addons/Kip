@@ -283,7 +283,7 @@ notification that Signal K does not manage (without `id` or `status`) has only D
 - **Done already:** the button stays in its place, disabled as Material draws it, and says so ("Silenced", "Acknowledged",
   "Alarm stopped"). The keyboard focus goes to the last button of the card that works.
 - **Keyboard:** the first card has the focus when the panel opens, not one of its buttons. When a card goes, the next one
-  takes the focus, else the one before, else the list; a card that moves keeps it. Nothing of this shows after a touch.
+  takes the focus, else the one before, else the list; a card that moves keeps it. A card never shows the focus, its buttons do.
 - **Order:** as in the table, the rarest on the left, the main one on the right. They share the row equally; Details keeps
   its size, at the end.
 - **Shape:** Angular Material's button, as on the Configurations page. Three have no icon. With three, or on a phone
@@ -389,8 +389,8 @@ for the user.
 | X, Details | `matIconButton` | Material's |
 | Buttons of a card | `matButton`: `filled`, `tonal`, `outlined`, `text` (NT-6) | Material's |
 | Sound off, Snooze | `matButton="filled"` | `side-bar-keys`, `side-bar-key` |
-| Card | An `article` | `side-bar-card`; the bar, the border and the tint of `_state-bar.scss` |
-| Floating button | `matFab` | The level's colour (`mat.fab-overrides`), the tint of `_state-bar.scss` once acknowledged |
+| Card | An `article` | `side-bar-card`; the bar, the border and the tint of `styles/data-state/_zones.scss` |
+| Floating button | `matFab` | The level's colour (`mat.fab-overrides`), the tint of `styles/data-state/_zones.scss` once acknowledged |
 | Its count | `matBadge` | `mat.badge-overrides`: `on-surface` and `surface`, 22px, Label Large |
 | Icons | `mat-icon`, Material Symbols | 24px, 18px in a button |
 
@@ -418,7 +418,7 @@ Corners: `corner-medium` on a notification and the boxes, `corner-large` on an e
 | The arrow of the way to turn, 40px | Port and starboard: KIP's own colours |
 
 The wave and the ring of the count belong to the floating button. What the panel shares with the actions side bar goes in
-`_side-bar.scss`; a level's border without its tint, for a notification, goes in `_state-bar.scss`.
+`_side-bar.scss`; a level's border without its tint, for a notification, is `kip-state-border` in `styles/data-state/_zones.scss`.
 
 ## 6. Open
 

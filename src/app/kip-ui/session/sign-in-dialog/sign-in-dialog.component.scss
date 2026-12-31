@@ -1,5 +1,5 @@
 @use '@angular/material' as mat;
-@use '../../../../styles-common/help-text';
+@use '../../../../styles/interface/text';
 
 form {
   position: relative;
@@ -20,7 +20,7 @@ form {
 
 // Explanatory text as secondary text (on-surface-variant), as in the mock-ups.
 .intro {
-  @include help-text.section-text;
+  @include text.section-text;
   margin-bottom: 8px;
 }
 
@@ -29,7 +29,7 @@ form {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  @include help-text.section-text;
+  @include text.section-text;
 
   // The text wraps beside the icon, a long address included; the icon keeps its size.
   mat-icon {

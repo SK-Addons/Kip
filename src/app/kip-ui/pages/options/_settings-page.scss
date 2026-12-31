@@ -1,0 +1,81 @@
+// The classes of the Options page (kip-ui/pages/options/), global because the components of its tabs share them: the tab
+// and its texts. Its blocks are components (settings-section, settings-item) and its cards a mixin (_settings-card.scss).
+@use '../../../../styles/interface/breakpoints';
+@use '../../../../styles/interface/text';
+
+// The tabs of the Options page: the page margin on the sides of their names. A tab has it inside, so what scrolls goes to
+// the edges of the page: the scroll bar is in the margin, not over the blocks, and nothing is cut at the content's edge.
+.settings-tabs > .mat-mdc-tab-header {
+  margin-inline: var(--kip-page-margin);
+}
+
+// A tab of the Options page: the page margin around it, and its sections stacked with the same space between them on
+// every tab.
+.settings-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kip-page-gap);
+  padding: var(--kip-page-margin);
+
+  // The content sits in from the intro, which spans the page: the intro heads what is under it. Not on phones,
+  // which have no width to spare (Material compact window, under 600 px).
+  > :not(.settings-tab-intro) {
+    margin-inline-start: var(--kip-page-gap);
+
+    @include breakpoints.phone {
+      margin-inline-start: 0;
+    }
+  }
+
+  // A switch on its own row, as every setting of the segmented list.
+  mat-slide-toggle {
+    display: block;
+  }
+}
+
+// A segmented button (mat-button-toggle-group) on its own line, 8px above the next control.
+.settings-choice {
+  display: inline-flex;
+  margin: 4px 0 8px;
+}
+
+// Texts of the tabs, one class per role, in the two levels of KIP's help texts (`_text.scss`). Errors of
+// a field are Material's own `mat-error`.
+
+// What a tab is for, at its top.
+.settings-tab-intro {
+  @include text.section-text;
+}
+
+// What a panel's controls do, above them.
+.settings-description {
+  @include text.section-text;
+  margin-bottom: 16px;
+}
+
+// The label of a control that has none of its own (a slider, a group of choices), linked to it by `aria-labelledby`:
+// a field's label, as over the colour swatches of the widget options (`text.item-detail`, Body Small in
+// on-surface-variant). Greyed as Material greys a disabled label: on-surface at 38 %. It heads its group: 16px from
+// the control above, as Material 3 sets a new group apart, and 4px over its own choices, so it reads with them, not
+// with what is above. At the top of a setting's block, the block's own space is enough.
+.settings-label {
+  @include text.item-detail;
+  display: block;
+  margin: 16px 0 4px;
+}
+
+settings-item > .settings-label:first-child {
+  margin-top: 0;
+}
+
+// The hint of a switch, in its label: under the label's text, greyed with it (`_controls.scss`), a tap on it toggles it.
+.settings-hint {
+  @include text.control-hint;
+  display: block;
+}
+
+// A group's label: greyed with the group, as Material greys a disabled label, on-surface at 38 %.
+.settings-label.disabled {
+  color: text.$disabled-text-color;
+}
+

@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSliderThumb, type MatSliderDragEvent } from '@angular/material/slider';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastService } from '../../../../../core/ui/toast.service';
 import { ThemeService } from '../../../../../core/theme/theme.service';
@@ -97,6 +99,11 @@ describe('NightModeSettingsComponent', () => {
     thumb().dispatchEvent(new Event('input'));
     expect(theme.brightnessPreview()).toBe(0.3);
     thumb().dispatchEvent(new Event('change'));
+    expect(theme.brightnessPreview()).toBeNull();
+
+    // A drag that ends where it began: no change.
+    thumb().dispatchEvent(new Event('input'));
+    fixture.debugElement.query(By.directive(MatSliderThumb)).injector.get(MatSliderThumb).dragEnd.emit({} as MatSliderDragEvent);
     expect(theme.brightnessPreview()).toBeNull();
 
     thumb().dispatchEvent(new Event('input'));

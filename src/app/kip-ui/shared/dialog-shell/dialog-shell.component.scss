@@ -1,4 +1,5 @@
-@use '../../../../styles-common/header-bar';
+@use '../../../../styles/interface/header-bar';
+@use '../../../../styles/interface/text';
 // The side paddings of a body's content, which it takes from here: of its text, and of its row of tabs, which goes edge to
 // edge.
 :host {
@@ -81,8 +82,7 @@
   padding: 0 8px;
 
   .title {
-    font: var(--mat-sys-title-large);
-    letter-spacing: var(--mat-sys-title-large-tracking);
+    @include text.type(title-large);
   }
 }
 

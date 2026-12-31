@@ -1,3 +1,5 @@
+@use '../../../../../../styles/interface/text';
+
 // A field of the segmented list: 320px, or the width there is on a phone; 8px above its block's edge.
 .name {
   display: block;
@@ -18,6 +20,5 @@
 .reset-text {
   display: flex;
   flex-direction: column;
-  font: var(--mat-sys-body-large);
-  letter-spacing: var(--mat-sys-body-large-tracking);
+  @include text.type(body-large);
 }

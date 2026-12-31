@@ -1,11 +1,11 @@
-@use '../../../../styles-common/options';
+@use '../../../../styles/interface/lists';
 
 :host {
   display: block;
 }
 
 // A path of the list: Material 3's list item, the path over its whole description.
-@include options.choice-list;
+@include lists.choice-list;
 
 .path-field {
   width: 100%;
@@ -33,9 +33,9 @@
 
 // A unit of the filter: a one-line menu item, its quantity, and its symbol as trailing text in on-surface-variant.
 .unit-choice {
-  @include options.menu-item-with-trailing;
+  @include lists.menu-item-with-trailing;
 }
 
 .unit-symbol {
-  @include options.menu-trailing-text;
+  @include lists.menu-trailing-text;
 }

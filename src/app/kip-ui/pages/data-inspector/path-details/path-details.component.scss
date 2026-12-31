@@ -1,6 +1,9 @@
-@use '@angular/material' as mat;
-@use '../../../../../styles-common/header-bar';
-@use '../../../../../styles-common/options';
+@use '../../../../../styles/interface/header-bar';
+@use '../../../../../styles/interface/blocks';
+@use '../../../../../styles/interface/chips';
+@use '../../../../../styles/interface/lists';
+@use '../../../../../styles/interface/text';
+@use '../../../../../styles/interface/segmented-list';
 
 // The details of one path, in the blocks of the Options page (`settings-item`). Material roles and type scale only; stale
 // look from the KIP stale rules.
@@ -46,7 +49,7 @@
 }
 
 .path {
-  @include options.item-detail;
+  @include text.item-detail;
   word-break: break-all;
 }
 
@@ -58,36 +61,32 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font: var(--mat-sys-label-large);
-  letter-spacing: var(--mat-sys-label-large-tracking);
+  @include text.type(label-large);
 
   mat-icon {
-    @include options.text-icon;
+    @include text.text-icon;
   }
 }
 
 .block {
   padding: 12px 16px;
-  @include options.segment;
-  background: var(--mat-sys-surface-container-high);
+  @include segmented-list.segment;
 }
 
 .blocks {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  @include segmented-list.list;
 
   .block:first-child {
-    @include options.segment-first;
+    @include segmented-list.first;
   }
 
   .block:last-child {
-    @include options.segment-last;
+    @include segmented-list.last;
   }
 }
 
 .reading {
-  @include options.block;
+  @include blocks.block;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -103,27 +102,24 @@
 .value {
   flex: 1;
   min-width: 0;
-  font: var(--mat-sys-display-medium);
-  letter-spacing: var(--mat-sys-display-medium-tracking);
+  @include text.type(display-medium);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 
   // A text, an object or a date.
   &.text {
-    font: var(--mat-sys-title-large);
-    letter-spacing: var(--mat-sys-title-large-tracking);
+    @include text.type(title-large);
   }
 }
 
 .symbol {
-  font: var(--mat-sys-title-large);
-  letter-spacing: var(--mat-sys-title-large-tracking);
+  @include text.type(title-large);
   color: var(--mat-sys-on-surface-variant);
 }
 
 .unit {
   flex: none;
-  @include options.menu-chip;
+  @include chips.menu-chip;
 }
 
 .unit-symbol {
@@ -132,7 +128,7 @@
 }
 
 .unit-choice {
-  @include options.menu-item-with-trailing;
+  @include lists.menu-item-with-trailing;
 
   &.chosen {
     color: var(--mat-sys-primary);
@@ -140,12 +136,12 @@
 }
 
 .unit-choice-symbol {
-  @include options.menu-trailing-text;
+  @include lists.menu-trailing-text;
 }
 
 // The zones in words, under their bar: the colours alone do not say which is which, least of all at night.
 .zone-lines {
-  @include options.item-detail;
+  @include text.item-detail;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
@@ -168,7 +164,7 @@
 }
 
 .section-title {
-  @include options.section-title;
+  @include text.section-title;
   display: flex;
   align-items: center;
   min-height: 32px;
@@ -177,7 +173,7 @@
 
 // KIP's type for the path, at the right of the title of the sources.
 .section-note {
-  @include options.item-detail;
+  @include text.item-detail;
   margin-left: auto;
 }
 
@@ -198,18 +194,16 @@
 }
 
 .source-name {
-  @include options.item-name;
+  @include text.item-name;
   overflow-wrap: anywhere;
 }
 
 .source-age {
-  font: var(--mat-sys-label-small);
-  letter-spacing: var(--mat-sys-label-small-tracking);
+  @include text.type(label-small);
 }
 
 .source-value {
-  font: var(--mat-sys-title-small);
-  letter-spacing: var(--mat-sys-title-small-tracking);
+  @include text.type(title-small);
   text-align: right;
   font-variant-numeric: tabular-nums;
   // A long text wraps, then stops at three lines with "…"; the whole value is in its tooltip.
@@ -225,7 +219,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  @include options.item-name;
+  @include text.item-name;
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -240,8 +234,7 @@
 }
 
 .meta-title {
-  font: var(--mat-sys-label-medium);
-  letter-spacing: var(--mat-sys-label-medium-tracking);
+  @include text.type(label-medium);
 }
 
 .meta-label {
@@ -265,7 +258,7 @@
   gap: 6px;
 
   mat-icon {
-    @include options.text-icon;
+    @include text.text-icon;
   }
 }
 

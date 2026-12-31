@@ -1,5 +1,5 @@
-@use '../../../../styles-common/tile' as *;
-@use '../../../../styles-common/breakpoints';
+@use '../../../../styles/interface/tile' as *;
+@use '../../../../styles/interface/breakpoints';
 
 :host {
   display: block;
@@ -41,14 +41,17 @@
   }
 }
 
-// Managed here, not opened: the blue of an action. Its number keeps the yellow of the dashboards.
-.dashboard-item {
+// Managed here, not opened: the blue of an action. The number of each keeps the yellow of the dashboards.
+.dashboard-item,
+.dashboard-item-add {
   @include tile(var(--mat-sys-primary));
+}
+
+.dashboard-item {
   @include tile-held;
 }
 
 .dashboard-item-add {
-  @include tile(var(--mat-sys-primary));
   background: none;
   display: flex;
   flex-direction: column;
@@ -95,7 +98,8 @@
   align-content: center;
   align-items: center;
   justify-content: center;
-  font-weight: bold;
+  font-weight: var(--mat-sys-label-large-weight-prominent);
+  // stylelint-disable-next-line kip/material-tokens -- the text of the tiles keeps its size: the type scale made it too large
   font-size: 1.25em;
   z-index: 1;
 }
@@ -107,6 +111,7 @@
 .dashboard-name {
   margin-top: 10px;
   margin-bottom: 0;
+  // stylelint-disable-next-line kip/material-tokens -- as above
   font-size: 1.1em;
 }
 

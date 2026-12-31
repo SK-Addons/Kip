@@ -63,8 +63,7 @@ export class NightModeSettingsComponent implements OnDestroy {
   );
 
   ngOnDestroy(): void {
-    // A drag cut by leaving the page fires no change: the saved brightness applies again.
-    this.theme.brightnessPreview.set(null);
+    this.endPreview(); // a drag cut by leaving the page
   }
 
   /** While the slider moves: the brightness shows, in day mode too. */
@@ -75,6 +74,11 @@ export class NightModeSettingsComponent implements OnDestroy {
   /** Once the slider is let go (by pointer, or a key): saved, and the preview ends. */
   protected saveBrightness(value: number): void {
     this.config.setSettings({ nightModeBrightness: value });
+    this.endPreview();
+  }
+
+  /** The saved brightness applies again. A drag that ends where it began, or is cut, fires no change. */
+  protected endPreview(): void {
     this.theme.brightnessPreview.set(null);
   }
 

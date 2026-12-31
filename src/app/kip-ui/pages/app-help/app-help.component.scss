@@ -1,4 +1,5 @@
-@use '../../../../styles-common/breakpoints';
+@use '../../../../styles/interface/breakpoints';
+@use '../../../../styles/interface/text';
 
 // The page's text: Markdown turned into HTML by ngx-markdown, out of reach of the component's own styles.
 :host ::ng-deep .markdown-content {
@@ -8,12 +9,11 @@
   overflow: auto;
   padding: var(--kip-page-margin);
   overflow-wrap: break-word; // a long address or path goes on to the next line
-  font: var(--mat-sys-body-large);
-  letter-spacing: var(--mat-sys-body-large-tracking);
+  @include text.type(body-large);
   background: var(--mat-sys-surface-container);
   color: var(--mat-sys-on-surface);
   border-radius: var(--mat-sys-corner-medium);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+  box-shadow: var(--mat-sys-level1);
   max-width: 900px;
   margin: 0 auto;
 
@@ -28,23 +28,19 @@
 
   // Most help pages start at the second level.
   h1 {
-    font: var(--mat-sys-headline-large);
-    letter-spacing: var(--mat-sys-headline-large-tracking);
+    @include text.type(headline-large);
   }
 
   h2 {
-    font: var(--mat-sys-headline-medium);
-    letter-spacing: var(--mat-sys-headline-medium-tracking);
+    @include text.type(headline-medium);
   }
 
   h3 {
-    font: var(--mat-sys-title-large);
-    letter-spacing: var(--mat-sys-title-large-tracking);
+    @include text.type(title-large);
   }
 
   h4 {
-    font: var(--mat-sys-title-medium);
-    letter-spacing: var(--mat-sys-title-medium-tracking);
+    @include text.type(title-medium);
   }
 
   img {

@@ -1,0 +1,29 @@
+// Material 3 Expressive's segmented list: blocks on surface-container-high, 2px apart, their corners 4px, 16px at the ends
+// of the list. On the Options page, `settings-section` and `settings-item` are this list as components; a list whose items
+// are something else (a button, a table row) takes the mixins, or the values when its item is not one box.
+
+$gap: 2px;
+$corner: var(--mat-sys-corner-extra-small);
+$end-corner: var(--mat-sys-corner-large);
+
+@mixin list {
+  display: flex;
+  flex-direction: column;
+  gap: $gap;
+}
+
+// On each block, with `first` and `last` on those at the ends.
+@mixin segment {
+  border-radius: $corner;
+  background: var(--mat-sys-surface-container-high);
+}
+
+@mixin first {
+  border-top-left-radius: $end-corner;
+  border-top-right-radius: $end-corner;
+}
+
+@mixin last {
+  border-bottom-left-radius: $end-corner;
+  border-bottom-right-radius: $end-corner;
+}

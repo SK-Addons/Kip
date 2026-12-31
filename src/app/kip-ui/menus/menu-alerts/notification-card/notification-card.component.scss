@@ -1,5 +1,5 @@
-@use '../../../../../styles-common/side-bar' as *;
-@use '../../../../../styles-common/state-bar' as *;
+@use '../../side-bar' as *;
+@use '../../../../../styles/interface/text';
 
 :host {
   display: block;
@@ -8,8 +8,7 @@
 
 .card {
   @include side-bar-card;
-  @include state-bar;
-  @include state-border(var(--mat-sys-outline-variant));
+  --kip-state-calm-border-color: var(--mat-sys-outline-variant);
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) auto;
   column-gap: 12px;
@@ -18,8 +17,7 @@
 .title,
 .duration {
   margin: 0;
-  font: var(--mat-sys-title-medium);
-  letter-spacing: var(--mat-sys-title-medium-tracking);
+  @include text.type(title-medium);
 }
 
 .title {
@@ -47,8 +45,7 @@
 
 .place,
 .where {
-  font: var(--mat-sys-body-medium);
-  letter-spacing: var(--mat-sys-body-medium-tracking);
+  @include text.type(body-medium);
   color: var(--mat-sys-on-surface-variant);
 }
 

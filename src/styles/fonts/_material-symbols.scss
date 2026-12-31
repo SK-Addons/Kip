@@ -1,0 +1,33 @@
+/* Material Symbols Outlined, filled: every icon of the set, in one style (weight 400, grade 0, optical size 24).
+   Served with the app: no request leaves the boat. Angular Material sees this family and gives mat-icon the
+   material-symbols-outlined class. */
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../../assets/google-fonts/material-symbols-outlined-filled.woff2) format('woff2');
+}
+
+/* The font of an icon, for an element that cannot be a mat-icon, such as a pseudo-element: its text is the name of
+   the icon. */
+@mixin icon-font {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: 'liga';
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
+
+.material-symbols-outlined {
+  @include icon-font;
+  font-size: 24px;
+  display: inline-block;
+}

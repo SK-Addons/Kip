@@ -2,7 +2,7 @@
 
 KIP is a marine instrument panel (MFD) for Signal K: an Angular 22 web app plus a Signal K server plugin. Widgets show Signal K paths on user dashboards.
 
-- App: `src/app/`: `core/` (one folder per subject, contracts, utilities), `widget-kit/` (reusable pieces to build widgets), `widgets/` (one folder per widget), `kip-ui/` (KIP's own interface: dashboard, widget host, menus, pages). A widget imports only from `core/` and `widget-kit/`. Where a file goes: `docs/architecture.md`, "Folders".
+- App: `src/app/`: `core/` (one folder per subject, contracts, utilities), `widget-kit/` (reusable pieces to build widgets), `widgets/` (one folder per widget), `kip-ui/` (KIP's own interface: dashboard, menus, pages, dialogs). A widget imports only from `core/` and `widget-kit/`. Where a file goes: `docs/architecture.md`, "Folders".
 - Plugin: `kip-plugin/src/` (TypeScript, built to the generated `plugin/` folder). Under `/plugins/kip/` it serves display remote control and history series; it answers history reads as the Signal K History API provider `kip`, and it also publishes AIS target status.
 - Stack: Angular 22 (standalone, signals, zoneless change detection), Angular Material, gridstack, Chart.js, d3, Vitest.
 - Base path is `/@mxtommy/kip/` in dev and build output. Keep it working.
@@ -12,7 +12,7 @@ KIP is a marine instrument panel (MFD) for Signal K: an Angular 22 web app plus 
 - `npm run dev`: dev server at `/@mxtommy/kip/`; asks which Signal K server to proxy to (`npm run dev -- <name or URL>` skips the question). How it works: `README.md`, "Choosing the Signal K server".
 - `npm test`: app unit tests (Vitest through `ng test`). `npm run test:plugin`: builds and tests the plugin.
 - `npm run test:e2e`: end-to-end tests (`e2e/`) against real Signal K servers in Docker, which it starts and removes itself. Run by hand, not in CI. Before you run or write one, read `.claude/rules/e2e-tests.md`.
-- `npm run lint`: ESLint (`no-explicit-any` is an error). `npm run test:lint-rules`: the tests of KIP's own lint rule (`tools/eslint/`).
+- `npm run lint`: ESLint (`no-explicit-any` is an error), then Stylelint on the styles of KIP's interface (`docs/app-styling.md`, What the lint checks). `npm run test:lint-rules`: the tests of KIP's own lint rules (`tools/eslint/`, `tools/stylelint/`).
 - `npm run build:dev`: quick app build check after a change (use it where a guide says `ng build`; `angular.json` has no default configuration).
 - `npm run build:all`: plugin + production app.
 - `npm run generate:widget`: Host2 widget schematic (see `docs/widget-schematic.md`). `npm run test:schematics`: its tests.
@@ -53,7 +53,7 @@ Some older files still break these rules (`standalone: true`, `@Input`, `ngClass
 
 For an Angular API question not answered here, use the `angular-cli` MCP server (`search_documentation`, `get_best_practices`) or the `angular-developer` skill. The rules above win where they differ from the generic guide.
 
-Colours: use KIP theme roles and CSS variables; no hex values in widget TS or SCSS. Zone/state colours map to the theme's alarm/warn/normal roles.
+Colours: use KIP theme roles and CSS variables; no hex values in TS or SCSS. Zone/state colours map to the theme's alarm/warn/normal roles.
 
 Messages: short messages to the user go through `ToastService`: its documentation says which method to call and how to write the text.
 

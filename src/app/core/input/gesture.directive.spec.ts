@@ -181,6 +181,54 @@ describe('GestureDirective', () => {
     expect(host.calls).toEqual([]);
   });
 
+  describe('on a button', () => {
+    const clicked = vi.fn();
+    let button: HTMLButtonElement;
+    beforeEach(() => {
+      clicked.mockClear();
+      button = inner.appendChild(document.createElement('button'));
+      button.addEventListener('click', clicked);
+    });
+
+    it.each<[PointerType, number, number]>([['touch', 0, 150], ['touch', 150, 0], ['mouse', 0, 150]])('takes a swipe (%s, %d, %d) for a swipe only, not for a click', (type, dx, dy) => {
+      pointerType = type;
+      swipe(button, dx, dy);
+      button.click(); // as the browser may, when the release is on the button too
+      expect(host.calls).toHaveLength(1);
+      expect(clicked).not.toHaveBeenCalled();
+    });
+
+    it('leaves its click to a press that slides less than a swipe: a control of a widget must act', () => {
+      swipe(button, 0, 24);
+      button.click();
+      expect(host.calls).toEqual([]);
+      expect(clicked).toHaveBeenCalledOnce();
+    });
+
+    it('leaves a click that comes later without a press, as from the back button or a screen reader', () => {
+      swipe(button, 0, 150);
+      wait(300);
+      button.click();
+      expect(clicked).toHaveBeenCalledOnce();
+    });
+
+    it('leaves a tap its click, and the clicks that come after a swipe without one', () => {
+      tap(button);
+      button.click();
+      expect(clicked).toHaveBeenCalledTimes(1);
+
+      swipe(button, 0, 150);
+      tap(button);
+      button.click();
+      expect(clicked).toHaveBeenCalledTimes(2);
+
+      swipe(button, 0, 150);
+      button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      button.click();
+      expect(clicked).toHaveBeenCalledTimes(3);
+    });
+  });
+
   it('keeps the browser from scrolling from a host, unless the host is in a list that scrolls', () => {
     expect(inner.style.touchAction).toBe('none');
 

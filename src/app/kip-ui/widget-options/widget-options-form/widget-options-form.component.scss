@@ -1,5 +1,5 @@
 @use '@angular/material' as mat;
-@use '../../../../styles-common/options';
+@use '../../../../styles/interface/text';
 
 :host {
   display: block;
@@ -40,7 +40,7 @@ form,
 }
 
 .own-paths-detail {
-  @include options.item-detail;
+  @include text.item-detail;
   display: block;
 }
 

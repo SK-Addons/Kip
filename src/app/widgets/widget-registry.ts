@@ -1,4 +1,4 @@
-import { groupWidget } from '../kip-ui/widget-host/group-widget/group-widget.definition';
+import { groupWidget } from './group/group-widget.definition';
 import type { WidgetDefinition } from '../core/widget/widget-definition';
 import { acWidget } from './ac/widget-ac.definition';
 import { aisRadarWidget } from './ais-radar/widget-ais-radar.definition';

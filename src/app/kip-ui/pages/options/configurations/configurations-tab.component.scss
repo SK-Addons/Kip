@@ -1,5 +1,4 @@
-@use '../../../../../styles-common/options';
-@use '../../../../../styles-common/tile';
+@use '../../../../../styles/interface/text';
 
 // The switch of the lists, as wide as a phone's screen, 420px on a larger one (CF-S1).
 .view {
@@ -13,72 +12,10 @@
 }
 
 .empty {
-  @include options.section-text;
+  @include text.section-text;
   padding: 16px;
   border-radius: var(--mat-sys-corner-large);
   background: var(--mat-sys-surface-container-high);
-}
-
-// A block of the segmented list, with a tile's states. The open profile, or the template being edited, is the selected
-// item.
-.row {
-  @include tile.tile(var(--mat-sys-primary));
-  @include options.segment;
-  width: 100%;
-  min-height: 56px;
-  padding: 8px 24px 8px 16px;
-  border: 0;
-  color: var(--mat-sys-on-surface);
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  text-align: start;
-  font: inherit;
-
-  &:first-of-type {
-    @include options.segment-first;
-  }
-
-  &:last-of-type {
-    @include options.segment-last;
-  }
-
-  .lead, .more {
-    flex: none;
-    color: var(--mat-sys-on-surface-variant);
-  }
-
-  &.selected {
-    background-color: var(--mat-sys-secondary-container);
-    color: var(--mat-sys-on-secondary-container);
-
-    .lead, .more, .sub {
-      color: var(--mat-sys-on-secondary-container);
-    }
-
-    .name {
-      font-weight: 500;
-    }
-  }
-
-  &:disabled {
-    cursor: default;
-    opacity: 0.38;
-  }
-}
-
-.names {
-  @include options.choice-text;
-  flex: 1;
-}
-
-.name {
-  @include options.choice-headline;
-  color: inherit; // the row's, selected or not
-}
-
-.sub {
-  @include options.choice-supporting;
 }
 
 .buttons {

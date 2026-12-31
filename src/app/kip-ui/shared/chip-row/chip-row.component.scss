@@ -1,4 +1,4 @@
-@use '../../../../styles-common/options';
+@use '../../../../styles/interface/chips';
 
 // ‹ and › take their place beside the chips while some are hidden on their side.
 :host {
@@ -49,5 +49,5 @@
     }
   }
 
-  @include options.filter-chips;
+  @include chips.filter-chips;
 }

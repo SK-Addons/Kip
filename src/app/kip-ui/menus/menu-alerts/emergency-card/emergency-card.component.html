@@ -1,5 +1,5 @@
 @let shows = view();
-<article class="card state-emergency" [class.large]="large()" [class.phone]="inPlace()">
+<article class="card kip-state-bar kip-state-tint state-emergency" [class.large]="large()" [class.phone]="inPlace()">
   <header class="head" [class.wraps]="shows.untyped && !shows.title">
     <span class="who" [class.blink]="waits()">
       <mat-icon class="icon" role="img" aria-hidden="false" aria-label="Emergency">{{ shows.icon }}</mat-icon>

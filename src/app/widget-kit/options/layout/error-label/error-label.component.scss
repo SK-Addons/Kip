@@ -1,4 +1,4 @@
-@use '../../../../../styles-common/options';
+@use '../../../../../styles/interface/text';
 
 :host {
   display: inline-flex;
@@ -11,5 +11,5 @@
 }
 
 .error-icon {
-  @include options.text-icon;
+  @include text.text-icon;
 }

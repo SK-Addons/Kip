@@ -1,8 +1,11 @@
 @use '@angular/material' as mat;
-@use '../../../../styles-common/header-bar';
-@use '../../../../styles-common/options';
-@use '../../../../styles-common/search-field';
-@use '../../../../styles-common/stale-mask';
+@use '../../../../styles/interface/header-bar';
+@use '../../../../styles/interface/chips';
+@use '../../../../styles/interface/text';
+@use '../../../../styles/interface/lists';
+@use '../../../../styles/data-state/stale';
+@use '../../../../styles/interface/segmented-list';
+@use '../../../../styles/interface/states';
 
 // Angular Material components, tuned through their own tokens; colours from Material roles.
 :host {
@@ -30,7 +33,7 @@
 }
 
 .search {
-  @include search-field.search-field;
+  @include lists.search-field;
   flex: 1 1 280px;
 }
 
@@ -49,41 +52,25 @@
     margin: 0 8px 0 16px;
   }
 
-  // As tall as the table header; grey arrows that turn the primary blue under the mouse, while
-  // pressed and with the keyboard focus, like the buttons of the table.
+  // As tall as the table header.
   @include mat.paginator-overrides((
     container-background-color: transparent,
     container-size: 48px,
     form-field-container-height: 36px,
     form-field-container-vertical-padding: 6px,
   ));
-
-  ::ng-deep .mat-mdc-icon-button:is(:active, :focus-visible):not([disabled]) {
-    @include mat.paginator-overrides((
-      enabled-icon-color: var(--mat-sys-primary),
-    ));
-  }
-
-  @media (hover: hover) {
-    ::ng-deep .mat-mdc-icon-button:hover:not([disabled]) {
-      @include mat.paginator-overrides((
-        enabled-icon-color: var(--mat-sys-primary),
-      ));
-    }
-  }
 }
 
 .live {
   padding: 0 16px;
   white-space: nowrap;
-  font: var(--mat-sys-label-small);
-  letter-spacing: var(--mat-sys-label-small-tracking);
+  @include text.type(label-small);
   color: var(--mat-sys-on-surface-variant);
 }
 
 // The Type menu button looks like the chips under it.
 .type-chip {
-  @include options.menu-chip;
+  @include chips.menu-chip;
 
   &.chosen {
     @include mat.button-overrides((
@@ -145,7 +132,7 @@ path-details {
   // Fixed columns: they keep their width from page to page.
   table-layout: fixed;
   border-collapse: separate;
-  border-spacing: 0 2px;
+  border-spacing: 0 segmented-list.$gap;
 
   @include mat.table-overrides((
     background-color: transparent,
@@ -161,7 +148,7 @@ path-details {
 }
 
 .head th {
-  @include options.item-detail;
+  @include text.item-detail;
   background: var(--mat-sys-background); // over the paths that scroll under it
 }
 
@@ -228,20 +215,13 @@ path-details {
   background: transparent;
   text-align: start;
   cursor: pointer;
-  @include options.section-title;
+  @include text.section-title;
 
   mat-icon {
-    @include options.text-icon(20px);
+    @include text.text-icon(20px);
   }
 
-  &:hover {
-    background: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), transparent);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: -2px;
-  }
+  @include states.item;
 }
 
 .group-name {
@@ -249,22 +229,30 @@ path-details {
 }
 
 .group-count {
-  @include options.item-detail;
+  @include text.item-detail;
   flex: none;
 }
 
 .group-stale {
   flex: none;
-  font: var(--mat-sys-label-small);
-  letter-spacing: var(--mat-sys-label-small-tracking);
+  @include text.type(label-small);
 }
 
-// The block of a path, from the icon to the arrow, with the corners of a segmented list (`options.segment`). What lies over
-// the whole of it, the mask of a stale path and the outline of the keyboard focus, belongs to its first cell: a browser
-// makes one more column for a pseudo-element of the row itself.
+// The frame of a path (`_states.scss`), over the whole of its block.
+@mixin row-frame($state) {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  @include states.framed($state);
+}
+
+// The block of a path, from the icon to the arrow, with the corners of a segmented list. What lies over the whole of it,
+// the mask of a stale path and the outline of the keyboard focus, belongs to its first cell: a browser makes one more
+// column for a pseudo-element of the row itself.
 .path-row {
-  --path-top-corner: var(--mat-sys-corner-extra-small);
-  --path-bottom-corner: var(--mat-sys-corner-extra-small);
+  --path-top-corner: #{segmented-list.$corner};
+  --path-bottom-corner: #{segmented-list.$corner};
   --kip-stale-surface-color: var(--mat-sys-surface-container-high);
   // No grey filter on a stale path: the text has little colour, and a table full of filters would be slow to scroll.
   --kip-stale-mask-filter: none;
@@ -272,11 +260,11 @@ path-details {
   cursor: pointer;
 
   &.first {
-    --path-top-corner: var(--mat-sys-corner-large);
+    --path-top-corner: #{segmented-list.$end-corner};
   }
 
   &.last {
-    --path-bottom-corner: var(--mat-sys-corner-large);
+    --path-bottom-corner: #{segmented-list.$end-corner};
   }
 
   td:not(.mat-column-expand) {
@@ -303,20 +291,26 @@ path-details {
   }
 
   &.kip-stale-mask .mat-column-kind::after {
-    @include stale-mask.stale-mask;
+    @include stale.stale-mask;
     content: '';
   }
 
   &:has(.open:focus-visible) .mat-column-kind::before {
-    content: '';
-    position: absolute;
-    z-index: 1;
-    pointer-events: none;
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: -2px;
+    @include row-frame(focus);
   }
 
-  &:hover {
+  @include states.while-down {
+    // Not when its Copy button is pressed.
+    &:active:not(:has(.copy:active)) .mat-column-kind::before {
+      @include row-frame(pressed);
+    }
+  }
+
+  &:is(.kip-tapped, :has(.open.kip-tapped)) .mat-column-kind::before {
+    @include row-frame(pressed);
+  }
+
+  @include states.hovered {
     --kip-stale-surface-color: color-mix(in srgb, var(--mat-sys-on-surface) calc(var(--mat-sys-hover-state-layer-opacity) * 100%), var(--mat-sys-surface-container-high));
   }
 
@@ -342,7 +336,7 @@ path-details {
 }
 
 .kind {
-  @include options.text-icon(20px);
+  @include text.text-icon(20px);
 }
 
 // The path's name, a button that looks like text.
@@ -366,17 +360,15 @@ path-details {
 
 .age {
   margin-left: 8px;
-  font: var(--mat-sys-label-small);
-  letter-spacing: var(--mat-sys-label-small-tracking);
+  @include text.type(label-small);
 }
 
 .put {
-  @include options.text-icon;
+  @include text.text-icon;
   color: var(--mat-sys-primary);
 }
 
-// Every icon button of the table (expand all, sort, copy): 32px, grey icons that turn the primary blue under the mouse,
-// while pressed and with the keyboard focus, so a tap on a phone shows too.
+// Every icon button of the table (expand all, sort, copy): 32px, with Material's own states.
 .expand-all,
 .sort,
 .copy {
@@ -386,25 +378,10 @@ path-details {
     // The 48px touch target would spill over what is around; 32px is a large enough target.
     touch-target-display: none,
   ));
-
-  &:active,
-  &:focus-visible {
-    @include mat.icon-button-overrides((
-      icon-color: var(--mat-sys-primary),
-    ));
-  }
-
-  @media (hover: hover) {
-    &:hover {
-      @include mat.icon-button-overrides((
-        icon-color: var(--mat-sys-primary),
-      ));
-    }
-  }
 }
 
 .empty {
-  @include options.section-text;
+  @include text.section-text;
   padding: 24px;
 }
 

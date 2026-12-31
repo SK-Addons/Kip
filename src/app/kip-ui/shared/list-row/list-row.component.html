@@ -1,0 +1,8 @@
+<mat-icon class="icon" aria-hidden="true">{{ icon() }}</mat-icon>
+<span class="texts">
+  <span class="name"><ng-content /></span>
+  @if (detail(); as text) {
+    <span class="detail">{{ text }}</span>
+  }
+</span>
+<mat-icon class="end" aria-hidden="true">{{ endIcon() }}</mat-icon>

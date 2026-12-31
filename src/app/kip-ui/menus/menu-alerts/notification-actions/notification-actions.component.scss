@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../../styles/interface/text';
 
 :host {
   display: block;
@@ -39,6 +40,5 @@
 }
 
 .question {
-  font: var(--mat-sys-title-medium);
-  letter-spacing: var(--mat-sys-title-medium-tracking);
+  @include text.type(title-medium);
 }

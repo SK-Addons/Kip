@@ -1,4 +1,5 @@
-@use '../../../../../../styles-common/options';
+@use '../../../../../../styles/interface/text';
+@use '../../../../../../styles/interface/segmented-list';
 
 // The title in Material 3's Title Small and primary, as a group of settings is headed; its text 4px under it and 16px
 // above the settings.
@@ -10,18 +11,16 @@
 
 .title {
   margin: 0;
-  @include options.section-title;
+  @include text.section-title;
 }
 
 .text {
-  @include options.section-text;
+  @include text.section-text;
   margin: -4px 0 8px;
 }
 
 // Material 3 Expressive's segmented list: the settings 2px apart, the group's corners on its first and last one
 // (`settings-item`).
 .items {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  @include segmented-list.list;
 }

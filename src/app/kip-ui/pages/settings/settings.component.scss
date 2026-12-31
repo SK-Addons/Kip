@@ -1,5 +1,5 @@
 @use 'sass:math';
-@use '../../../../styles-common/header-bar';
+@use '../../../../styles/interface/header-bar';
 
 :host {
   display: block;
@@ -43,8 +43,4 @@
 .dialog-close-icon {
   margin-right: header-bar.$inset-end;
   margin-top: math.div(header-bar.$page-height - 40px, 2) - 5px;
-}
-
-.mat-mdc-dialog-content {
-  max-height: max-content;
 }

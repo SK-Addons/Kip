@@ -1,6 +1,7 @@
 @use '@angular/material' as mat;
-@use '../../../../styles-common/breakpoints';
-@use '../../../../styles-common/side-bar' as *;
+@use '../../../../styles/interface/breakpoints';
+@use '../../menus/side-bar' as *;
+@use '../../../../styles/interface/text';
 
 // The shell fills the app: the template mode's banner on top, when there is one, then the side bars and the pages.
 :host {
@@ -67,7 +68,7 @@ mat-sidenav.sidenav-actions {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0,0,0,0.45);
+  background: color-mix(in srgb, var(--mat-sys-scrim) 45%, transparent);
   backdrop-filter: blur(2px);
   z-index: 2000; // above sidenavs & menus
   pointer-events: all;
@@ -89,15 +90,13 @@ mat-sidenav.sidenav-actions {
 
 .config-upgrade-text h3 {
   margin: 0 0 4px;
-  font-size: 1.05rem;
-  font-weight: 600;
-  letter-spacing: .5px;
+  @include text.type(title-medium);
 }
 
 .config-upgrade-text p {
   margin: 0 0 10px;
-  font-size: .8rem;
-  opacity: .85;
+  @include text.type(body-small);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .config-upgrade-messages {
@@ -106,8 +105,7 @@ mat-sidenav.sidenav-actions {
   padding-left: 18px;
   max-height: 180px;
   overflow-y: auto;
-  font-size: .68rem;
-  line-height: 1.25;
+  @include text.type(body-small);
   scrollbar-width: thin;
   overflow-y: auto;
 }
