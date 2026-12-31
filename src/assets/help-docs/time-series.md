@@ -21,7 +21,7 @@ It is designed for quick, hassle-free trend history, not data engineering.
 
 ### What Time-Series Does Not Do
 - KIP’s built-in Time-Series is not a full data-logging solution. You cannot manually define capture paths, sampling policies, long-term retention, or advanced rules. For that, use another plugin with an external History API provider (see [History-API Provider](#/help/history-api.md).
-- The widget history dialog offers **a fixed set** of time windows: the last 15 minutes, 1 hour, 8 hours, or 24 hours. If you need more flexible analytics, use purpose-built platforms such as Grafana.
+- A quick trend chart offers **a fixed set** of time windows: the last 15 minutes, 1 hour, 8 hours, or 24 hours. If you need more flexible analytics, use purpose-built platforms such as Grafana.
 
 ## Accessing Time-Series
 Access the Time-Series chart directly from a locked dashboard:
@@ -59,14 +59,14 @@ Time-Series automatically captures data according to each chart widget configura
 There are two places to configure it:
 1. **On the server** (an administrator): the KIP plugin, in the Signal K Admin UI under Server → Plugin Config → KIP. Turn off the series recording there if you record history with another provider and do not want KIP to record it too.
 2. **On each display**: **Options › Display**, Widgets section:
-   - **Show widget history**: the history chart dialog (two-finger tap, mouse right-click, or two-finger click on trackpads). Turned off, no widget opens it.
-   - **Read widget history from**, under it: **KIP** reads the history KIP records; **Server default** reads from the History API provider chosen in Signal K (see [History-API Provider](#/help/history-api.md)). KIP is greyed when the KIP plugin is not a provider on the server.
+   - **Quick trend charts**: the chart of a widget's recent data (two-finger tap, mouse right-click, or two-finger click on trackpads). Turned off, no widget opens it.
+   - **Trend data source**, under it: **KIP recordings** is the history KIP records; **Server's default history provider** is the History API provider chosen in Signal K (see [History-API Provider](#/help/history-api.md)). KIP recordings is greyed when the KIP plugin is not a provider on the server.
 
 Changing these settings on a display does not change the server.
 
 ### Using Other History Provider For Greater Flexibility(advanced)
 
-Choose **Server default** on a display to read history from another History API provider, such as signalk-to-influxdb2. You then manage data capture and retention in that provider, and it must record the paths your widgets show.
+Choose **Server's default history provider** on a display to read history from another History API provider, such as signalk-to-influxdb2. You then manage data capture and retention in that provider, and it must record the paths your widgets show.
 
 See [History-API Provider](#/help/history-api.md) for details.
 

@@ -47,13 +47,13 @@ In edit mode, widgets are tinted and outlined, and their controls (buttons, swit
 
 >**Tip:** If you can’t add a widget, free up space by resizing or moving existing ones first.
 
-## Viewing Widget History on Locked Dashboards
-When a dashboard is locked (normal viewing mode), you can open a history chart for a widget without entering edit mode:
+## Quick Trend Charts on Locked Dashboards
+When a dashboard is locked (normal viewing mode), you can open a trend chart of a widget's recent data without entering edit mode:
 
 - **Desktop / mouse:** right-click on the widget
 - **Touch device:** two-finger tap on the widget
 
-KIP opens a history chart dialog and loads historical series data for that widget using the History API.
+KIP reads the data from the History API. To turn these charts off, or choose where their data comes from, go to **Options › Display › Widgets**, **Quick trend charts**.
 
 
 ## Workflow: From Idea to Dashboard
@@ -125,7 +125,7 @@ KIP widgets turn Signal K data into readable visuals and controls. Available wid
 | Wrong units            | Default display format used            | Open the widget's options, **Display** tab, **Units**: choose the display format. |
 | Slow dashboard switching| Excessive data sampling/too many widgets| Increase sample times; remove unused widgets. Split widgets into separate dashboards. Optimize system resource usage. |
 | Embedded page blank    | Cross‑origin blocked                   | See "Embed Page Viewer" help section.                               |
-| History dialog not opening on locked dashboard | Dashboard is still in edit mode, or interaction did not register as right-click / two-finger tap | Lock the dashboard first, then retry with a right-click (desktop) or two-finger tap (touch). |
+| Quick trend chart not opening on locked dashboard | Dashboard is still in edit mode, or interaction did not register as right-click / two-finger tap | Lock the dashboard first, then retry with a right-click (desktop) or two-finger tap (touch). |
 
 
 ## Next Steps

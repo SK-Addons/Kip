@@ -23,17 +23,17 @@
   </settings-item>
   <settings-item>
     <mat-slide-toggle [formField]="form.showHistory">
-      Show widget history
-      <span class="settings-hint">Two-finger tap or right-click a widget to see its recent values.</span>
+      Quick trend charts
+      <span class="settings-hint">Two-finger tap or right-click a widget to chart its recent data.</span>
     </mat-slide-toggle>
     <settings-dependent>
       @if (!kipHistoryAvailable()) {
-        <settings-warning control>KIP history is not available: enable the KIP plugin on your Signal K server to use it.</settings-warning>
+        <settings-warning control>KIP recordings are not available: enable the KIP plugin on the server.</settings-warning>
       }
-      <span id="history-provider-label" class="settings-label" [class.disabled]="form.historyProvider().disabled()">Read widget history from</span>
+      <span id="history-provider-label" class="settings-label" [class.disabled]="form.historyProvider().disabled()">Trend data source</span>
       <mat-radio-group class="providers" aria-labelledby="history-provider-label" [formField]="form.historyProvider">
-        <mat-radio-button value="kip" [disabled]="!kipHistoryAvailable()">KIP: the history KIP records for its widgets</mat-radio-button>
-        <mat-radio-button value="default">Server default: the History API provider chosen in Signal K</mat-radio-button>
+        <mat-radio-button value="kip" [disabled]="!kipHistoryAvailable()">KIP recordings</mat-radio-button>
+        <mat-radio-button value="default">Server's default history provider</mat-radio-button>
       </mat-radio-group>
     </settings-dependent>
   </settings-item>

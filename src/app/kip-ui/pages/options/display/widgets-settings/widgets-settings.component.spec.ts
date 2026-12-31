@@ -69,6 +69,6 @@ describe('WidgetsSettingsComponent', () => {
 
     expect(radio('kip').disabled).toBe(true);
     expect(radio('default').disabled).toBe(false);
-    expect(element().querySelector('settings-warning')?.textContent).toContain('KIP history is not available');
+    expect(element().querySelector('settings-warning')?.textContent).toContain('KIP recordings are not available');
   });
 });
