@@ -80,3 +80,11 @@ describe('app.routes split-shell integration', () => {
     expect(router.url).toBe('/chartplotter/7');
   });
 });
+
+describe('app.routes preloading', () => {
+  it('loads ahead every page of the menus, and not the Chartplotter, which few use', () => {
+    const preloaded = routes.filter(route => route.data?.['preload']).map(route => route.path);
+
+    expect(preloaded).toEqual(['settings', 'options/:tab', 'remote', 'help', 'data']);
+  });
+});

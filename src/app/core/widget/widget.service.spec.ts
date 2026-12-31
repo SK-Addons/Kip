@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { vi } from 'vitest';
 import { WidgetService } from './widget.service';
+import { IdleLoaderService, LoadOrder } from '../platform/idle-loader.service';
 import { PluginConfigClientService } from '../plugin/plugin-config-client.service';
 import { AuthenticationService } from '../session/authentication.service';
 import { Component, signal } from '@angular/core';
@@ -114,6 +115,36 @@ describe('WidgetService', () => {
     await expect(service.getComponentType('widget-plain')).resolves.toBeUndefined();
     await expect(service.getComponentType('widget-plain')).resolves.toBe(PlainWidgetComponent);
     load.mockRestore();
+  });
+
+  it('preloads each widget once, before it is shown, and leaves out those without a component', async () => {
+    const load = vi.spyOn(PLAIN, 'load');
+
+    service.preload(['widget-plain', 'group-widget', 'widget-plain', 'widget-does-not-exist']);
+    await expect(service.getComponentType('widget-plain')).resolves.toBe(PlainWidgetComponent);
+
+    expect(load).toHaveBeenCalledOnce();
+    load.mockRestore();
+  });
+
+  it('loads every widget not loaded yet once KIP is idle, those of the dashboards first', async () => {
+    const idle = vi.spyOn(TestBed.inject(IdleLoaderService), 'load').mockResolvedValue();
+    await service.getComponentType('widget-plain');
+
+    service.preloadAllWhenIdle(['widget-speed', 'group-widget']);
+
+    expect(idle.mock.calls.map(([, order]) => order)).toEqual([LoadOrder.Rest, LoadOrder.Rest, LoadOrder.Rest, LoadOrder.Dashboards]);
+  });
+
+  it('tells the idle loader when a widget cannot be loaded', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const idle = vi.spyOn(TestBed.inject(IdleLoaderService), 'load').mockResolvedValue();
+    vi.spyOn(PLAIN, 'load').mockRejectedValueOnce(new Error('offline'));
+
+    service.preloadAllWhenIdle([]);
+
+    await expect(idle.mock.calls[0][0]()).rejects.toThrow('widget-plain');
+    vi.restoreAllMocks();
   });
 
   it('has no component for the group, which the dashboard grid creates', async () => {

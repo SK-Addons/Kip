@@ -4,7 +4,7 @@ import { environment } from './environments/environment';
 import { AppComponent } from './app/app.component';
 import { MAT_RIPPLE_GLOBAL_OPTIONS } from '@angular/material/core';
 import { MAT_TOOLTIP_DEFAULT_OPTIONS } from '@angular/material/tooltip';
-import { withHashLocation, provideRouter } from '@angular/router';
+import { withHashLocation, withPreloading, provideRouter } from '@angular/router';
 import { provideMarkdown } from 'ngx-markdown';
 import { SignalKConnectionService } from './app/core/signalk/signalk-connection.service';
 import { AuthenticationService } from './app/core/session/authentication.service';
@@ -17,6 +17,7 @@ import { HTTP_INTERCEPTORS, withInterceptorsFromDi, provideHttpClient } from '@a
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { AppOverlayContainer } from './app/core/ui/app-overlay-container';
 import { provideOverlayDefaults } from './app/core/ui/overlay-defaults';
+import { IdlePagePreloading } from './app/core/ui/idle-page-preloading';
 import { RouterOverlayNavigationService } from './app/core/ui/router-overlay-navigation.service';
 import { SessionScopeService } from './app/core/session/session-scope.service';
 import {
@@ -92,7 +93,7 @@ bootstrapApplication(AppComponent, {
     { provide: WIDGET_DEFINITIONS, useValue: WIDGET_REGISTRY },
     provideMarkdown(),
     provideHttpClient(withInterceptorsFromDi()),
-    provideRouter(routes, withHashLocation()),
+    provideRouter(routes, withHashLocation(), withPreloading(IdlePagePreloading)),
     // Ensure CDK Overlay container is created inside the application root so
     // overlays share the same stacking context as the app elements (sidenavs, etc.)
     {

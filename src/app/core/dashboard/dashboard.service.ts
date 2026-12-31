@@ -6,6 +6,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { ConfigService } from '../config/config.service';
 import { DEFAULT_DASHBOARD_ICON, emptyDashboard, withNewWidgetIds } from '../config/config-dashboards';
+import { isDashboardAddress } from './opening-dashboard.util';
 
 export interface Dashboard {
   id: string
@@ -56,8 +57,8 @@ export class DashboardService {
   public widgetClipboard = signal<NgGridStackWidget | null>(null);
   /** The page shows a dashboard, alone or next to the Chartplotter. False until the first page is open. */
   public readonly isDashboardPage = toSignal(
-    this._router.events.pipe(filter(event => event instanceof NavigationEnd), map(() => this.isDashboardUrl())),
-    { initialValue: this._router.navigated && this.isDashboardUrl() }
+    this._router.events.pipe(filter(event => event instanceof NavigationEnd), map(() => isDashboardAddress(this._router.url))),
+    { initialValue: this._router.navigated && isDashboardAddress(this._router.url) }
   );
   /**
    * The user came to the page shown by going to the next or previous dashboard (a swipe, or its keyboard shortcut): an id,
@@ -114,11 +115,6 @@ export class DashboardService {
         if (active !== null && active >= count) this.activeDashboard.set(Math.max(0, count - 1));
       });
     });
-  }
-
-  private isDashboardUrl(): boolean {
-    const [firstSegment] = this._router.url.slice(1).split(/[/?#]/);
-    return ['', 'dashboard', 'chartplotter'].includes(firstSegment);
   }
 
   private getRouteParam(paramName: string): string | null {

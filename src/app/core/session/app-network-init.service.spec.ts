@@ -77,6 +77,7 @@ describe('AppNetworkInitService', () => {
     };
     /** The session's first start: here, it gives a configuration at once. */
     const firstStart = vi.fn().mockResolvedValue(async () => true);
+    const configurationReady = vi.fn();
     const olderFound = vi.fn();
     const startFresh = vi.fn();
 
@@ -152,7 +153,7 @@ describe('AppNetworkInitService', () => {
     const start = async (): Promise<TSessionStartOutcome | 'leaving'> => {
         await service.initNetworkServices();
         if (service.needsSignIn() && await service.signIn() === 'leaving') return 'leaving';
-        return service.startSession({ config: mockConfig, firstStart, olderFound, startFresh, datasets: mockDatasetService });
+        return service.startSession({ config: mockConfig, firstStart, olderFound, startFresh, configurationReady, datasets: mockDatasetService });
     };
 
     it('should be created', () => {
@@ -525,11 +526,21 @@ describe('AppNetworkInitService', () => {
             expect(mockConnectionStateMachine.startWebSocketConnection).toHaveBeenCalledOnce();
         });
 
+        it('says the configuration is ready before it waits for the history', async () => {
+            configurationReady.mockClear();
+
+            await start();
+
+            expect(configurationReady).toHaveBeenCalledOnce();
+            expect(configurationReady.mock.invocationCallOrder[0]).toBeGreaterThan(mockConfig.loadForSession.mock.invocationCallOrder[0]);
+            expect(configurationReady.mock.invocationCallOrder[0]).toBeLessThan(mockDatasetService.waitUntilReady.mock.invocationCallOrder[0]);
+        });
+
         it('opens nothing for someone who is gone meanwhile', async () => {
             startWith('user');
             retry.untilDone.mockResolvedValueOnce(null);
 
-            expect(await service.startSession({ config: mockConfig, firstStart, olderFound, startFresh, datasets: mockDatasetService })).toBe('start');
+            expect(await service.startSession({ config: mockConfig, firstStart, olderFound, startFresh, configurationReady, datasets: mockDatasetService })).toBe('start');
 
             expect(mockConnectionStateMachine.startWebSocketConnection).not.toHaveBeenCalled();
         });
@@ -537,7 +548,7 @@ describe('AppNetworkInitService', () => {
 
     describe('E9 the configuration of an older KIP', () => {
         const older = { kind: 'loaded', document: { app: { configVersion: 12 } }, previousFile: true };
-        const start = () => service.startSession({ config: mockConfig, firstStart, olderFound, startFresh, datasets: mockDatasetService });
+        const start = () => service.startSession({ config: mockConfig, firstStart, olderFound, startFresh, configurationReady, datasets: mockDatasetService });
 
         beforeEach(() => {
             startWith('user');
@@ -586,7 +597,7 @@ describe('AppNetworkInitService', () => {
 
     describe('R4 a configuration KIP cannot use', () => {
         const unusable = { kind: 'unusable', why: 'Your configuration comes from a newer, unsupported version of KIP.', document: {} };
-        const start = () => service.startSession({ config: mockConfig, firstStart, olderFound, startFresh, datasets: mockDatasetService });
+        const start = () => service.startSession({ config: mockConfig, firstStart, olderFound, startFresh, configurationReady, datasets: mockDatasetService });
 
         beforeEach(() => {
             startWith('user');

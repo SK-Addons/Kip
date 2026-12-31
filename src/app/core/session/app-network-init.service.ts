@@ -69,6 +69,8 @@ export interface ISessionStartParts {
    *   again, where nobody else can sign in.
    */
   startFresh(found: Extract<TConfigLoad, { kind: 'unusable' }>): Promise<(() => Promise<boolean>) | 'canceled' | 'again'>;
+  /** The configuration is known, and the session goes on loading: what its first page needs can load meanwhile. */
+  configurationReady(): void;
   datasets: Pick<DatasetStreamService, 'waitUntilReady'>;
 }
 
@@ -139,11 +141,11 @@ export class AppNetworkInitService {
    * session), gives a user or device without one its first configuration, loads the datasets so the widgets find
    * their data, then opens the live data stream. A device follows again a new name that waits for approval (U-A6).
    *
-   * @param session The session's configuration, first start and datasets.
+   * @param session The session's configuration, first start and datasets, and what to load once the configuration is known.
    * @returns 'refused' or 'canceled' when nothing opens for this user or device. Else 'start', also when someone
    *   else took over meanwhile: the caller compares the identity.
    *
-   * @example const outcome = await appNetworkInit.startSession({ config, firstStart, datasets });
+   * @example const outcome = await appNetworkInit.startSession({ config, firstStart, configurationReady, datasets });
    */
   public async startSession(session: ISessionStartParts): Promise<TSessionStartOutcome> {
     const identity = this.auth.identity();
@@ -161,6 +163,7 @@ export class AppNetworkInitService {
       found = await this.retry.untilDone(next === 'again' ? read : this.savingFirst(next, found.kind, session), show, identity);
     }
 
+    session.configurationReady();
     // Datasets after authentication, so History API calls are authenticated, and before any widget is created.
     show('Loading history...');
     await session.datasets.waitUntilReady();
