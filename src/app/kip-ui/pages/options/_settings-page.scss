@@ -1,5 +1,5 @@
 // The classes of the Options page (kip-ui/pages/options/), global because the components of its tabs share them: the tab
-// and its texts. Its blocks are components (settings-section, settings-item) and its cards a mixin (_blocks.scss).
+// and its texts. Its blocks are components (settings-section, settings-item) and its cards a mixin (_settings-card.scss).
 @use '../../../../styles/interface/breakpoints';
 @use '../../../../styles/interface/text';
 
@@ -74,10 +74,8 @@ settings-item > .settings-label:first-child {
   display: block;
 }
 
-// A group's label and its hint (not one in a switch's label, greyed by Material's state): greyed with the group, as
-// Material greys a disabled label, on-surface at 38 %.
-.settings-label.disabled,
-.settings-hint.disabled {
+// A group's label: greyed with the group, as Material greys a disabled label, on-surface at 38 %.
+.settings-label.disabled {
   color: text.$disabled-text-color;
 }
 

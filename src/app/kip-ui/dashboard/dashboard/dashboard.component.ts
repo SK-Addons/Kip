@@ -368,7 +368,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     await Promise.allSettled(item.getAnimations().map(animation => animation.finished));
     if (item !== this.chosenItem()) return;
     this.choose(item);
-    this._editKeys().focus(item); // lost when it went into a group, or out of one
+    this._editKeys().giveBackFocus(item);
   }
 
   private getWidget(item: GridItemHTMLElement): unknown {

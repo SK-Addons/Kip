@@ -45,9 +45,9 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
     '(mousedown)': 'onMouseDown($event)',
     '(focusin)': 'onFocus($event)',
     '(focusout)': 'onBlur($event)',
-    '(document:keydown.shift.tab)': 'backwards = true',
-    '(document:keyup)': 'backwards = false',
-    '(window:blur)': 'backwards = false'
+    '(document:keydown.shift.tab)': 'goBackwards(true)',
+    '(document:keyup)': 'goBackwards(false)',
+    '(window:blur)': 'goBackwards(false)'
   }
 })
 export class EditKeysDirective {
@@ -68,7 +68,7 @@ export class EditKeysDirective {
   /** The item whose outline shows. */
   private shown: GridItemHTMLElement | undefined;
   /** Shift+Tab is down: a focus that comes from outside the grid comes from what is after it. */
-  protected backwards = false;
+  private backwards = false;
 
   constructor() {
     effect(() => {
@@ -91,11 +91,8 @@ export class EditKeysDirective {
     if (!this.kipEditKeys()) return;
     const items = this.items();
     if (!this.stop || !items.includes(this.stop)) this.stop = items[0];
-    this.setTabStop(this.stop);
-    items.forEach(item => {
-      item.setAttribute('role', 'group');
-      item.setAttribute('aria-label', this.nameOf(item));
-    });
+    this.setTabStop(this.stop, items);
+    items.forEach(item => this.describe(item));
   }
 
   /** Gives the focus to an item, but not after a touch. */
@@ -103,6 +100,11 @@ export class EditKeysDirective {
     if (!item || !this.kipEditKeys() || this.input.isTouch()) return;
     this.use(item);
     item.focus({ preventScroll: true });
+  }
+
+  /** Gives the focus back to the item in use if a move took it away: into a group, or out of one, it leaves the page a moment. */
+  public giveBackFocus(item: GridItemHTMLElement): void {
+    if (item === this.shown && document.activeElement === document.body) this.focus(item);
   }
 
   /** The item that takes the focus when this one goes: the next, else the one before. What a group holds goes with it. */
@@ -144,6 +146,11 @@ export class EditKeysDirective {
     if (this.isOutside(relatedTarget)) this.setTabStop(this.items()[0]);
   }
 
+  /** Returns nothing: Angular cancels an event whose listener gives false, and Space would press no button of the page. */
+  protected goBackwards(backwards: boolean): void {
+    this.backwards = backwards;
+  }
+
   protected onKey(event: KeyboardEvent): void {
     const { key, target, shiftKey } = event;
     if (!this.kipEditKeys() || event.ctrlKey || event.altKey || event.metaKey || this.drag.isDragging() || !this.isItem(target)) return;
@@ -176,7 +183,8 @@ export class EditKeysDirective {
   private use(item: GridItemHTMLElement): void {
     if (item !== this.stop || item.tabIndex !== 0) {
       this.stop = item;
-      this.refresh();
+      this.setTabStop(item);
+      this.describe(item); // its title may have changed
     }
     this.show(item);
   }
@@ -188,8 +196,14 @@ export class EditKeysDirective {
     item?.classList.add(CURRENT_CLASS);
   }
 
-  private setTabStop(stop: GridItemHTMLElement | undefined): void {
-    if (this.kipEditKeys()) this.items().forEach(item => item.tabIndex = item === stop ? 0 : -1);
+  private setTabStop(stop: GridItemHTMLElement | undefined, items = this.items()): void {
+    if (this.kipEditKeys()) items.forEach(item => item.tabIndex = item === stop ? 0 : -1);
+  }
+
+  /** What the screen readers say of it. */
+  private describe(item: GridItemHTMLElement): void {
+    item.setAttribute('role', 'group');
+    item.setAttribute('aria-label', this.nameOf(item));
   }
 
   private end(): void {

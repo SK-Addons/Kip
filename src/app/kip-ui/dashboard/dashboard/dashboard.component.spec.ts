@@ -893,18 +893,6 @@ describe('DashboardComponent', () => {
             expect(shown()).toEqual(['small']);
         });
 
-        it('should give the focus back to a widget dropped in another grid, which took it away', async () => {
-            const [small] = items;
-            const host = component as unknown as { onDragStart: (e: unknown) => void; onDragStop: (e: unknown) => void; _editKeys: () => { focus: (item: HTMLElement) => void } };
-            const focus = vi.spyOn(host._editKeys(), 'focus').mockImplementation(() => undefined);
-            press(small);
-            host.onDragStart({ el: small });
-            focus.mockClear();
-            host.onDragStop({ el: small });
-            await Promise.resolve();
-            expect(focus).toHaveBeenCalledExactlyOnceWith(small);
-        });
-
         it('should place the controls of a small widget again when it is dropped in or out of a group', async () => {
             const [small] = items;
             const handle = small.appendChild(document.createElement('div'));

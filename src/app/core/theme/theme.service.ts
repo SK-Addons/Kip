@@ -110,9 +110,9 @@ export class ThemeService {
       const dim = night && !this._settings.redNightMode();
       const level = this._settings.nightModeBrightness();
       untracked(() => {
-        if (preview !== null) this.dimScreen(preview, night);
-        else if (dim) this.dimScreen(level, true);
-        else document.body.classList.remove('kip-dimmed');
+        const brightness = preview ?? (dim ? level : null);
+        if (brightness === null) document.body.classList.remove('kip-dimmed');
+        else this.dimScreen(brightness, night);
       });
     });
 

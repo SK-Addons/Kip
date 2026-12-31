@@ -41,14 +41,17 @@
   }
 }
 
-// Managed here, not opened: the blue of an action. Its number keeps the yellow of the dashboards.
-.dashboard-item {
+// Managed here, not opened: the blue of an action. The number of each keeps the yellow of the dashboards.
+.dashboard-item,
+.dashboard-item-add {
   @include tile(var(--mat-sys-primary));
+}
+
+.dashboard-item {
   @include tile-held;
 }
 
 .dashboard-item-add {
-  @include tile(var(--mat-sys-primary));
   background: none;
   display: flex;
   flex-direction: column;

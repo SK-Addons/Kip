@@ -1,0 +1,8 @@
+// A card of the Options page that a setting's block cannot hold, as Sign-in and Signal K Traffic: Material 3's filled
+// card on surface-container-high, 20px by 24px inside, medium corners.
+@mixin settings-card {
+  padding: 20px 24px;
+  border-radius: var(--mat-sys-corner-medium);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface);
+}

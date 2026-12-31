@@ -78,7 +78,6 @@
   position: fixed;              /* ensure it lives in the viewport, not in ancestor stacking contexts */
   bottom: 20px;
   left: 20px;
-  z-index: 1100 !important;
   pointer-events: auto;
 }
 

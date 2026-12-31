@@ -1,5 +1,5 @@
 @use '../../../../../../styles/interface/text';
-@use '../../../../../../styles/interface/blocks';
+@use '../../settings-card';
 
 :host {
   display: block;
@@ -10,7 +10,7 @@
   display: grid;
   grid-template: "summary" "graph" "kinds" / minmax(0, 1fr);
   gap: 12px;
-  @include blocks.settings-card;
+  @include settings-card.settings-card;
 }
 
 .summary {

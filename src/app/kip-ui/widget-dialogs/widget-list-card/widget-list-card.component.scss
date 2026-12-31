@@ -103,8 +103,7 @@ $disabled-opacity: 0.38;
   -webkit-line-clamp: 6;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  @include text.type(body-small);
-  color: var(--mat-sys-on-surface-variant);
+  @include text.item-detail;
 }
 
 // At the card's bottom, so the blocks of a row line up.
@@ -237,8 +236,5 @@ $disabled-opacity: 0.38;
 }
 
 .verdict-icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  font-size: 16px;
+  @include text.text-icon(16px);
 }

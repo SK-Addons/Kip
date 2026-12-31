@@ -156,6 +156,21 @@ describe('EditKeysDirective', () => {
       expect(keys.current).toBe(items[1]);
     });
 
+    it('with the focus back after a drop in another grid took it, but never taken from what has it now', () => {
+      edit();
+      pressOn(items[1], 'mouse');
+      items[1].blur();
+      keys.giveBackFocus(items[1]);
+      expect(focused()).toBe('right');
+
+      press('Tab');
+      keys.giveBackFocus(items[1]);
+      expect(focused()).toBe('bottom');
+      (fixture.nativeElement.querySelector('#save') as HTMLElement).focus();
+      keys.giveBackFocus(items[0]);
+      expect(focused()).toBe('save');
+    });
+
     it('none after a press beside them, nor once the edit ends', () => {
       edit();
       pressOn(grid, 'mouse');
@@ -192,6 +207,13 @@ describe('EditKeysDirective', () => {
     content.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     expect(focused()).toBe('bottom');
     expect(keys.current).toBe(items[0]);
+  });
+
+  it.each([true, false])('leaves Space to the buttons of the page, whose click is what its release does (edit: %s)', editing => {
+    edit(editing);
+    const release = new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true });
+    fixture.nativeElement.querySelector('#save').dispatchEvent(release);
+    expect(release.defaultPrevented).toBe(false);
   });
 
   it('does nothing while something is dragged', () => {

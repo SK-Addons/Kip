@@ -15,9 +15,7 @@
   ));
 
   mat-icon {
-    width: 20px;
-    height: 20px;
-    font-size: 20px;
+    @include text.text-icon(20px);
   }
 
   .text {

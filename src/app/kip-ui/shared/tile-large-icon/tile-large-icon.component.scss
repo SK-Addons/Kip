@@ -5,9 +5,13 @@
   width: 100%;
 }
 
+.icon-container,
+.icon-container-compact {
+  @include tile(var(--mat-sys-tertiary));
+}
+
 // A dashboard.
 .icon-container {
-  @include tile(var(--mat-sys-tertiary));
   display: block;
   text-align: center;
   padding: 12px 7px 17px 7px;
@@ -16,7 +20,7 @@
 
 // An action.
 .icon-container-compact {
-  @include tile(var(--mat-sys-primary));
+  --tile-accent: var(--mat-sys-primary);
   display: block;
   text-align: center;
   padding: 6px;

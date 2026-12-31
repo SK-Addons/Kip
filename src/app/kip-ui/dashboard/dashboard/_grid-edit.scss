@@ -14,6 +14,7 @@
    the same in both modes. */
 
 @use '../../../../styles/fonts/material-symbols' as symbols;
+@use '../../../../styles/interface/states';
 
 /* Colours. On the body, where the themes set the ones these use: on :root they would keep the dark theme's. */
 body {
@@ -27,8 +28,7 @@ body {
   --kip-edit-veil-color: color-mix(in srgb,
     color-mix(in srgb, var(--mat-sys-primary) var(--kip-edit-tint), var(--kip-widget-card-background-color)) var(--kip-edit-veil),
     transparent);
-  --kip-edit-landing-color: color-mix(in srgb,
-    var(--mat-sys-primary) calc(var(--mat-sys-dragged-state-layer-opacity) * 100%), transparent);
+  --kip-edit-landing-color: #{states.tint(dragged, var(--mat-sys-primary))};
 }
 
 /* The dark red readings must stay visible under the veil. */

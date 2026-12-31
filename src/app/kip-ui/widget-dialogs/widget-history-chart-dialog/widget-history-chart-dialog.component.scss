@@ -55,12 +55,11 @@ mat-dialog-content.history-dialog-content {
 
 // Loading, empty or error state: centred in the chart area, as secondary text (on-surface-variant).
 .history-message {
+  @include text.section-text;
   margin: auto;
   padding: 1rem;
   max-width: 48ch;
   text-align: center;
-  @include text.type(body-medium);
-  color: var(--mat-sys-on-surface-variant);
 }
 
 .error {

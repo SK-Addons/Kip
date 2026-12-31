@@ -46,8 +46,7 @@ notification-card {
 
 .group {
   margin: 8px 8px 0;
-  @include text.type(title-small);
-  color: var(--mat-sys-primary);
+  @include text.section-title;
 }
 
 .empty {

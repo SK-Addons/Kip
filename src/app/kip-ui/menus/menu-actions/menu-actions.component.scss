@@ -17,21 +17,11 @@
 }
 
 .home-btn {
-  @include mat.icon-button-overrides((
-    icon-size: 24px,
-  ));
-
   @include mat.button-overrides((
     filled-icon-offset: 0px,
     filled-icon-spacing: 0px,
     filled-label-text-size: 0px,
   ));
-}
-
-.home-icon {
-  .mat-mdc-unelevated-button>.mat-icon {
-    font-size: 0px;
-  }
 }
 
 .menu-item-container {
