@@ -194,7 +194,7 @@ One card in two sizes. NT-2 and NT-3 do not apply to it.
 
 | Shown | When |
 |---|---|
-| A number, centred over its zones | The notification's path has a number now: always so for a zone, which compares numbers only |
+| A number, in the middle of its side, with its zones at the bottom | The notification's path has a number now: always so for a zone, which compares numbers only |
 | On or Off, in the same place | It has a boolean |
 | A text, in the same place, in Headline Small | It has a text |
 | The fields of an object, in a small table, eight at most | It has an object |
@@ -203,8 +203,9 @@ One card in two sizes. NT-2 and NT-3 do not apply to it.
 | Nothing | Else |
 
 - **The message** is Signal K's, automatic or not, unchanged. The server writes the automatic ones in SI units (#1430).
-- **The value** is in the unit chosen in KIP. The name of its path (`displayName`, else the path) is over it only when the
-  message does not say it already. The small card, without the value, then has this name under the message.
+- **The value** is in the unit chosen in KIP. The name Signal K gives its path (`displayName`) is over it only when the
+  message does not say it already. The small card, without the value, then has this name under the message. The path
+  itself is only in the box of the alarm, in the large card; without a message nor a name, it is also the title.
 - **The zones are not a gauge:** a thin bar with small numbers, at both ends and at each change of zone, to place the
   value. Two numbers that would touch: the limit that was crossed stays. No zones: no bar. Its
   ends are the scale Signal K gives the path (`displayScale`), else a little beyond the limits.
@@ -245,9 +246,12 @@ One card in two sizes. NT-2 and NT-3 do not apply to it.
 - **The sort buttons** and their icon are centred on the width of the panel, at every width. On a phone, the X is in the
   corner, right above the Details arrows of the cards, and never moves. The bar has no button for the width: the cards have
   it (NT-6).
-- **Nothing to show:** the panel says "No notifications", or "Notifications disabled" when the settings disable them. It then
-  has no sort, which is only for them, and keeps the keys of the sound for the emergencies. With the emergencies disabled
-  too, it does not open. **[ok]**
+- **Nothing to show:** the panel says "No active alerts". When the settings disable one family, it says so, as an empty list
+  does not then mean that all is well: "No active emergencies", "Notifications are turned off.", or "No active
+  notifications", "Emergencies are turned off." It keeps the keys of the sound. With both disabled, it does
+  not open, and closes when it is open. **[ok]**
+- **The sort** is for the notifications: always there, and greyed while nothing shows or the settings disable
+  them. **[ok]**
 - **To open it:** the floating button, a swipe to the right on a dashboard, or the keyboard shortcut. **[ok]** It opens at its
   last width, narrow the first time, and keeps its sort: KIP remembers both until it reloads or the user changes, without a
   setting. **[ok]**
@@ -276,7 +280,8 @@ notification that Signal K does not manage (without `id` or `status`) has only D
   let a sailor think that the other vessel got an answer.
 - **Clear on an emergency:** Signal K allows it for an alarm raised through its API, never for one from a plugin, a sensor
   or a DSC call, and this does not change while the alarm lasts. So the button is there or not, never disabled.
-- **Done already:** the button stays in its place, disabled, and says so ("Silenced", "Acknowledged", "Alarm stopped").
+- **Done already:** the button stays in its place, disabled as Material draws it, and says so ("Silenced", "Acknowledged",
+  "Alarm stopped"). The keyboard focus goes to the last button of the card that works.
 - **Order:** as in the table, the rarest on the left, the main one on the right. They share the row equally; Details keeps
   its size, at the end.
 - **Shape:** Angular Material's button, as on the Configurations page. Three have no icon. With three, or on a phone
@@ -306,6 +311,9 @@ notification that Signal K does not manage (without `id` or `status`) has only D
   emergencies of the other vessels. The emergencies have their own mute (section 2). **[ok]**
 - **Sound off** and **Snooze** (5 minutes) are this device's. A new emergency ends a Snooze and sounds; only Sound off
   keeps it silent. Both end when KIP reloads or the user changes: a sound cut and forgotten is a danger. **[ok]**
+- **One sound at a time:** that of the most severe level that sounds, an emergency first. **[ok]**
+- **Both keys always work:** each one takes the place of the other. From Sound off, a Snooze brings the sound back after
+  5 minutes. **[ok]**
 - While the sound is cut, it shows: in the panel, and on the floating button when there is one. **[ok]**
 - **An emergency muted in the settings** shows it too, as the user may have forgotten: the crossed bell on the floating
   button, and "Emergency sounds are muted in the options" over the keys of the panel. Only while there is an emergency. The mutes

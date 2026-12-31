@@ -58,19 +58,16 @@ export class NotificationCardComponent {
   protected readonly value = injectReading(this.path);
   /** A small card does not show them. */
   private readonly fields = injectFields(computed(() => this.large() ? this.path() : null));
-  /** What its value is: the display name of its path, else the path; null when the path has no value. */
-  private readonly valueName = computed(() => this.value() && (this.value()!.displayName || this.path()!.replace('self.', '')));
+  /** What its value is: the name Signal K gives its path; empty without one, or without a value. */
+  private readonly valueName = computed(() => this.value()?.displayName ?? '');
 
   protected readonly level = computed(() => LEVELS[this.item().value.state] ?? LEVELS['normal']);
   /** The message as Signal K writes it. Any app can raise a notification without one: its path then says what it is. */
   protected readonly title = computed(() => this.item().value.message || this.valueName() || shortPathOf(this.item()));
   protected readonly duration = computed(() => formatDuration(this.now() - Date.parse(this.item().since)));
   protected readonly place = computed(() => this.item().value.location ?? '');
-  /** What the value is, unless the title says it already: nothing is written twice. */
-  protected readonly valueLabel = computed(() => {
-    const name = this.valueName();
-    return name && !this.title().includes(name) ? name : '';
-  });
+  /** What the value is, unless the title says it already: nothing is written twice. The path itself is only in the table of the alarm. */
+  protected readonly valueLabel = computed(() => this.title().includes(this.valueName()) ? '' : this.valueName());
   /** The vessel when it is not ours, else the position; then what the value is, unless the title says it already. */
   protected readonly where = computed(() => {
     const position = this.vessel() || this.place() ? null : formatPosition(this.item().value.position, this.units);

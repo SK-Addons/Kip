@@ -52,7 +52,7 @@ describe('NotificationListComponent', () => {
 
   it('says that there is nothing', () => {
     show();
-    expect(texts('.empty')).toEqual(['No notifications']);
+    expect(texts('.empty')).toEqual(['No active alerts']);
     show(own('engine'));
     expect(texts('.empty')).toEqual([]);
   });

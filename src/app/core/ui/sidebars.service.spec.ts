@@ -115,6 +115,17 @@ describe('SidebarsService', () => {
     expect(open()).toEqual({ actions: false, alerts: true });
   });
 
+  it('closes the notifications when they and the emergencies become disabled', () => {
+    service.toggleAlerts();
+    changeNotificationConfig(config, { disableNotifications: true });
+    TestBed.tick();
+    expect(open()).toEqual({ actions: false, alerts: true });
+
+    changeNotificationConfig(config, { disableEmergencies: true });
+    TestBed.tick();
+    expect(open()).toEqual({ actions: false, alerts: false });
+  });
+
   it('closes both bars', () => {
     service.toggleAlerts();
 

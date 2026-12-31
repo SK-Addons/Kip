@@ -15,14 +15,12 @@ describe('MenuAlertsComponent', () => {
   const shown = signal<INotification[]>([]);
   const alarmSound = signal<TAlarmSound>('on');
   const emergencyMuted = signal(false);
-  const notificationsDisabled = signal(false);
   const close = vi.fn();
 
   beforeEach(() => {
     config = fakeConfigService();
     alarmSound.set('on');
     emergencyMuted.set(false);
-    notificationsDisabled.set(false);
     shown.set([
       fakeNotification({ path: 'notifications.old', since: '2026-01-01T00:00:00.000Z', value: { state: 'warn', message: 'old' } }),
       fakeNotification({ path: 'notifications.new', since: '2026-01-01T01:00:00.000Z', value: { state: 'alarm', message: 'new' } })
@@ -34,7 +32,7 @@ describe('MenuAlertsComponent', () => {
     TestBed.overrideProvider(AisProcessingService, { useValue: { targets: signal([]), ownShip: signal({}) } });
     TestBed.configureTestingModule({ providers: [
       { provide: ConfigService, useValue: config },
-      { provide: SidebarsService, useValue: { close, notificationsDisabled, phoneUpright: signal(false) } }
+      { provide: SidebarsService, useValue: { close, phoneUpright: signal(false) } }
     ] });
     fixture = TestBed.createComponent(MenuAlertsComponent);
     fixture.componentRef.setInput('shown', true);
@@ -79,9 +77,13 @@ describe('MenuAlertsComponent', () => {
 
     press(keys[0]);
     expect(labels()).toEqual(['Sound on', 'Snooze 5 min']);
-    expect(keys[1].disabled).toBe(true);
 
-    press(keys[0]);
+    // From Sound off, a Snooze brings the sound back by itself.
+    expect(keys[1].disabled).toBe(false);
+    press(keys[1]);
+    expect(alarmSound()).toBe('snooze');
+
+    press(keys[1]);
     expect(alarmSound()).toBe('on');
   });
 
@@ -90,21 +92,35 @@ describe('MenuAlertsComponent', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
-  it('NT-5 with the notifications disabled, has no sort, and keeps the keys of the sound for the emergencies', () => {
+  it.each([
+    [{}, ['No active alerts']],
+    [{ disableNotifications: true }, ['No active emergencies', 'Notifications are turned off.']],
+    [{ disableEmergencies: true }, ['No active notifications', 'Emergencies are turned off.']]
+  ])('NT-5 with nothing to show, says so and what the settings turn off: %j', (settings, texts) => {
     shown.set([]);
-    changeNotificationConfig(config, { disableNotifications: true });
+    changeNotificationConfig(config, settings);
     fixture.detectChanges();
-    expect(all('.empty').map(({ textContent }) => textContent)).toEqual(['Notifications disabled']);
-    expect(all('.sort')).toEqual([]);
+    expect(all('.empty span').map(({ textContent }) => textContent)).toEqual(texts);
     expect(labels()).toEqual(['Sound off', 'Snooze 5 min']);
   });
 
-  it('NT-5 with the emergencies disabled too, has nothing but that', () => {
-    notificationsDisabled.set(true);
-    changeNotificationConfig(config, { disableNotifications: true, disableEmergencies: true });
+  it('NT-5 disables the sort while nothing shows, and keeps the choice', () => {
+    const disabled = () => all<HTMLButtonElement>('mat-button-toggle button').map(button => button.disabled);
+    press(all('mat-button-toggle button')[1]);
+    shown.set([]);
     fixture.detectChanges();
-    expect(all('.off').map(({ textContent }) => textContent)).toEqual(['Notifications disabled']);
-    expect(all('.key, .sort, notification-list')).toEqual([]);
+    expect(disabled()).toEqual([true, true, true]);
+
+    shown.set([fakeNotification({ path: 'notifications.new', value: { state: 'alarm', message: 'new' } })]);
+    fixture.detectChanges();
+    expect(disabled()).toEqual([false, false, false]);
+    expect(all('.choice')[1].textContent).toContain('Oldest');
+  });
+
+  it('NT-5 disables the sort for the emergencies alone, with the notifications disabled', () => {
+    changeNotificationConfig(config, { disableNotifications: true });
+    fixture.detectChanges();
+    expect(all<HTMLButtonElement>('mat-button-toggle button').map(button => button.disabled)).toEqual([true, true, true]);
   });
 
   it('NT-7 says why an emergency is silent when the settings mute it', () => {

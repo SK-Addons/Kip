@@ -1,5 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { computed, inject, Service, signal, WritableSignal } from '@angular/core';
+import { computed, effect, inject, Service, signal, WritableSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { DragStateService } from '../dashboard/drag-state.service';
@@ -8,7 +8,7 @@ import { ConfigService } from '../config/config.service';
 /**
  * The two side bars: actions on the right, notifications on the left. At most one is open, and neither opens while the
  * dashboard is edited or something is dragged. The notifications do not open while they and the
- * emergencies are both disabled in the settings: every way to open them (swipe, keyboard shortcut, floating button) comes
+ * emergencies are both disabled in the settings, and close when they become so: every way to open them (swipe, keyboard shortcut, floating button) comes
  * through here. Swipes only work where `swipesEnabled` says so.
  *
  * @example
@@ -23,7 +23,7 @@ export class SidebarsService {
   /** A phone is held upright: the notifications fill its screen. */
   public readonly phoneUpright = computed(() => !!this._phonePortrait()?.matches);
   /** The notifications and the emergencies are both disabled in the settings: their side bar has nothing to show. */
-  public readonly notificationsDisabled = computed(() => {
+  private readonly notificationsDisabled = computed(() => {
     const { disableEmergencies, disableNotifications } = this._config.settings.notificationConfig();
     return disableEmergencies && disableNotifications;
   });
@@ -37,6 +37,11 @@ export class SidebarsService {
   public readonly swipesEnabled = computed(() =>
     this._dashboard.isDashboardPage() || this.actionsOpen() || this.alertsOpen()
   );
+
+  constructor() {
+    // Disabled while it is open, from another device: nothing is left to show.
+    effect(() => { if (this.notificationsDisabled()) this.alertsOpen.set(false); });
+  }
 
   /** Opens or closes the actions. On a phone held upright, only opens them. */
   public toggleActions(): void {

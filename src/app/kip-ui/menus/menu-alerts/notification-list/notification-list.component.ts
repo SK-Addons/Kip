@@ -23,6 +23,13 @@ const CLOCK_MS = 10_000;
 /** What the list needs to scroll under the emergencies, in px: a card, and the start of the next one. */
 const LIST_ROOM = 165;
 
+/** What an empty list says. */
+export interface IEmptyText {
+  title: string;
+  /** What the settings keep out of the list. */
+  detail?: string;
+}
+
 /**
  * The cards of the notifications panel, in order (NT-5): the emergencies, the notifications of our boat, then those of the
  * other vessels. It works only while it is there: the panel draws it when it is open.
@@ -40,7 +47,7 @@ const LIST_ROOM = 165;
 export class NotificationListComponent {
   public readonly sort = input.required<TNotificationSort>();
   /** What it says when it has nothing to show. */
-  public readonly emptyText = input('No notifications');
+  public readonly emptyText = input<IEmptyText>({ title: 'No active alerts' });
   /** The panel is wide, and all its cards are large. */
   public readonly wide = model(false);
 

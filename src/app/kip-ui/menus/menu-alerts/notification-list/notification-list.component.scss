@@ -1,3 +1,4 @@
+@use '../../../../../styles-common/empty-list' as *;
 @use '../../../../../styles-common/side-bar' as *;
 
 :host {
@@ -44,7 +45,14 @@
 }
 
 .empty {
+  @include empty-list;
   margin: auto;
-  font: var(--mat-sys-title-medium);
-  letter-spacing: var(--mat-sys-title-medium-tracking);
+}
+
+.empty-title {
+  @include empty-list-title;
+}
+
+.empty-text {
+  @include empty-list-text;
 }

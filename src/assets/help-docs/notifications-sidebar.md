@@ -37,6 +37,8 @@ The buttons at the top sort the notifications. They do not move the emergencies.
 - **Oldest:** the one that has waited the longest first.
 - **Group:** by place on board or by system, and by vessel for the others.
 
+When nothing is active, the list says **No active alerts**. If you turned off the emergencies or the notifications, it says so there. With both turned off, the sidebar does not open.
+
 ## Small and Large Cards
 
 The arrows at the end of a card open its details: the sidebar gets wider and every card shows more. Tap them again to go back. On a phone held upright, the card opens in place, one at a time.
@@ -47,7 +49,9 @@ KIP remembers the sort and the width until it reloads or the user changes.
 
 The two buttons at the bottom act on **this device only**. The other devices on board keep sounding, and the notifications stay as they are.
 - **Sound off** cuts the alarm sounds until you tap **Sound on**, KIP reloads or the user changes. **A new emergency stays silent too.**
-- **Snooze 5 min** cuts them for five minutes. A new emergency that sounds ends the snooze. Tap **Resume** to end it yourself.
+- **Snooze 5 min** cuts them for five minutes. A new emergency that sounds ends the snooze. Tap **Resume** to end it yourself. While the sound is off, a snooze takes its place: the sound comes back by itself.
+
+A device plays one sound at a time, that of the most severe level. KIP open twice, in two tabs or two browsers of the same computer, counts as two devices: each one sounds, and has its own buttons.
 
 To stop a sound on every device on board, use the buttons of the cards.
 

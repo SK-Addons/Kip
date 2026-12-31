@@ -32,14 +32,6 @@
   }
 }
 
-// What is done is said as clearly as the rest: only the button is grey.
-.done {
-  @include mat.button-overrides((
-    filled-disabled-label-text-color: var(--mat-sys-on-surface),
-    tonal-disabled-label-text-color: var(--mat-sys-on-surface),
-  ));
-}
-
 .confirm {
   display: flex;
   flex-direction: column;

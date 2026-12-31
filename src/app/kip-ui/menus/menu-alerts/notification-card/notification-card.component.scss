@@ -132,7 +132,10 @@
 
       &.measured {
         grid-column: 1 / 3;
-        align-self: center;
+
+        zoned-value {
+          flex: 1 0 auto;
+        }
       }
     }
 

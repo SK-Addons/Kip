@@ -1,5 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, linkedSignal } from '@angular/core';
+import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -49,6 +49,15 @@ export class NotificationActionsComponent {
   /** Asks before it clears an emergency. Another one in this card, or one that can no longer be cleared, asks nothing. */
   protected readonly asking = linkedSignal({ source: this.clearable, computation: () => false });
 
+  constructor() {
+    // Before the card changes: a button that is disabled, or that goes, loses the keyboard focus.
+    effect(() => {
+      const buttons = this.buttons();
+      const action = this.host.querySelector<HTMLElement>(':focus-visible')?.dataset['action'];
+      if ((action === 'silence' || action === 'acknowledge') && buttons[action] !== 'ready') this.focusLast();
+    });
+  }
+
   protected clear(): void {
     if (!this.emergency()) return this.run('Clear', 'clear');
     this.asking.set(true);
@@ -65,6 +74,11 @@ export class NotificationActionsComponent {
     afterNextRender(() => this.host.querySelector<HTMLElement>(`[data-action="${action}"]`)?.focus(), { injector: this.injector });
   }
 
+  /** Gives the keyboard focus to the last button that works: Details, which acts on nothing. */
+  private focusLast(): void {
+    afterNextRender(() => Array.from(this.host.querySelectorAll<HTMLElement>('button:not(:disabled)')).at(-1)?.focus(), { injector: this.injector });
+  }
+
   protected confirm(): void {
     this.asking.set(false);
     this.run('Clear', 'clear');
@@ -76,9 +90,7 @@ export class NotificationActionsComponent {
     this.run(this.emergency() ? 'Stop alarm' : 'Acknowledge', 'acknowledge');
   }
 
-  /** A button that says what is done keeps the keyboard focus, and does nothing. */
   protected run(label: string, action: TNotificationAction): void {
-    if (this.buttons()[action] !== 'ready') return;
     void this.actions.run(label, action, [this.item()]);
   }
 }

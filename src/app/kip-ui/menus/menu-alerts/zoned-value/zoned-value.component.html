@@ -1,3 +1,5 @@
-@if (label(); as name) { <span class="label">{{ name }}</span> }
-<span class="value" [class.text]="isText()">{{ text() }}@if (reading().unit; as unit) { <span class="unit">{{ unit }}</span> }</span>
+<div class="figure">
+  @if (label(); as name) { <span class="label">{{ name }}</span> }
+  <span class="value" [class.text]="isText()">{{ text() }}@if (reading().unit; as unit) { <span class="unit">{{ unit }}</span> }</span>
+</div>
 <zones-bar class="zones" [reading]="reading()" />

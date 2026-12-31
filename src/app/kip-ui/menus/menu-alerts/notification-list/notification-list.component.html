@@ -24,7 +24,13 @@
   <h2 class="vessels"><mat-icon>directions_boat</mat-icon>Other vessels</h2>
   <ng-container [ngTemplateOutlet]="groups" [ngTemplateOutletContext]="{ $implicit: all.others }" />
 }
-@if (empty()) { <p class="empty">{{ emptyText() }}</p> }
+@if (empty()) {
+  @let text = emptyText();
+  <div class="empty" role="status">
+    <span class="empty-title">{{ text.title }}</span>
+    @if (text.detail) { <span class="empty-text">{{ text.detail }}</span> }
+  </div>
+}
 
 <ng-template #groups let-list>
   @for (group of list; track group.title) {

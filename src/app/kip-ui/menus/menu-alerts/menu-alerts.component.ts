@@ -5,7 +5,7 @@ import { MatIcon } from '@angular/material/icon';
 import { ConfigService } from '../../../core/config/config.service';
 import { NotificationsService, SNOOZE_MINUTES } from '../../../core/notifications/notifications.service';
 import { SidebarsService } from '../../../core/ui/sidebars.service';
-import { NotificationListComponent } from './notification-list/notification-list.component';
+import { type IEmptyText, NotificationListComponent } from './notification-list/notification-list.component';
 import type { TNotificationSort } from './notification-order';
 
 /** The choices of the sort, in the order of their buttons. */
@@ -34,9 +34,15 @@ export class MenuAlertsComponent {
   private readonly notifications = inject(NotificationsService);
   protected readonly sidebars = inject(SidebarsService);
   private readonly settings = inject(ConfigService).settings.notificationConfig;
-  /** Only the emergencies can show: they have no sort. */
-  protected readonly onlyEmergencies = computed(() => this.settings().disableNotifications);
-  protected readonly disabled = this.sidebars.notificationsDisabled;
+  /** The sort is for the notifications: greyed while the settings disable them, and while nothing shows. */
+  protected readonly nothingToSort = computed(() => this.settings().disableNotifications || !this.notifications.shown().length);
+  /** An empty list also says what the settings keep out of it: it does not mean that all is well. */
+  protected readonly emptyText = computed<IEmptyText>(() => {
+    const { disableEmergencies, disableNotifications } = this.settings();
+    if (disableNotifications) return { title: 'No active emergencies', detail: 'Notifications are turned off.' };
+    if (disableEmergencies) return { title: 'No active notifications', detail: 'Emergencies are turned off.' };
+    return { title: 'No active alerts' };
+  });
   protected readonly emergencyMuted = this.notifications.emergencyMuted;
 
   protected readonly sorts = SORTS;

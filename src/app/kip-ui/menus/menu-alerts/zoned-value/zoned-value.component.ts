@@ -4,7 +4,7 @@ import { valueText } from '../notification-reading';
 import { ZonesBarComponent } from '../zones-bar/zones-bar.component';
 
 /**
- * The value of a notification's path, centred over its zones: a thin bar, to place it, not a gauge (NT-4). A boolean is On
+ * The value of a notification's path, in the middle of its space, with its zones at the bottom: a thin bar, to place it, not a gauge (NT-4). A boolean is On
  * or Off, and a text is smaller.
  *
  * @example <zoned-value [reading]="reading" label="House battery" />

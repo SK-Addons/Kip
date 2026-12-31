@@ -66,9 +66,12 @@ describe('NotificationCardComponent (NT-4)', () => {
 
     update.next(reading(380));
     fixture.detectChanges();
-    expect(text('.where')).toBe('propulsion.port.temperature');
+    // The path is not a name.
+    expect(text('.where')).toBeUndefined();
 
-    show({ value: { message: 'propulsion.port.temperature above 370' } });
+    show({ value: { message: 'Port engine above 370' } });
+    update.next(reading(380, 'Port engine'));
+    fixture.detectChanges();
     expect(text('.where')).toBeUndefined();
   });
 
@@ -96,6 +99,14 @@ describe('NotificationCardComponent (NT-4)', () => {
       expect(text('zoned-value .value')).toBe('100°C');
       expect(text('zoned-value .crossed')).toBe('95');
       expect(text('.where')).toBeUndefined();
+    });
+
+    it('writes the path of a value without a name in the table of the alarm only', () => {
+      showLarge();
+      next(380);
+      expect(text('zoned-value .value')).toBeDefined();
+      expect(text('zoned-value .label')).toBeUndefined();
+      expect(names('.alarm')).toContain('Path');
     });
 
     it('shows On or Off, or a text as it is, without a bar', () => {

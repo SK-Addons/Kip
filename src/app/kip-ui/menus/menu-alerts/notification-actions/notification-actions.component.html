@@ -18,14 +18,14 @@
     }
     @if (shows.silence !== 'none') {
       @let silenced = shows.silence === 'done';
-      <button matButton="tonal" type="button" data-action="silence" [class.done]="silenced" [disabled]="!canWrite() || shows.silence !== 'ready'" [disabledInteractive]="silenced"
+      <button matButton="tonal" type="button" data-action="silence" [disabled]="!canWrite() || shows.silence !== 'ready'"
         [attr.aria-label]="(silenced ? 'Silenced: ' : 'Silence: ') + name()" (click)="run('Silence', 'silence')">
         @if (!three()) { <mat-icon>music_off</mat-icon> }{{ silenced ? 'Silenced' : 'Silence' }}
       </button>
     }
     @if (shows.acknowledge !== 'none') {
-      <button [matButton]="emergency() ? 'tonal' : 'filled'" type="button" data-action="acknowledge" [class.done]="shows.acknowledge === 'done'"
-        [disabled]="!canWrite() || shows.acknowledge !== 'ready'" [disabledInteractive]="shows.acknowledge === 'done'" [attr.aria-label]="acknowledgeName() + ': ' + name()" (click)="acknowledge()">
+      <button [matButton]="emergency() ? 'tonal' : 'filled'" type="button" data-action="acknowledge"
+        [disabled]="!canWrite() || shows.acknowledge !== 'ready'" [attr.aria-label]="acknowledgeName() + ': ' + name()" (click)="acknowledge()">
         @if (!three()) { <mat-icon>{{ emergency() ? 'alarm_off' : 'done_all' }}</mat-icon> }{{ acknowledgeText() }}
       </button>
     }
