@@ -136,6 +136,7 @@ Gestures, keys and buttons often ask for the same action. Each part answers one 
 ### Gestures and side bars
 
 - `GestureDirective` (`kipGestures`) recognizes swipes, long presses and double taps. They are Angular outputs only. A DOM event of the same name would call each template listener a second time, because Angular listens to both.
+- A swipe is never a click too: a swipe that starts on a button, on an empty dashboard for example, changes the dashboard and does not press the button. A press that slides less than a swipe keeps its click: a control of a widget must act.
 - It follows the pointer on the window, not on its host. A fast drag leaves the host before its first move is seen, and the long press would then go off in the middle of the drag.
 - A long press or a double tap takes the click of its touch, which would land on what it opens. A host therefore turns them on only while they do something: on a locked dashboard, every tap belongs to the controls of the widget.
 - Whatever drags (gridstack, the dashboard tiles in Settings) sets `DragStateService.isDragging`. The directive recognizes nothing meanwhile, so the components need no checks of their own.

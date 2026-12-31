@@ -52,28 +52,13 @@
     margin: 0 8px 0 16px;
   }
 
-  // As tall as the table header; grey arrows that turn the primary blue under the mouse, while
-  // pressed and with the keyboard focus, like the buttons of the table.
+  // As tall as the table header.
   @include mat.paginator-overrides((
     container-background-color: transparent,
     container-size: 48px,
     form-field-container-height: 36px,
     form-field-container-vertical-padding: 6px,
   ));
-
-  ::ng-deep .mat-mdc-icon-button:is(:active, :focus-visible):not([disabled]) {
-    @include mat.paginator-overrides((
-      enabled-icon-color: var(--mat-sys-primary),
-    ));
-  }
-
-  @media (hover: hover) {
-    ::ng-deep .mat-mdc-icon-button:hover:not([disabled]) {
-      @include mat.paginator-overrides((
-        enabled-icon-color: var(--mat-sys-primary),
-      ));
-    }
-  }
 }
 
 .live {
@@ -383,8 +368,7 @@ path-details {
   color: var(--mat-sys-primary);
 }
 
-// Every icon button of the table (expand all, sort, copy): 32px, grey icons that turn the primary blue under the mouse,
-// while pressed and with the keyboard focus, so a tap on a phone shows too.
+// Every icon button of the table (expand all, sort, copy): 32px, with Material's own states.
 .expand-all,
 .sort,
 .copy {
@@ -394,21 +378,6 @@ path-details {
     // The 48px touch target would spill over what is around; 32px is a large enough target.
     touch-target-display: none,
   ));
-
-  &:active,
-  &:focus-visible {
-    @include mat.icon-button-overrides((
-      icon-color: var(--mat-sys-primary),
-    ));
-  }
-
-  @media (hover: hover) {
-    &:hover {
-      @include mat.icon-button-overrides((
-        icon-color: var(--mat-sys-primary),
-      ));
-    }
-  }
 }
 
 .empty {

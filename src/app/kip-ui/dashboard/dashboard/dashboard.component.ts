@@ -27,6 +27,8 @@ import { GroupWidgetComponent } from '../../../widgets/group/group-widget.compon
 import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
 import { adoptWidgetView, findGridItem, findGroups, findNearestFreePlace, findNextPlace, findNextSize, GroupGridEngine, syncGroupCellHeight, watchGridHold } from '../../../core/dashboard/gridstack.util';
 import { signalDragHold } from '../../../core/input/drag-hold.directive';
+import { InputInUseService } from '../../../core/input/input-in-use.service';
+import { tapSeen } from '../../../core/input/tap-feedback.util';
 import { EditKeysDirective, type IArrowStep } from './edit-keys.directive';
 import { hideHandlesAround, isTooSmallForHandles, showHandlesAround } from './handles-out.util';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
@@ -41,9 +43,6 @@ const CHOSEN_CLASS = 'kip-chosen';
  * tap reach what is under them.
  */
 const JUST_CHOSEN_CLASS = 'kip-just-chosen';
-
-/** How long (ms) a button of the empty dashboard stays lit before its action. */
-const TAP_LIGHT_MS = 150;
 
 @Component({
   selector: 'dashboard',
@@ -64,6 +63,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   protected readonly dataStreamLost = computed(() => this.data.dataStreamLost().lost);
   private readonly _destroyRef = inject(DestroyRef);
   private readonly _drag = inject(DragStateService);
+  private readonly input = inject(InputInUseService);
   private readonly _pluginConfig = inject(PluginConfigClientService);
   private readonly _widgets = inject(WidgetService);
   protected readonly _router = inject(Router);
@@ -111,9 +111,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   /** The widget or group pressed last, see `choose()`. */
   protected readonly chosenItem = signal<HTMLElement | null>(null);
   private _justChosenTimer?: ReturnType<typeof setTimeout>;
-  private _tapTimer?: ReturnType<typeof setTimeout>;
-  /** The button of the empty dashboard that was just tapped. */
-  protected readonly tapped = signal<'edit' | 'help' | null>(null);
 
   constructor() {
     // Before gridstack ends the move: it listens on the document. For a touch, it sends a mouseup too, only for
@@ -757,23 +754,16 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     return (node.subGridOpts?.children ?? []) as NgGridStackWidget[];
   }
 
-  /**
-   * Lights a button of the empty dashboard, then does its action. The action takes the button away: without the wait,
-   * a tap would show nothing. Material's own ripple does not show either, as it starts only from the second tap.
-   */
-  protected tap(button: 'edit' | 'help'): void {
-    if (this.tapped()) return;
-    this.tapped.set(button);
-    this._tapTimer = setTimeout(() => {
-      this.tapped.set(null);
-      if (button === 'edit') this.dashboard.setEditMode(true);
-      else void this._router.navigate(['/help']);
-    }, TAP_LIGHT_MS);
+  /** What a button of the empty dashboard does. It takes the button away, so a tap shows first. */
+  protected async leaveEmptyDashboard(button: 'edit' | 'help'): Promise<void> {
+    if (this.input.isTouch()) await tapSeen();
+    if (this._destroyRef.destroyed) return;
+    if (button === 'edit') this.dashboard.setEditMode(true);
+    else void this._router.navigate(['/help']);
   }
 
   ngOnDestroy(): void {
     this._drag.isDragging.set(false); // gridstack sends no dragstop when the page is left during a move
     clearTimeout(this._justChosenTimer);
-    clearTimeout(this._tapTimer);
   }
 }

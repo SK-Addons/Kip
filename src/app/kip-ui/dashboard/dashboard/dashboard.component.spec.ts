@@ -7,6 +7,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { NgGridStackWidget } from 'gridstack/dist/angular';
 
+import { InputInUseService } from '../../../core/input/input-in-use.service';
 import { DashboardComponent } from './dashboard.component';
 import { Dashboard, DashboardService } from '../../../core/dashboard/dashboard.service';
 import { ToastService } from '../../../core/ui/toast.service';
@@ -162,21 +163,23 @@ describe('DashboardComponent', () => {
         expect(gridMock.grid.setAnimation).toHaveBeenLastCalledWith(false);
     });
 
-    it('lights a button of the empty dashboard before its action takes it away', () => {
+    it('shows a tap on a button of the empty dashboard before its action takes it away, and a click acts at once', async () => {
+        const leave = () => (component as unknown as { leaveEmptyDashboard(button: 'edit' | 'help'): Promise<void> }).leaveEmptyDashboard('edit');
+        const isTouch = vi.spyOn(TestBed.inject(InputInUseService), 'isTouch').mockReturnValue(true);
         vi.useFakeTimers();
         try {
-            const buttons = component as unknown as { tap(button: 'edit' | 'help'): void; tapped(): string | null };
-
-            buttons.tap('edit');
-            expect(buttons.tapped()).toBe('edit');
+            const left = leave();
             expect(mockDashboardService.setEditMode).not.toHaveBeenCalled();
-
-            vi.runAllTimers();
-            expect(buttons.tapped()).toBeNull();
+            await vi.runAllTimersAsync();
+            await left;
             expect(mockDashboardService.setEditMode).toHaveBeenCalledExactlyOnceWith(true);
         } finally {
             vi.useRealTimers();
         }
+
+        isTouch.mockReturnValue(false);
+        void leave();
+        expect(mockDashboardService.setEditMode).toHaveBeenCalledTimes(2);
     });
 
     it('should create', () => {

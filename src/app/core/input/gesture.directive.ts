@@ -72,6 +72,9 @@ const TOUCH_LIMITS: Omit<Limits, 'pressDuration'> = {
   swipe: SWIPE_LIMITS.touch, pressSlop: 16, doubleTapInterval: TOUCH_DOUBLE_TAP_MS, tapSlop: 20
 };
 
+/** How long (ms) after the release of a swipe its click can come. */
+const CLICK_WAIT_MS = 300;
+
 /** Movement (px) that tells a horizontal gesture from a vertical one. */
 const AXIS_LOCK_DISTANCE = 6;
 
@@ -108,8 +111,9 @@ function distance(a: GesturePoint, b: GesturePoint): number {
  * - Among nested hosts, the outer one gets the swipes and the inner one the long presses and double taps.
  * - Moving the pointer ends a long press, also when it leaves the host.
  * - There is no gesture while something is dragged (`DragStateService.isDragging`), nor with two fingers.
+ * - A swipe is never a click too: what it started on, such as a button, gets none.
  * - An element with the `data-no-swipe` attribute keeps its drags: one that starts in it is never a swipe. For a control
- *   that is dragged (slider), or a button of KIP's interface on a dashboard.
+ *   that is dragged, such as a slider.
  *
  * @example
  * <div kipGestures mode="press" (press)="openMenu($event)" (doubletap)="openOptions()"></div>
@@ -279,8 +283,11 @@ export class GestureDirective {
 
     gesture.last = { x: event.clientX, y: event.clientY };
     this.endGesture();
-    if (this.drag.isDragging() || this.recognizeSwipe(gesture)) {
+    if (this.drag.isDragging()) {
       this.lastTap = null;
+    } else if (this.recognizeSwipe(gesture)) {
+      this.lastTap = null;
+      this.ignoreClick();
     } else {
       this.recognizeTap(gesture);
     }
@@ -310,6 +317,20 @@ export class GestureDirective {
       (moved > 0 ? this.swipedown : this.swipeup).emit();
     }
     return true;
+  }
+
+  /** Cancels the click that can follow the release, and no other: the browser often sends none, so the wait is short. */
+  private ignoreClick(): void {
+    const listeners = new AbortController();
+    const options = { capture: true, signal: listeners.signal };
+    window.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      listeners.abort();
+    }, options);
+    window.addEventListener('pointerdown', () => listeners.abort(), options);
+    window.addEventListener('keydown', () => listeners.abort(), options);
+    setTimeout(() => listeners.abort(), CLICK_WAIT_MS);
   }
 
   private recognizeTap(gesture: Gesture): void {
