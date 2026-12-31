@@ -361,7 +361,7 @@ describe('WidgetStreamsDirective', () => {
         expect(hits).toEqual(['A', 'B', 'C']);
     });
 
-    it('triggers timeout and calls DataService.timeoutPathObservable', async () => {
+    it('reports a local timeout when no update arrives', async () => {
         vi.useFakeTimers();
         // Silence noisy console logs from timeout/retry handling to keep test output clean
         vi.spyOn(console, 'log');
@@ -374,8 +374,8 @@ describe('WidgetStreamsDirective', () => {
 
         // Do not emit anything; advance virtual time beyond 20ms to trigger timeout
         await vi.advanceTimersByTimeAsync(30);
-        expect(dataSvc.timeoutCalls.length).toBe(1);
-        expect(dataSvc.timeoutCalls[0]).toEqual({ path: 'env.to', pathType: 'string' });
+        expect(hits).toEqual(['null']);
+        expect(dataSvc.timeoutCalls).toEqual([]);
     });
 
     it('applies convertUnitTo to numeric values (initial + sampled)', async () => {
@@ -564,10 +564,10 @@ describe('WidgetStreamsDirective TTL value reset (#1069)', () => {
         await vi.advanceTimersByTimeAsync(10);
         expect(hits).toEqual([500]);
 
-        // Engine stops: no more data. Let the TTL fire and the retry resubscribe (retryDelay = 5s).
+        // Engine stops: no more data. Wait past the former retry delay.
         await vi.advanceTimersByTimeAsync(5100);
 
-        expect(dataSvc.timeoutCalls.length).toBeGreaterThanOrEqual(1);
+        expect(dataSvc.timeoutCalls).toEqual([]);
         // The widget must be reset to null ("--"), not left showing the stale 500.
         expect(hits[hits.length - 1]).toBeNull();
     });
@@ -649,7 +649,7 @@ describe('WidgetStreamsDirective shared DataService registrations (real DataServ
         vi.useRealTimers();
     });
 
-    it('destroying one widget does not break another widget still sharing the same (path, source)', async () => {
+    function sharedWidgets() {
         vi.useFakeTimers();
         const dataPathUpdates$ = new Subject<IPathValueData>();
         TestBed.configureTestingModule({
@@ -677,6 +677,45 @@ describe('WidgetStreamsDirective shared DataService registrations (real DataServ
         // widget-host2 instances on a dashboard both pointing at the same sensor path.
         const directiveB = TestBed.runInInjectionContext(() => new WidgetStreamsDirective());
 
+        return { directiveA, directiveB, dataPathUpdates$ };
+    }
+
+    it('expires only the widget with a timeout on a shared path (#620)', async () => {
+        const { directiveA, directiveB, dataPathUpdates$ } = sharedWidgets();
+        const path = 'navigation.speedOverGround';
+        const options = { path: 'self.' + path, source: 'gps-1', pathType: 'number' as const, sampleTime: 100 };
+        const send = (value: number) => dataPathUpdates$.next({
+            context: 'self', path, source: 'gps-1', timestamp: new Date().toISOString(), value
+        });
+        send(5);
+        directiveA.setStreamsConfig(makeCfg({ ...options, enableTimeout: true, dataTimeout: 5 }));
+        directiveB.setStreamsConfig(makeCfg({ ...options, enableTimeout: false }));
+        const timed: (number | null)[] = [];
+        const untimed: (number | null)[] = [];
+        directiveA.observe('p', u => timed.push(u.data.value));
+        directiveB.observe('p', u => untimed.push(u.data.value));
+
+        // Repeated equal readings are still fresh data.
+        for (let i = 0; i < 7; i++) {
+            await vi.advanceTimersByTimeAsync(1000);
+            send(5);
+        }
+        expect(timed).not.toContain(null);
+        expect(untimed).not.toContain(null);
+
+        await vi.advanceTimersByTimeAsync(5500);
+        expect(untimed).not.toContain(null);
+        expect(untimed.at(-1)).toBe(5);
+        expect(timed.at(-1)).toBeNull();
+
+        send(7);
+        await vi.advanceTimersByTimeAsync(150);
+        expect(timed.at(-1)).toBe(7);
+        expect(untimed.at(-1)).toBe(7);
+    });
+
+    it('destroying one widget does not break another widget still sharing the same (path, source)', async () => {
+        const { directiveA, directiveB, dataPathUpdates$ } = sharedWidgets();
         // Widget configs store the fully-resolved path (as DataService itself keys on),
         // while the mock delta below uses the raw Signal K wire format (context + bare
         // path) - matching data.service.spec.ts's own convention.
