@@ -86,7 +86,7 @@ describe('WIDGET_REGISTRY', () => {
       imports: [component],
       providers: [
         { provide: WidgetRuntimeDirective, useValue: { options: signal(resolvedConfig(widget.config, undefined)) } },
-        { provide: WidgetDataDirective, useValue: { observe: () => undefined, observeDataset: () => undefined, metaOf: () => signal(null), reading: () => signal(NO_READING) } }
+        { provide: WidgetDataDirective, useValue: { observe: () => undefined, observeDataset: () => undefined, metaOf: () => signal(null), reading: () => signal(NO_READING), chartedZones: () => signal(NO_READING.zones) } }
       ]
     });
     const fixture = TestBed.createComponent(component);

@@ -2,9 +2,9 @@ import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
-import { DataService } from '../../core/data/data.service';
+import { DataService, emptyPathUpdate, type IPathUpdate } from '../../core/data/data.service';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { concat, of, Subject } from 'rxjs';
+import { BehaviorSubject, concat, of, Subject } from 'rxjs';
 
 // vi.doMock is not hoisted, so the component is imported dynamically after it (see beforeAll).
 vi.doMock('chart.js', () => {
@@ -64,6 +64,8 @@ describe('WidgetDataChartComponent', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const options = signal<any>(undefined);
   let live: Subject<IDatasetServiceDatapoint>;
+  /** The charted path, as Signal K sends it. */
+  let pathUpdates: BehaviorSubject<IPathUpdate>;
 
   beforeAll(async () => {
     ({ WidgetDataChartComponent } = await import('./widget-data-chart.component'));
@@ -102,6 +104,7 @@ describe('WidgetDataChartComponent', () => {
   beforeEach(async () => {
     options.set(runtimeConfig);
     live = new Subject();
+    pathUpdates = new BehaviorSubject(emptyPathUpdate());
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const runtimeStub: any = {
       options,
@@ -129,7 +132,7 @@ describe('WidgetDataChartComponent', () => {
         { provide: DatasetStreamService, useValue: datasetServiceStub },
         { provide: UnitsService, useValue: unitsServiceStub },
         WidgetDataDirective,
-        { provide: DataService, useValue: {} },
+        { provide: DataService, useValue: { readPath: () => pathUpdates } },
       ],
     }).compileComponents();
 
@@ -180,7 +183,7 @@ describe('WidgetDataChartComponent', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chartConfig = ((component as any).chart?.config ?? {}) as { plugins?: { id: string }[]; options?: { plugins?: { annotation?: { annotations?: Record<string, unknown> } } } };
 
-    expect(chartConfig.plugins?.map(plugin => plugin.id)).toEqual(['kipDataChartMarks']);
+    expect(chartConfig.plugins?.map(plugin => plugin.id)).toEqual(['kipDataChartZones', 'kipDataChartMarks']);
     expect(chartConfig.options?.plugins?.annotation?.annotations).toMatchObject({ averageLine: expect.any(Object) });
   });
 
@@ -209,10 +212,10 @@ describe('WidgetDataChartComponent', () => {
 
     it('shows the data points in place of the line, and brings the line back', () => {
       change({ showDataPoints: true });
-      expect(look('Value')).toMatchObject({ pointRadius: 2.5, borderWidth: 0 });
+      expect(look('value')).toMatchObject({ pointRadius: 2.5, borderWidth: 0 });
 
       change({ showDataPoints: false });
-      expect(look('Value')).toMatchObject({ pointRadius: 0, borderWidth: 5 });
+      expect(look('value')).toMatchObject({ pointRadius: 0, borderWidth: 5 });
     });
 
     it('keeps the data points on the value, smaller, while the moving average is the main series', () => {
@@ -220,40 +223,58 @@ describe('WidgetDataChartComponent', () => {
       change({ showDataPoints: true });
       change({ inverseYAxis: true });
 
-      expect(look('Average')).toEqual({ pointRadius: 0, borderWidth: 5, order: 0, fill: 'start' });
-      expect(look('Value')).toEqual({ pointRadius: 1.5, borderWidth: 0, order: 1, fill: false });
+      expect(look('average')).toEqual({ pointRadius: 0, borderWidth: 5, order: 0, fill: 'start' });
+      expect(look('value')).toEqual({ pointRadius: 1.5, borderWidth: 0, order: 1, fill: false });
     });
 
     it('draws the moving average alone as the main series, with its reading, whatever the main series chosen', () => {
       change({ series: 'average' });
       live.next(point(2, 6));
 
-      expect(component.lineChartData.datasets.map(dataset => dataset.label)).toEqual(['Average']);
-      expect(line('Average')?.data).toEqual([{ x: 1, y: 4.5 }, { x: 2, y: 6.5 }]);
-      expect(look('Average')).toEqual({ pointRadius: 0, borderWidth: 5, order: 0, fill: 'start' });
+      expect(component.lineChartData.datasets.map(dataset => dataset.label)).toEqual(['average']);
+      expect(line('average')?.data).toEqual([{ x: 1, y: 4.5 }, { x: 2, y: 6.5 }]);
+      expect(look('average')).toEqual({ pointRadius: 0, borderWidth: 5, order: 0, fill: 'start' });
       expect(reading()).toBe(formatNumber(6.5, 1));
     });
 
     it('draws the value alone as the main series, whatever the main series chosen', () => {
       change({ series: 'value', trackAgainstAverage: true });
-      expect(look('Value')).toMatchObject({ borderWidth: 5, order: 0 });
+      expect(look('value')).toMatchObject({ borderWidth: 5, order: 0 });
       expect(reading()).toBe(formatNumber(4, 1));
     });
 
     it('draws the moving average with its history, then with the new points', () => {
       change({ series: 'value' });
-      expect(line('Average')).toBeUndefined();
+      expect(line('average')).toBeUndefined();
 
       change({ series: 'both' });
       live.next(point(2, 6));
 
-      expect(line('Average')?.data).toEqual([{ x: 1, y: 4.5 }, { x: 2, y: 6.5 }]);
+      expect(line('average')?.data).toEqual([{ x: 1, y: 4.5 }, { x: 2, y: 6.5 }]);
+    });
+
+    it('gives the reading the colour of the zone of the value, and the main line the zones it crosses', () => {
+      const value = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.value')!.style.color;
+      expect([value(), typeof line('value')?.borderColor]).toEqual(['', 'string']);
+
+      const meta = { zones: [{ state: 'alarm', lower: 5 }] } as unknown as IPathUpdate['meta'];
+      pathUpdates.next({ ...emptyPathUpdate(), data: { value: 6, timestamp: new Date() }, state: 'alarm', meta });
+      fixture.detectChanges();
+      // The path is in its zone, but the point shown (4) is not yet.
+      expect(value()).toBe('');
+
+      live.next(point(2, 5.2));
+      change({ trackAgainstAverage: true });
+
+      expect(value()).toBe('var(--kip-zone-alarm-color)');
+      expect(typeof line('average')?.borderColor).toBe('function');
+      expect(typeof line('value')?.borderColor).toBe('string');
     });
 
     it('swaps the axes of the points when the chart turns vertical', () => {
       change({ verticalChart: true });
 
-      expect(line('Value')?.data).toEqual([{ x: 4, y: 1 }]);
+      expect(line('value')?.data).toEqual([{ x: 4, y: 1 }]);
     });
 
     it('gives the reading its new decimals at once', () => {

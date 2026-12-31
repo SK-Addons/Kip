@@ -1,4 +1,5 @@
 import { Component, OnChanges, SimpleChanges, OnInit, OnDestroy, input, ElementRef, viewChild } from '@angular/core';
+import { zoneThemeColor } from '../../../core/theme/theme-colors.util';
 import type { ITheme } from '../../../core/theme/theme.service';
 import { ISkZone } from '../../../core/interfaces/signalk-interfaces';
 import { zonesOnScale } from '../../../widget-kit/gauges/zones-highlight.util';
@@ -134,16 +135,8 @@ export class GaugeSteelComponent implements OnInit, OnChanges, OnDestroy {
     const zones = this.zones();
     if (zones) {
       const theme = this.theme();
-      // Drawn on a canvas, which does not read CSS variables.
-      const colors: Partial<Record<ISkZone['state'], string>> = {
-        emergency: theme?.zoneEmergency,
-        alarm: theme?.zoneAlarm,
-        warn: theme?.zoneWarn,
-        alert: theme?.zoneAlert,
-        nominal: theme?.zoneNominal
-      };
       this.gaugeOptions['section'] = zonesOnScale(zones, minValue, maxValue)
-        .map(({ from, to, state }) => steelseries.Section(from, to, colors[state] ?? 'rgba(0,0,0,0)'));
+        .map(({ from, to, state }) => steelseries.Section(from, to, (theme && zoneThemeColor(state, theme)) || 'rgba(0,0,0,0)'));
       this.gaugeOptions['area'] = [];
       this.gaugeOptions['useSectionColors'] = true;
     }

@@ -12,10 +12,12 @@ import { Chart, ChartConfiguration, ChartData, ChartDataset, Scale, TimeUnit } f
 import 'chartjs-adapter-date-fns';
 import { WidgetLayoutComponent } from '../../widget-kit/layout/layout.component';
 import { readingWidthEm, unitWidthEm } from '../../widget-kit/text/text.util';
-import { getColors } from '../../core/theme/theme-colors.util';
+import { getColors, zoneColorVar } from '../../core/theme/theme-colors.util';
 import { gradientFill, withAlpha } from '../../widget-kit/charts/gradient-fill';
 import { CURRENT_POINT_RADIUS, drawingScale } from '../../widget-kit/charts/current-point';
 import { chartMarks } from './chart-marks';
+import { zoneStateAt } from '../../widget-kit/gauges/zones-highlight.util';
+import { chartZones, zoneLineColor } from './chart-zones';
 import { DEFAULT_CONFIG, type DataChartConfig } from './widget-data-chart.config';
 
 interface AnnPlugin {
@@ -26,21 +28,18 @@ interface AnnPlugin {
 interface IDataSetRow { x: number, y: number }
 
 type Series = 'value' | 'average';
-const SERIES_LABELS: Record<Series, string> = { value: 'Value', average: 'Average' };
 
 /** The series drawn, in the order of the chart's datasets. */
 const shownSeries = ({ series }: DataChartConfig): Series[] => series === 'both' ? ['value', 'average'] : [series];
 
 /** The series that the reading and the mark on the current value follow: the chosen one, or the only one shown. */
-function mainSeries(config: DataChartConfig): Series {
-  const shown = shownSeries(config);
-  return shown.length === 1 ? shown[0] : config.trackAgainstAverage ? 'average' : 'value';
-}
+const mainSeries = ({ series, trackAgainstAverage }: DataChartConfig): Series =>
+  series !== 'both' ? series : trackAgainstAverage ? 'average' : 'value';
 
 /** What every line has. Unlike a tension, 'monotone' does not dip before a rise or go past the values. */
 const COMMON_STYLE = {
   parsing: false, cubicInterpolationMode: 'monotone', borderCapStyle: 'round', borderJoinStyle: 'round',
-  pointHoverRadius: 0, pointHitRadius: 0
+  pointHoverRadius: 0, pointHitRadius: 0, pointBorderWidth: 0
 } as const;
 
 /** What the options give a line: its place, its points or its stroke, and its fill. */
@@ -103,10 +102,16 @@ export class WidgetDataChartComponent implements OnDestroy {
   /** The config the chart was built with. */
   private builtWith: DataChartConfig | null = null;
   /** The last point received, whose reading is in the header. */
-  private lastPoint: IDatasetServiceDatapoint | null = null;
+  private readonly lastPoint = signal<IDatasetServiceDatapoint | null>(null);
   private lastAverageValue: number | null = null;
   // Header (title, current value, unit) is HTML so it scales with the tile like the other widgets.
-  protected readonly valueText = signal('--');
+  /** The reading of the last point: that of the main series. */
+  protected readonly valueText = computed(() => {
+    const cfg = this.config();
+    const data = this.lastPoint()?.data;
+    const reading = this.inUnit(mainSeries(cfg) === 'average' ? (data?.sma ?? data?.value) : data?.value);
+    return reading === null ? '--' : formatNumber(reading, cfg.numDecimal ?? 1);
+  });
   protected readonly title = computed(() => this.config().title ?? '');
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
@@ -126,6 +131,20 @@ export class WidgetDataChartComponent implements OnDestroy {
     const cfg = this.config();
     return !!cfg.datachartPath;
   });
+  /** The zones of the charted path. */
+  private readonly zones = this.streams.chartedZones(() => {
+    const { datachartPath, datachartSource, convertUnitTo } = this.config();
+    return { path: datachartPath, source: datachartSource, unit: convertUnitTo };
+  });
+  /**
+   * The colour of the reading: that of the zone of the value, even when the reading is the moving average. From the point
+   * shown, not from the state that Signal K gives the path: a long chart shows a value that is up to minutes old.
+   */
+  protected readonly readingColor = computed(() => {
+    const value = this.inUnit(this.lastPoint()?.data.value);
+    return value === null ? null : zoneColorVar(zoneStateAt(value, this.zones()));
+  });
+  private readonly zoneDrawing = chartZones(() => ({ zones: this.zones(), theme: this.theme() }));
   /** Its highest and lowest points, and the dot on its current value. */
   private readonly marks = chartMarks(() => {
     const cfg = this.config();
@@ -157,22 +176,21 @@ export class WidgetDataChartComponent implements OnDestroy {
       });
     });
 
-    // Effect: react to Display config or theme changes
+    // Effect: react to Display config, theme or zones changes
     effect(() => {
       const cfg = this.config();
       const theme = this.theme();
+      this.zones();
       if (!theme) return;
       untracked(() => {
         if (!this.chart) return;
         // The lines and their rows depend on these: the chart is built again, with the history of its dataset.
-        if (this.builtWith?.verticalChart !== cfg.verticalChart || shownSeries(this.builtWith).join() !== shownSeries(cfg).join()) {
+        if (this.builtWith?.verticalChart !== cfg.verticalChart || this.builtWith.series !== cfg.series) {
           this.rebuildForDataset(cfg);
           return;
         }
         this.setChartOptions(cfg);
-        this.setLineStyles(cfg);
-        this.setDatasetsColors();
-        if (this.lastPoint) this.showReading(this.lastPoint, cfg);
+        this.styleDatasets(cfg);
         this.ngZone.runOutsideAngular(() => this.chart?.update('none'));
       });
     });
@@ -204,7 +222,7 @@ export class WidgetDataChartComponent implements OnDestroy {
       type: this.lineChartType,
       data: this.lineChartData,
       options: this.lineChartOptions,
-      plugins: [this.marks]
+      plugins: [this.zoneDrawing, this.marks]
     });
     this.startStreaming();
     this.ngZone.runOutsideAngular(() => this.chart?.update());
@@ -409,33 +427,32 @@ export class WidgetDataChartComponent implements OnDestroy {
   }
 
   private createDatasets(cfg: DataChartConfig): void {
-    this.lineChartData.datasets = shownSeries(cfg).map(series => ({ label: SERIES_LABELS[series], data: [], ...COMMON_STYLE }));
-    this.setLineStyles(cfg);
-    this.setDatasetsColors();
+    this.lineChartData.datasets = shownSeries(cfg).map(series => ({ label: series, data: [], ...COMMON_STYLE }));
+    this.styleDatasets(cfg);
   }
 
-  private setLineStyles(cfg: DataChartConfig): void {
-    const shown = shownSeries(cfg);
-    this.lineChartData.datasets.forEach((dataset, i) => Object.assign(dataset, lineStyle(cfg, shown[i])));
-  }
-
-  private setDatasetsColors(): void {
+  /** The place, the points or stroke, and the colours of each line. */
+  private styleDatasets(cfg: DataChartConfig): void {
     const { color } = this.colors();
-    const main = SERIES_LABELS[mainSeries(this.config())];
-    this.lineChartData.datasets.forEach(dataset => {
-      const line = dataset.label === main ? color : withAlpha(color, 0.55);
-      dataset.borderColor = line;
-      dataset.backgroundColor = gradientFill(color, { curve: 0.5, edge: 0.02 });
-      dataset.pointBackgroundColor = line;
+    const main = mainSeries(cfg);
+    shownSeries(cfg).forEach((series, i) => {
+      const line = series === main ? zoneLineColor(color, this.zones(), this.theme()) : withAlpha(color, 0.55);
+      Object.assign(this.lineChartData.datasets[i], {
+        ...lineStyle(cfg, series),
+        borderColor: line,
+        backgroundColor: gradientFill(color, { curve: 0.5, edge: 0.02 }),
+        // One colour while the points are hidden: Chart.js would resolve the other for each of them.
+        pointBackgroundColor: cfg.showDataPoints ? line : color,
+        pointBorderColor: color
+      });
     });
   }
 
   private startStreaming(): void {
     if (!this.config().datachartPath) return;
     this.dsServiceSub?.unsubscribe();
-    this.lastPoint = null;
     // A new stream (another path or unit, or the chart built again) starts without a reading until its first point.
-    this.valueText.set('--');
+    this.lastPoint.set(null);
     // Through the data directive: the dataset's staleness reaches the widget's stale indicator.
     this.dsServiceSub = this.streams.observeDataset(this.id(), dsPointOrBatch => {
       if (!this.chart) return;
@@ -453,24 +470,17 @@ export class WidgetDataChartComponent implements OnDestroy {
       return;
     }
 
-    this.lastPoint = point;
-    this.showReading(point, cfg);
-    const average = point.data.lastAverage != null
-      ? this.unitsService.convertToUnit(cfg.convertUnitTo ?? '', point.data.lastAverage)
-      : null;
-    this.lastAverageValue = average != null && Number.isFinite(average) ? average : null;
+    this.lastPoint.set(point);
+    this.lastAverageValue = this.inUnit(point.data.lastAverage);
 
     const line = (this.chart.options.plugins as unknown as AnnPlugin).annotation?.annotations?.['averageLine'];
     if (line) Object.assign(line, this.averageShown(cfg));
   }
 
-  /** Shows a point's reading in the header: that of the main series. */
-  private showReading(point: IDatasetServiceDatapoint, cfg: DataChartConfig): void {
-    const reading = mainSeries(cfg) === 'average' ? (point.data.sma ?? point.data.value) : point.data.value;
-    const converted = this.unitsService.convertToUnit(cfg.convertUnitTo ?? '', reading);
-    if (converted != null && Number.isFinite(converted)) {
-      this.valueText.set(formatNumber(converted, cfg.numDecimal ?? 1));
-    }
+  /** A value of the dataset in the unit of the chart, null when it gives no number. */
+  private inUnit(value: number | null | undefined): number | null {
+    const converted = value == null ? null : this.unitsService.convertToUnit(this.config().convertUnitTo ?? '', value);
+    return converted != null && Number.isFinite(converted) ? converted : null;
   }
 
   private transformDatasetRows(rows: IDatasetServiceDatapoint[], series: Series): IDataSetRow[] {

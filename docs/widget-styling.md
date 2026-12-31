@@ -29,7 +29,7 @@ Paths are from `src/app/widget-kit/`, here and in the rest of the page, unless t
 | A round gauge | `<svg-dial-gauge>`, with a `reading()` |
 | A compass | `<svg-compass-dial>`, with a `reading()` |
 | The range and ticks of a gauge's scale | `adjustLinearScaleAndMajorTicks()` in `gauges/data-scales.util.ts` |
-| The zones on a scale of the widget's own | `zoneHighlights()` in `gauges/zones-highlight.util.ts` |
+| The zones on a scale of the widget's own | `zoneHighlights()` in `gauges/zones-highlight.util.ts`; on a canvas, `zonesOnScale()` with `zoneThemeColor()` |
 | A small history chart under a reading | `<minichart>` |
 | A fill that fades under a chart's line | `gradientFill()` in `charts/gradient-fill.ts` |
 | A dot on the current value of a streaming chart | `drawCurrentPoint()` in `charts/current-point.ts`: a contrast dot in a halo of the line's colour |

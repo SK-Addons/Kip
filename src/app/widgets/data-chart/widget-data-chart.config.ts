@@ -5,6 +5,7 @@ import { DECIMAL_PLACES } from '../../widget-kit/options/common-options';
 export const DEFAULT_CONFIG = {
   title: 'Data Chart',
   color: 'contrast',
+  ignoreZones: false,
   filterSelfPaths: true,
   datachartPath: null as string | null,
   datachartSource: null as string | null,

@@ -1,7 +1,7 @@
 @if (hasPath()) {
   <widget-layout [titleText]="showTitle() ? title() : ''" [color]="colorRole()">
     <span widgetHeaderEnd class="reading" [style.--reading-em]="readingEm()">
-      <span class="value">{{ valueText() }}</span>
+      <span class="value" [style.color]="readingColor()">{{ valueText() }}</span>
       @if (unitText()) {
         <span [class.kip-degree]="unitText() === '°'" [class.kip-unit]="unitText() !== '°'">{{ unitText() }}</span>
       }

@@ -56,6 +56,25 @@ export function zoneColorVar(state: TState | null | undefined): string | null {
 }
 
 /**
+ * The colour of a zone state in the theme, for a canvas: it does not read CSS variables. Elsewhere, `zoneColorVar()`.
+ *
+ * @param state The Signal K state.
+ * @param theme The colours of the theme.
+ * @returns The colour, or null for a state with no colour of its own (normal, none).
+ * @example ctx.fillStyle = zoneThemeColor(States.Alarm, theme) ?? 'transparent';
+ */
+export function zoneThemeColor(state: TState | null | undefined, theme: ITheme): string | null {
+  const colors: Partial<Record<TState, string>> = {
+    [States.Nominal]: theme.zoneNominal,
+    [States.Alert]: theme.zoneAlert,
+    [States.Warn]: theme.zoneWarn,
+    [States.Alarm]: theme.zoneAlarm,
+    [States.Emergency]: theme.zoneEmergency
+  };
+  return (state && colors[state]) || null;
+}
+
+/**
  * The CSS variable of a widget colour. Follows the theme (light, dark, red night mode) by itself, without
  * reading it in the component.
  *
