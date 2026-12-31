@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { UnitsService } from '../../../core/data/units.service';
 import { fakeNotification, NOTIFICATION_STATUS, type FakeNotification } from '../../../../test-helpers/notification.test-helper';
+import { formatNumber as n } from '../../../widget-kit/text/number-format.util';
 import { alarmFacts, joinedFacts } from './notification-facts';
 import { formatTime } from './notification-format';
 
@@ -25,7 +26,7 @@ describe('facts of a notification (NT-4)', () => {
 
   it('shows the position on two lines, then the data as they come: numbers and short texts only, eight at most', () => {
     expect(joined({ position: { latitude: 45.465, longitude: -73.502 }, data: { source: 'ais', cpa: 111.4567, count: 3, list: [1], long: 'x'.repeat(25), object: {} } })).toEqual([
-      ['Raised at', "45° 27.90' N\n073° 30.12' W"], ['Source', 'ais'], ['Cpa', '111.46'], ['Count', '3']
+      ['Raised at', "45° 27.90' N\n073° 30.12' W"], ['Source', 'ais'], ['Cpa', n(111.46, 2)], ['Count', '3']
     ]);
     expect(joined({ data: Object.fromEntries(Array.from({ length: 10 }, (_, index) => [`n${index}`, index])) })).toHaveLength(8);
     expect(joined({})).toEqual([]);

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
+import { elementText } from '../../../test-helpers/element-text';
 import { WidgetAcComponent } from './widget-ac.component';
 import { PATHS } from './widget-ac.config';
 import type { IPathUpdateWithPath } from '../../core/data/data.service';
@@ -65,8 +66,6 @@ describe('WidgetAcComponent', () => {
     fixture.detectChanges();
   };
   const host = () => fixture.nativeElement as HTMLElement;
-  /** Without the spaces around, nor the non-breaking ones. */
-  const text = (element: Element | null | undefined) => element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const push = (...updates: IPathUpdateWithPath[]) => {
     updates.forEach(item => live.next(item));
     fixture.detectChanges();
@@ -75,18 +74,18 @@ describe('WidgetAcComponent', () => {
     .map(part => part.className.split(' ').find(name => !name.startsWith('kip-')) ?? part.localName);
   /** The rows as shown, by name. */
   const rows = () => [...host().querySelectorAll('.erow')].map(row => ({
-    name: text(row.querySelector('.name')),
-    state: text(row.querySelector('.chip')),
-    power: text(row.querySelector('.big')),
+    name: elementText(row.querySelector('.name')),
+    state: elementText(row.querySelector('.chip')),
+    power: elementText(row.querySelector('.big')),
     powerColor: row.querySelector<HTMLElement>('.big')!.style.color,
-    side: text(row.querySelector('.side')),
-    details: text(row.querySelector('widget-details')),
+    side: elementText(row.querySelector('.side')),
+    details: elementText(row.querySelector('widget-details')),
     fills: [...row.querySelectorAll<HTMLElement>('level-bar i')].map(fill => Number.parseFloat(fill.style.width)),
     barColor: row.querySelector<HTMLElement>('level-bar i')!.style.background,
     bands: [...row.querySelectorAll<HTMLElement>('level-bar b')].map(band => [Number.parseFloat(band.style.left), Number.parseFloat(band.style.width)]),
     phases: [...row.querySelectorAll('.phase-label')].map(label => {
       const [voltage, current] = [label.nextElementSibling?.nextElementSibling, label.nextElementSibling?.nextElementSibling?.nextElementSibling];
-      return [text(label), text(voltage), text(current)];
+      return [elementText(label), elementText(voltage), elementText(current)];
     }),
     off: row.classList.contains('off'),
     masked: row.classList.contains('kip-stale-mask') ? ['erow'] : masked(row)
@@ -243,12 +242,12 @@ describe('WidgetAcComponent', () => {
     meta[`${SHORE}.phase.A.current`] = { displayScale: { lower: 0, upper: 16 } };
     options.acLayout = 'cards';
     await create(boat);
-    expect([...host().querySelectorAll('.arc-text')].map(text)).toEqual([`${n(5.62, 2)}kW3 phase`, `${n(14.1, 1)}Aof 16 A`]);
-    expect([...host().querySelectorAll('widget-details')].map(text)).toEqual([`230V · ${n(50.1, 1)}Hz`, `${n(3.24, 2)}kW · 229V · ${n(50, 1)}Hz`]);
+    expect([...host().querySelectorAll('.arc-text')].map(elementText)).toEqual([`${n(5.62, 2)}kW3 phase`, `${n(14.1, 1)}Aof 16 A`]);
+    expect([...host().querySelectorAll('widget-details')].map(elementText)).toEqual([`230V · ${n(50.1, 1)}Hz`, `${n(3.24, 2)}kW · 229V · ${n(50, 1)}Hz`]);
     TestBed.resetTestingModule();
     options.acLayout = 'compact';
     await create(boat);
-    expect([...host().querySelectorAll('.strip-row .side')].map(text)).toEqual([`${n(50.1, 1)}Hz`, `${n(14.1, 1)} / 16 A`]);
+    expect([...host().querySelectorAll('.strip-row .side')].map(elementText)).toEqual([`${n(50.1, 1)}Hz`, `${n(14.1, 1)} / 16 A`]);
   });
 
   describe('stale data', () => {
@@ -276,7 +275,7 @@ describe('WidgetAcComponent', () => {
       await create([...PHASES, update(`${GEN}.total.realPower`, 3000)]);
       push(staleUpdate(`${GEN}.phase.B.current`, 1), staleUpdate(`${GEN}.phase.B.lineNeutralVoltage`, 230));
       expect(masked()).toEqual(['arc-dial', 'widget-value']);
-      expect(text(host().querySelector('widget-value.kip-stale-mask'))).toBe('230V');
+      expect(elementText(host().querySelector('widget-value.kip-stale-mask'))).toBe('230V');
     });
 
     it.each(['rows', 'cards', 'compact'])('shows one mask on a source whose readings are all stale (%s)', async layout => {

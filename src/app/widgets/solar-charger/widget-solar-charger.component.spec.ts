@@ -9,6 +9,7 @@ import { States, type TState } from '../../core/interfaces/signalk-interfaces';
 import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
+import { elementText } from '../../../test-helpers/element-text';
 import { WidgetSolarChargerComponent } from './widget-solar-charger.component';
 
 const ROOT = 'self.electrical.solar';
@@ -28,10 +29,9 @@ describe('WidgetSolarChargerComponent', () => {
 
   const host = () => fixture.nativeElement as HTMLElement;
   /** The text of each element, without the spaces around it. */
-  const texts = (selector: string) => [...host().querySelectorAll(selector)].map(element => element.textContent?.replace(/\s+/g, ' ').trim());
+  const texts = (selector: string) => [...host().querySelectorAll(selector)].map(elementText);
   const one = (value: number) => formatNumber(value, 1);
-  /** Its separator as `texts()` gives it: a space of some kind in many languages. */
-  const whole = (value: number) => formatNumber(value, 0).replace(/\s/g, ' ');
+  const whole = (value: number) => formatNumber(value, 0);
 
   beforeEach(() => options.set({}));
 

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AisVessel, OwnShipState } from '../../../../core/data/ais-processing.service';
 import { UnitsService } from '../../../../core/data/units.service';
+import { formatNumber as n } from '../../../../widget-kit/text/number-format.util';
 import { vesselFacts } from './vessel-facts';
 
 const HERON = 'vessels.urn:mrn:imo:mmsi:316000002';
@@ -21,7 +22,7 @@ describe('vesselFacts (NT-4)', () => {
 
   it('says all that was received, in its order', () => {
     expect(facts(heron)).toEqual([
-      'Bearing: 000°, 1.4 nm', 'Course: 045°, 3.0 kn', 'State: At anchor', 'Type: 11 m, Pleasure', 'Call sign: VE4GHJ', 'MMSI: 316 000 002', 'Received: 25 s ago'
+      `Bearing: 000°, ${n(1.4, 1)} nm`, `Course: 045°, ${n(3, 1)} kn`, 'State: At anchor', 'Type: 11 m, Pleasure', 'Call sign: VE4GHJ', 'MMSI: 316 000 002', 'Received: 25 s ago'
     ]);
   });
 
@@ -29,7 +30,7 @@ describe('vesselFacts (NT-4)', () => {
     expect(facts(undefined)).toEqual([]);
     expect(facts({
       ...heron, name: undefined, callsign: undefined, courseOverGroundTrue: undefined, navState: 'default', design: undefined, lastPositionAt: NOW - 180_000
-    })).toEqual(['Bearing: 000°, 1.4 nm', 'Speed: 3.0 kn', 'Received: 3 min ago']);
+    })).toEqual([`Bearing: 000°, ${n(1.4, 1)} nm`, `Speed: ${n(3, 1)} kn`, 'Received: 3 min ago']);
   });
 
   it('gives no bearing from a position of ours that is no longer current', () => {

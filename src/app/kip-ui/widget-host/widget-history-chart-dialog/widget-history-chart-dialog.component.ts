@@ -18,6 +18,7 @@ import {
   transformDualAxisMetricValue
 } from './electrical-history-chart.contract';
 import { ThemeService, ITheme } from '../../../core/theme/theme.service';
+import { formatNumber } from '../../../widget-kit/text/number-format.util';
 import { UnitsService } from '../../../core/data/units.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
 import { historyPath } from '../../../core/contracts/kip-series-contract';
@@ -521,7 +522,7 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
         ...(axisConfig.max != null ? { max: axisConfig.max } : {}),
         ticks: {
           color: this.theme().contrastDim,
-          callback: (value: unknown) => this.formatAxisTick(value, axisConfig.tickSuffix)
+          callback: (value: number | string) => this.formatAxisTick(Number(value), axisConfig.tickSuffix)
         },
         grid: {
           color: this.theme().contrastDimmer,
@@ -544,12 +545,9 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
     return metric ?? null;
   }
 
-  private formatAxisTick(value: unknown, unit: string): string {
-    if (unit === '%') {
-      return `${value}%`;
-    }
-
-    return `${value} ${unit}`;
+  private formatAxisTick(value: number, unit: string): string {
+    const text = formatNumber(value, 6, { trim: true });
+    return unit === '%' ? `${text}%` : `${text} ${unit}`;
   }
 
   private buildLegendLabels(chart: Chart): LegendItem[] {

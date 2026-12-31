@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
+import { elementText } from '../../../test-helpers/element-text';
 import { WidgetChargerComponent } from './widget-charger.component';
 import { PATHS } from './widget-charger.config';
 import { IPathUpdateWithPath, FRESH_STALENESS } from '../../core/data/data.service';
@@ -74,7 +75,7 @@ describe('WidgetChargerComponent', () => {
 
   const host = () => fixture.nativeElement as HTMLElement;
   /** The text of each element, without the spaces around it. */
-  const texts = (selector: string) => [...host().querySelectorAll(selector)].map(element => element.textContent?.replace(/\s+/g, ' ').trim());
+  const texts = (selector: string) => [...host().querySelectorAll(selector)].map(elementText);
   const push = (...updates: IPathUpdateWithPath[]) => {
     updates.forEach(update => liveSubject.next(update));
     fixture.detectChanges();
@@ -178,7 +179,7 @@ describe('WidgetChargerComponent', () => {
   });
 
   describe('stale data', () => {
-    const masked = () => [...host().querySelectorAll('.kip-stale-mask')].map(element => element.textContent?.replace(/\s+/g, ' ').trim());
+    const masked = () => texts('.kip-stale-mask');
 
     it.each([['rows', '.erow'], ['cards', '.ecard']])('%s: masks each stale reading, then the charger when all are', async (chargerLayout, container) => {
       await setup([

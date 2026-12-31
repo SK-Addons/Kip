@@ -36,7 +36,7 @@ export class WidgetPositionComponent {
   protected readonly candidates = computed(() => [[coordinateText(this.latitude(), 7), coordinateText(this.longitude(), 6)]]);
 }
 
-/** A coordinate in decimal degrees, or as the unit writes it (`48° 51.4' N`). */
+/** A coordinate in decimal degrees, with a point in every language, or as the unit writes it (`48° 51.40' N`). */
 function coordinateText({ value, unit }: Reading, decimals: number): string {
-  return readingText(value, decimals) + (typeof value === 'number' ? unit : '');
+  return typeof value === 'number' ? value.toFixed(decimals) + unit : readingText(value, decimals);
 }

@@ -7,6 +7,7 @@ import { SignalKTrafficService, TRAFFIC_KINDS, type TTrafficKind } from '../../.
 import { type ITheme, ThemeService } from '../../../../../core/theme/theme.service';
 import { currentPoint } from '../../../../../widget-kit/charts/current-point';
 import { gradientFill, withAlpha } from '../../../../../widget-kit/charts/gradient-fill';
+import { formatNumber } from '../../../../../widget-kit/text/number-format.util';
 import { fillBetween } from './layer-gradient';
 
 interface IPoint { x: number, y: number }
@@ -21,14 +22,14 @@ const kilobits = (size: number): number => size * 8 / 1000;
 function rate(size: number): { value: string, unit: string } {
   const kbits = kilobits(size);
   return kbits >= 1000
-    ? { value: (kbits / 1000).toFixed(1), unit: 'Mbit/s' }
-    : { value: kbits.toFixed(kbits > 0 && kbits < 10 ? 1 : 0), unit: 'kbit/s' };
+    ? { value: formatNumber(kbits / 1000, 1), unit: 'Mbit/s' }
+    : { value: formatNumber(kbits, kbits > 0 && kbits < 10 ? 1 : 0), unit: 'kbit/s' };
 }
 
 /** The label under a line of the chart's grid, in the unit of the top one. The bottom one is empty. */
 function gridLabel(kbits: number, top: number): string {
   if (!kbits) return '';
-  return top >= 1000 ? `${kbits / 1000} Mbit/s` : `${kbits} kbit/s`;
+  return top >= 1000 ? `${formatNumber(kbits / 1000, 3, { trim: true })} Mbit/s` : `${formatNumber(kbits, 3, { trim: true })} kbit/s`;
 }
 
 const WINDOW_MS = 60_000;

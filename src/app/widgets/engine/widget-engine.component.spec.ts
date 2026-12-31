@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Subject } from 'rxjs';
+import { elementText } from '../../../test-helpers/element-text';
 import { ENGINE_ICONS } from './engine-icons';
 import { WidgetEngineComponent } from './widget-engine.component';
 import { PATHS } from './widget-engine.config';
@@ -94,7 +95,7 @@ describe('WidgetEngineComponent', () => {
     updates.forEach(item => live.next(item));
     fixture.detectChanges();
   };
-  const texts = (selector: string) => [...host().querySelectorAll(selector)].map(element => element.textContent?.replace(/\s+/g, ' ').trim());
+  const texts = (selector: string) => [...host().querySelectorAll(selector)].map(elementText);
   const dials = () => fixture.debugElement.queryAll(By.directive(SvgDialGaugeComponent)).map(element => element.componentInstance as SvgDialGaugeComponent);
   const dial = (label: string) => dials().find(shown => shown.label() === label)!;
   const tach = () => dial('RPM × 1000');

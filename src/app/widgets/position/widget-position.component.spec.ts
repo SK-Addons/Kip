@@ -1,7 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { formatNumber } from '../../widget-kit/text/number-format.util';
 import type { Reading } from '../../widget-kit/runtime/widget-reading';
 import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
 import { resolvedConfig } from '../../core/widget/widget-paths';
@@ -45,9 +44,9 @@ describe('WidgetPositionComponent', () => {
     expect(lines()).toEqual(["48° 51.4' N", "2° 21.1' E"]);
   });
 
-  it('writes decimal degrees as the browser does', () => {
+  it('writes decimal degrees with a point, whatever the language of the browser', () => {
     show({ value: 48.8566, unit: '°' }, { value: -2.3522, unit: '°' });
-    expect(lines()).toEqual([`${formatNumber(48.8566, 7)}°`, `${formatNumber(-2.3522, 6)}°`]);
+    expect(lines()).toEqual(['48.8566000°', '-2.352200°']);
   });
 
   it('is masked as a whole, with its last values, once one of them is stale', () => {
