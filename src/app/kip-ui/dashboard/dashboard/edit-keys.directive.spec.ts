@@ -121,12 +121,50 @@ describe('EditKeysDirective', () => {
     expect(tabStops()).toEqual(['right']);
   });
 
-  it('shows the first one when the edit starts, until the focus leaves it', () => {
-    const shown = () => Array.from(grid.querySelectorAll('.kip-edit-start')).map(({ id }) => id);
-    edit();
-    expect(shown()).toEqual(['group']);
-    press('Tab');
-    expect(shown()).toEqual([]);
+  describe('shows the one in use, alone', () => {
+    const shown = () => Array.from(grid.querySelectorAll('.kip-edit-current')).map(({ id }) => id);
+    const pressOn = (target: Element, pointerType: string) =>
+      target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType }));
+
+    it('from the start of the edit, then the one that Tab reaches, and none once Tab leaves for the buttons', () => {
+      edit();
+      expect(shown()).toEqual(['group']);
+      press('Tab');
+      expect(shown()).toEqual(['first']);
+      while (press('Tab').defaultPrevented);
+      expect(shown()).toEqual([]);
+    });
+
+    it('takes the focus with the mouse as soon as a corner that resizes it is pressed, and keeps it', () => {
+      edit();
+      const corner = items[1].appendChild(document.createElement('span'));
+      corner.addEventListener('mousedown', event => event.stopPropagation()); // as gridstack
+      pressOn(corner, 'mouse');
+      corner.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      expect(focused()).toBe('right');
+      expect(shown()).toEqual(['right']);
+    });
+
+    it('with a finger too, without the focus, and still when a menu takes the focus', () => {
+      touch.set(true);
+      edit();
+      expect(shown()).toEqual([]);
+      pressOn(items[1], 'touch');
+      expect(document.activeElement).toBe(document.body);
+      (fixture.nativeElement.querySelector('#save') as HTMLElement).focus();
+      expect(shown()).toEqual(['right']);
+      expect(keys.current).toBe(items[1]);
+    });
+
+    it('none after a press beside them, nor once the edit ends', () => {
+      edit();
+      pressOn(grid, 'mouse');
+      expect(shown()).toEqual([]);
+      expect(document.activeElement).toBe(document.body);
+      pressOn(items[1], 'mouse');
+      edit(false);
+      expect(shown()).toEqual([]);
+    });
   });
 
   it('asks for the options with Enter and the menu with Space, once per press', () => {

@@ -449,15 +449,13 @@ $small: 2.5 * $handle-area + 2 * $cell-margin;
   }
 }
 
-/* A widget that has the keyboard focus, as a held one; a click or a touch does not show it. The first one shows it when the
-   edit starts, however it was asked for (`kip-edit-start`, EditKeysDirective): it is the one the keys act on. */
+/* The one in use, as a held one: pressed last, or reached with the keyboard (`kip-edit-current`, EditKeysDirective). One at a
+   time: it is the one the keys act on. */
 .grid-stack-item:focus {
   outline: none;
 }
 
-.grid-stack-item.kip-handles-out,
-.grid-stack-item.kip-edit-start:focus,
-.grid-stack-item:focus-visible {
+.grid-stack-item.kip-edit-current {
   @include held-outline;
 }
 
