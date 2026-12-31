@@ -71,6 +71,18 @@ describe('ToastService', () => {
         expect(ref).toBeTruthy();
     });
 
+    it('shows the state of KIP itself in the middle of the screen, and the other toasts at the top', () => {
+        const centered = () => vi.mocked(snackBar.openFromComponent).mock.lastCall![1].panelClass === 'kip-toast-centered';
+
+        service.show('Saved', 1000);
+        expect(centered()).toBe(false);
+        service.announce('Access removed', 'issue');
+        expect(centered()).toBe(true);
+        service.dismiss();
+        service.pin('Connection lost', 'disconnected');
+        expect(centered()).toBe(true);
+    });
+
     describe('pinned message', () => {
         it('stays until KIP unpins it', () => {
             service.pin('Touch the screen', 'issue');

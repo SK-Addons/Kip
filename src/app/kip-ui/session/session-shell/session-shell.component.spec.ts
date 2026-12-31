@@ -47,11 +47,11 @@ describe('SessionShellComponent', () => {
 
   it.each([[true, 1], [false, 0]] as const)('E6 tells that the device access ended, where no sign-in did (%s)', (ended, toasts) => {
     vi.spyOn(TestBed.inject(AuthenticationService), 'consumeDeviceAccessEnded').mockReturnValue(ended);
-    const show = vi.spyOn(TestBed.inject(ToastService), 'show').mockImplementation(() => undefined as never);
+    const announce = vi.spyOn(TestBed.inject(ToastService), 'announce').mockImplementation(() => undefined as never);
 
     TestBed.createComponent(SessionShellComponent).detectChanges();
 
-    expect(show.mock.calls.filter(call => call[3] === 'issue')).toHaveLength(toasts);
+    expect(announce).toHaveBeenCalledTimes(toasts);
   });
 
   it('takes the floating button away when the session ends', () => {

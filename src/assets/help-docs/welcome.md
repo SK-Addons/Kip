@@ -69,7 +69,7 @@ To let the device dim and lock the screen as usual, turn off **Keep the screen o
 **For the best experience**, open KIP from the Home Screen, with Signal K served over HTTPS. The browser then gives KIP its full support: the screen stays on reliably, and KIP takes it back by itself when you return from another app. Over plain HTTP, or in a browser tab, KIP uses workarounds that work on most devices but stay limited.
 
 Good to know:
-- Browsers require a tap or click to play sounds and keep the screen on. On mobile devices, a message says so when KIP starts: close it, or tap anywhere in KIP.
+- Browsers require a tap or click to play sounds and keep the screen on. On mobile devices, a message says so when KIP starts: tap anywhere in KIP.
 - On iPhone and iPad, it needs iOS 16.4 or later in Safari, and iOS 18.4 or later from the Home Screen.
 - The device may still let the screen sleep on a low battery or in Low Power Mode.
 - If the screen still locks, set the device's own auto-lock to "Never" (iOS: Settings > Display & Brightness > Auto-Lock).

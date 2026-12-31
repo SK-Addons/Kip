@@ -67,7 +67,7 @@ export class SessionShellComponent {
 
     // Where no sign-in showed to tell it (E6).
     if (inject(AuthenticationService).consumeDeviceAccessEnded()) {
-      inject(ToastService).show('This display\'s device access was removed or has expired. Request it again in Options › Connection, or sign in.', 0, false, 'issue');
+      inject(ToastService).announce('This display\'s device access was removed or has expired. Request it again in Options › Connection, or sign in.', 'issue');
     }
 
     // The whole configuration replaced while KIP shows it (another profile opened or uploaded, the demo, an upgrade): it opens on its first

@@ -275,6 +275,11 @@ html {
   ));
 }
 
+// A toast in the middle of the screen (`ToastService`).
+.cdk-overlay-pane:has(> .kip-toast-centered) {
+  align-self: center;
+}
+
 // Unit symbol after a value, in HTML or SVG: put it inside the value's element (or beside it, in an
 // element with the value's font size), so its size follows the value's. One tone lower than the
 // widget colour: the widget host sets --kip-unit-color; a part of a widget with its own colour sets

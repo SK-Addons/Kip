@@ -16,7 +16,7 @@
       </div>
     }
   </div>
-  @if (!hasAction()) {
+  @if (closable()) {
     <div class="toast-body" matSnackBarActions>
       <button matIconButton matSnackBarAction class="toast-close" aria-label="Dismiss notification" (click)="dismiss()">
         <mat-icon>close</mat-icon>
