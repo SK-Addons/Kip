@@ -1,26 +1,20 @@
-<section class="toast" [attr.data-severity]="severity()">
-  @if (severity() !== "message") {
-    <mat-icon class="icon">{{ icon() }}</mat-icon>
-  }
-  <div class="toast-body">
-     @if (severity() !== "message") {
-      <div class="toast-title">{{ title() }}</div>
-     }
-    <div matSnackBarLabel>{{ message() }}</div>
-    @if (hasAction()) {
-      <div class="button-group">
+<section class="toast" [attr.data-severity]="data.severity">
+  <mat-icon class="icon" [svgIcon]="'toast-' + data.severity" aria-hidden="true" />
+  <div class="body">
+    <div class="title">{{ title }}</div>
+    <div class="message">{{ message() }}</div>
+    @if (data.action) {
+      <div class="actions">
         <button matButton="tonal" matSnackBarAction (click)="onActionClick()">{{ data.action }}</button>
-        @if (!data.acknowledgeOnly) {
+        @if (data.cancellable) {
           <button matButton="tonal" matSnackBarAction (click)="dismiss()">Cancel</button>
         }
       </div>
     }
   </div>
-  @if (closable()) {
-    <div class="toast-body" matSnackBarActions>
-      <button matIconButton matSnackBarAction class="toast-close" aria-label="Dismiss notification" (click)="dismiss()">
-        <mat-icon>close</mat-icon>
-      </button>
-    </div>
+  @if (closable) {
+    <button matIconButton matSnackBarAction class="close" aria-label="Dismiss notification" (click)="dismiss()">
+      <mat-icon>close</mat-icon>
+    </button>
   }
 </section>

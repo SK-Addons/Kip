@@ -1,104 +1,165 @@
 import { Injectable, inject } from '@angular/core';
 import { MatSnackBar, MatSnackBarRef } from '@angular/material/snack-bar';
+import { firstValueFrom } from 'rxjs';
 import { SoundService } from '../platform/sound.service';
 import { ToastSnackbarComponent, type ToastSeverity, type ToastSnackbarData } from '../../kip-ui/shared/toast-snackbar/toast-snackbar.component';
 
 /** Volume of the toast sound, from 0 to 1. */
 const TOAST_VOLUME = 0.3;
 
-/** Puts a toast in the middle of the screen (styles.scss): Material only knows the top and the bottom. */
-const CENTERED_CLASS = 'kip-toast-centered';
+/** How long a toast stays, in milliseconds. */
+const BRIEF = 3000;
+const TIME_TO_UNDO = 5000;
+const UNTIL_CLOSED = 0;
 
-/** Where a toast shows: at the top, or in the middle for the state of KIP itself. */
-type ToastPlace = 'top' | 'center';
+/** How many errors wait for the user to close them: the latest ones. */
+const MAX_UNREAD_ERRORS = 3;
+
+/** Puts a toast lower than Material's top (styles.scss), for the state of KIP itself. */
+const STATE_CLASS = 'kip-toast-state';
 
 /** A message that stays until KIP unpins it. */
 export type PinnedToast = Required<Pick<ToastSnackbarData, 'message' | 'severity' | 'closable'>>;
 
+type ToastRef = MatSnackBarRef<ToastSnackbarComponent>;
+
+/**
+ * Every short message of KIP. The method says what kind of message it is, and the kind decides how long it stays,
+ * whether it plays a sound (which the user can mute) and where it shows:
+ *
+ * - `error()`: refused or lost. Until closed, with a sound; those the user has not closed come back, the three latest at most,
+ *   after the toasts that covered them.
+ * - `warning()`: nothing is lost, KIP keeps the change or tries again, or something needs the user. Until closed, with a sound.
+ * - `completed()`: an action of the user is done, told by the UI that started it. Brief, silent. The error it covers is settled.
+ * - `copied()`: the same look, for a copy to the clipboard, which settles no error.
+ * - `info()`: everything else. Brief, silent.
+ * - `undo()` and `ask()`: the toasts with a button.
+ * - `announce()` and `pin()`: the state of KIP itself, while the user did nothing. Lower on the screen than the others.
+ *
+ * One toast is shown at a time, and a new one replaces it.
+ *
+ * The text says what happened, then what to do, for someone aboard who does not know the software: no product name
+ * (KIP, Signal K), "the server" only when the user has something to do there, no technical detail.
+ */
 @Injectable({ providedIn: 'root' })
 export class ToastService {
   private readonly snackBar = inject(MatSnackBar);
   private readonly sound = inject(SoundService);
   /** The message that stays until KIP unpins it, and its toast while it is shown. */
   private pinned: PinnedToast | null = null;
-  private pinnedRef: MatSnackBarRef<ToastSnackbarComponent> | null = null;
-  /** The toast shown: one toast is shown at a time, and a new one replaces it. */
-  private current: MatSnackBarRef<ToastSnackbarComponent> | null = null;
+  private pinnedRef: ToastRef | null = null;
+  /** The errors the user has not closed, the latest last: the one shown, and those covered by another toast. At most `MAX_UNREAD_ERRORS`. */
+  private unreadErrors: string[] = [];
+  /** The toast shown, and its error if it is one. */
+  private current: ToastRef | null = null;
+  private currentError: string | null = null;
 
   /**
-   * Display a Material snackbar (fire-and-forget) and return its reference.
+   * Something was refused or lost. The same error is not shown twice while it is on the screen.
    *
-   * @param message Text to be displayed.
-   * @param duration Display duration in milliseconds before automatic dismissal.
-   * Duration value of 0 is indefinite or until user clicks the action button.
-   * Defaults to 1500 if no value is provided.
-   * @param silent A boolean that defines if the notification should make no sound (an app sound, which the user can
-   * mute). Defaults true.
-   * @param severity Severity styling for the snackbar. Defaults to 'message'
-   * - 'message': no icon or title
-   * - 'feedback': blue feedback icon and Feedback title
-   * - 'issue': yellow issue icon and Issue title, for a change KIP still keeps or tries again
-   * - 'problem': red problem icon and Failed title, for a change refused or lost
-   * - 'confirmation': green check list icon and Confirmation title, for a user action that is done (shown by the UI
-   *   that started it)
-   * - 'disconnected': red signal-disconnected icon and Connection lost title, for a lost connection to Signal K
-   * @param action Optional label for the snackbar action button. When omitted, no action button is displayed.
-   * @returns MatSnackBarRef you can use to dismiss, subscribe to `onAction()` and handle lifecycle events.
-   *
-   * @example
-   * this.toastService.show('Configuration saved', 1000, true, 'confirmation');
-   *
-   * @example
-   * this.toastService.show('Plugin disabled', 0, true, 'issue', 'Enable Plugin');
+   * @param message Text to be displayed, in plain words: technical details go to the console.
+   * @example this.toast.error('The options could not be loaded. Try again.');
    */
-  public show(message: string, duration = 1500, silent = true, severity: ToastSeverity = 'message', action?: string): MatSnackBarRef<ToastSnackbarComponent> {
-    return this.display({ message, action, severity }, duration, silent);
+  public error(message: string): void {
+    if (this.currentError === message) return;
+    this.unreadErrors = [...this.unreadErrors.filter(unread => unread !== message), message].slice(-MAX_UNREAD_ERRORS);
+    this.openError(message);
+    this.playSound();
   }
 
   /**
-   * Shows in the middle of the screen, until closed, what happened to KIP itself while the user did nothing. For the result
-   * of an action, or what comes up while the user works on a dashboard, `show()`: it stays out of the way, at the top.
+   * Nothing is lost, but the user should know, or has something to do.
    *
    * @param message Text to be displayed.
-   * @param severity Severity styling, as for `show()`.
-   * @returns MatSnackBarRef, as for `show()`.
-   * @example this.toast.announce('This device\'s access was removed.', 'issue');
+   * @returns The toast, to close it once it is no longer true.
+   * @example const notice = this.toast.warning('Changes not saved yet: the server cannot be reached. Trying again…');
    */
-  public announce(message: string, severity: ToastSeverity): MatSnackBarRef<ToastSnackbarComponent> {
-    return this.display({ message, severity }, 0, false, 'center');
-  }
-
-  /** Opens a toast, and plays the notification sound unless silent. */
-  private display(data: ToastSnackbarData, duration: number, silent: boolean, place: ToastPlace = 'top'): MatSnackBarRef<ToastSnackbarComponent> {
-    const ref = this.open(data, duration, place);
-    if (!silent) this.sound.play('notification', TOAST_VOLUME);
+  public warning(message: string): ToastRef {
+    const ref = this.open({ message, severity: 'warning' }, UNTIL_CLOSED);
+    this.playSound();
     return ref;
   }
 
   /**
-   * Shows a message the user only acknowledges: one OK button, no Cancel. It stays until closed.
+   * An action of the user is done. The error on the screen does not come back: the user tried again, and it worked.
    *
    * @param message Text to be displayed.
-   * @param severity Severity styling, as for `show()`. Defaults to 'problem'.
-   * @returns MatSnackBarRef, as for `show()`.
-   * @example this.toast.acknowledge('Ask an administrator to enable the plugin.');
+   * @example this.toast.completed('Connection settings reset.');
    */
-  public acknowledge(message: string, severity: ToastSeverity = 'problem'): MatSnackBarRef<ToastSnackbarComponent> {
-    return this.display({ message, severity, action: 'OK', acknowledgeOnly: true }, 0, false);
+  public completed(message: string): void {
+    this.unreadErrors = this.unreadErrors.filter(unread => unread !== this.currentError);
+    this.copied(message);
   }
 
   /**
-   * Shows a message in the middle of the screen, that stays until `unpin()`. It waits for the toast shown to close, and other toasts show over it,
-   * then it comes back, unless the user closed it. A second call replaces the message.
+   * Something is on the clipboard. Unlike after `completed()`, the error it covers comes back: a copy settles nothing.
    *
    * @param message Text to be displayed.
-   * @param severity Severity styling, as for `show()`.
+   * @example this.toast.copied('Path copied.');
+   */
+  public copied(message: string): void {
+    this.open({ message, severity: 'completed' }, BRIEF);
+  }
+
+  /**
+   * Something to know that is neither a problem nor the result of an action.
+   *
+   * @param message Text to be displayed.
+   * @example this.toast.info('This widget has no options.');
+   */
+  public info(message: string): void {
+    this.open({ message, severity: 'info' }, BRIEF);
+  }
+
+  /**
+   * An action is done, and the user can take it back for a moment.
+   *
+   * @param message Text to be displayed.
+   * @returns The toast: `onAction()` tells that the user chose Undo; close it when Undo is no longer possible.
+   * @example this.toast.undo('“Pump” deleted.').onAction().subscribe(() => this.restore(pump));
+   */
+  public undo(message: string): ToastRef {
+    return this.open({ message, severity: 'info', action: 'Undo' }, TIME_TO_UNDO);
+  }
+
+  /**
+   * Asks the user something, with Cancel beside the action. It stays until answered; another toast that replaces it
+   * cancels it.
+   *
+   * @param message The question.
+   * @param action Label of the button that accepts.
+   * @returns True once accepted, false otherwise.
+   * @example if (await this.toast.ask('This needs the Derived Data plugin. Turn it on?', 'OK')) this.enable();
+   */
+  public async ask(message: string, action: string): Promise<boolean> {
+    const ref = this.open({ message, severity: 'question', action, cancellable: true }, UNTIL_CLOSED);
+    this.playSound();
+    return (await firstValueFrom(ref.afterDismissed())).dismissedByAction;
+  }
+
+  /**
+   * Tells, until closed, what happened to KIP itself while the user did nothing.
+   *
+   * @param message Text to be displayed.
+   * @example this.toast.announce('This device no longer has access.');
+   */
+  public announce(message: string): void {
+    this.open({ message, severity: 'warning' }, UNTIL_CLOSED, STATE_CLASS);
+    this.playSound();
+  }
+
+  /**
+   * Shows the state of KIP itself, silently, until `unpin()`. It waits for the toast shown and the unread errors to
+   * close, and other toasts show over it, then it comes back, unless the user closed it. A second call replaces the message.
+   *
+   * @param message Text to be displayed.
+   * @param severity How it looks: its icon, title and colour.
    * @param closable False without a close button: only for a message that any touch takes away.
    *
    * @example
-   * this.toastService.pin('Tap anywhere to turn on sounds.', 'issue', false);
+   * this.toast.pin('Tap anywhere to turn on sounds.', 'info', false);
    */
-  public pin(message: string, severity: ToastSeverity = 'message', closable = true): void {
+  public pin(message: string, severity: ToastSeverity, closable = true): void {
     if (this.pinnedRef && this.pinned?.message === message && this.pinned.severity === severity) return;
     this.pinned = { message, severity, closable };
     if (!this.current || this.current === this.pinnedRef) this.openPinned();
@@ -110,7 +171,7 @@ export class ToastService {
    * @param message Text to be displayed.
    *
    * @example
-   * this.toastService.updatePinned('Retry attempt 2...');
+   * this.toast.updatePinned('Tap anywhere to turn on sounds and keep the screen on.');
    */
   public updatePinned(message: string): void {
     if (!this.pinned) return;
@@ -119,11 +180,13 @@ export class ToastService {
   }
 
   /**
-   * Closes the toast shown, whatever its duration. A pinned message stays, or comes back.
+   * Closes the toast shown and forgets the unread errors. A pinned message stays, or comes back.
    *
-   * @example this.toastService.dismiss();
+   * @example this.toast.dismiss();
    */
   public dismiss(): void {
+    this.unreadErrors = [];
+    this.currentError = null;
     if (this.current !== this.pinnedRef) this.current?.dismiss();
   }
 
@@ -135,25 +198,44 @@ export class ToastService {
     ref?.dismiss();
   }
 
+  private playSound(): void {
+    this.sound.play('notification', TOAST_VOLUME);
+  }
+
+  private openError(message: string): void {
+    const ref = this.open({ message, severity: 'error' }, UNTIL_CLOSED);
+    this.currentError = message;
+    ref.instance.closing.subscribe(() => {
+      this.unreadErrors = this.unreadErrors.filter(unread => unread !== message);
+      if (this.current === ref) this.currentError = null;
+    });
+  }
+
   private openPinned(): void {
     if (!this.pinned) return;
-    const ref = this.open({ ...this.pinned }, 0, 'center');
+    const ref = this.open({ ...this.pinned }, UNTIL_CLOSED, STATE_CLASS);
     this.pinnedRef = ref;
+    ref.instance.closing.subscribe(() => { if (this.pinnedRef === ref) this.pinned = null; }); // it does not come back
     ref.afterDismissed().subscribe(() => { if (this.pinnedRef === ref) this.pinnedRef = null; });
   }
 
-  private open(data: ToastSnackbarData, duration: number, place: ToastPlace): MatSnackBarRef<ToastSnackbarComponent> {
+  private open(data: ToastSnackbarData, duration: number, panelClass?: string): ToastRef {
     this.current = null; // the toast shown closes because it is replaced, not by the user
-    const ref = this.snackBar.openFromComponent(ToastSnackbarComponent, {
-      duration, verticalPosition: 'top', panelClass: place === 'center' ? CENTERED_CLASS : undefined, data
-    });
+    this.currentError = null;
+    const ref = this.snackBar.openFromComponent(ToastSnackbarComponent, { duration, verticalPosition: 'top', panelClass, data });
     this.current = ref;
     ref.afterDismissed().subscribe(() => {
-      if (this.current !== ref) return; // replaced by a newer toast
-      this.current = null;
-      if (ref === this.pinnedRef) this.pinned = null; // closed by the user: it does not come back
-      else this.openPinned(); // the pinned message comes back
+      if (this.current === ref) this.closed(); // otherwise replaced by a newer toast
     });
     return ref;
+  }
+
+  /** The toast shown closed, by the user or in time: what it covered comes back, an unread error first. */
+  private closed(): void {
+    this.current = null;
+    this.currentError = null;
+    const unread = this.unreadErrors.at(-1);
+    if (unread !== undefined) this.openError(unread);
+    else this.openPinned();
   }
 }

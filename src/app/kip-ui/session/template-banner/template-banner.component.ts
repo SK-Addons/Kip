@@ -33,7 +33,7 @@ export class TemplateBannerComponent {
         this.dashboard.activeDashboard.set(0);
         await this.router.navigate(['/options', 'configurations'], { queryParams: { view: 'templates' } });
       } else if (found) {
-        this.toast.show('Your profile could not be loaded. The template is still shown. Select Done to try again.', 0, false, 'problem');
+        this.toast.error('Your profile could not be loaded. Select Done to try again.');
       }
     } finally {
       this.leaving.set(false);

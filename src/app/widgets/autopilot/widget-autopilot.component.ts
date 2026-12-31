@@ -29,6 +29,7 @@ import { SvgAutopilotComponent } from './svg-autopilot/svg-autopilot.component';
 import { SignalkRequestsService, skRequest } from '../../core/signalk/signalk-requests.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { IV1CommandDefinition, V1CommandsMap, TApMode } from './autopilot.interfaces';
+import { ToastService } from '../../core/ui/toast.service';
 import { AutopilotApiClientService, steeringModes } from '../../core/signalk/autopilot-api-client.service';
 import type { ISkHttpResult } from '../../core/interfaces/signalk-http.interfaces';
 import { ITheme } from '../../core/theme/theme.service';
@@ -119,6 +120,7 @@ export class WidgetAutopilotComponent implements OnDestroy {
 
   private readonly _requests = inject(SignalkRequestsService);
   private readonly autopilot = inject(AutopilotApiClientService);
+  private readonly toast = inject(ToastService);
 
   /** V2 device id from the widget options. */
   private instanceId = '';
@@ -470,7 +472,8 @@ export class WidgetAutopilotComponent implements OnDestroy {
     const isV2 = this.autopilotApiVersion() === 'v2';
     const cmdAction = COMMANDS[cmd];
     if (!isV2 && typeof cmdAction === 'undefined') {
-      alert('Unknown Autopilot command: ' + cmd);
+      console.error(`[Autopilot] Unknown command: ${cmd}`);
+      this.toast.error('The autopilot does not support this command.');
       return;
     }
     if ((this.actionToBeConfirmed !== '') && (this.actionToBeConfirmed !== cmd)) {

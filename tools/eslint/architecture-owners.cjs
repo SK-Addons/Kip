@@ -74,6 +74,12 @@ const PROTECTED = [
     owners: ['core/session/device-access.service.ts'],
     message: 'Every device access request goes through DeviceAccessService.'
   },
+  // Messages: one service, which decides how each kind shows.
+  {
+    imports: [{ module: '@angular/material/snack-bar', names: ['MatSnackBar'] }],
+    owners: ['core/ui/toast.service.ts'],
+    message: 'Every toast goes through ToastService.'
+  },
   // Requests: through the clients.
   {
     imports: [{ module: '@angular/common/http', names: ['HttpClient'] }],

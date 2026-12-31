@@ -73,7 +73,7 @@ describe('AppComponent', () => {
       expect(chime.mock.calls).toEqual([['disconnected'], ['connected']]);
     });
 
-    it('keeps one toast from the loss until the connection is back, and counts the retries in it', () => {
+    it('keeps one toast from the loss until the connection is back, however many retries follow', () => {
       const toast = TestBed.inject(ToastService);
       const pin = vi.spyOn(toast, 'pin').mockImplementation(() => undefined);
       const update = vi.spyOn(toast, 'updatePinned').mockImplementation(() => undefined);
@@ -85,8 +85,8 @@ describe('AppComponent', () => {
         machine.onWebSocketError('connection lost');
         TestBed.tick();
       }
-      expect(pin.mock.calls).toEqual([['WebSocket connection failed. Retry attempt 1...', 'disconnected', true]]);
-      expect(update.mock.calls).toEqual([['WebSocket connection failed. Retry attempt 2...'], ['WebSocket connection failed. Retry attempt 3...']]);
+      expect(pin.mock.calls).toEqual([['Trying to reconnect…', 'disconnected', true]]);
+      expect(update).not.toHaveBeenCalled();
 
       unpin.mockClear();
       machine.onWebSocketConnected();
@@ -124,7 +124,7 @@ describe('AppComponent', () => {
     TestBed.createComponent(AppComponent).detectChanges();
     activation.request('sound');
     TestBed.tick();
-    expect(pin.mock.calls).toEqual([[expect.stringContaining('anywhere to turn on sounds'), 'issue', false]]);
+    expect(pin.mock.calls).toEqual([[expect.stringContaining('anywhere to turn on sounds'), 'info', false]]);
 
     unpin.mockClear();
     document.dispatchEvent(new Event('click'));

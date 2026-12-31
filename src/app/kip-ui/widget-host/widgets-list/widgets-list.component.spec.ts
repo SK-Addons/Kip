@@ -21,13 +21,13 @@ describe('WidgetsListComponent', () => {
   let fixture: ComponentFixture<WidgetsListComponent>;
   const choose = vi.fn();
   const plugins = { enablePlugins: vi.fn(), getPluginStates: vi.fn() };
-  const toast = { show: vi.fn() };
+  const toast = { error: vi.fn() };
   const getKipWidgetsWithStatus = vi.fn();
 
   beforeEach(async () => {
     choose.mockReset();
     Object.values(plugins).forEach(mock => mock.mockReset());
-    toast.show.mockReset();
+    toast.error.mockReset();
     getKipWidgetsWithStatus.mockReset().mockResolvedValue([TEXT, RACER]);
     await TestBed.configureTestingModule({
       imports: [WidgetsListComponent],
@@ -145,7 +145,7 @@ describe('WidgetsListComponent', () => {
       expect(plugins.enablePlugins).toHaveBeenCalledExactlyOnceWith(['signalk-racer']);
       expect(getKipWidgetsWithStatus).toHaveBeenCalledTimes(2);
       expect(work()).toBeNull();
-      expect(toast.show).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
     });
 
     it('says ready to add only on the cards that nothing else blocks', async () => {
@@ -174,7 +174,7 @@ describe('WidgetsListComponent', () => {
       await done;
 
       expect(plugins.getPluginStates.mock.calls.length).toBeLessThanOrEqual(2);
-      expect(toast.show).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
     });
 
     it('lets the choices go on after a failure it did not expect', async () => {
@@ -184,7 +184,7 @@ describe('WidgetsListComponent', () => {
       await turnOn(['signalk-racer']);
 
       expect(work()).toBeNull();
-      expect(toast.show).toHaveBeenCalledTimes(1);
+      expect(toast.error).toHaveBeenCalledTimes(1);
     });
 
     it('says which plugin could not be turned on', async () => {
@@ -192,7 +192,7 @@ describe('WidgetsListComponent', () => {
 
       await turnOn(['signalk-racer']);
 
-      expect(toast.show).toHaveBeenCalledWith('signalk-racer could not be turned on. Check it in the Signal K server.', 0, false, 'problem');
+      expect(toast.error).toHaveBeenCalledWith('signalk-racer could not be turned on. Check it on the server.');
       expect(work()).toBeNull();
     });
 

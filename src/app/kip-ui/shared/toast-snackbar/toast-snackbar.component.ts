@@ -1,82 +1,53 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, inject, output, signal } from '@angular/core';
 import { MAT_SNACK_BAR_DATA, MatSnackBarRef } from '@angular/material/snack-bar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
-export type ToastSeverity = 'message' | 'feedback' | 'issue' | 'problem' | 'confirmation' | 'disconnected';
+export type ToastSeverity = 'error' | 'warning' | 'completed' | 'info' | 'question' | 'disconnected';
 
 export interface ToastSnackbarData {
   message: string;
   action?: string;
-  severity?: ToastSeverity;
-  title?: string;
-  /** The action only closes the toast (OK): no Cancel beside it. */
-  acknowledgeOnly?: boolean;
+  severity: ToastSeverity;
+  /** A Cancel button beside the action, which only closes the toast. */
+  cancellable?: boolean;
   /** False for no close button, on a toast without an action. */
   closable?: boolean;
 }
+
+/** The title of each severity. Its icon is `toast-<severity>`, in `icons.svg`. */
+const TITLES: Readonly<Record<ToastSeverity, string>> = {
+  error: 'Error',
+  warning: 'Warning',
+  completed: 'Completed',
+  info: 'Information',
+  question: 'Question',
+  disconnected: 'Connection lost'
+};
 
 @Component({
   selector: 'toast-snackbar',
   templateUrl: './toast-snackbar.component.html',
   styleUrl: './toast-snackbar.component.scss',
-  imports: [MatButtonModule, MatIconModule],
-  host: {
-    '[class]': 'hostClass()'
-  }
+  imports: [MatButtonModule, MatIconModule]
 })
 export class ToastSnackbarComponent {
   private readonly ref = inject(MatSnackBarRef<ToastSnackbarComponent>);
   protected readonly data = inject<ToastSnackbarData>(MAT_SNACK_BAR_DATA);
   /** The text shown. `ToastService` changes it in place while the toast stays. */
   public readonly message = signal(this.data.message);
+  /** The user closes the toast. Material tells it closed only once its exit animation is over. */
+  public readonly closing = output<void>();
 
-  protected readonly severity = computed<ToastSeverity>(() => this.data.severity ?? 'message');
-  protected readonly hasAction = computed(() => !!this.data.action);
-  protected readonly closable = computed(() => !this.hasAction() && this.data.closable !== false);
-  protected readonly title = computed(() => this.data.title ?? this.titleForSeverity(this.severity()));
-  protected readonly icon = computed(() => this.iconForSeverity(this.severity()));
-  protected readonly hostClass = computed(() => `toast-${this.severity()}`);
+  protected readonly closable = !this.data.action && this.data.closable !== false;
+  protected readonly title = TITLES[this.data.severity];
 
   protected onActionClick(): void {
     this.ref.dismissWithAction();
   }
 
   protected dismiss(): void {
+    this.closing.emit();
     this.ref.dismiss();
-  }
-
-  private titleForSeverity(severity: ToastSeverity): string {
-    switch (severity) {
-      case 'confirmation':
-        return 'Completed';
-      case 'issue':
-        return 'Warning';
-      case 'problem':
-        return 'Error';
-      case 'feedback':
-        return 'Information';
-      case 'disconnected':
-        return 'Connection Lost';
-      default:
-        return 'Message';
-    }
-  }
-
-  private iconForSeverity(severity: ToastSeverity): string {
-    switch (severity) {
-      case 'confirmation':
-        return 'list_alt_check';
-      case 'issue':
-        return 'breaking_news';
-      case 'problem':
-        return 'problem';
-      case 'feedback':
-        return 'toast';
-      case 'disconnected':
-        return 'signal_disconnected';
-      default:
-        return 'message';
-    }
   }
 }

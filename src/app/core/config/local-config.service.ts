@@ -140,7 +140,7 @@ export class LocalConfigService {
    * device access request sent under the old id.
    *
    * @returns True when the settings were reset.
-   * @example if (localConfig.reset()) toast.show('Connection settings reset.');
+   * @example if (localConfig.reset()) toast.completed('Connection settings reset.');
    */
   public reset(): boolean {
     if (!this.canReset()) return false;

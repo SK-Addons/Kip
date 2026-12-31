@@ -92,7 +92,7 @@ describe('ConfigService upgrade from KIP 3 and 4 (CF-U1)', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthenticationService, useValue: { identity: signal('user:skipper'), session: signal(admin) } },
-        { provide: ToastService, useValue: { show: vi.fn() } },
+        { provide: ToastService, useValue: { error: vi.fn() } },
         {
           provide: ConfigWriterService, useValue: {
             access, conflicts: signal(0), setActive: vi.fn(), queue: vi.fn(), queueDashboards: vi.fn(), discard: vi.fn(),

@@ -12,11 +12,11 @@ import { AuthenticationService, type IDeviceAccessResult, type TDeviceAccessOutc
 export const DEVICE_ACCESS_ENDED_TEXT: Readonly<Record<'denied' | 'failed', { title: string; message: string }>> = {
   denied: {
     title: 'Device access denied',
-    message: 'The server administrator denied device access for this device.'
+    message: 'The administrator refused access to this device.'
   },
   failed: {
     title: 'Device access request failed',
-    message: 'The Signal K server did not accept the request, or no longer has it. Check that it accepts device access requests, then request access again.'
+    message: 'The access request failed. Check that the server accepts device requests, then try again.'
   }
 };
 
@@ -84,8 +84,9 @@ export class DeviceAccessService {
       this.confirming = false;
     }
     if (earlier !== null) {
-      this.toast.show(`A request for the name "${earlier}" was sent already: this device follows it.`, 5000, false, 'issue');
+      const notice = this.toast.warning(`The name “${earlier}” is already waiting for approval.`);
       await this.resume();
+      notice.dismiss(); // answered: no longer true
       return;
     }
     if (confirmed) this.tell(await this.send(newName));
@@ -115,9 +116,9 @@ export class DeviceAccessService {
   /** Approved, the device has its new name already (`keepApprovedName`): only a refusal is told. */
   private tell(outcome: TDeviceAccessOutcome): void {
     if (outcome === 'denied') {
-      this.toast.show('The server administrator denied the new name. This device keeps its name.', 5000, false, 'issue');
+      this.toast.error('The administrator refused the new name. This device keeps its current name.');
     } else if (outcome === 'failed') {
-      this.toast.show('The Signal K server did not accept the new name, or no longer has its request. This device keeps its name: change it again to send a new request.', 0, false, 'problem');
+      this.toast.error('The new name was not accepted. This device keeps its current name. Change it again to send a new request.');
     }
   }
 }

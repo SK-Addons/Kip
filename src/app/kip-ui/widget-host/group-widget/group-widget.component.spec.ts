@@ -13,7 +13,7 @@ describe('GroupWidgetComponent', () => {
   let component: GroupWidgetComponent;
   let fixture: ComponentFixture<GroupWidgetComponent>;
   const widgetEdit = { openMenu: vi.fn(), openOptions: vi.fn<WidgetEditService['openOptions']>() };
-  const toast = { show: vi.fn() };
+  const toast = { error: vi.fn() };
   const dashboard = {
     isEditMode: signal(true)
   };
@@ -202,7 +202,7 @@ describe('GroupWidgetComponent', () => {
       expect(widgetEdit.openOptions).toHaveBeenCalledTimes(2);
       expect(subGrid.opts.maxRow).toBe(10);
       expect(fixture.nativeElement.classList).not.toContain('has-title');
-      expect(toast.show).toHaveBeenCalledTimes(1);
+      expect(toast.error).toHaveBeenCalledTimes(1);
     });
 
     it('gives its free first row to a new title when a widget uses the last one', () => {
@@ -218,7 +218,7 @@ describe('GroupWidgetComponent', () => {
       expect(subGrid.update.mock.calls).toEqual([[high.el, { y: 0 }], [low.el, { y: 5 }]]);
       expect(subGrid.opts.maxRow).toBe(9);
       expect(fixture.nativeElement.classList).toContain('has-title');
-      expect(toast.show).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
     });
 
     it('keeps its widgets in their cells when its title is hidden, then shown again', () => {

@@ -19,9 +19,9 @@ const GROUP_DELAY_MS = 500;
 const RETRY_DELAYS_MS = [5_000, 15_000, 60_000];
 /** After failing this long, a save failure is told to the user. */
 const NOT_SAVED_NOTICE_AFTER_MS = 60_000;
-const NOT_SAVED_MESSAGE = 'Changes not saved: the server cannot be reached. KIP keeps trying.';
+const NOT_SAVED_MESSAGE = 'Changes not saved yet: the server cannot be reached. Trying again…';
 const REFUSED_MESSAGE = 'Changes not saved: the server refused them.';
-const BROWSER_REFUSED_MESSAGE = 'Changes not saved: this browser’s storage is full or unavailable.';
+const BROWSER_REFUSED_MESSAGE = 'Changes not saved: this device’s storage is full or unavailable.';
 
 type TChange = IConfigOperation | IDashboardsOperation;
 
@@ -143,7 +143,7 @@ export class ConfigWriterService {
     effect(() => {
       const now = this.access().storage;
       if (storage === 'server' && now === 'server-read-only') {
-        untracked(() => this.toast.show(READ_ONLY_REFUSED_MESSAGE, 0, false, 'issue'));
+        untracked(() => this.toast.warning(READ_ONLY_REFUSED_MESSAGE));
       }
       storage = now;
     });
@@ -438,7 +438,7 @@ export class ConfigWriterService {
       if (configAccessFor(session).storage !== 'server') return;
     }
     console.error('[Config Writer] The changes were refused', error.message);
-    this.toast.show(this.access().storage === 'browser' ? BROWSER_REFUSED_MESSAGE : REFUSED_MESSAGE, 0, false, 'problem');
+    this.toast.error(this.access().storage === 'browser' ? BROWSER_REFUSED_MESSAGE : REFUSED_MESSAGE);
   }
 
   /** What waits for an entry that changed elsewhere is dropped, and it is read again. The others' changes go on. */
@@ -460,7 +460,7 @@ export class ConfigWriterService {
     this.ordered.update(ordered => [...dashboards, ...ordered]);
     this.failingSince ??= Date.now();
     if (!this.notSavedNotice && Date.now() - this.failingSince >= NOT_SAVED_NOTICE_AFTER_MS) {
-      this.notSavedNotice = this.toast.show(NOT_SAVED_MESSAGE, 0, false, 'issue');
+      this.notSavedNotice = this.toast.warning(NOT_SAVED_MESSAGE);
     }
     this.schedule(RETRY_DELAYS_MS[Math.min(this.failures++, RETRY_DELAYS_MS.length - 1)]);
   }

@@ -41,6 +41,7 @@ const REFUSED = {
   'window.location.reload()': [PAGE, `export const x = () => window.location.reload();`],
   'reloadApp()': [PAGE, `export class Probe { constructor(private readonly app: { reloadApp(): void }) {}\n go() { this.app.reloadApp(); } }`],
   'a device access request': [PAGE, `export const x = (auth: { requestDeviceAccess(): void }) => auth.requestDeviceAccess();`],
+  'a snack bar in a widget': ['widgets/label/probe.ts', `import { MatSnackBar } from '@angular/material/snack-bar';`],
   'HttpClient in a widget': ['widgets/label/probe.ts', `import { HttpClient } from '@angular/common/http';`],
   'fetch()': [PAGE, `export const x = () => fetch('/signalk/v1/applicationData/user/kip/13');`],
   'load() of the injected store': [PAGE, `export class Probe { private readonly config = inject(ConfigService);\n go() { this.config.load({}); } }`],

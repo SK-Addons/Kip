@@ -65,7 +65,7 @@ describe('ConfigurationUpgradeService', () => {
     await service.runUpgrade();
 
     expect(config.upgradeOwn).not.toHaveBeenCalled();
-    expect(service.error()).toContain('Reload KIP to try again');
+    expect(service.error()).toContain('Restart the app or this device to try again');
     expect(service.upgrading()).toBe(true);
   });
 

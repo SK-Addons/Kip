@@ -1,6 +1,5 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { EMPTY, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastService } from '../../../../../core/ui/toast.service';
 import { ThemeService } from '../../../../../core/theme/theme.service';
@@ -16,8 +15,9 @@ class ThemeServiceMock {
 }
 
 class ToastServiceMock {
-  public acknowledge = vi.fn();
-  public show = vi.fn().mockReturnValue({ onAction: () => EMPTY, afterDismissed: () => of({ dismissedByAction: false }) });
+  public error = vi.fn();
+  public completed = vi.fn();
+  public ask = vi.fn().mockResolvedValue(false);
 }
 
 /** The Derived Data plugin, installed: on or off, with its sun option on or off. */
@@ -135,24 +135,25 @@ describe('NightModeSettingsComponent', () => {
     fixture.detectChanges();
 
     expect(config.setSettings).toHaveBeenCalledExactlyOnceWith({ autoNightMode: false });
-    expect(toast.show).not.toHaveBeenCalled();
+    expect(toast.ask).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
     expect(followSun().getAttribute('aria-checked')).toBe('false');
   });
 
   it.each([
-    [false, false, 'the Derived Data plugin must be enabled and the environment.sun path must be set to true. Do you wish to enable the plugin and activate the path?'],
-    [false, true, 'the Derived Data plugin must be enabled. Do you wish to enable the plugin?'],
-    [true, false, 'the environment.sun path in the Derived Data plugin must be activated. Do you wish to activate the path?']
+    [false, false, 'the Derived Data plugin and its sun data. Turn them on?'],
+    [false, true, 'the Derived Data plugin. Turn it on?'],
+    [true, false, 'the sun data of the Derived Data plugin. Turn it on?']
   ])('asks an administrator to turn on what the plugin lacks (plugin on: %s, sun: %s)', async (enabled, sun, question) => {
     plugins.getPlugin.mockResolvedValue(derivedData(enabled, sun));
 
     await turnOnFollowSun();
 
-    expect(toast.show).toHaveBeenCalledWith(`To enable Automatic Night Mode, ${question}`, 0, false, 'issue', 'Ok');
+    expect(toast.ask).toHaveBeenCalledWith(`Automatic Night Mode needs ${question}`, 'OK');
   });
 
   describe('once the user accepts to turn the plugin on', () => {
-    beforeEach(() => toast.show.mockReturnValueOnce({ onAction: () => of(undefined), afterDismissed: () => of({ dismissedByAction: true }) }));
+    beforeEach(() => toast.ask.mockResolvedValueOnce(true));
 
     it('turns it on, then saves Follow the sun', async () => {
       await turnOnFollowSun();
@@ -167,23 +168,23 @@ describe('NightModeSettingsComponent', () => {
       await turnOnFollowSun();
       await fixture.whenStable();
 
-      expect(toast.show).toHaveBeenLastCalledWith(expect.stringContaining('Access forbidden'), 0, false, 'problem');
+      expect(toast.error).toHaveBeenLastCalledWith(expect.stringContaining('could not be turned on'));
       expect(config.setSettings).not.toHaveBeenCalled();
       expect(followSun().getAttribute('aria-checked')).toBe('false');
     });
   });
 
   it.each([
-    ['disabled', new Map([['derived-data', false]]), 'not enabled'],
-    ['not installed', new Map<string, boolean>(), 'not installed']
-  ])('D16 for a non-administrator, says the Derived Data plugin is %s, with OK only', async (_state, states, text) => {
+    ['disabled', new Map([['derived-data', false]]), 'turn it on'],
+    ['not installed', new Map<string, boolean>(), 'install it']
+  ])('D16 for a non-administrator, says the Derived Data plugin is %s', async (_state, states, text) => {
     isAdmin.set(false);
     plugins.getPluginStates.mockResolvedValue(states);
 
     await turnOnFollowSun();
     await fixture.whenStable();
 
-    expect(toast.acknowledge).toHaveBeenCalledWith(expect.stringContaining(text));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining(text));
     expect(plugins.savePluginConfig).not.toHaveBeenCalled();
     expect(config.setSettings).not.toHaveBeenCalled();
     expect(followSun().getAttribute('aria-checked')).toBe('false');

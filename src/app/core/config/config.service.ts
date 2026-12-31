@@ -8,7 +8,7 @@ import type { IJsonPatchOperation } from './application-data-api-client.service'
 import type { ISkHttpResult } from '../interfaces/signalk-http.interfaces';
 import { ToastService } from '../ui/toast.service';
 import type { Dashboard } from '../dashboard/dashboard.service';
-import { LATEST_CONFIG_VERSION, READ_ONLY_SAVE_MESSAGE, whyRefused } from './config-file';
+import { LATEST_CONFIG_VERSION, NOT_A_CONFIGURATION_MESSAGE, READ_ONLY_SAVE_MESSAGE, whyRefused } from './config-file';
 import type { TConfigStorage } from './config-access';
 import { checked, keptBrowserConfig, loadFromBrowser, loadFromServer, loadProfile, loadReadOnly, readDefaultTemplate, TConfigLoad } from './config-loader';
 import { IEntryLocation, IEntryRef, named, newEntryId, PROFILES_KEY, shownAt, templateAt, TEMPLATES_KEY } from './config-entries';
@@ -26,15 +26,18 @@ import {
 
 /** Told when the profile shown was read again, after another device changed it. */
 const conflictMessage = (name: string): string =>
-  `The profile "${name}" was changed on another device. KIP loaded the latest version. Your recent changes were not saved.`;
+  `“${name}” was changed on another device. You now see that version. Your last changes were not saved.`;
 /** Told when the changes of a profile not open were refused: it changed on another device. */
 const otherProfileConflict = (name: string | undefined): string =>
-  `${name ? `The profile "${name}"` : 'A profile'} was changed on another device. Your recent changes to it were not saved.`;
-const TEMPLATE_CONFLICT_MESSAGE = 'This template was changed on another device. KIP now shows the latest version.';
-const TEMPLATE_GONE_MESSAGE = 'This template could not be loaded after a change on another device. Your profile is shown again.';
-const PROFILE_NOT_READ_MESSAGE = 'Your profile could not be loaded. The template is still shown, and changes are not being saved. Reload KIP to try again.';
-const TEMPLATE_RIGHTS_LOST_MESSAGE = 'You no longer have permission to edit templates. Your profile is shown again.';
-const CONFLICT_NOT_READ_MESSAGE = 'Your configuration changed on another device and could not be read again: your last change is not saved.';
+  `${name ? `“${name}”` : 'A profile'} was changed on another device. Your last changes to it were not saved.`;
+const TEMPLATE_CONFLICT_MESSAGE = 'This template was changed on another device. You now see that version. Your last changes were not saved.';
+const TEMPLATE_GONE_MESSAGE = 'This template could not be loaded. You are back on your profile.';
+const PROFILE_NOT_READ_MESSAGE = 'Your profile could not be loaded. Your changes are not being saved. Select Done to try again.';
+const TEMPLATE_RIGHTS_LOST_MESSAGE = 'You can no longer edit templates. You are back on your profile.';
+const CONFLICT_NOT_READ_MESSAGE = 'Your profile was changed on another device and could not be loaded. Your last change was not saved.';
+/** Told when the profile, changed on another device, is one KIP cannot use: only the next start asks what to do. */
+const PROFILE_UNUSABLE_MESSAGE = 'Your profile was changed on another device and can no longer be used. Your changes are not being saved. Restart the app or this device.';
+const INCOMPATIBLE_MESSAGE = 'This configuration does not work with this version of the app.';
 
 /** `loading`: no configuration yet. `upgrade-required`: an older one, nothing is saved until it is upgraded. */
 export type TConfigStatus = 'loading' | 'upgrade-required' | 'ready';
@@ -121,8 +124,6 @@ export const ConfigService = signalStore(
       withStartingDashboard(await starting(readsDefaultTemplate(store.access().storage, store._auth.session().kind === 'anonymous')));
     /** Where the changes of what KIP shows are saved: the template being edited, else the open profile. */
     const location = (): IEntryLocation | null => shownAt(store.editing(), store.profile());
-    // A refused or failed replace: nothing was saved.
-    const tell = (message: string): void => { store._toast.show(message, 0, false, 'problem'); };
     const identity = (): string => store.loadedFor() ?? store._auth.identity();
 
     /**
@@ -181,13 +182,14 @@ export const ConfigService = signalStore(
      */
     const replaceDocument = async (document: IConfig, quiet = false): Promise<boolean> => {
       if (!store.access().canReplace) {
-        tell(READ_ONLY_SAVE_MESSAGE);
+        store._toast.error(READ_ONLY_SAVE_MESSAGE);
         return false;
       }
       // Saved, what KIP cannot use would stop it at its next start (R4).
       const refused = whyRefused(document);
       if (refused) {
-        tell(refused);
+        console.error('[Config Service] Configuration refused', refused);
+        store._toast.error(refused === NOT_A_CONFIGURATION_MESSAGE ? refused : INCOMPATIBLE_MESSAGE);
         return false;
       }
       // In the template mode, the whole configuration goes into the template being edited, which stays shown.
@@ -219,7 +221,10 @@ export const ConfigService = signalStore(
     const saved = (result: ISkHttpResult<unknown>, document: IConfig, profile: IEntryRef, quiet: boolean): boolean => {
       if (!result.ok) {
         // The session is over: its user is gone, and the next one asked for nothing.
-        if (!quiet && result.error.reason !== 'cancelled') tell(`Configuration not saved: ${result.error.message}`);
+        if (!quiet && result.error.reason !== 'cancelled') {
+          console.error('[Config Service] Configuration not saved', result.error.message);
+          store._toast.error('Configuration not saved. Try again.');
+        }
         return false;
       }
       show(document, profile);
@@ -384,7 +389,7 @@ export const ConfigService = signalStore(
        */
       async startFresh(quiet = false): Promise<boolean> {
         if (!store.access().canReplace) {
-          tell(READ_ONLY_SAVE_MESSAGE);
+          store._toast.error(READ_ONLY_SAVE_MESSAGE);
           return false;
         }
         const document = await startingDocument();
@@ -523,7 +528,7 @@ export const ConfigService = signalStore(
 
       /** The changes of a profile that KIP does not show were refused: they are lost, and the user is told. */
       const tellOtherProfile = (name: string | undefined): void => {
-        store._toast.show(otherProfileConflict(name), 0, false, 'issue');
+        store._toast.error(otherProfileConflict(name));
         void store.refreshProfiles();
       };
 
@@ -533,13 +538,14 @@ export const ConfigService = signalStore(
         if (!found) {
           tellOtherProfile(profileName(profile.name));
         } else if (found.kind === 'loaded') {
-          store._toast.show(conflictMessage(profileName(profile.name)), 0, false, 'issue');
+          store._toast.error(conflictMessage(profileName(profile.name)));
         } else if (found.kind === 'unusable') {
           // The start of the next session asks what to do.
-          store._toast.show(`${found.why} It changed on another device: your changes here are no longer saved. Reload KIP.`, 0, false, 'problem');
+          console.error('[Config Service] The profile changed on another device cannot be used', found.why);
+          store._toast.error(PROFILE_UNUSABLE_MESSAGE);
         } else {
           // The next change meets the conflict again if it lasts.
-          store._toast.show(CONFLICT_NOT_READ_MESSAGE, 0, false, 'problem');
+          store._toast.error(CONFLICT_NOT_READ_MESSAGE);
         }
       };
 
@@ -550,11 +556,11 @@ export const ConfigService = signalStore(
         if (store.editing()?.id !== editing.id) return;
         if (template) {
           store.load(template, store.profile(), editing);
-          store._toast.show(TEMPLATE_CONFLICT_MESSAGE, 0, false, 'issue');
+          store._toast.error(TEMPLATE_CONFLICT_MESSAGE);
           return;
         }
         const found = await store.doneEditing();
-        store._toast.show(found?.kind === 'loaded' ? TEMPLATE_GONE_MESSAGE : PROFILE_NOT_READ_MESSAGE, 0, false, 'problem');
+        store._toast.error(found?.kind === 'loaded' ? TEMPLATE_GONE_MESSAGE : PROFILE_NOT_READ_MESSAGE);
       };
 
       // Admin rights lost in the template mode (CF-G2): the admin gets the profile back at once; what waited for the
@@ -565,7 +571,7 @@ export const ConfigService = signalStore(
         leaving = true;
         untracked(() => {
           void store.doneEditing({ save: false }).then(found => {
-            store._toast.show(found?.kind === 'loaded' ? TEMPLATE_RIGHTS_LOST_MESSAGE : PROFILE_NOT_READ_MESSAGE, 0, false, found?.kind === 'loaded' ? 'issue' : 'problem');
+            store._toast.error(found?.kind === 'loaded' ? TEMPLATE_RIGHTS_LOST_MESSAGE : PROFILE_NOT_READ_MESSAGE);
           }).finally(() => { leaving = false; });
         });
       });

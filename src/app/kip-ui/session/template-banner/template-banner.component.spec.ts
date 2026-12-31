@@ -10,13 +10,13 @@ import { TemplateBannerComponent } from './template-banner.component';
 describe('TemplateBannerComponent', () => {
   const editing = signal<{ id: string; name: string } | null>(null);
   const doneEditing = vi.fn().mockResolvedValue(null);
-  const toastShow = vi.fn();
+  const toastError = vi.fn();
   const navigate = vi.fn().mockResolvedValue(true);
   const activeDashboard = signal<number | null>(3);
   const render = () => {
     TestBed.configureTestingModule({ imports: [TemplateBannerComponent], providers: [
       { provide: ConfigService, useValue: { editing, doneEditing } },
-      { provide: ToastService, useValue: { show: toastShow } },
+      { provide: ToastService, useValue: { error: toastError } },
       { provide: Router, useValue: { navigate } },
       { provide: DashboardService, useValue: { activeDashboard } }
     ] });
@@ -53,7 +53,7 @@ describe('TemplateBannerComponent', () => {
 
     banner.querySelector<HTMLButtonElement>('[data-action="done-editing"]')!.click();
 
-    await vi.waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('could not be loaded'), 0, false, 'problem'));
+    await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringContaining('could not be loaded')));
     expect(navigate).not.toHaveBeenCalled();
   });
 });

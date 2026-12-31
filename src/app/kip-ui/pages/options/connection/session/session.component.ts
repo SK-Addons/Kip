@@ -190,9 +190,9 @@ export class SettingsSessionComponent {
 
   private tellDeviceAccessOutcome(outcome: TDeviceAccessOutcome): void {
     if (outcome === 'denied') {
-      this.toast.show(DEVICE_ACCESS_ENDED_TEXT.denied.message, 5000, false, 'issue');
+      this.toast.error(DEVICE_ACCESS_ENDED_TEXT.denied.message);
     } else if (outcome === 'failed') {
-      this.toast.show(DEVICE_ACCESS_ENDED_TEXT.failed.message, 0, false, 'problem');
+      this.toast.error(DEVICE_ACCESS_ENDED_TEXT.failed.message);
     }
   }
 }

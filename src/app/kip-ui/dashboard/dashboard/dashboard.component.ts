@@ -438,7 +438,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     if (this._loadedId === null) return;
     const index = this.dashboard.dashboards().findIndex(dashboard => dashboard.id === this._loadedId);
     if (index < 0) {
-      this.toast.show('The dashboard you were editing was deleted on another device: your changes are not saved.', 0, false, 'problem');
+      this.toast.error('This dashboard was deleted on another device. Your changes were not saved.');
       this.dashboard.setEditMode(false);
       this.dashboard.notifyLayoutEditCanceled();
       this._loadedIndex = null;
@@ -514,7 +514,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     const needsPlugins = (widget.requiredPlugins?.length ?? 0) + (widget.anyOfPlugins?.length ?? 0) > 0;
     const states = needsPlugins ? await choice.whileLoading(this._pluginConfig.getPluginStates()) : null;
     if (needsPlugins && !pluginsMet(widget, states)) {
-      this.toast.show(`Cannot add "${widget.name}": its plugins are not on. Close Add Widget and open it again to see them.`, 0, false, 'issue');
+      this.toast.error(`“${widget.name}” was not added: its plugins are off. Open Add Widget again to see them.`);
       return;
     }
 
@@ -529,7 +529,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   /** Tells the user when a place they chose is gone. A grid that gridstack has destroyed has no engine. */
   private isStillEditable(grid: GridStack): boolean {
     if (grid.engine && this.dashboard.isEditMode()) return true;
-    this.toast.show('The widget was not added: its place is no longer there. Add it again in edit mode.', 0, false, 'issue');
+    this.toast.error('The widget was not added: its place is gone. Add it again in edit mode.');
     return false;
   }
 
@@ -548,7 +548,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     const isGroup = widget.selector === groupWidget.selector;
     const config = await choice.whileLoading(this.getNewWidgetConfig(widget, isGroup));
     if (!config) {
-      this.toast.show(`The "${widget.name}" widget could not be loaded. Please try again.`, 0, false, 'problem');
+      this.toast.error(`“${widget.name}” could not be loaded. Try again.`);
       return;
     }
     // Loading the widget's code can take a moment: meanwhile, the edit can end and the group can be deleted.
@@ -562,7 +562,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       saved = await choice.options(config, isGroup ? 'Container Options' : `New ${widget.name}`);
     } catch (error) {
       console.error('[Dashboard] Failed to load the options of a new widget', error);
-      this.toast.show('The options could not be loaded. Please try again.', 0, false, 'problem');
+      this.toast.error('The options could not be loaded. Try again.');
       return;
     }
     if (!saved || !this.isStillEditable(grid)) return;
@@ -602,7 +602,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   private showNoPlaceFor(widget: WidgetDefinition): void {
-    this.toast.show(`Not enough free space to add "${widget.name}" widget at the selected location. Please reorganize the dashboard to free up space or try a larger empty area.`, 0, false, 'problem');
+    this.toast.error(`No room for “${widget.name}” here. Move some widgets, or choose a larger empty area.`);
   }
 
   /**
@@ -675,8 +675,8 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   }
 
   private showNoSpace(grid: GridStack): void {
-    const place = grid.parentGridNode ? 'in the container' : 'on the dashboard';
-    this.toast.show(`Insufficient space ${place}. Please reorganize to free up space.`, 0, false, 'problem');
+    const place = grid.parentGridNode ? 'in this container' : 'on this dashboard';
+    this.toast.error(`Not enough room ${place}. Move or resize some widgets.`);
   }
 
   private deleteWidget(item: GridItemHTMLElement): void {

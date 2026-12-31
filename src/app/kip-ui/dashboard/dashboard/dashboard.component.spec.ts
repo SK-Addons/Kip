@@ -89,8 +89,7 @@ describe('DashboardComponent', () => {
         } as unknown as typeof mockDashboardService;
 
         const mockToastService = {
-            show: vi.fn().mockName("ToastService.show"),
-            acknowledge: vi.fn().mockName("ToastService.acknowledge")
+            error: vi.fn().mockName("ToastService.error")
         };
         const mockPluginConfigService = {
             getPluginStates: vi.fn().mockName("PluginConfigClientService.getPluginStates"),
@@ -304,7 +303,7 @@ describe('DashboardComponent', () => {
 
             expect(choice.options).not.toHaveBeenCalled();
             expect(choice.close).not.toHaveBeenCalled();
-            expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
+            expect(TestBed.inject(ToastService).error).toHaveBeenCalledTimes(1);
         });
     });
 
@@ -333,7 +332,7 @@ describe('DashboardComponent', () => {
 
             await tryAdd(widget);
 
-            expect(toast().show).toHaveBeenCalledWith(expect.stringContaining('its plugins are not on'), 0, false, 'issue');
+            expect(toast().error).toHaveBeenCalledWith(expect.stringContaining('its plugins are off'));
             expect(plugins().enablePlugins).not.toHaveBeenCalled();
             expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
         });
@@ -377,7 +376,7 @@ describe('DashboardComponent', () => {
 
             await addChosen(choice);
 
-            expect(TestBed.inject(ToastService).show).toHaveBeenCalledWith('The options could not be loaded. Please try again.', 0, false, 'problem');
+            expect(TestBed.inject(ToastService).error).toHaveBeenCalledWith('The options could not be loaded. Try again.');
             expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
         });
 
@@ -387,7 +386,7 @@ describe('DashboardComponent', () => {
             const choice = await add(numeric);
 
             expect(choice.options).not.toHaveBeenCalled();
-            expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
+            expect(TestBed.inject(ToastService).error).toHaveBeenCalledTimes(1);
         });
 
         it('should show the options of a new group as a container, then add it empty', async () => {
@@ -447,7 +446,7 @@ describe('DashboardComponent', () => {
             await add({ ...label, minWidth: 4 }, 21);
 
             expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
-            expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
+            expect(TestBed.inject(ToastService).error).toHaveBeenCalledTimes(1);
         });
     });
 
@@ -463,7 +462,7 @@ describe('DashboardComponent', () => {
         }).addChosenWidget({ ...gridMock.grid, engine }, choice, 0, 0);
 
         expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
-        expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
+        expect(TestBed.inject(ToastService).error).toHaveBeenCalledTimes(1);
         expect(choice.close).toHaveBeenCalledTimes(1);
     });
 
@@ -634,7 +633,7 @@ describe('DashboardComponent', () => {
 
                 expect(subGrid.addWidget).not.toHaveBeenCalled();
                 expect(mockDashboardService.clearWidgetClipboard).not.toHaveBeenCalled();
-                expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
+                expect(TestBed.inject(ToastService).error).toHaveBeenCalledTimes(1);
             });
 
             it('should add a new widget there', async () => {
@@ -691,7 +690,7 @@ describe('DashboardComponent', () => {
 
             expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
             expect(subGrid.addWidget).not.toHaveBeenCalled();
-            expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
+            expect(TestBed.inject(ToastService).error).toHaveBeenCalledTimes(1);
         });
     });
 
@@ -975,11 +974,11 @@ describe('DashboardComponent', () => {
 
             press();
             expect(sheet).toHaveBeenCalledExactlyOnceWith(DashboardClipboardBottomSheetComponent);
-            expect(TestBed.inject(ToastService).show).not.toHaveBeenCalled();
+            expect(TestBed.inject(ToastService).error).not.toHaveBeenCalled();
 
             press();
             expect(TestBed.inject(DialogService).openAddWidgetDialog).toHaveBeenCalledTimes(1);
-            expect(TestBed.inject(ToastService).show).not.toHaveBeenCalled();
+            expect(TestBed.inject(ToastService).error).not.toHaveBeenCalled();
         });
 
         it('should keep the clipboard and tell the user when no place is free', () => {
@@ -989,7 +988,7 @@ describe('DashboardComponent', () => {
 
             expect(gridMock.grid.addWidget).not.toHaveBeenCalled();
             expect(mockDashboardService.clearWidgetClipboard).not.toHaveBeenCalled();
-            expect(TestBed.inject(ToastService).show).toHaveBeenCalledTimes(1);
+            expect(TestBed.inject(ToastService).error).toHaveBeenCalledTimes(1);
         });
     });
 
@@ -1179,7 +1178,7 @@ describe('DashboardComponent', () => {
         mockDashboardService.dashboards.set([{ id: 'other', configuration: [] }]);
         TestBed.tick();
         expect(mockDashboardService.setEditMode).toHaveBeenCalledWith(false);
-        expect(TestBed.inject(ToastService).show).toHaveBeenCalledWith(expect.stringContaining('deleted on another device'), 0, false, 'problem');
+        expect(TestBed.inject(ToastService).error).toHaveBeenCalledWith(expect.stringContaining('deleted on another device'));
     });
 
     it('shows the saved widgets again when an edit is cancelled', () => {

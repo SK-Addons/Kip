@@ -28,7 +28,7 @@ describe('ConfigService', () => {
   const conflicts = signal(0);
   const conflictedEntries = signal<{ collection: string; id: string }[]>([AT_MINE]);
   let access: ReturnType<typeof signal<IConfigAccess>>;
-  let toastShow: ReturnType<typeof vi.fn>;
+  let toastError: ReturnType<typeof vi.fn>;
   const identity = signal('user:captain');
   const session = signal(sessionOf('user', { name: 'captain', level: 'readwrite' }));
 
@@ -48,7 +48,7 @@ describe('ConfigService', () => {
       saveOpen: vi.fn().mockResolvedValue(OK), replaceAll: vi.fn().mockResolvedValue(OK)
     };
     access = signal(configAccessFor(session()));
-    toastShow = vi.fn();
+    toastError = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthenticationService, useValue: { identity, session } },
@@ -61,7 +61,7 @@ describe('ConfigService', () => {
             profiles: () => ({ list: () => Promise.resolve({ ok: true, statusCode: 200, data: [] }), saveOpen: writer.saveOpen, replaceAll: writer.replaceAll })
           }
         },
-        { provide: ToastService, useValue: { show: toastShow } }
+        { provide: ToastService, useValue: { error: toastError } }
       ]
     });
     config = TestBed.inject(ConfigService);
@@ -307,7 +307,7 @@ describe('ConfigService', () => {
   it('refuses what is not a whole configuration, and says so', async () => {
     expect(await config.replaceDocument({ dashboards: [] } as never)).toBe(false);
     expect(writer.saveOpen).not.toHaveBeenCalled();
-    expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('not a KIP configuration'), 0, false, 'problem');
+    expect(toastError).toHaveBeenCalledWith(expect.stringContaining('not a valid configuration'));
   });
 
   it('R4 leaves alone a configuration of a newer KIP: nothing is shown nor saved from it', async () => {
@@ -334,7 +334,7 @@ describe('ConfigService', () => {
     expect(await config.replaceDocument({ app: { ...app(), configVersion: 99 }, theme: null, dashboards: [] })).toBe(false);
 
     expect(writer.saveOpen).not.toHaveBeenCalled();
-    expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('newer, unsupported version'), 0, false, 'problem');
+    expect(toastError).toHaveBeenCalledWith('This configuration does not work with this version of the app.');
   });
 
   it.each([11, 12])('R4 takes an older configuration KIP can upgrade (version %i): it is saved, then waits for its upgrade', async configVersion => {
@@ -342,7 +342,7 @@ describe('ConfigService', () => {
 
     expect(writer.saveOpen).toHaveBeenCalledOnce();
     expect(config.status()).toBe('upgrade-required');
-    expect(toastShow).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it('R4 shows a fresh configuration for a read-only visit, and saves nothing', async () => {
@@ -358,7 +358,7 @@ describe('ConfigService', () => {
 
     expect(await config.startFresh(true)).toBe(false);
 
-    expect(toastShow).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it('says why a replace was not saved', async () => {
@@ -366,7 +366,7 @@ describe('ConfigService', () => {
     writer.saveOpen.mockResolvedValue({ ok: false, error: { reason: 'network', message: 'timeout' } });
 
     expect(await config.replaceDocument({ app: app(), theme: null, dashboards: [] })).toBe(false);
-    expect(toastShow).toHaveBeenCalledWith('Configuration not saved: timeout', 0, false, 'problem');
+    expect(toastError).toHaveBeenCalledWith('Configuration not saved. Try again.');
   });
 
   it('C3/C7 D8 shows a read-only account without a profile the starting configuration, and saves nothing', async () => {
@@ -388,7 +388,7 @@ describe('ConfigService', () => {
     expect(await config.startFresh()).toBe(false);
     expect(writer.saveOpen).not.toHaveBeenCalled();
     expect(writer.replaceAll).not.toHaveBeenCalled();
-    expect(toastShow).toHaveBeenCalledWith('Read-only access cannot save a configuration on the server.', 0, false, 'problem');
+    expect(toastError).toHaveBeenCalledWith('You have read-only access: you cannot save a configuration.');
   });
 
   describe('dashboards', () => {
@@ -453,7 +453,7 @@ describe('ConfigService', () => {
       TestBed.tick();
 
       await vi.waitFor(() => expect(config.dashboards()).toEqual([dashboard('elsewhere')]));
-      expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('changed on another device'), 0, false, 'issue');
+      expect(toastError).toHaveBeenCalledWith(expect.stringContaining('changed on another device'));
     });
 
     it('CF-P1 goes on with the open profile when another profile met the conflict, and says its changes are not saved', async () => {
@@ -466,7 +466,7 @@ describe('ConfigService', () => {
       await Promise.resolve();
 
       expect(config.dashboards()).toEqual([dashboard('a')]);
-      expect(toastShow).toHaveBeenCalledExactlyOnceWith('A profile was changed on another device. Your recent changes to it were not saved.', 0, false, 'issue');
+      expect(toastError).toHaveBeenCalledExactlyOnceWith('A profile was changed on another device. Your last changes to it were not saved.');
     });
 
     it('R4 saves nothing more once a newer KIP took the configuration over on another device', async () => {
@@ -476,7 +476,7 @@ describe('ConfigService', () => {
       conflicts.set(1);
       TestBed.tick();
 
-      await vi.waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('no longer saved'), 0, false, 'problem'));
+      await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringContaining('Restart the app or this device')));
       expect(writer.setActive).toHaveBeenLastCalledWith(false);
       expect(config.dashboards()).toEqual([dashboard('a')]);
     });
@@ -488,7 +488,7 @@ describe('ConfigService', () => {
       conflicts.set(1);
       TestBed.tick();
 
-      await vi.waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.stringContaining('could not be read again'), 0, false, 'problem'));
+      await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringContaining('could not be loaded')));
       expect(config.status()).toBe('ready');
       expect(writer.setActive).toHaveBeenLastCalledWith(true);
       expect(config.dashboards()).toEqual([dashboard('a')]);

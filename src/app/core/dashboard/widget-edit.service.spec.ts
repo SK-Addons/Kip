@@ -42,7 +42,7 @@ describe('WidgetEditService', () => {
         { provide: DragStateService, useValue: { isDragging } },
         { provide: DialogService, useValue: { openWidgetOptions: openDialog } },
         { provide: WidgetService, useValue: { getDefinition: (type: string) => type === 'widget-numeric' ? { name: 'Numeric', config: widget } : undefined } },
-        { provide: ToastService, useValue: { show: showToast } },
+        { provide: ToastService, useValue: { error: showToast, info: showToast } },
         { provide: MatBottomSheet, useValue: { open: openSheet } }
       ]
     });

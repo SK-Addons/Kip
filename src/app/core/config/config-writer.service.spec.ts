@@ -30,7 +30,8 @@ describe('ConfigWriterService', () => {
   let session: ReturnType<typeof signal<ISession>>;
   let identity: ReturnType<typeof signal<string>>;
   let refreshLoginStatus: ReturnType<typeof vi.fn>;
-  let toastShow: ReturnType<typeof vi.fn>;
+  let toastError: ReturnType<typeof vi.fn>;
+  let toastWarning: ReturnType<typeof vi.fn>;
   const ready = signal(true);
   const visible = signal(true);
 
@@ -41,12 +42,13 @@ describe('ConfigWriterService', () => {
     session = signal(sessionOf('user', { name: 'captain', level: 'readwrite' }));
     identity = signal('user:captain');
     refreshLoginStatus = vi.fn();
-    toastShow = vi.fn().mockReturnValue({ dismiss: vi.fn() });
+    toastError = vi.fn();
+    toastWarning = vi.fn().mockReturnValue({ dismiss: vi.fn() });
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthenticationService, useValue: { session, identity, refreshLoginStatus, identityChanged$: new Subject<void>() } },
         { provide: ApplicationDataApiClientService, useValue: { patch, write, ready } },
-        { provide: ToastService, useValue: { show: toastShow } },
+        { provide: ToastService, useValue: { error: toastError, warning: toastWarning } },
         { provide: AppLifecycleService, useValue: { visible } }
       ]
     });
@@ -119,7 +121,7 @@ describe('ConfigWriterService', () => {
     patch.mockResolvedValue(failure('network'));
     writer.queue([op('splitShellSide', 'right')]);
     await vi.advanceTimersByTimeAsync(5_000 + 15_000 + 60_000 + 500);
-    expect(toastShow).toHaveBeenCalledTimes(1);
+    expect(toastWarning).toHaveBeenCalledTimes(1);
     let answer: (result: ISkHttpResult<unknown>) => void = () => undefined;
     patch.mockReturnValue(new Promise(resolve => answer = resolve));
     await vi.advanceTimersByTimeAsync(60_000);
@@ -128,8 +130,9 @@ describe('ConfigWriterService', () => {
     answer(failure('server', 500));
     await vi.advanceTimersByTimeAsync(1);
 
-    expect(toastShow.mock.results[0].value.dismiss).toHaveBeenCalled();
-    expect(toastShow).toHaveBeenCalledTimes(1);
+    expect(toastWarning.mock.results[0].value.dismiss).toHaveBeenCalled();
+    expect(toastWarning).toHaveBeenCalledTimes(1);
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it('saves nothing while paused, then what waited', async () => {
@@ -162,13 +165,13 @@ describe('ConfigWriterService', () => {
 
     await vi.advanceTimersByTimeAsync(5_000 + 15_000 + 60_000);
     expect(patch).toHaveBeenCalledTimes(4);
-    expect(toastShow).toHaveBeenCalledTimes(1);
+    expect(toastWarning).toHaveBeenCalledTimes(1);
 
     patch.mockResolvedValue(ok);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(writer.pendingWrites()).toBe(0);
     expect(writer.lastError()).toBeNull();
-    expect(toastShow.mock.results[0].value.dismiss).toHaveBeenCalled();
+    expect(toastWarning.mock.results[0].value.dismiss).toHaveBeenCalled();
   });
 
   it('E5 D9 keeps changes in memory once the server refuses them because the rights were lowered', async () => {
@@ -181,7 +184,7 @@ describe('ConfigWriterService', () => {
 
     expect(refreshLoginStatus).toHaveBeenCalledWith({ force: true });
     expect(writer.access().storage).toBe('server-read-only');
-    expect(toastShow).toHaveBeenCalledTimes(1);
+    expect(toastWarning).toHaveBeenCalledTimes(1);
 
     writer.queue([op('autoNightMode', true)]);
     await vi.advanceTimersByTimeAsync(500);
@@ -203,7 +206,8 @@ describe('ConfigWriterService', () => {
     expect(patch).toHaveBeenCalledTimes(1);
     expect(writer.pendingWrites()).toBe(0);
     expect(writer.conflicts()).toBe(1);
-    expect(toastShow).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
+    expect(toastWarning).not.toHaveBeenCalled();
   });
 
   it('sends the dashboards\' changes in order, after the failed ones when it tries again', async () => {
@@ -233,7 +237,7 @@ describe('ConfigWriterService', () => {
 
     expect(patch).toHaveBeenCalledTimes(1);
     expect(writer.pendingWrites()).toBe(0);
-    expect(toastShow).toHaveBeenCalledExactlyOnceWith('Changes not saved: the server refused them.', 0, false, 'problem');
+    expect(toastError).toHaveBeenCalledExactlyOnceWith('Changes not saved: the server refused them.');
   });
 
   it('does not send an older value again over a newer one saved meanwhile', async () => {

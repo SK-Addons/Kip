@@ -55,6 +55,8 @@ For an Angular API question not answered here, use the `angular-cli` MCP server 
 
 Colours: use KIP theme roles and CSS variables; no hex values in widget TS or SCSS. Zone/state colours map to the theme's alarm/warn/normal roles.
 
+Messages: short messages to the user go through `ToastService`: its documentation says which method to call and how to write the text.
+
 Accessibility: WCAG AA (keyboard access, visible focus, labels, contrast). The template lint includes the accessibility rules.
 
 Tests: add or update tests when behaviour changes; test behaviour, not internals; no timing-dependent tests.

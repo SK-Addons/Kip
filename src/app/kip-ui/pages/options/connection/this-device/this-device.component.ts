@@ -85,7 +85,7 @@ export class ThisDeviceSettingsComponent {
   /** Resets this device's connection settings; a user then signs in again, as at a start (L-C4). */
   protected resetConnection(): void {
     if (!this.localConfig.reset()) return;
-    this.toast.show('Connection settings reset.', 3000, true, 'confirmation');
+    this.toast.completed('Connection settings reset.');
     void this.sessionScope.signInIfNeeded();
   }
 }

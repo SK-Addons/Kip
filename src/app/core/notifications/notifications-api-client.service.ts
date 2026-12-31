@@ -14,7 +14,7 @@ const NOTIFICATIONS = 'notifications';
  *
  * @example
  *   const result = await notificationsApi.silence(notification.value.id);
- *   if (!result.ok) toast.show(result.error.message);
+ *   if (!result.ok) toast.error(result.error.message);
  */
 @Service()
 export class NotificationsApiClientService {

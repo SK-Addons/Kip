@@ -19,9 +19,9 @@ export const SHARED_CONFIG_NAME = 'default';
 /**
  * The messages about saving the configuration where the server does not let it.
  */
-export const READ_ONLY_REFUSED_MESSAGE = 'The server no longer lets you save the configuration. Your changes last until KIP reloads.';
-export const READ_ONLY_SAVE_MESSAGE = 'Read-only access cannot save a configuration on the server.';
-export const NOT_A_CONFIGURATION_MESSAGE = 'This is not a KIP configuration: it needs its settings (app, with configVersion) and dashboards.';
+export const READ_ONLY_REFUSED_MESSAGE = 'You can no longer save your changes. They will be lost at the next restart.';
+export const READ_ONLY_SAVE_MESSAGE = 'You have read-only access: you cannot save a configuration.';
+export const NOT_A_CONFIGURATION_MESSAGE = 'This is not a valid configuration.';
 
 /** Why KIP cannot use the configuration of KIP 2, or of one before. */
 export const TOO_OLD_REASON = 'Your configuration comes from a version of KIP that is too old.';

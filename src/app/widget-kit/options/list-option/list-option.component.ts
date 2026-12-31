@@ -102,7 +102,7 @@ export class ListOptionComponent {
     this.field()().value.update(items => items.filter((_item, at) => at !== index));
     this.openId.set(null);
     this.undo?.dismiss();
-    this.undo = this.toast.show(`${title} deleted`, 4000, true, 'message', 'Undo');
+    this.undo = this.toast.undo(`“${title}” deleted.`);
     this.undo.onAction().subscribe(() => this.field()().value.update(items => [...items.slice(0, index), deleted, ...items.slice(index)]));
   }
 
