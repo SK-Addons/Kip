@@ -1,5 +1,4 @@
-@use '../../../../../styles-common/side-bar' as *;
-@use '../../../../../styles-common/state-bar' as *;
+@use '../../../../../styles/interface/side-bar' as *;
 
 :host {
   display: block;
@@ -8,8 +7,7 @@
 
 .card {
   @include side-bar-card;
-  @include state-bar;
-  @include state-border(var(--mat-sys-outline-variant));
+  --kip-state-calm-border-color: var(--mat-sys-outline-variant);
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) auto;
   column-gap: 12px;

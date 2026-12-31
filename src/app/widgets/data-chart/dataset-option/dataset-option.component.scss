@@ -1,4 +1,4 @@
-@use '../../../../styles-common/options';
+@use '../../../../styles/interface/lists';
 
 :host {
   display: block;
@@ -9,7 +9,7 @@
 }
 
 // A path of the list: Material 3's list item, the path over its whole description.
-@include options.choice-list;
+@include lists.choice-list;
 
 // Source and Display Format: the path's own settings, inset 32px under it, as those of a path in Data.
 .settings {

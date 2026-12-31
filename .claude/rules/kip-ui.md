@@ -2,8 +2,9 @@
 paths:
   - "src/app/kip-ui/**"
   - "src/app/core/ui/**"
-  - "src/themes/**"
-  - "src/styles-common/**"
+  - "src/app/widget-kit/options/**"
+  - "src/app/widgets/*/*-option/**"
+  - "src/styles/**"
   - "src/styles.scss"
 ---
 

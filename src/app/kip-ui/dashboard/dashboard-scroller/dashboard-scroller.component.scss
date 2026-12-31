@@ -1,11 +1,11 @@
 // Two shapes: the bar of icons, and over it one pill with the name and the icon of the active dashboard. Every colour is a
-// Material role, the grey of the other icons too. The light theme's brighter yellow is in styles.scss, as for the tiles.
+// Material role, the grey of the other icons too. The light theme's brighter yellow is in theme/_material.scss, as for the tiles.
 //
 // Only opacity and transform are animated, and nothing behind is blurred: the browser keeps them fluid while the widgets
 // of the new dashboard load, on a small device such as a Raspberry Pi. An animated width would stop during the load: the
 // pill takes the size of the name at once.
 
-@use '../../../../styles-common/tile' as *;
+@use '../../../../styles/interface/tile' as *;
 
 // A light tint of the pill's colour: the pill stands out, and the bar goes with it.
 $bar-color: color-mix(in srgb, var(--mat-sys-tertiary-container) 10%, var(--mat-sys-surface-container-high));
@@ -124,7 +124,7 @@ $half-faded: rgb(0 0 0 / 25%); // halfway of the fade at the ends: under 50 %, s
     --fade: min(20%, 1.4 * var(--cell-height));
   }
 
-  // The accent, in grey too. On the svg, where the light theme sets its own yellow (styles.scss).
+  // The accent, in grey too. On the svg, where the light theme sets its own yellow (theme/_material.scss).
   ::ng-deep svg {
     --mat-sys-tertiary: color-mix(in srgb, var(--mat-sys-on-surface) 55%, #{$bar-color});
   }

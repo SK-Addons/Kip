@@ -7,7 +7,7 @@ import { isEmpty, isStale, type StaleInput } from './stale-reading';
  * label and its value, or a gauge). While Signal K declares the path stale, one mask covers it: what is
  * under fades, and neither moves nor changes; screen readers hear "Stale data". Inside a
  * `kipStaleGroup` whose readings are all stale, the group shows the mask instead, and the widget
- * host when all the widget's data is stale. The look is in `styles-common/_stale-data.scss`; the
+ * host when all the widget's data is stale. The look is in `styles/data-state/_stale.scss`; the
  * widget only shows the last good value, which the reading holds.
  *
  * @example

@@ -1,14 +1,15 @@
-@use '../../../../styles-common/options';
+@use '../../../../styles/interface/chips';
+@use '../../../../styles/interface/text';
 
 :host {
   display: block;
 }
 
 mat-chip-listbox {
-  @include options.filter-chips;
+  @include chips.filter-chips;
 }
 
 // What the radar shows with the types chosen: the hint of the chips.
 .line {
-  @include options.control-hint;
+  @include text.control-hint;
 }

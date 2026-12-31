@@ -1,0 +1,103 @@
+// The state of an alarm or a zone on a card or a row, in the zone colour of that state: the cards of the notifications
+// panel and the rows of the zones state panel share them.
+//
+// On the element, `kip-state-bar` and `state-<state>` (alert, warn, alarm, emergency; any other state, like normal or
+// nominal, uses the text colour), then what it needs of `kip-state-border`, `kip-state-tint` and `kip-state-blink`:
+//   <div class="kip-state-bar kip-state-tint state-alarm">…</div>
+//
+// The rules of a state start from two classes and more, to win over the component's own background and text colours.
+
+:root {
+  // The padding on the side of the bar takes it in.
+  --kip-state-bar-width: 7px;
+}
+
+// A bar on the left edge.
+.kip-state-bar {
+  --state-color: currentColor;
+  position: relative;
+  overflow: hidden;
+
+  // Clipped by the element's rounded corners.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--kip-state-bar-width);
+    background: var(--state-color);
+  }
+
+  &.state-alert { --state-color: var(--kip-zone-alert-color); }
+  &.state-warn { --state-color: var(--kip-zone-warn-color); }
+  &.state-alarm { --state-color: var(--kip-zone-alarm-color); }
+  &.state-emergency { --state-color: var(--kip-zone-emergency-color); }
+}
+
+// A thin border over the card, so that it does not move the content: in the zone colour in the states that need
+// attention, else in `--kip-state-calm-border-color`, none by default. The tint comes with it.
+.kip-state-border,
+.kip-state-tint {
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--kip-state-calm-border-color, transparent);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  &:is(.state-alert, .state-warn, .state-alarm, .state-emergency)::after {
+    border-color: var(--state-color);
+  }
+}
+
+// Tint in place of the card's own background, in the states that need attention. All the text then takes the theme's text
+// colour, also the parts with a colour of their own in the other states, which say so with `kip-state-tint-text`: neither
+// the zone colours nor the dim text are readable on every tint. An emergency card has none: its dim labels are readable.
+.kip-state-bar.kip-state-tint:is(.state-alert, .state-warn, .state-alarm, .state-emergency) {
+  background-color: color-mix(in srgb, var(--state-color) var(--kip-state-tint-strength), transparent);
+  color: var(--mat-sys-on-surface);
+
+  .kip-state-tint-text {
+    color: inherit;
+  }
+}
+
+// Alarm blinks slowly and Emergency quickly: the bar and the border fade, and the parts with `kip-state-blink-text` (the
+// name of the state) go from the zone colour to black with them, in every theme.
+.kip-state-blink {
+  &.state-alarm::before,
+  &.state-alarm::after {
+    animation: kip-state-blink-slow 1000ms step-end infinite;
+  }
+
+  &.state-alarm .kip-state-blink-text {
+    animation: kip-state-blink-text 1000ms step-end infinite;
+  }
+
+  &.state-emergency::before,
+  &.state-emergency::after {
+    animation: kip-state-blink-fast 300ms step-end infinite;
+  }
+
+  &.state-emergency .kip-state-blink-text {
+    animation: kip-state-blink-text 300ms step-end infinite;
+  }
+}
+
+@keyframes kip-state-blink-slow {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.45; }
+}
+
+@keyframes kip-state-blink-fast {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.15; }
+}
+
+@keyframes kip-state-blink-text {
+  0%, 49% { color: var(--state-color); }
+  50%, 100% { color: var(--mat-sys-shadow); }
+}

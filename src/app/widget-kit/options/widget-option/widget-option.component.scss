@@ -1,14 +1,14 @@
-@use '../../../../styles-common/breakpoints';
-@use '../../../../styles-common/help-text';
+@use '../../../../styles/interface/breakpoints';
+@use '../../../../styles/interface/text';
 
 :host {
   display: block;
 }
 
 // Disabled, its control greys the texts that Material does not draw: its hint, its remark, the title over swatches
-// (`help-text.$control-text-color`). Material greys its own; a disabled field is not checked, so it shows no error.
+// (`text.$control-text-color`). Material greys its own; a disabled field is not checked, so it shows no error.
 :host(.disabled) {
-  --kip-control-text-color: #{help-text.$disabled-text-color};
+  --kip-control-text-color: #{text.$disabled-text-color};
 }
 
 // An option that takes the whole row (`takesFullRow()`), in an `options-grid`.

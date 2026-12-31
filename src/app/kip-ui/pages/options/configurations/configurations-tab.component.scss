@@ -1,5 +1,7 @@
-@use '../../../../../styles-common/options';
-@use '../../../../../styles-common/tile';
+@use '../../../../../styles/interface/blocks';
+@use '../../../../../styles/interface/lists';
+@use '../../../../../styles/interface/text';
+@use '../../../../../styles/interface/tile';
 
 // The switch of the lists, as wide as a phone's screen, 420px on a larger one (CF-S1).
 .view {
@@ -13,7 +15,7 @@
 }
 
 .empty {
-  @include options.section-text;
+  @include text.section-text;
   padding: 16px;
   border-radius: var(--mat-sys-corner-large);
   background: var(--mat-sys-surface-container-high);
@@ -23,7 +25,7 @@
 // item.
 .row {
   @include tile.tile(var(--mat-sys-primary));
-  @include options.segment;
+  @include blocks.segment;
   width: 100%;
   min-height: 56px;
   padding: 8px 24px 8px 16px;
@@ -36,11 +38,11 @@
   font: inherit;
 
   &:first-of-type {
-    @include options.segment-first;
+    @include blocks.segment-first;
   }
 
   &:last-of-type {
-    @include options.segment-last;
+    @include blocks.segment-last;
   }
 
   .lead, .more {
@@ -68,17 +70,17 @@
 }
 
 .names {
-  @include options.choice-text;
+  @include lists.choice-text;
   flex: 1;
 }
 
 .name {
-  @include options.choice-headline;
+  @include lists.choice-headline;
   color: inherit; // the row's, selected or not
 }
 
 .sub {
-  @include options.choice-supporting;
+  @include lists.choice-supporting;
 }
 
 .buttons {

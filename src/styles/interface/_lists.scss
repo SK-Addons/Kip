@@ -1,0 +1,57 @@
+@use './text';
+
+// A list of choices with their descriptions, as the paths of a Path field: Material 3's list item, each choice's name
+// (`.choice-headline`, Body Large in on-surface; a path has no space and breaks anywhere instead of being cut) over its
+// whole description (`.choice-supporting`), 8px above and under. The classes the panel's options use, in their component.
+@mixin choice-list {
+  .choice {
+    padding-block: 8px;
+  }
+
+  .choice-text {
+    @include choice-text;
+  }
+
+  .choice-headline {
+    @include choice-headline;
+  }
+
+  .choice-supporting {
+    @include choice-supporting;
+  }
+}
+
+// The text of a two-line item, its name over what it is.
+@mixin choice-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+// The name of an item: Body Large in on-surface; a long one breaks rather than being cut.
+@mixin choice-headline {
+  font: var(--mat-sys-body-large);
+  letter-spacing: var(--mat-sys-body-large-tracking);
+  color: var(--mat-sys-on-surface);
+  overflow-wrap: anywhere;
+}
+
+// What an item is, under its name: Body Medium in on-surface-variant, as a section's text.
+@mixin choice-supporting {
+  @include text.section-text;
+}
+
+// A one-line menu item with a second piece of text, as the symbol of a unit or the default template's mark: the
+// item's text, then the trailing text in on-surface-variant at the end of the row. On the item's content and its
+// trailing part.
+@mixin menu-item-with-trailing {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+}
+
+@mixin menu-trailing-text {
+  color: var(--mat-sys-on-surface-variant);
+}

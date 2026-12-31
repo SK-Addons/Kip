@@ -35,8 +35,8 @@ describe('fitSvgText', () => {
 });
 
 describe('unit symbol sizes', () => {
-  it('are the same in styles.scss', () => {
-    const scss = readFileSync('src/styles.scss', 'utf8');
+  it('are the same in _units.scss', () => {
+    const scss = readFileSync('src/app/widget-kit/text/_units.scss', 'utf8');
     const cssNumber = (name: string) => Number(new RegExp(`${name}:\\s*([\\d.]+);`).exec(scss)?.[1]);
     expect(cssNumber('--kip-unit-scale')).toBe(UNIT_SCALE);
     expect(cssNumber('--kip-unit-gap')).toBe(UNIT_GAP);

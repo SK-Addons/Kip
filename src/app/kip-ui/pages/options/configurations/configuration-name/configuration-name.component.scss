@@ -1,4 +1,4 @@
-@use '../../../../../../styles-common/options';
+@use '../../../../../../styles/interface/lists';
 
 .form {
   display: flex;
@@ -8,9 +8,9 @@
 
 // The default template is marked as a menu item's trailing text.
 .source {
-  @include options.menu-item-with-trailing;
+  @include lists.menu-item-with-trailing;
 }
 
 .source-hint {
-  @include options.menu-trailing-text;
+  @include lists.menu-trailing-text;
 }

@@ -1,5 +1,5 @@
-@use '../../../../../styles-common/empty-list' as *;
-@use '../../../../../styles-common/side-bar' as *;
+@use '../../../../../styles/interface/empty-list' as *;
+@use '../../../../../styles/interface/side-bar' as *;
 
 :host {
   @include side-bar-list;

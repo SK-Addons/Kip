@@ -1,0 +1,64 @@
+// The texts of KIP's interface, on every page and dialog but the widgets themselves: titles, items, and the help texts, two
+// levels set by what they explain (`docs/app-styling.md`, Help texts).
+
+// A disabled control's texts: on-surface at 38 %, as Material greys a disabled control.
+$disabled-text-color: color-mix(in srgb, var(--mat-sys-on-surface) 38%, transparent);
+
+// Where a switch's label starts, after the switch (52px) and its 12px: what depends on the switch lines up there.
+$switch-label-inset: 64px;
+
+// The colour of the texts of a control that Material does not draw (its hint, its remark, the title over swatches):
+// on-surface-variant, greyed with its control while that is disabled (`--kip-control-text-color`, set by `widget-option`).
+$control-text-color: var(--kip-control-text-color, var(--mat-sys-on-surface-variant));
+
+// The text of a section, a panel or a tab: what a set of controls is for, in Body Medium, any number of lines. Its
+// place keeps it close to its title and 16px above the controls it explains.
+@mixin section-text {
+  margin: 0;
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// The hint of one control: Material 3's supporting text, Body Small 4px under it, where its text starts: $inset 16px
+// under a filled field (as its own hint), under a switch's label beside it, 0 under chips, swatches, a button or in
+// place of a control (what was found, or that nothing was).
+@mixin control-hint($inset: 0) {
+  box-sizing: border-box;
+  min-height: 20px;
+  margin: 0;
+  padding: 4px 0 0 $inset;
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+  color: $control-text-color;
+}
+
+// The title of a group of options or settings (options-section, settings-section): Material 3's Title Small in primary,
+// as a group is headed.
+@mixin section-title {
+  font: var(--mat-sys-title-small);
+  letter-spacing: var(--mat-sys-title-small-tracking);
+  color: var(--mat-sys-primary);
+}
+
+// The text of an item on a line, Body Medium in on-surface. A name over what it is: `_lists.scss`.
+@mixin item-name {
+  font: var(--mat-sys-body-medium);
+  letter-spacing: var(--mat-sys-body-medium-tracking);
+  color: var(--mat-sys-on-surface);
+}
+
+// Also any small secondary text beside or under what it details: a count, a path under its name.
+@mixin item-detail {
+  font: var(--mat-sys-body-small);
+  letter-spacing: var(--mat-sys-body-small-tracking);
+  color: $control-text-color;
+}
+
+// An icon in a line of text: an error before a title, an info before a reason.
+@mixin text-icon($size: 18px) {
+  flex: none;
+  width: $size;
+  height: $size;
+  font-size: $size;
+}

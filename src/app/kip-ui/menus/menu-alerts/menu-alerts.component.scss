@@ -1,6 +1,6 @@
-@use '../../../../styles-common/breakpoints';
-@use '../../../../styles-common/options';
-@use '../../../../styles-common/side-bar' as *;
+@use '../../../../styles/interface/breakpoints';
+@use '../../../../styles/interface/text';
+@use '../../../../styles/interface/side-bar' as *;
 
 :host {
   display: flex;
@@ -56,10 +56,10 @@
   justify-content: center;
   gap: 8px;
   margin: 8px 16px 0;
-  @include options.item-name;
+  @include text.item-name;
 
   mat-icon {
-    @include options.text-icon;
+    @include text.text-icon;
   }
 }
 

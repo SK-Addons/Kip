@@ -1,7 +1,7 @@
-@use '../../../../../../styles-common/help-text';
+@use '../../../../../../styles/interface/text';
 
 // Where a switch's label starts: what depends on the switch lines up there (docs/app-styling.md, Checkbox or switch).
 :host {
   display: block;
-  margin-inline-start: help-text.$switch-label-inset;
+  margin-inline-start: text.$switch-label-inset;
 }

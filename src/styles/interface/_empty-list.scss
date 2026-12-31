@@ -1,0 +1,22 @@
+@use './text';
+
+// What a list says when it has nothing to show: a title, and under it, when it helps, why or what to do. Centred, without
+// an icon: it would look like an item. The list gives it its space.
+@mixin empty-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+@mixin empty-list-title {
+  font: var(--mat-sys-title-medium);
+  letter-spacing: var(--mat-sys-title-medium-tracking);
+  color: var(--mat-sys-on-surface);
+}
+
+@mixin empty-list-text {
+  @include text.section-text;
+  max-width: 320px;
+}

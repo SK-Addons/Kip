@@ -1,5 +1,5 @@
 @use '@angular/material' as mat;
-@use '../../../../styles-common/header-bar';
+@use '../../../../styles/interface/header-bar';
 
 .sidenav-remote-control-container {
   height: calc(100% - #{header-bar.$page-height} - var(--kip-work-page-margin));

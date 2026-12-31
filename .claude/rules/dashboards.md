@@ -2,7 +2,9 @@
 paths:
   - "src/app/core/dashboard/**"
   - "src/app/kip-ui/dashboard/**"
-  - "src/app/kip-ui/widget-host/**"
+  - "src/app/kip-ui/widget-dialogs/**"
+  - "src/app/widget-kit/host/**"
+  - "src/app/widgets/group/**"
 ---
 
 # Dashboard rules

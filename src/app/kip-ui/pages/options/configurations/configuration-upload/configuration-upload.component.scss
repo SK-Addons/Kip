@@ -1,4 +1,4 @@
-@use '../../../../../../styles-common/options';
+@use '../../../../../../styles/interface/lists';
 
 .body {
   display: flex;
@@ -25,16 +25,16 @@
 }
 
 .file-names {
-  @include options.choice-text;
+  @include lists.choice-text;
   flex: 1;
 }
 
 .file-name {
-  @include options.choice-headline;
+  @include lists.choice-headline;
 }
 
 .file-kind {
-  @include options.choice-supporting;
+  @include lists.choice-supporting;
 }
 
 // In the dialog's column, the column's gap sets it apart.

@@ -1,7 +1,6 @@
 @use '@angular/material' as mat;
-@use '../../../../../../styles-common/help-text';
-@use '../../../../../../styles-common/options';
-@use '../../../../../../styles-common/settings-card';
+@use '../../../../../../styles/interface/text';
+@use '../../../../../../styles/interface/blocks';
 
 :host {
   display: block;
@@ -11,7 +10,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  @include settings-card.settings-card;
+  @include blocks.settings-card;
 }
 
 // The icon is centred on the title and the access level chip under it.
@@ -40,7 +39,7 @@
 
 // What the state means as secondary text (on-surface-variant), as the sign-in dialog's intro.
 .session-text {
-  @include help-text.section-text;
+  @include text.section-text;
   padding-left: 56px;
 }
 
@@ -59,7 +58,7 @@
 
   // A device's id, in monospace and Material's Body Small: long, and only there to be found in the Admin UI.
   .session-id {
-    @include options.item-detail;
+    @include text.item-detail;
     font-family: monospace; // after the mixin: its font shorthand sets the family
     overflow-wrap: anywhere;
   }
@@ -96,12 +95,12 @@
 
 // What the actions also do, at their right edge. Greyed with them while KIP has lost the server.
 .session-hint {
-  @include help-text.control-hint;
+  @include text.control-hint;
   padding-left: 56px;
   text-align: right;
 
   &.disabled {
-    color: help-text.$disabled-text-color;
+    color: text.$disabled-text-color;
   }
 }
 

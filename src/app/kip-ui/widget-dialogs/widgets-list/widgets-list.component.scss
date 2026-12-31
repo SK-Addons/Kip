@@ -1,0 +1,42 @@
+@use '../../../../styles/interface/text';
+@use '../../../../styles/interface/search-field';
+
+// The search and the categories stay at the top, the cards scroll under them.
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+// Within the dialog's margins; a 1px outline-variant line under them, edge to edge.
+.filters {
+  flex: none;
+  padding: 4px var(--kip-shell-padding) 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.search {
+  @include search-field.search-field;
+}
+
+.panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px var(--kip-shell-padding) var(--kip-shell-padding);
+}
+
+// Cards of a row share its height, so their plugin blocks line up at the bottom.
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+
+.empty {
+  @include text.section-text;
+  grid-column: 1 / -1;
+  margin: 40px 0;
+  text-align: center;
+}

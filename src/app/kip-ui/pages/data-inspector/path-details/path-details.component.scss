@@ -1,6 +1,8 @@
-@use '@angular/material' as mat;
-@use '../../../../../styles-common/header-bar';
-@use '../../../../../styles-common/options';
+@use '../../../../../styles/interface/header-bar';
+@use '../../../../../styles/interface/blocks';
+@use '../../../../../styles/interface/chips';
+@use '../../../../../styles/interface/lists';
+@use '../../../../../styles/interface/text';
 
 // The details of one path, in the blocks of the Options page (`settings-item`). Material roles and type scale only; stale
 // look from the KIP stale rules.
@@ -46,7 +48,7 @@
 }
 
 .path {
-  @include options.item-detail;
+  @include text.item-detail;
   word-break: break-all;
 }
 
@@ -62,13 +64,13 @@
   letter-spacing: var(--mat-sys-label-large-tracking);
 
   mat-icon {
-    @include options.text-icon;
+    @include text.text-icon;
   }
 }
 
 .block {
   padding: 12px 16px;
-  @include options.segment;
+  @include blocks.segment;
   background: var(--mat-sys-surface-container-high);
 }
 
@@ -78,16 +80,16 @@
   gap: 2px;
 
   .block:first-child {
-    @include options.segment-first;
+    @include blocks.segment-first;
   }
 
   .block:last-child {
-    @include options.segment-last;
+    @include blocks.segment-last;
   }
 }
 
 .reading {
-  @include options.block;
+  @include blocks.block;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -123,7 +125,7 @@
 
 .unit {
   flex: none;
-  @include options.menu-chip;
+  @include chips.menu-chip;
 }
 
 .unit-symbol {
@@ -132,7 +134,7 @@
 }
 
 .unit-choice {
-  @include options.menu-item-with-trailing;
+  @include lists.menu-item-with-trailing;
 
   &.chosen {
     color: var(--mat-sys-primary);
@@ -140,12 +142,12 @@
 }
 
 .unit-choice-symbol {
-  @include options.menu-trailing-text;
+  @include lists.menu-trailing-text;
 }
 
 // The zones in words, under their bar: the colours alone do not say which is which, least of all at night.
 .zone-lines {
-  @include options.item-detail;
+  @include text.item-detail;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
@@ -168,7 +170,7 @@
 }
 
 .section-title {
-  @include options.section-title;
+  @include text.section-title;
   display: flex;
   align-items: center;
   min-height: 32px;
@@ -177,7 +179,7 @@
 
 // KIP's type for the path, at the right of the title of the sources.
 .section-note {
-  @include options.item-detail;
+  @include text.item-detail;
   margin-left: auto;
 }
 
@@ -198,7 +200,7 @@
 }
 
 .source-name {
-  @include options.item-name;
+  @include text.item-name;
   overflow-wrap: anywhere;
 }
 
@@ -225,7 +227,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  @include options.item-name;
+  @include text.item-name;
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -265,7 +267,7 @@
   gap: 6px;
 
   mat-icon {
-    @include options.text-icon;
+    @include text.text-icon;
   }
 }
 

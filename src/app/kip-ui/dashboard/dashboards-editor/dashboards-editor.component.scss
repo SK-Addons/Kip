@@ -1,5 +1,5 @@
-@use '../../../../styles-common/tile' as *;
-@use '../../../../styles-common/breakpoints';
+@use '../../../../styles/interface/tile' as *;
+@use '../../../../styles/interface/breakpoints';
 
 :host {
   display: block;

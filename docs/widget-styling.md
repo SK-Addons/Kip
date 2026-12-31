@@ -2,6 +2,8 @@
 
 What to reuse when a widget needs colours, text, spacing or a drawing. This page names the building blocks; each one's own comments hold the details.
 
+Widgets have their own design, made to be read at a distance: text sized from the tile, zone colours, the dashboard's own surfaces in each theme. The Material 3 patterns and text sizes of KIP's interface are not for them. The options of a widget are interface. Which rules a file follows, and where a style goes: [app-styling.md](app-styling.md#interface-or-widget).
+
 ## HTML or SVG
 
 | Use | When | Why |
@@ -71,6 +73,7 @@ A widget follows the rules of the app: [app-styling.md](app-styling.md#hover-foc
 
 - The user picks one widget colour. It has three tones: the full colour for the value, `dim` for titles and secondary text, `dimmer` for backgrounds and fills.
 - In SCSS, the same tones are `--kip-<name>-color`, `--kip-<name>-dim-color` and `--kip-<name>-dimmer-color`. `contrast` is the neutral one: white in the dark theme, black in the light one, red in the red night mode. In code, `paletteColorVar(color, shade)` gives the variable for a colour name, with `'full'` (the default), `'dim'` or `'dimmer'`; `getColors(color, theme)` gives the values, as `{ color, dim, dimmer }`, for a canvas.
+- A row or card in the colour of its zone, with a bar, a tint or a blink: the `kip-state-…` classes (`src/styles/data-state/_zones.scss`), nothing to import.
 - Zone states: `<widget-value>` and the gauges take the colour from their `reading()`. In a drawing of the widget's own, `zoneColorVar(reading().state)`. Zones colour the value; titles and unit symbols keep the widget colour.
 - Port and starboard: `--kip-port-color` and `--kip-starboard-color`, never the colour of an alarm.
 - Tile background: `--kip-widget-card-background-color`. Group background: `--kip-group-background-color`. Unfilled part of a bar or ring: `--kip-widget-track-color`.
@@ -88,7 +91,7 @@ A widget's icon, for the Add Widget dialog, is `widget-<name>.icon.svg` in its f
 
 ## Units
 
-The unit after a main reading has one style, in `src/styles.scss`: `.kip-degree` for `°` (raised), `.kip-unit` for all others (on the baseline).
+The unit after a main reading has one style, in `text/_units.scss`: `.kip-degree` for `°` (raised), `.kip-unit` for all others (on the baseline).
 
 - Put the symbol inside the value's element: its size follows the value's.
 - It takes the dim shade of the widget's colour. Zones colour the value, never the symbol. A widget, or a part of one, with its own colour sets `--kip-unit-color`.

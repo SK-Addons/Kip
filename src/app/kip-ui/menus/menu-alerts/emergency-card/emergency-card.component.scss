@@ -1,5 +1,4 @@
-@use '../../../../../styles-common/side-bar' as *;
-@use '../../../../../styles-common/state-bar' as *;
+@use '../../../../../styles/interface/side-bar' as *;
 
 :host {
   --box-strength: 12%;
@@ -13,8 +12,6 @@
 
 .card {
   @include side-bar-card;
-  @include state-bar;
-  @include state-tint;
   display: flex;
   flex-direction: column;
   border-radius: var(--mat-sys-corner-large);

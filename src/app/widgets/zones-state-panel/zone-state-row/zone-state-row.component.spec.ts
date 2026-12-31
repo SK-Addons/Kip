@@ -31,7 +31,7 @@ describe('ZoneStateRowComponent', () => {
     expect(el('.row')?.classList.contains('state-warn')).toBe(true);
   });
 
-  it('marks the row with its state, which the shared state-bar styles blink (alarm, emergency)', () => {
+  it('marks the row with its state, which the global kip-state styles blink (alarm, emergency)', () => {
     make('alarm');
     expect(el('.row')?.classList.contains('state-alarm')).toBe(true);
     make('emergency');

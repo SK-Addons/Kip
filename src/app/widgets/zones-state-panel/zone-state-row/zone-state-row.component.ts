@@ -14,8 +14,8 @@ export interface ZoneRow {
 
 /**
  * One zones panel row: path label with the notification message underneath (two
- * lines at most) and the state on the right, with the severity bar of the notifications menu (shared
- * state-bar style) on its left edge. Alarm blinks slowly and Emergency quickly, as in KIP.
+ * lines at most) and the state on the right, with the severity bar of the notifications menu (the global
+ * `kip-state-…` classes) on its left edge. Alarm blinks slowly and Emergency quickly, as in KIP.
  */
 @Component({
   selector: 'zone-state-row',

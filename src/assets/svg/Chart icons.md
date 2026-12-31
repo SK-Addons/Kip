@@ -5,7 +5,7 @@ The icons take KIP's colours, as `var(--kip-green-color, #049931)`: the fallback
 ## States
 - Lost/unconfirmed (stale data): stroke and fill reduced opacity 
 - High collision Risk (`ais-risk-high`): two red waves around the vessel, in its own shape, and a red vector
-- Low collision Risk (`ais-risk-low`): one yellow wave around the vessel, and a yellow vector. In red night mode, both risks have the same bright red (`styles.scss`): the number of waves tells them apart
+- Low collision Risk (`ais-risk-low`): one yellow wave around the vessel, and a yellow vector. In red night mode, both risks have the same bright red (`styles/theme/_tokens.scss`): the number of waves tells them apart
 - stationary vessel: transparent fill color
 - Focussed Vessel: Fluorescent Blue selected square or circle 
 - Vessel marked as "Buddy": fluorescent green

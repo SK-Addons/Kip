@@ -1,0 +1,60 @@
+// The page itself: its text, what scrolls and what can be selected, and the filter of dimmed night mode.
+html {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent; // inherited: no grey flash of the browser on a tap, anywhere
+}
+*, *:before, *:after {
+  box-sizing: inherit;
+}
+
+html,
+body {
+  height: 100%;
+  overscroll-behavior-y: none; /* block vertical "overscroll" gestures */
+  user-select: none; /* prevent text selection */
+  -webkit-user-select: none; /* Safari/iOS */
+  -ms-user-select: none;     /* old Edge */
+  overflow-x: hidden;
+}
+
+/* Allow selection inside input/textarea and editable areas */
+input, textarea, [contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
+  margin: 0;
+  overscroll-behavior-y: none;
+}
+
+/* Make an internal scroller instead of window */
+.app-shell {
+  height: 100%;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+body {
+  font-family: Roboto, "Helvetica Neue", sans-serif;
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  margin: 0;
+  touch-action: none;
+}
+
+#app-filter-wrapper {
+  transition: filter 0.3s ease;
+  position: relative; /* ensure z-index takes effect on this stacking context */
+  z-index: 1300;      /* sits above overlay (1100) so sidenav will cover the FAB */
+
+  // Only while the screen is dimmed (ThemeService): a filter, even one that changes nothing, makes the browser draw the
+  // whole app through it at each update.
+  &.kip-dimmed {
+    filter: brightness(var(--kip-nightModeBrightness));
+    backdrop-filter: brightness(var(--kip-nightModeBrightness));
+
+    // Night mode: its colours shift to red too.
+    &.kip-dimmed-warm {
+      filter: brightness(var(--kip-nightModeBrightness)) sepia(0.5) hue-rotate(-30deg);
+    }
+  }
+}

@@ -16,7 +16,7 @@ const UNTIL_CLOSED = 0;
 /** How many errors wait for the user to close them: the latest ones. */
 const MAX_UNREAD_ERRORS = 3;
 
-/** Puts a toast lower than Material's top (styles.scss), for the state of KIP itself. */
+/** Puts a toast lower than Material's top (styles/interface/_overlays.scss), for the state of KIP itself. */
 const STATE_CLASS = 'kip-toast-state';
 
 /** A message that stays until KIP unpins it. */

@@ -1,16 +1,34 @@
 # Styling the app
 
-What to reuse for the app's own pages, bars and dialogs. Widgets have their own page: [widget-styling.md](widget-styling.md).
+What to reuse for KIP's interface: its pages, bars, menus and dialogs. It follows Material 3: its components, its patterns and its tokens. Widgets have their own design and their own page: [widget-styling.md](widget-styling.md). A rule of one is not applied to the other.
+
+## Interface or widget
+
+The folder of a file says which rules it follows:
+
+| Folder | Rules |
+| ------ | ----- |
+| `src/app/kip-ui/`, `src/styles/interface/` | Interface: this page |
+| `src/app/widget-kit/options/`, and a widget's own option controls (`src/app/widgets/<name>/*-option/`) | Interface: this page. They are in the widgets' folders because widgets use them, and a widget may not import `kip-ui/` |
+| The rest of `src/app/widgets/` and `src/app/widget-kit/`, the card around a widget included (`widget-kit/host/`) | Widget: [widget-styling.md](widget-styling.md) |
+| `src/styles/theme/`, `src/styles/data-state/`, `src/styles/fonts/` | Both use them |
+
+Hover, focus and touch are the same for both ([below](#hover-focus-and-touch)).
 
 ## Where a style belongs
 
 | Level | Place | What it holds |
 | ----- | ----- | ------------- |
-| Values | Material system tokens (`--mat-sys-*`), then `src/themes/` and `src/styles.scss` for what Material does not have | Colours, corners, elevation, state layer opacities |
-| Shared pieces | `src/styles-common/` | One SCSS partial per subject, as mixins |
+| Values | Material system tokens (`--mat-sys-*`), then `src/styles/theme/` for what Material does not have | Colours, corners, elevation, state layer opacities |
+| State of the data | `src/styles/data-state/` | The zone a value is in (`_zones.scss`) and stale data (`_stale.scss`), as global classes |
+| Shared pieces of the interface | `src/styles/interface/` | One SCSS partial per subject, as mixins; the global ones are listed in its `_index.scss` |
+| Shared pieces of the widgets | `src/app/widget-kit/`, in the folder of the subject | Components and SCSS partials |
 | Component | Its own `.scss` file | Its size, spacing and content, and the pieces it uses |
 
-- A style used in one place stays in its component. When a second place needs it, it moves to `src/styles-common/`.
+- `src/styles.scss` only lists the global files, in the order the browser reads them.
+- A style used in one place stays in its component. When a second place needs it, it moves to the shared pieces of its side, interface or widgets. Only what tells the state of a piece of data goes in `data-state/`.
+- The browser gets a mixin once for each component that includes it: keep it short.
+- To show the zone of a card or a row, put `kip-state-bar` and `state-<state>` on it, with `kip-state-border`, `kip-state-tint` or `kip-state-blink`: nothing to import. Stale data: `[kipStale]` ([widget-styling.md](widget-styling.md#stale-data)).
 - Use the Material token, or the component's `mat.*-overrides` mixin, before any KIP token; never a hex value. A new KIP token needs a value in each theme.
 - Check a change in the three themes: light, dark and night. The light theme is Material 3's light scheme, from the same palettes as the dark one. The dashboard alone differs, to be read in full sun: its background (`surface-dim`, the darkest surface), its white cards and KIP's colours (`_m3light.scss`), each at least 4.5:1 on white. The night theme keeps the eyes used to the dark: red only, on dark red surfaces, with no pale tone. Its Material roles are in `_m3night.scss` (`$scheme`).
 
@@ -25,11 +43,11 @@ What to reuse for the app's own pages, bars and dialogs. Widgets have their own 
 
 `--mat-sys-outline` is for borders and the unselected switch, never for text: it is not a text role, and its contrast is too low for small text in some themes.
 
-In the dark theme, `on-surface-variant` is neutral-variant 80, as in the M3 dark scheme (`styles.scss`): Angular Material's own mapping (neutral-variant 90) is nearly `on-surface`, and secondary text would not step back.
+In the dark theme, `on-surface-variant` is neutral-variant 80, as in the M3 dark scheme (`theme/_material.scss`): Angular Material's own mapping (neutral-variant 90) is nearly `on-surface`, and secondary text would not step back.
 
 ## Form fields
 
-A field keeps the line under it for its hint or its error (Material's default `subscriptSizing: 'fixed'`), so an error never moves the form. Every such field has 8px after that line (`styles.scss`), with a hint or without one: a hint or an error never touches the next field, and the rows of a form keep one rhythm. No other gap or margin between fields stacked one under the other. A compact field in a toolbar, such as a search, sets `subscriptSizing="dynamic"`; so does the Configurations page.
+A field keeps the line under it for its hint or its error (Material's default `subscriptSizing: 'fixed'`), so an error never moves the form. Every such field has 8px after that line (`_controls.scss`), with a hint or without one: a hint or an error never touches the next field, and the rows of a form keep one rhythm. No other gap or margin between fields stacked one under the other. A compact field in a toolbar, such as a search, sets `subscriptSizing="dynamic"`; so does the Configurations page.
 
 The fields of the widget options have no placeholder: their label says what goes in, and an example or a unit goes in the hint line ("In milliseconds"). What a field needs to be filled in is that line, Material 3's supporting text under it: one short line, not a line of text above the field.
 
@@ -37,7 +55,7 @@ A number with limits says them in that line ("From 0 to 5"), unless it has a hin
 
 ## Lists of choices
 
-A choice with a description, as a path in the list of a Path field, is a Material 3 list item (the `choice` mixins of `styles-common/_options.scss`): its name in Body Large over its whole description in Body Medium and `on-surface-variant`, 8px above and under it. That space sets the items apart, not a line. A path breaks anywhere rather than being cut. Such a list takes up to 40 % of the screen (`kip-choice-list`). A menu item stays one line: a second piece of text, as the symbol of a unit, is trailing text in `on-surface-variant`.
+A choice with a description, as a path in the list of a Path field, is a Material 3 list item (the `choice` mixins of `styles/interface/_lists.scss`): its name in Body Large over its whole description in Body Medium and `on-surface-variant`, 8px above and under it. That space sets the items apart, not a line. A path breaks anywhere rather than being cut. Such a list takes up to 40 % of the screen (`kip-choice-list`). A menu item stays one line: a second piece of text, as the symbol of a unit, is trailing text in `on-surface-variant`.
 
 ## Sections and columns
 
@@ -53,11 +71,11 @@ The settings of the Options page sit in Material 3 Expressive's segmented list (
 
 ## Help texts
 
-A help text, on every page and dialog of KIP but the widgets themselves, has one of two levels, set by what it explains, both in `on-surface-variant` (the mixins of `styles-common/_help-text.scss`):
+A help text, on every page and dialog of KIP but the widgets themselves, has one of two levels, set by what it explains, both in `on-surface-variant` (the mixins of `styles/interface/_text.scss`):
 
 - **A control's hint** (`control-hint`): Material 3's supporting text, Body Small, 4px under its control, where the control's text starts: 16px under a filled field (its `mat-hint`), under a switch's label, 0 under chips, swatches or a button, or in place of a control (what was found, or that nothing was). Its error takes its place, in `error`. In Settings: `.settings-hint`, `settings-warning control`.
 
-A disabled control is greyed whole, its texts included, in on-surface at 38 % (`$disabled-text-color`), as Material 3 greys a disabled control; it shows no error, since a disabled field is not checked. Material greys its own parts; the hint of a field (`mat-hint`) follows through Material's own state class (`styles.scss`). A widget option's texts that Material does not draw (its control's hint, a switch's remark, the title over the swatches) take `$control-text-color`, which `widget-option` greys while its field is disabled (`enabledWhen`, its own or its group's). A switch's hint or remark, in its label, is greyed with it by Material's own disabled state (`styles.scss`), in the options and in Settings (`.settings-hint`).
+A disabled control is greyed whole, its texts included, in on-surface at 38 % (`$disabled-text-color`), as Material 3 greys a disabled control; it shows no error, since a disabled field is not checked. Material greys its own parts; the hint of a field (`mat-hint`) follows through Material's own state class (`_controls.scss`). A widget option's texts that Material does not draw (its control's hint, a switch's remark, the title over the swatches) take `$control-text-color`, which `widget-option` greys while its field is disabled (`enabledWhen`, its own or its group's). A switch's hint or remark, in its label, is greyed with it by Material's own disabled state (`_controls.scss`), in the options and in Settings (`.settings-hint`).
 - **A section's, a panel's or a tab's text** (`section-text`): what a set of controls is for, Body Medium, any number of lines. It stays close to what it explains and apart from what follows: 4px under its section's title and 16px above the controls; a tab's intro 12px under the tabs and 24px above its list. Why a section or a panel is disabled, or does not work now, takes the same style, after its icon. A section whose title is a checkbox has a control's hint instead: what the checkbox turns on, under the title's text, as a switch's remark under its label. In Settings: `.settings-tab-intro`, `.settings-description`, `settings-warning`. A dialog's supporting text is Body Medium too (Material's own).
 
 ## Checkbox or switch
@@ -69,7 +87,7 @@ A disabled control is greyed whole, its texts included, in on-surface at 38 % (`
 
 A disabled section has its title and checkbox at 38 % and says why in its body.
 
-Every switch of KIP, in the widget options as on the Settings pages, has one look (`styles.scss`): the switch at the start, as Material sets it, then its label 12px after it, with what to know under it, in the label (`.remark`, `.settings-hint`); the row is 48px high and the whole label toggles it. Stacked switches have no space between their rows, so they line up, each near its label. A widget option's switch fills its row (`toggle-option`). What depends on a switch, a warning or a control under it, lines up with its label, 64px in (`$switch-label-inset`).
+Every switch of KIP, in the widget options as on the Settings pages, has one look (`_controls.scss`): the switch at the start, as Material sets it, then its label 12px after it, with what to know under it, in the label (`.remark`, `.settings-hint`); the row is 48px high and the whole label toggles it. Stacked switches have no space between their rows, so they line up, each near its label. A widget option's switch fills its row (`toggle-option`). What depends on a switch, a warning or a control under it, lines up with its label, 64px in (`$switch-label-inset`).
 
 ## Colour
 
@@ -85,19 +103,19 @@ The devices a widget shows are Material 3 filter chips in their own section (`de
 
 ## Dialogs
 
-Every dialog is on `surface-container-high`, as Material 3 asks: `styles.scss` sets it once, and a dialog sets no background of its own. Add Widget and the options of a widget are pages in a dialog, on the background of KIP's pages (`kip-dialog-flow`).
+Every dialog is on `surface-container-high`, as Material 3 asks: `_overlays.scss` sets it once, and a dialog sets no background of its own. Add Widget and the options of a widget are pages in a dialog, on the background of KIP's pages (`kip-dialog-flow`).
 
 ## Phone
 
-KIP has one width breakpoint: a phone, under 600px (Material's compact window). Styles take it from `styles-common/_breakpoints.scss` (`@include breakpoints.phone`, or `phone-portrait`), never a width of their own; code takes CDK's `Breakpoints.XSmall` or `HandsetPortrait`, the same widths, so styles and code switch together. The Data Inspector alone keeps its phone layout on a phone on its side (`Breakpoints.Handset`), too low for the details beside the list: its styles follow a class, not the width.
+KIP has one width breakpoint: a phone, under 600px (Material's compact window). Styles take it from `styles/interface/_breakpoints.scss` (`@include breakpoints.phone`, or `phone-portrait`), never a width of their own; code takes CDK's `Breakpoints.XSmall` or `HandsetPortrait`, the same widths, so styles and code switch together. The Data Inspector alone keeps its phone layout on a phone on its side (`Breakpoints.Handset`), too low for the details beside the list: its styles follow a class, not the width.
 
 ## Hover, focus and touch
 
 A touch screen keeps a hover after a tap, or a scroll that starts on an item. Three rules hold for the whole app, so a component needs none of its own:
 
-- **Hover:** `styles.scss` sets Material's hover opacity to 0 where nothing hovers. Material's components follow it, and so does a KIP hover drawn as Material's state layer (`on-surface` at `--mat-sys-hover-state-layer-opacity`, on the whole item). Only a hover that changes something else (a line, the colour of an icon or a text) goes in `@media (hover: hover)`.
+- **Hover:** `_touch.scss` sets Material's hover opacity to 0 where nothing hovers. Material's components follow it, and so does a KIP hover drawn as Material's state layer (`on-surface` at `--mat-sys-hover-state-layer-opacity`, on the whole item). Only a hover that changes something else (a line, the colour of an icon or a text) goes in `@media (hover: hover)`.
 - **Focus:** it shows with the keyboard only: `:focus-visible` in KIP's styles, and `provideOverlayDefaults()` for Material's. Where the focus goes, and what each key does: [architecture.md](architecture.md#keyboard-focus).
-- **Tap highlight:** `styles.scss` removes the browser's.
+- **Tap highlight:** `_app.scss` removes the browser's.
 
 Whatever a finger moves after a hold (300ms, `DRAG_START_DELAY`, the same as gridstack's) says when it can move: the phone vibrates where the browser can (`signalDragHold()`; Chrome on Android, not Safari), and its outline thickens, as a widget's on the dashboard. A dashboard tile in Settings and an item of a list of options share the look of tiles (`tile-held`, then `tile-dragged` while it moves, `_tile.scss`) and `DragHoldDirective`; the dashboard watches gridstack's holds (`watchGridHold()`).
 
@@ -116,16 +134,16 @@ The margin around a page's content, under its header, depends on what the user d
 | ------ | ----- |
 | Something to click, hold or drag: a dashboard, a large icon button | `_tile.scss` |
 | A side bar, its scrolling list, its cards and its full-width keys | `_side-bar.scss` |
-| A card or row with the bar and the border of its alarm state, tinted or blinking if needed | `_state-bar.scss` |
+| A card or row with the bar and the border of its alarm state, tinted or blinking if needed | The `kip-state-…` classes (`data-state/_zones.scss`) |
 | Widgets and containers in edit mode, over gridstack | `_grid-edit.scss` |
 | The header of a page or a dialog: its title, back and close buttons, its height | `_header-bar.scss` |
 | Filter chips on one row that scrolls, with arrows and a fade | `chip-row` (`kip-ui/shared/chip-row/`) |
-| A button that opens a menu of choices, beside filter chips or in a panel | `menu-chip` (`_options.scss`) |
+| A button that opens a menu of choices, beside filter chips or in a panel | `menu-chip` (`_chips.scss`) |
 | Where a value is in its zones | `zones-bar` (`kip-ui/shared/zones-bar/`) |
 | A tab of the Options page, its texts and its segmented buttons | `_settings-page.scss` (global classes) |
-| An 18px icon in a line of text | `text-icon` (`_options.scss`) |
-| An item's name over what it is | `choice-text`, `choice-headline` and `choice-supporting` (`_options.scss`) |
-| A small secondary text: a count, a path under its name | `item-detail` (`_options.scss`) |
+| An 18px icon in a line of text | `text-icon` (`_text.scss`) |
+| An item's name over what it is | `choice-text`, `choice-headline` and `choice-supporting` (`_lists.scss`) |
+| A small secondary text: a count, a path under its name | `item-detail` (`_text.scss`) |
 
 Each file's comments say where its mixins go.
 
@@ -134,7 +152,7 @@ Each file's comments say where its mixins go.
 `src/assets/svg/icons.svg` holds the icons of KIP's screens and, named `dashboard-<name>`, those a user can give a dashboard. They follow the rules of a widget's icon ([widget-styling.md](widget-styling.md#icon)), except:
 
 - The accent is `var(--mat-sys-primary)`, or `var(--mat-sys-tertiary)` for a dashboard. An icon may have one tone only.
-- `toast-<severity>`, the icons of the toasts, are filled shapes in one tone, `currentColor`: the toast gives the colour of its severity (`--kip-toast-…-color` in `styles.scss`), and the sign is a hole. Each severity has its own outline, which tells them apart in the night theme, where all is red.
+- `toast-<severity>`, the icons of the toasts, are filled shapes in one tone, `currentColor`: the toast gives the colour of its severity (`--kip-toast-…-color` in `theme/_tokens.scss`), and the sign is a hole. Each severity has its own outline, which tells them apart in the night theme, where all is red.
 - `dashboard-sos` alone has a colour of its own: the red of an alarm (`--kip-zone-alarm-color`), darkened for its letters to be read.
 
 `kip-ui/kip-icons.spec.ts` checks every icon.
@@ -150,7 +168,7 @@ A tile's accent colour says what it is for, and its line says what happens to it
 
 A dashboard in Settings keeps its yellow in its number, on `surface-container-highest`: the same dashboard as in the Actions bar.
 
-In the light theme, `--mat-sys-tertiary` is dark enough for text and looks brown on a drawing. `styles.scss` gives the icons, the dashboard tiles and the dashboard indicator a brighter yellow under the same token.
+In the light theme, `--mat-sys-tertiary` is dark enough for text and looks brown on a drawing. `theme/_material.scss` gives the icons, the dashboard tiles and the dashboard indicator a brighter yellow under the same token.
 
 The tile of the dashboard shown is filled with `tertiary-container` at 50 % over the tile's `surface-container`. Its icon and name keep the colours of the other tiles.
 

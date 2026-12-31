@@ -1,4 +1,4 @@
-@use '../../../../styles-common/breakpoints';
+@use '../../../../styles/interface/breakpoints';
 
 // The page's text: Markdown turned into HTML by ngx-markdown, out of reach of the component's own styles.
 :host ::ng-deep .markdown-content {

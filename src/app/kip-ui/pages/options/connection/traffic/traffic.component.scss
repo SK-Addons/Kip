@@ -1,5 +1,5 @@
-@use '../../../../../../styles-common/options';
-@use '../../../../../../styles-common/settings-card';
+@use '../../../../../../styles/interface/text';
+@use '../../../../../../styles/interface/blocks';
 
 :host {
   display: block;
@@ -10,7 +10,7 @@
   display: grid;
   grid-template: "summary" "graph" "kinds" / minmax(0, 1fr);
   gap: 12px;
-  @include settings-card.settings-card;
+  @include blocks.settings-card;
 }
 
 .summary {
@@ -34,7 +34,7 @@
 }
 
 .details {
-  @include options.item-detail;
+  @include text.item-detail;
   font-variant-numeric: tabular-nums;
 }
 

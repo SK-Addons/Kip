@@ -1,6 +1,6 @@
 @use '@angular/material' as mat;
-@use '../../../../styles-common/breakpoints';
-@use '../../../../styles-common/side-bar' as *;
+@use '../../../../styles/interface/breakpoints';
+@use '../../../../styles/interface/side-bar' as *;
 
 // The shell fills the app: the template mode's banner on top, when there is one, then the side bars and the pages.
 :host {

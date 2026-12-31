@@ -1,8 +1,9 @@
 @use '@angular/material' as mat;
-@use '../../../../styles-common/header-bar';
-@use '../../../../styles-common/options';
-@use '../../../../styles-common/search-field';
-@use '../../../../styles-common/stale-mask';
+@use '../../../../styles/interface/header-bar';
+@use '../../../../styles/interface/chips';
+@use '../../../../styles/interface/text';
+@use '../../../../styles/interface/search-field';
+@use '../../../../styles/data-state/stale';
 
 // Angular Material components, tuned through their own tokens; colours from Material roles.
 :host {
@@ -83,7 +84,7 @@
 
 // The Type menu button looks like the chips under it.
 .type-chip {
-  @include options.menu-chip;
+  @include chips.menu-chip;
 
   &.chosen {
     @include mat.button-overrides((
@@ -161,7 +162,7 @@ path-details {
 }
 
 .head th {
-  @include options.item-detail;
+  @include text.item-detail;
   background: var(--mat-sys-background); // over the paths that scroll under it
 }
 
@@ -228,10 +229,10 @@ path-details {
   background: transparent;
   text-align: start;
   cursor: pointer;
-  @include options.section-title;
+  @include text.section-title;
 
   mat-icon {
-    @include options.text-icon(20px);
+    @include text.text-icon(20px);
   }
 
   &:hover {
@@ -249,7 +250,7 @@ path-details {
 }
 
 .group-count {
-  @include options.item-detail;
+  @include text.item-detail;
   flex: none;
 }
 
@@ -259,7 +260,7 @@ path-details {
   letter-spacing: var(--mat-sys-label-small-tracking);
 }
 
-// The block of a path, from the icon to the arrow, with the corners of a segmented list (`options.segment`). What lies over
+// The block of a path, from the icon to the arrow, with the corners of a segmented list (`blocks.segment`). What lies over
 // the whole of it, the mask of a stale path and the outline of the keyboard focus, belongs to its first cell: a browser
 // makes one more column for a pseudo-element of the row itself.
 .path-row {
@@ -303,7 +304,7 @@ path-details {
   }
 
   &.kip-stale-mask .mat-column-kind::after {
-    @include stale-mask.stale-mask;
+    @include stale.stale-mask;
     content: '';
   }
 
@@ -342,7 +343,7 @@ path-details {
 }
 
 .kind {
-  @include options.text-icon(20px);
+  @include text.text-icon(20px);
 }
 
 // The path's name, a button that looks like text.
@@ -371,7 +372,7 @@ path-details {
 }
 
 .put {
-  @include options.text-icon;
+  @include text.text-icon;
   color: var(--mat-sys-primary);
 }
 
@@ -404,7 +405,7 @@ path-details {
 }
 
 .empty {
-  @include options.section-text;
+  @include text.section-text;
   padding: 24px;
 }
 

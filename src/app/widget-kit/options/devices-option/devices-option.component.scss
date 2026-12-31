@@ -1,11 +1,12 @@
-@use '../../../../styles-common/options';
+@use '../../../../styles/interface/chips';
+@use '../../../../styles/interface/text';
 
 :host {
   display: block;
 }
 
 mat-chip-listbox {
-  @include options.filter-chips;
+  @include chips.filter-chips;
 }
 
 // A device chosen that Signal K does not send now: it can still be taken off.
@@ -16,5 +17,5 @@ mat-chip-listbox {
 // What the widget shows with the devices chosen, or that none was found: the hint of the chips.
 .line,
 .empty {
-  @include options.control-hint;
+  @include text.control-hint;
 }

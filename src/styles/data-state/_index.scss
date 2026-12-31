@@ -1,0 +1,7 @@
+// How KIP shows the state of a piece of data: the zone it is in, and whether it is stale. For the widgets and the interface
+// alike, as global classes: a component puts the class in its template and imports nothing. Only a mask with a shape of its own
+// (the card of a widget, a row of the Data Inspector) takes the mixin of `_stale.scss`.
+@use './zones';
+@use './stale';
+
+@include stale.globals;

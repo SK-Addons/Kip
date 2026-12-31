@@ -1,10 +1,10 @@
-<div [class]="'row state-' + (state() || 'none')"
+<div [class]="'row kip-state-bar kip-state-tint kip-state-blink state-' + (state() || 'none')"
   [style.--ctrl-color]="colors().color" role="status" [attr.aria-label]="ariaLabel()">
   <span class="text">
-    <span class="label">{{ control().label }}</span>
+    <span class="label kip-state-tint-text">{{ control().label }}</span>
     @if (control().message) {
-      <span class="message">{{ control().message }}</span>
+      <span class="message kip-state-tint-text">{{ control().message }}</span>
     }
   </span>
-  <span class="state">{{ label() }}</span>
+  <span class="state kip-state-blink-text">{{ label() }}</span>
 </div>

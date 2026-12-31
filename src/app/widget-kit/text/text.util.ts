@@ -39,7 +39,7 @@ export function fitSvgText(el: SVGTextElement, text: string, maxWidth: number, m
 /**
  * Unit symbols after a value, in value font sizes: letters and % are small and on the baseline, a
  * gap apart; the degree sign is larger, its top level with the top of the digits. Same numbers as
- * the --kip-unit-* and --kip-degree-scale variables in styles.scss, which style them in HTML.
+ * the --kip-unit-* and --kip-degree-scale variables in _units.scss, which style them in HTML.
  */
 export const UNIT_SCALE = 0.4;
 export const UNIT_GAP = 0.12;
@@ -201,7 +201,7 @@ export const FIT_FONT_WEIGHT = 'bold';
 
 /**
  * The standard padding inside a widget tile, in px: the --kip-widget-card-padding token
- * (styles.scss), for widgets that lay out their readouts in code. 10 px where CSS isn't available.
+ * (styles/theme/_tokens.scss), for widgets that lay out their readouts in code. 10 px where CSS isn't available.
  */
 export function widgetCardPadding(): number {
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return 10;
