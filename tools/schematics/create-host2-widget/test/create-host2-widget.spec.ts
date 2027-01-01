@@ -123,7 +123,7 @@ describe('create-host2-widget schematic', () => {
     const tree = await run({ zonesSupport: true });
     const component = read(tree, `${WIDGET}.ts`);
     expect(read(tree, CONFIG)).toContain('ignoreZones: false');
-    expect(component).toContain('zoneColorVar(state)');
+    expect(component).toContain('zoneColorVar(this.reading().state)');
     expect(read(tree, `${WIDGET}.spec.ts`)).toContain('alarm zone');
   });
 });

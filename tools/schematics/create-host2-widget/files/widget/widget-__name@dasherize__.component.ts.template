@@ -1,5 +1,4 @@
 import { Component, computed, inject, input } from '@angular/core';<% if (zonesSupport) { %>
-import { States } from '../../core/interfaces/signalk-interfaces';
 import { paletteColorVar, zoneColorVar } from '../../core/theme/theme-colors.util';<% } %>
 import { ITheme } from '../../core/theme/theme.service';
 import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
@@ -28,11 +27,8 @@ export class <%= className %> {
   protected readonly title = computed(() => this.config().title);
   /** Name of the widget's colour: widget-layout gives it to the title and the content. */
   protected readonly colorRole = computed(() => this.config().color);<% if (zonesSupport) { %>
-  /** Zone colour for alert states; nominal keeps the widget colour. */
-  protected readonly valueColor = computed(() => {
-    const { state } = this.reading();
-    return (state === States.Nominal ? null : zoneColorVar(state)) ?? paletteColorVar(this.colorRole());
-  });<% } %><% if (todoBlock) { %>
+  /** The zone's colour, else the widget's. */
+  protected readonly valueColor = computed(() => zoneColorVar(this.reading().state) ?? paletteColorVar(this.colorRole()));<% } %><% if (todoBlock) { %>
   // TODO: Work out what the widget shows from its reading.<% if (isNumber) { %> The value is in the unit of the path.<% } %><% } %>
   protected readonly valueText = computed(() => readingText(this.reading().value, <%= isNumber ? 'this.config().numDecimal' : '0' %>));
 }

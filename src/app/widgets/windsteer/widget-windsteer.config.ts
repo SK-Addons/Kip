@@ -1,6 +1,11 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetPaths } from '../../core/widget/widget-paths';
-import type { WidgetOptions } from '../../core/widget/widget-options';
+import type { OptionGroup, WidgetOptions } from '../../core/widget/widget-options';
+import type { CornerSize } from '../../widget-kit/gauges/corner-readout';
+
+/** The paths whose reading a corner can show, by their key. */
+export type CornerPath = 'appWindSpeed' | 'trueWindSpeed' | 'speedPath' | 'speedOverGround' | 'vmg' | 'depthPath';
+type CornerReadout = 'none' | CornerPath;
 
 export const DEFAULT_CONFIG = {
   filterSelfPaths: true,
@@ -14,7 +19,9 @@ export const DEFAULT_CONFIG = {
     set: { path: 'self.environment.current.setTrue', source: 'default', sampleTime: 1000 },
     drift: { path: 'self.environment.current.drift', source: 'default', sampleTime: 1000, convertUnitTo: 'knots' },
     depthPath: { path: 'self.environment.depth.belowTransducer', source: 'default', sampleTime: 1000, convertUnitTo: 'm' },
-    speedPath: { path: 'self.navigation.speedThroughWater', source: 'default', sampleTime: 1000, convertUnitTo: 'knots' }
+    speedPath: { path: 'self.navigation.speedThroughWater', source: 'default', sampleTime: 1000, convertUnitTo: 'knots' },
+    speedOverGround: { path: 'self.navigation.speedOverGround', source: 'default', sampleTime: 1000, convertUnitTo: 'knots' },
+    vmg: { path: 'self.performance.velocityMadeGood', source: 'default', sampleTime: 1000, convertUnitTo: 'knots' }
   },
   compassModeEnabled: false,
   windSectorEnable: true,
@@ -24,11 +31,14 @@ export const DEFAULT_CONFIG = {
   waypointEnable: true,
   courseOverGroundEnable: true,
   driftEnable: true,
-  awsEnable: true,
-  twsEnable: true,
-  depthEnable: true,
-  speedEnable: true,
-  twaEnable: true
+  twaEnable: true,
+  cornerSize: 'large' as CornerSize,
+  corners: {
+    topLeft: { readout: 'appWindSpeed' as CornerReadout, ignoreZones: false },
+    topRight: { readout: 'trueWindSpeed' as CornerReadout, ignoreZones: false },
+    bottomLeft: { readout: 'speedPath' as CornerReadout, ignoreZones: false },
+    bottomRight: { readout: 'depthPath' as CornerReadout, ignoreZones: false }
+  }
 } satisfies WidgetConfig;
 
 export type WindsteerConfig = ConfigOf<typeof DEFAULT_CONFIG>;
@@ -81,11 +91,46 @@ export const PATHS = {
   },
   drift: { description: 'Drift Speed Impact', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm/s' },
   depthPath: { description: 'Depth', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm' },
-  speedPath: { description: 'Boat Speed (STW or SOG)', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm/s' }
+  speedPath: { description: 'Boat Speed (STW or SOG)', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm/s' },
+  speedOverGround: { description: 'Speed Over Ground', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm/s' },
+  vmg: { description: 'Velocity Made Good', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm/s' }
 } satisfies WidgetPaths;
 
 const showsLaylines = (config: WindsteerConfig): boolean => config.laylineEnable === true;
 const showsWindSectors = (config: WindsteerConfig): boolean => config.windSectorEnable === true;
+
+const CORNER_SIZES: readonly { value: CornerSize; label: string }[] = [
+  { value: 'small', label: 'Small' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'large', label: 'Large' }
+];
+
+/** What a corner can show, each with the group of its units. */
+const READOUTS: readonly { value: CornerPath; label: string; units: string }[] = [
+  { value: 'appWindSpeed', label: 'Apparent Wind Speed', units: 'Speed' },
+  { value: 'trueWindSpeed', label: 'True Wind Speed', units: 'Speed' },
+  { value: 'speedPath', label: 'Boat Speed', units: 'Speed' },
+  { value: 'speedOverGround', label: 'Speed Over Ground', units: 'Speed' },
+  { value: 'vmg', label: 'VMG', units: 'Speed' },
+  { value: 'depthPath', label: 'Depth', units: 'Length' }
+];
+
+/** The section of a corner: what it shows, in which unit, and whether it follows the zones. */
+function cornerSection(corner: keyof WindsteerConfig['corners'], label: string): OptionGroup<WindsteerConfig> {
+  return {
+    kind: 'group', label, half: true, options: [
+      { kind: 'select', key: `corners.${corner}.readout`, label: 'Readout', choices: [{ value: 'none', label: 'None' }, ...READOUTS] },
+      ...READOUTS.map(({ value, units }) => ({
+        kind: 'unit', key: `paths.${value}.convertUnitTo`, label: 'Unit', group: units,
+        shownWhen: (config: WindsteerConfig) => config.corners[corner].readout === value
+      } as const)),
+      {
+        kind: 'toggle', key: `corners.${corner}.ignoreZones`, label: 'Ignore Zones configuration',
+        shownWhen: config => config.corners[corner].readout !== 'none'
+      }
+    ]
+  };
+}
 
 export const OPTIONS: WidgetOptions<WindsteerConfig> = [
   {
@@ -98,18 +143,19 @@ export const OPTIONS: WidgetOptions<WindsteerConfig> = [
     ]
   },
   {
-    kind: 'group', label: 'Corner Readouts', options: [
-      { kind: 'toggle', key: 'awsEnable', label: 'Apparent Wind Speed', remark: 'Top left' },
-      { kind: 'toggle', key: 'twsEnable', label: 'True Wind Speed', remark: 'Top right' },
-      { kind: 'toggle', key: 'speedEnable', label: 'Boat Speed', remark: 'Bottom left' },
-      { kind: 'toggle', key: 'depthEnable', label: 'Depth', remark: 'Bottom right' }
-    ]
-  },
-  {
     kind: 'group', key: 'compassModeEnabled', label: 'Advanced', options: [
       { kind: 'toggle', key: 'courseOverGroundEnable', label: 'Course Over Ground' },
       { kind: 'toggle', key: 'waypointEnable', label: 'Next Waypoint' },
       { kind: 'toggle', key: 'driftEnable', label: 'Drift', wide: true }
+    ]
+  },
+  {
+    kind: 'tab', label: 'Corner Readouts', options: [
+      { kind: 'group', label: 'All Corners', options: [{ kind: 'select', key: 'cornerSize', label: 'Size', choices: CORNER_SIZES }] },
+      cornerSection('topLeft', 'Top Left'),
+      cornerSection('topRight', 'Top Right'),
+      cornerSection('bottomLeft', 'Bottom Left'),
+      cornerSection('bottomRight', 'Bottom Right')
     ]
   }
 ];

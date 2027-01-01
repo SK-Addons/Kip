@@ -15,12 +15,8 @@ describe('SvgWindsteerComponent', () => {
             compassModeEnabled: true,
             courseOverGroundEnabled: true,
             trueWindAngle: 20,
-            twsEnabled: true,
             twaEnabled: true,
-            trueWindSpeed: speedOf(12),
             appWindAngle: 18,
-            awsEnabled: true,
-            appWindSpeed: speedOf(10),
             closeHauledLineEnabled: false,
             windSectorEnabled: false,
             driftEnabled: true,
@@ -28,7 +24,9 @@ describe('SvgWindsteerComponent', () => {
             driftSet: 7,
             driftFlow: 0.5,
             waypointAngle: 30,
-            courseOverGroundAngle: 16
+            courseOverGroundAngle: 16,
+            corners: [{ place: 'topLeft', label: 'AWS', color: 'orange', reading: speedOf(10), ignoreZones: false }],
+            cornerSize: 'large'
         };
 
         Object.entries({ ...defaults, ...overrides }).forEach(([key, value]) => {
@@ -281,8 +279,8 @@ describe('SvgWindsteerComponent', () => {
 
         measured({ width: 400, height: 300 });
 
-        const corner = fixture.nativeElement.querySelector('.corner.aws') as HTMLElement;
-        expect(parseFloat(corner.style.fontSize)).toBeCloseTo(component['cornerSizes']().aws);
+        const corner = fixture.nativeElement.querySelector('corner-readout') as HTMLElement;
+        expect(parseFloat(corner.style.fontSize)).toBeCloseTo(component['cornerRoom']());
         expect(parseFloat(corner.style.fontSize)).toBeGreaterThan(0);
     });
 });

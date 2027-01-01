@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { WidgetRuntimeDirective } from '../../widget-kit/runtime/widget-runtime.directive';
 import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
+import { States } from '../../core/interfaces/signalk-interfaces';
 import type { WidgetConfig } from '../../core/widget/widget-config';
 import { formatNumber } from '../../widget-kit/text/number-format.util';
 import type { ITheme } from '../../core/theme/theme.service';
@@ -102,7 +103,7 @@ describe('WidgetWindComponent', () => {
     const { send, goStale, dialInput, element } = create(ANGLE, { windSectorEnable: true });
     const onDial = { headingPath: 'compassHeading', appWindAngle: 'appWindAngle', trueWindAngle: 'trueWindAngle', courseOverGround: 'courseOverGroundAngle',
       nextWaypointBearing: 'waypointAngle', set: 'driftSet', drift: 'driftFlow' };
-    const corners = { appWindSpeed: '.aws', trueWindSpeed: '.tws', speedPath: '.speed', depthPath: '.depth' };
+    const corners = { appWindSpeed: '.topLeft', trueWindSpeed: '.topRight', speedPath: '.bottomLeft', depthPath: '.bottomRight' };
     Object.keys({ ...onDial, ...corners }).forEach(key => send(key, 7));
     expect(Object.values(onDial).map(dialInput)).toEqual([7, 7, 7, 7, 7, 7, 7]);
     expect(element.querySelector('.kip-stale-mask')).toBeNull();
@@ -112,12 +113,46 @@ describe('WidgetWindComponent', () => {
     expect(Object.values(onDial).map(dialInput)).toEqual([null, null, null, null, null, null, null]);
     expect(dialInput('trueWindMinHistoric')).toBeUndefined();
     for (const corner of Object.values(corners)) {
-      expect(element.querySelector(`${corner}.kip-stale-mask .c-value`)?.textContent).toBe(formatNumber(7, 1));
+      expect(element.querySelector(`${corner}.kip-stale-mask .value`)?.textContent?.trim()).toBe(formatNumber(7, 1));
     }
   });
 
+  it('shows in each corner the reading chosen for it, in the colour of its marker and of its zone', () => {
+    const { data, options, element, dialInput } = create(ANGLE, {
+      corners: {
+        topLeft: { readout: 'depthPath', ignoreZones: false }, topRight: { readout: 'none', ignoreZones: false },
+        bottomLeft: { readout: 'speedOverGround', ignoreZones: true }, bottomRight: { readout: 'vmg', ignoreZones: false }
+      }
+    });
+    ['depthPath', 'speedOverGround', 'appWindSpeed', 'trueWindSpeed', 'speedPath'].forEach(key => data.setReading(key, { value: 7, state: States.Alarm }));
+    const shown = () => {
+      dialInput('corners');
+      return [...element.querySelectorAll<HTMLElement>('corner-readout')].map(corner => {
+        const label = corner.querySelector<HTMLElement>('.label')!;
+        return [corner.className.match(/(top|bottom)(Left|Right)/)?.[0], label.textContent, label.style.color, corner.querySelector<HTMLElement>('.value')!.style.color];
+      });
+    };
+    const alarm = 'var(--kip-zone-alarm-color)';
+    // VMG sent nothing yet.
+    expect(shown()).toEqual([
+      ['topLeft', 'DPT', 'var(--kip-blue-dim-color)', alarm],
+      ['bottomLeft', 'SOG', 'var(--kip-pink-dim-color)', '']
+    ]);
+
+    data.setReading('vmg', { value: 4 });
+    options.update(config => ({ ...config, corners: { ...(config['corners'] as object), topLeft: { readout: 'appWindSpeed', ignoreZones: true } } }));
+    expect(shown()).toEqual([
+      ['topLeft', 'AWS', 'var(--kip-orange-dim-color)', ''],
+      ['bottomLeft', 'SOG', 'var(--kip-pink-dim-color)', ''],
+      ['bottomRight', 'VMG', 'var(--kip-contrast-dim-color)', '']
+    ]);
+  });
+
   it('counts the staleness of what its options show only', () => {
-    const { data, options } = create(ANGLE, { compassModeEnabled: false, depthEnable: false, twsEnable: false });
+    const { data, options } = create(ANGLE, {
+      compassModeEnabled: false,
+      corners: { ...DEFAULT_CONFIG.corners, topRight: { readout: 'none', ignoreZones: false }, bottomRight: { readout: 'none', ignoreZones: false } }
+    });
     expect(data.usedReadings().sort()).toEqual(['appWindAngle', 'appWindSpeed', 'headingPath', 'speedPath', 'trueWindAngle']);
 
     options.update(config => ({ ...config, compassModeEnabled: true, twaEnable: false }));

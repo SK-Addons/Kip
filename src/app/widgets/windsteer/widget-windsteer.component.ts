@@ -1,12 +1,15 @@
-import { Component, OnDestroy, inject, input, effect, untracked, signal, computed } from '@angular/core';
+import { Component, OnDestroy, inject, input, effect, untracked, signal, computed, type Signal } from '@angular/core';
 import { Subscription, interval } from 'rxjs';
-import { SvgWindsteerComponent } from './svg-windsteer/svg-windsteer.component';
+import { SvgWindsteerComponent, type WindsteerCorner } from './svg-windsteer/svg-windsteer.component';
 import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
 import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
-import { liveValue } from '../../widget-kit/runtime/widget-reading';
+import type { CornerPlace } from '../../widget-kit/gauges/corner-readout/corner-readout.component';
+import { liveValue, type Reading } from '../../widget-kit/runtime/widget-reading';
 import { ITheme } from '../../core/theme/theme.service';
 import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';
-import { DEFAULT_CONFIG } from './widget-windsteer.config';
+import { type CornerPath, DEFAULT_CONFIG } from './widget-windsteer.config';
+
+const CORNERS: readonly CornerPlace[] = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'];
 
 @Component({
   selector: 'widget-wind-steer',
@@ -22,11 +25,7 @@ export class WidgetWindComponent implements OnDestroy {
   protected readonly cfg = widgetConfig(DEFAULT_CONFIG);
   protected readonly compassModeEnabledValue = computed(() => this.cfg().compassModeEnabled ?? false);
   protected readonly courseOverGroundEnabledValue = computed(() => this.cfg().courseOverGroundEnable ?? false);
-  protected readonly twsEnabledValue = computed(() => this.cfg().twsEnable ?? false);
   protected readonly twaEnabledValue = computed(() => this.cfg().twaEnable ?? false);
-  protected readonly awsEnabledValue = computed(() => this.cfg().awsEnable ?? false);
-  protected readonly depthEnabledValue = computed(() => this.cfg().depthEnable ?? true);
-  protected readonly speedEnabledValue = computed(() => this.cfg().speedEnable ?? true);
   protected readonly laylineAngleValue = computed(() => this.cfg().laylineAngle ?? 40);
   protected readonly closeHauledLineEnabledValue = computed(() => this.cfg().laylineEnable ?? false);
   protected readonly windSectorEnabledValue = computed(() => this.cfg().windSectorEnable ?? false);
@@ -40,10 +39,23 @@ export class WidgetWindComponent implements OnDestroy {
   private readonly waypoint = this.data.reading<number>('nextWaypointBearing', () => this.compassModeEnabledValue() && this.waypointEnabledValue());
   private readonly set = this.data.reading<number>('set', () => this.compassModeEnabledValue() && this.driftEnabledValue());
   protected readonly drift = this.data.reading<number>('drift', () => this.compassModeEnabledValue() && this.driftEnabledValue());
-  protected readonly appWindSpeed = this.data.reading<number>('appWindSpeed', () => this.awsEnabledValue());
-  protected readonly trueWindSpeed = this.data.reading<number>('trueWindSpeed', () => this.twsEnabledValue());
-  protected readonly depth = this.data.reading<number>('depthPath', () => this.depthEnabledValue());
-  protected readonly speed = this.data.reading<number>('speedPath', () => this.speedEnabledValue());
+  /** What the corners can show, each in the colour of what shows the same data, or the same water, on the dial. */
+  private readonly readouts: Record<CornerPath, { label: () => string; color: string; reading: Signal<Reading<number>> }> = {
+    appWindSpeed: { label: () => 'AWS', color: 'orange', reading: this.cornerReading('appWindSpeed') },
+    trueWindSpeed: { label: () => 'TWS', color: 'yellow', reading: this.cornerReading('trueWindSpeed') },
+    speedPath: { label: () => this.speedLabel(), color: 'contrast', reading: this.cornerReading('speedPath') },
+    speedOverGround: { label: () => 'SOG', color: 'pink', reading: this.cornerReading('speedOverGround') },
+    vmg: { label: () => 'VMG', color: 'contrast', reading: this.cornerReading('vmg') },
+    depthPath: { label: () => 'DPT', color: 'blue', reading: this.cornerReading('depthPath') }
+  };
+  protected readonly cornerSize = computed(() => this.cfg().cornerSize);
+  /** The corners that show something, once its path sent a value. */
+  protected readonly corners = computed<WindsteerCorner[]>(() => CORNERS.flatMap(place => {
+    const { readout, ignoreZones } = this.cfg().corners[place];
+    if (readout === 'none') return [];
+    const { label, color, reading } = this.readouts[readout];
+    return reading().value === null ? [] : [{ place, label: label(), color, reading: reading(), ignoreZones }];
+  }));
 
   // What is on the dial shows live data only: an old marker among live ones gives a wrong direction to steer by.
   protected readonly currentHeading = computed(() => wholeDegrees(liveValue(this.heading())));
@@ -95,6 +107,11 @@ export class WidgetWindComponent implements OnDestroy {
         else this.addHistoricalWindDirection(angle);
       });
     });
+  }
+
+  /** The reading of a path that the corners show: it counts for the widget while one does. */
+  private cornerReading(key: CornerPath): Signal<Reading<number>> {
+    return this.data.reading<number>(key, () => Object.values(this.cfg().corners).some(({ readout }) => readout === key));
   }
 
   ngOnDestroy() {

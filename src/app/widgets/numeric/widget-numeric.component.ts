@@ -1,6 +1,5 @@
 import { Component, computed, effect, inject, input, linkedSignal, viewChild } from '@angular/core';
 import { DatasetStreamService } from '../../core/history/dataset-stream.service';
-import { States } from '../../core/interfaces/signalk-interfaces';
 import { paletteColorVar, zoneColorVar } from '../../core/theme/theme-colors.util';
 import { ITheme } from '../../core/theme/theme.service';
 import { fontsVersion, readingPattern, textWidthEm } from '../../widget-kit/text/text.util';
@@ -51,11 +50,8 @@ export class WidgetNumericComponent {
   protected readonly title = computed(() => this.config().title ?? '');
   /** Name of the widget's colour. */
   protected readonly colorRole = computed(() => this.config().color ?? 'contrast');
-  /** Value: zone colour for alert states; nominal keeps the widget colour, as in KIP. */
-  protected readonly valueColor = computed(() => {
-    const { state } = this.reading();
-    return (state === States.Nominal ? null : zoneColorVar(state)) ?? paletteColorVar(this.colorRole());
-  });
+  /** The zone's colour, else the widget's. */
+  protected readonly valueColor = computed(() => zoneColorVar(this.reading().state) ?? paletteColorVar(this.colorRole()));
 
   /** The percent sign is part of the value's text: it has no place under it. */
   private readonly isPercent = computed(() => this.reading().unit === '%');

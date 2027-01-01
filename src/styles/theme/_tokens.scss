@@ -65,7 +65,6 @@
 
   --kip-port-color: #{dark.$port};
   --kip-starboard-color: #{dark.$starboard};
-  --kip-zone-nominal-color: #{dark.$zone-nominal};
   --kip-zone-alert-color: #{dark.$zone-alert};
   --kip-zone-warn-color: #{dark.$zone-warn};
   --kip-zone-alarm-color: #{dark.$zone-alarm};
@@ -113,7 +112,6 @@ body.light-theme {
   --kip-orange-dimmer-color: #{light.$orangeDimmer};
   --kip-port-color: #{light.$port};
   --kip-starboard-color: #{light.$starboard};
-  --kip-zone-nominal-color: #{light.$zone-nominal};
   --kip-zone-alert-color: #{light.$zone-alert};
   --kip-zone-warn-color: #{light.$zone-warn};
   --kip-zone-alarm-color: #{light.$zone-alarm};
@@ -160,7 +158,6 @@ body.night-theme {
   --kip-orange-dimmer-color: #{night.$orangeDimmer};
   --kip-port-color: #{night.$port};
   --kip-starboard-color: #{night.$starboard};
-  --kip-zone-nominal-color: #{night.$zone-nominal};
   --kip-zone-alert-color: #{night.$zone-alert};
   --kip-zone-warn-color: #{night.$zone-warn};
   --kip-zone-alarm-color: #{night.$zone-alarm};

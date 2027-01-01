@@ -1,0 +1,43 @@
+// The font size of the host is the one of a usual value. The label and the line of the value are sized from it, not
+// from the value: a longer value gets smaller on the same baseline, and nothing else moves.
+// Heights match CORNER_HEIGHT_EM in corner-readout.ts.
+:host {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 0.07em;
+  line-height: 1;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+:host(.topLeft),
+:host(.topRight) {
+  top: var(--kip-widget-card-padding);
+}
+
+:host(.bottomLeft),
+:host(.bottomRight) {
+  bottom: var(--kip-widget-card-padding);
+}
+
+:host(.topLeft),
+:host(.bottomLeft) {
+  left: var(--kip-widget-card-padding);
+  align-items: flex-start;
+}
+
+:host(.topRight),
+:host(.bottomRight) {
+  right: var(--kip-widget-card-padding);
+  align-items: flex-end;
+}
+
+.label {
+  font-size: 0.42em;
+}
+
+.line {
+  height: 1em;
+  color: var(--kip-contrast-color);
+}

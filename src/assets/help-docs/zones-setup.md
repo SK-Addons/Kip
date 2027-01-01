@@ -32,7 +32,7 @@ A method is set once per state and per path, not per zone: two Warn zones on the
 | **Alarm** | alarmMethod | Act now |
 | **Emergency** | emergencyMethod | Life or the boat is in danger. Avoid it for a sensor: KIP then shows an [emergency](#/help/emergencies.md), above everything else, not an ordinary notification |
 
-Normal and Nominal never show a notification or sound in KIP, whatever their method.
+Normal and Nominal have no color in KIP, and never show a notification or sound, whatever their method.
 
 ## Example: Coolant Temperature
 

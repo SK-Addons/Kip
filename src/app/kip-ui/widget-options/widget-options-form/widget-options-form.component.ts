@@ -5,7 +5,7 @@ import { ErrorStateMatcher } from '@angular/material/core';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MatTabsModule } from '@angular/material/tabs';
-import { defaults } from 'lodash-es';
+import { defaults, isEqual } from 'lodash-es';
 import { ConfigService } from '../../../core/config/config.service';
 import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
@@ -25,7 +25,7 @@ import { PathOptionComponent } from '../../../widget-kit/options/path-option/pat
 import { hasUnitChoice, type PathChoice, openPath, pathRules } from '../../../widget-kit/options/path-option/path-rules';
 import { PathUnitComponent } from '../../../widget-kit/options/path-option/path-unit.component';
 import { pathNames } from '../../../widget-kit/options/path-option/path-names';
-import { choosesPath, fieldOf, OPTIONS_FORM, type OptionsForm, sectionRules, widgetOptionRules } from '../../../widget-kit/options/option-kinds';
+import { choosesPath, fieldOf, hiddenUnlessShown, OPTIONS_FORM, type OptionsForm, sectionRules, widgetOptionRules } from '../../../widget-kit/options/option-kinds';
 import { WidgetOptionComponent } from '../../../widget-kit/options/widget-option/widget-option.component';
 import { standardOptions } from './standard-options';
 import type { DialogShellContent } from '../../shared/dialog-shell/dialog-shell.component';
@@ -52,8 +52,8 @@ export const WIDGET_OPTIONS_FORM_DATA = new InjectionToken<WidgetOptionsFormData
 type DialogConfig = WidgetConfig & { paths: Record<string, IWidgetPath> };
 
 /** A line of a section: an option or a list, with its field. */
-type DisplayRow = { kind: 'option'; option: WidgetOption; field: FieldTree<unknown> }
-  | ({ kind: 'list' } & ListBlock);
+type DisplayRow = { kind: 'option'; option: WidgetOption; field: FieldTree<unknown>; shown: Signal<boolean> }
+  | ({ kind: 'list'; shown: Signal<boolean> } & ListBlock);
 
 /** A list of items, and the id of the item open in it. */
 interface ListBlock {
@@ -133,6 +133,7 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     sectionRules(config, this.options);
     for (const key of this.pathKeys) {
       const path = config.paths[key] as SchemaPathTree<IWidgetPath>;
+      hiddenUnlessShown(config, path as SchemaPath<unknown>, this.unitOptionsOf(key));
       pathRules(path as SchemaPathTree<PathSettings>, valueOf => valueOf(path as SchemaPath<IWidgetPath>), this.pathChoice, this.data);
     }
     for (const list of listOptions(this.options)) {
@@ -171,7 +172,7 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
       /** The field of its display unit; none for a path without a unit, such as a boolean. */
       unit: field.convertUnitTo as FieldTree<unknown> | undefined,
       // What the widget says of its path does not change while the form is open.
-      hasUnit: hasUnitChoice(field().value())
+      hasUnit: hasUnitChoice(field().value()) && !this.unitOptionsOf(key).length
     };
   });
   /** The paths whose display unit the user chooses now: those with a unit to choose, once chosen and while shown. */
@@ -184,7 +185,7 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   protected readonly pathsInvalid = computed(() => this.pathFields.some(({ invalid }) => invalid()));
   /** The fields of each tab, in the order of the tabs: Display, the lists, the widget's tabs, Data, hidden ones included. */
   private readonly tabFields: { shown: () => boolean; fields: FieldTree<unknown>[] }[] = [
-    { shown: () => true, fields: [...this.blocks.flatMap(({ rows }) => fieldsOf(rows)), ...this.pathFields.flatMap(({ unit }) => unit ? [unit] : [])] },
+    { shown: () => true, fields: [...this.blocks.flatMap(({ rows }) => fieldsOf(rows)), ...this.pathFields.flatMap(({ unit, hasUnit }) => unit && hasUnit ? [unit] : [])] },
     ...this.lists.map(({ field }) => ({ shown: () => true, fields: [field as FieldTree<unknown>] })),
     ...this.tabs.map(({ blocks, shown }) => ({ shown, fields: blocks.flatMap(({ rows }) => fieldsOf(rows)) })),
     ...(this.pathFields.length ? [{ shown: () => true, fields: this.pathFields.flatMap(({ settings }) => settings) }] : [])
@@ -192,14 +193,24 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   /** The tab shown: set when the form opens (`firstTab()`); Save with an error opens the tab of the first one. */
   protected readonly selectedTab = signal(0);
   private readonly injector = inject(Injector);
+  /** Each path as saved, and as the form opened it: without data, it has lost its source and its unit. */
+  private readonly openedPaths = new Map<string, { saved: IWidgetPath; opened: IWidgetPath }>();
   constructor() {
-    for (const { field } of this.pathFields) {
-      field().value.update(path => openPath(path, path, this.pathChoice(), this.data));
+    for (const { field, key } of this.pathFields) {
+      const saved = field().value();
+      const opened = openPath(saved, saved, this.pathChoice(), this.data);
+      field().value.set(opened);
+      this.openedPaths.set(key, { saved, opened });
     }
     for (const { option, field } of listOptions(this.options).map(list => this.listOf(list))) {
       field().value.update(items => openItems(items, option, this.pathChoice(), this.data));
     }
     this.selectedTab.set(this.firstTab());
+  }
+
+  /** The options that set the display unit of a path, for a widget that does not leave it in Units. */
+  private unitOptionsOf(pathKey: string): WidgetOption[] {
+    return flatOptions(this.options).filter(({ key }) => key === `paths.${pathKey}.convertUnitTo`);
   }
 
   /** The standard options in Appearance: Ignore Zones takes a whole row above those the widget adds, which depend on it. */
@@ -248,7 +259,13 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   }
 
   private rowOf(item: ListOption | WidgetOption): DisplayRow {
-    return item.kind === 'list' ? { kind: 'list', ...this.listOf(item) } : { kind: 'option', option: item, field: fieldOf(this.form, item) };
+    if (item.kind === 'list') {
+      const list = this.listOf(item);
+      return { kind: 'list', ...list, shown: computed(() => !list.field().hidden()) };
+    }
+    const field = fieldOf(this.form, item);
+    // Its field may be shown by the same option in another section.
+    return { kind: 'option', option: item, field, shown: computed(() => !field().hidden() && (item.shownWhen?.(this.config()) ?? true)) };
   }
 
   /** A list, with the item open in it: kept while its tab is not shown, and opened on its first error by Save. */
@@ -321,6 +338,11 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
       return;
     }
     const config = structuredClone(this.config());
+    // A path not used now, and that the user did not change, is saved as it was: it may have data when it is used.
+    for (const { key, field } of this.pathFields) {
+      const path = this.openedPaths.get(key);
+      if (path && field().hidden() && isEqual(field().value(), path.opened)) config.paths[key] = path.saved;
+    }
     normalizeDeviceSelections(config);
     this.dialogRef.close(savedConfig(this.dialog.widget, config));
   }
@@ -376,8 +398,8 @@ function tidyEnds(lower: number, upper: number): { lower: number; upper: number 
 
 function blockOf(rows: DisplayRow[]): DisplayBlock {
   return {
-    rows, invalid: computed(() => rows.some(row => row.field().invalid())),
-    ownPaths: computed(() => rows.some(row => row.kind === 'option' && choosesPath(row.option) && !row.field().hidden()))
+    rows, invalid: computed(() => rows.some(row => row.shown() && row.field().invalid())),
+    ownPaths: computed(() => rows.some(row => row.kind === 'option' && choosesPath(row.option) && row.shown()))
   };
 }
 

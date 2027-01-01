@@ -8,6 +8,10 @@
   column-gap: 24px;
 }
 
+:host(.single) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @include breakpoints.phone {
   :host {
     grid-template-columns: minmax(0, 1fr);

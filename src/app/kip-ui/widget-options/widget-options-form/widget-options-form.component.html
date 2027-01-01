@@ -47,9 +47,11 @@
         </ng-template>
         <div class="paths">
           @for (path of pathFields; track path.key) {
-            <options-section [label]="path.field().value().description ?? ''" [invalid]="path.invalid()">
-              <path-option [field]="settingsOf(path.field)" [spec]="path.field().value()" [choice]="pathChoice()" (chosen)="useMetadataOf($event)" />
-            </options-section>
+            @if (!path.field().hidden()) {
+              <options-section [label]="path.field().value().description ?? ''" [invalid]="path.invalid()">
+                <path-option [field]="settingsOf(path.field)" [spec]="path.field().value()" [choice]="pathChoice()" (chosen)="useMetadataOf($event)" />
+              </options-section>
+            }
           }
           <ng-container *ngTemplateOutlet="ownPaths; context: { $implicit: pathFields.length > 1 }" />
         </div>
@@ -62,9 +64,9 @@
   @for (block of blocks; track $index) {
     @if (block.section; as section) {
       @if (section.shown()) {
-        <options-section [label]="section.title" [field]="section.checkbox" [hint]="section.group.hint" [flat]="section.group.flat"
+        <options-section [class.half]="section.group.half" [label]="section.title" [field]="section.checkbox" [hint]="section.group.hint" [flat]="section.group.flat"
           [invalid]="block.invalid()" [disabled]="section.disabled()" [disabledHint]="section.group.disabledHint">
-          <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows }" />
+          <ng-container *ngTemplateOutlet="optionRows; context: { $implicit: block.rows, single: section.group.half }" />
         </options-section>
         @if (block.ownPaths()) {
           <ng-container *ngTemplateOutlet="ownPaths; context: { $implicit: false }" />
@@ -79,10 +81,10 @@
   }
 </ng-template>
 
-<ng-template #optionRows let-rows>
-  <options-grid>
+<ng-template #optionRows let-rows let-single="single">
+  <options-grid [single]="single">
     @for (row of rows; track $index) {
-      @if (!row.field().hidden()) {
+      @if (row.shown()) {
         @if (row.kind === 'option') {
           <widget-option [option]="row.option" [field]="row.field" />
         } @else {

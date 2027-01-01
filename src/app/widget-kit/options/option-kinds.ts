@@ -1,5 +1,6 @@
 import { InjectionToken, type Type } from '@angular/core';
 import { disabled, type FieldContext, type FieldTree, hidden, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
+import { groupBy } from 'lodash-es';
 import type { WidgetConfig } from '../../core/widget/widget-config';
 import { flatOptions, optionKeys, type OwnControl, type OwnOption, valueAt, type WidgetOption, type WidgetOptions } from '../../core/widget/widget-options';
 import { ColorOptionComponent } from './color-option/color-option.component';
@@ -111,6 +112,19 @@ function unlessHolds<C extends object>(config: SchemaPathTree<C>, holds: (config
 }
 
 /**
+ * Hides a field while none of the options that set it is shown. To call in the form's schema.
+ *
+ * @param config The widget's config in the schema.
+ * @param field The field.
+ * @param options The options; without one, the field is always shown.
+ * @example hiddenUnlessShown(config, config.paths.depthPath, options.filter(({ key }) => key === 'paths.depthPath.convertUnitTo'))
+ */
+export function hiddenUnlessShown<C extends object>(config: SchemaPathTree<C>, field: SchemaPath<unknown>, options: readonly WidgetOption[]): void {
+  if (!options.length || options.some(({ shownWhen }) => !shownWhen)) return;
+  hidden(field, unlessHolds(config, (value: C) => options.some(({ shownWhen }) => shownWhen?.(value))));
+}
+
+/**
  * Whether an option is a widget's own control that chooses a path (`OwnControl.choosesPath`).
  *
  * @param option The option.
@@ -148,10 +162,11 @@ export function fieldOf(form: object, option: { key: string }): FieldTree<unknow
  * @example form(this.config, config => widgetOptionRules(config, flatOptions(OPTIONS)))
  */
 export function widgetOptionRules<C extends object>(config: SchemaPathTree<C>, options: readonly WidgetOption[]): void {
-  for (const option of options) {
+  for (const same of Object.values(groupBy(options, 'key'))) {
+    const [option] = same;
     const field = valueAt<SchemaPath<unknown>>(config, option.key);
     if (option.enabledWhen) disabled(field, unlessHolds(config, option.enabledWhen));
-    if (option.shownWhen) hidden(field, unlessHolds(config, option.shownWhen));
+    hiddenUnlessShown(config, field, same);
     if (option.kind === 'own') {
       ownControlOf(option).rules?.(field as never, config as never);
     } else {

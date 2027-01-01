@@ -143,7 +143,7 @@ export class WidgetDataDirective implements OnDestroy {
    * protected readonly speed = this.data.reading('speedPath');
    * protected readonly heading = this.data.reading<number>('headingPath'); // always in degrees
    * protected readonly mode = this.data.reading<string>('modePath');
-   * protected readonly depth = this.data.reading<number>('depthPath', () => this.cfg().depthEnable);
+   * protected readonly depth = this.data.reading<number>('trueWindAngle', () => this.cfg().twaEnable);
    */
   public reading<T = number | string>(pathKey: string, usedWhen?: () => boolean): Signal<Reading<T>> {
     let open = this.readings.get(pathKey);
