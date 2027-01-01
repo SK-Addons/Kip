@@ -83,6 +83,8 @@ export interface IPathUpdateEvent {
   pathValue: any;
   pathTimestamp: string | undefined;
   type: string | undefined;
+  /** It sent a value other than null, now or before. */
+  hasSent?: boolean;
   state: TState;
   defaultSource?: string; // default source
   /** When Signal K declared the path value stale (last delta wins); undefined while fresh. */

@@ -2,16 +2,8 @@
   <span class="leaf" [id]="id">{{ name() }}</span>
   @if (error(); as message) {
     <span class="error" role="alert">{{ message }}</span>
+  } @else if (note()) {
+    <span class="note">{{ note() }}</span>
   }
 </span>
-<mat-form-field class="unit-field" subscriptSizing="dynamic">
-  <mat-select [formField]="unitField()" [attr.aria-labelledby]="id" (selectionChange)="chosen.emit($event.value)">
-    @for (group of unitGroups(); track group.group) {
-      <mat-optgroup [label]="group.group">
-        @for (unit of group.units; track unit.measure) {
-          <mat-option [value]="unit.measure">{{ unit.description }}</mat-option>
-        }
-      </mat-optgroup>
-    }
-  </mat-select>
-</mat-form-field>
+<choice-select class="unit-field" compact [labelledBy]="id" [field]="unitField()" [groups]="groups()" (chosen)="chosen.emit($event)" />

@@ -4,8 +4,6 @@ import type { ToastService } from '../../../core/ui/toast.service';
 import { formatNumber } from '../../../widget-kit/text/number-format.util';
 import { valueText } from './data-inspector.model';
 
-const symbols = new Map<string, string>();
-
 /**
  * A path value as the inspector shows it: a number in the display unit chosen, with its symbol;
  * anything else as short text.
@@ -49,17 +47,7 @@ function numberParts(value: number, unit: string | null, units: UnitsService): {
   const converted = unit ? units.convertToUnit(unit, value) ?? value : value;
   // Some units write a text, whatever the type says: a duration, a latitude.
   if (typeof converted !== 'number') return { text: String(converted), symbol: '' };
-  return { text: formatNumber(converted, Math.abs(converted) < 10 ? 3 : 2, { trim: true }), symbol: unit ? symbolOf(unit, units) : '' };
-}
-
-/** A unit's symbol, looked up once per unit. */
-function symbolOf(unit: string, units: UnitsService): string {
-  let symbol = symbols.get(unit);
-  if (symbol === undefined) {
-    symbol = units.getSymbol(unit);
-    symbols.set(unit, symbol);
-  }
-  return symbol;
+  return { text: formatNumber(converted, Math.abs(converted) < 10 ? 3 : 2, { trim: true }), symbol: unit ? units.getSymbol(unit) : '' };
 }
 
 /**

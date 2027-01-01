@@ -159,16 +159,17 @@ export function fieldOf(form: object, option: { key: string }): FieldTree<unknow
  *
  * @param config The widget's config in the schema, or an item of a list.
  * @param options The widget's options, groups opened (`flatOptions`).
+ * @param saved The config that the form opened; none while the widget is being added.
  * @example form(this.config, config => widgetOptionRules(config, flatOptions(OPTIONS)))
  */
-export function widgetOptionRules<C extends object>(config: SchemaPathTree<C>, options: readonly WidgetOption[]): void {
+export function widgetOptionRules<C extends object>(config: SchemaPathTree<C>, options: readonly WidgetOption[], saved?: WidgetConfig): void {
   for (const same of Object.values(groupBy(options, 'key'))) {
     const [option] = same;
     const field = valueAt<SchemaPath<unknown>>(config, option.key);
     if (option.enabledWhen) disabled(field, unlessHolds(config, option.enabledWhen));
     hiddenUnlessShown(config, field, same);
     if (option.kind === 'own') {
-      ownControlOf(option).rules?.(field as never, config as never);
+      ownControlOf(option).rules?.(field as never, config as never, saved);
     } else {
       (OPTION_KINDS[option.kind] as OptionKind<WidgetOption>).rules?.(field as SchemaPath<never>, option, config as SchemaPath<never>);
     }

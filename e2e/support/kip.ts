@@ -228,7 +228,8 @@ export async function changeSpeedUnit(page: Page, except?: string): Promise<{ be
   const before = (await speed.innerText()).trim();
   await speed.click();
   const option = page.locator('mat-option').filter({ hasNotText: before }).filter({ hasNotText: except ?? before }).first();
-  const chosen = (await option.innerText()).trim();
+  // The field shows the name of the unit alone, without what it means.
+  const chosen = (await option.locator('.name').innerText()).trim();
   await option.click();
   await expect(speed).toHaveText(chosen);
   return { before, chosen };

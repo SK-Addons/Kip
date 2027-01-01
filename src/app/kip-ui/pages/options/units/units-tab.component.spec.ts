@@ -16,7 +16,8 @@ describe('UnitsTabComponent', () => {
           provide: UnitsService,
           useValue: {
             getConversions: () => [
-              { group: 'Speed', units: [{ measure: 'knots', description: 'Knots' }, { measure: 'kph', description: 'kph' }] },
+              { group: 'Speed', units: [{ measure: 'knots', name: 'Knots', symbol: 'kn' }, { measure: 'kph', name: 'kph', symbol: 'kph' }] },
+              { group: 'Density', units: [{ measure: 'kg/m3', name: 'kg/m³', symbol: 'kg/m³' }] },
               { group: 'Position', units: [] }
             ],
           },
@@ -34,11 +35,11 @@ describe('UnitsTabComponent', () => {
     return fixture;
   }
 
-  it('lists the unit groups, without Position, each with its default', async () => {
+  it('lists the unit groups, each with its default, without Position nor those with one unit', async () => {
     const element = (await open()).nativeElement as HTMLElement;
 
     expect([...element.querySelectorAll('mat-label')].map(label => label.textContent?.trim())).toEqual(['Speed']);
-    expect(element.querySelector('mat-select')?.textContent).toContain('Knots');
+    expect(element.querySelector('mat-select')?.textContent?.trim()).toBe('Knots');
   });
 
   it('saves a unit as soon as it is chosen, keeping the other groups', async () => {

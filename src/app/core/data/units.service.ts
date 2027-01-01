@@ -3,72 +3,18 @@ import { inject, Service } from '@angular/core';
 import Qty from 'js-quantities';
 
 import { ConfigService } from '../config/config.service';
+import { coordinateOf, type IUnit, type IUnitGroup, UNIT_GROUPS, unitOf } from './unit-list';
 
-/**
- * All valid Signal K numeric units supported by KIP.
- *
- * Allowed values:
- * - 's'        (seconds)
- * - 'Hz'       (hertz)
- * - 'm3'       (cubic meters)
- * - 'm3/s'     (cubic meters per second)
- * - 'kg/s'     (kilograms per second)
- * - 'kg/m3'    (kilograms per cubic meter)
- * - 'deg'      (degrees)
- * - 'rad'      (radians)
- * - 'rad/s'    (radians per second)
- * - 'A'        (amperes)
- * - 'C'        (coulombs)
- * - 'V'        (volts)
- * - 'W'        (watts)
- * - 'Nm'       (newton meters)
- * - 'J'        (joules)
- * - 'ohm'      (ohms)
- * - 'm'        (meters)
- * - 'm/s'      (meters per second)
- * - 'm2'       (square meters)
- * - 'K'        (kelvin)
- * - 'Pa'       (pascals)
- * - 'kg'       (kilograms)
- * - 'ratio'    (ratio, 0-1)
- * - 'm/s2'     (meters per second squared)
- * - 'rad/s2'   (radians per second squared)
- * - 'N'        (newtons)
- * - 'T'        (tesla)
- * - 'Lux'      (lux)
- * - 'Pa/s'     (pascals per second)
- * - 'Pa.s'     (pascal seconds)
- * - 'unitless' (no unit)
- * - null       (no filter)
- */
-export type TValidSkUnits = 's' | 'Hz' | 'm3' | 'm3/s' | 'kg/s' | 'kg/m3' | 'deg' | 'rad' | 'rad/s' | 'A' | 'C' | 'V' | 'W' | 'Nm' | 'J' | 'ohm' | 'm' | 'm/s' | 'm2' | 'K' | 'Pa' | 'kg' | 'ratio' | 'm/s2' | 'rad/s2' | 'N' | 'T' | 'Lux' | 'Pa/s' | 'Pa.s' | 'unitless' | null;
+/** The units of Signal K that a widget can narrow its paths to. */
+export type TValidSkUnits = 's' | 'Hz' | 'm3' | 'm3/s' | 'kg/s' | 'kg/m3' | 'deg' | 'rad' | 'rad/s' | 'A' | 'C' | 'V' | 'W' | 'VA' | 'VAR' | 'Nm' | 'J' | 'ohm' | 'm' | 'm/s' | 'm2' | 'K' | 'Pa' | 'kg' | 'ratio' | 'm/s2' | 'rad/s2' | 'N' | 'T' | 'Lux' | 'Pa/s' | 'Pa.s' | 'unitless' | null;
 
-/**
- * Interface for a list of possible Kip value type conversions for a given path.
- *
- * @export
- * @interface IConversionPathList
- */
+/** The units that a path can be shown in. */
 export interface IConversionPathList {
+  /** The one to start with: the user's default, else Signal K's own. */
   base: string;
-  conversions: IUnitGroup[];
-}
-/**
- *  Group of Kip units array
- */
-export interface IUnitGroup {
-  group: string;
-  units: IUnit[];
-}
-
-/**
- * Individual Kip units system measures definition
- */
-export interface IUnit {
-  measure: string;
-  description: string;
-  /** Short display symbol when the measure key isn't one already, e.g. 'knots' -> 'kn'. Empty: no unit shown. */
-  symbol?: string;
+  conversions: readonly IUnitGroup[];
+  /** Signal K gives the path no unit: a conversion then takes its value as an SI one. */
+  noUnit?: boolean;
 }
 
 /**
@@ -76,376 +22,12 @@ export interface IUnit {
  */
 export type IUnitDefaults = Record<string, string>;
 
-/**
- * Interface for supported path value units provided by Signal K (schema v 1.7)
- * See: https://github.com/SignalK/specification/blob/master/schemas/definitions.json
- */
-export interface ISkBaseUnit {
-  unit: TValidSkUnits;
-  properties: ISkUnitProperties;
-}
-
-/**
- * Interface describing units properties
- */
-export interface ISkUnitProperties {
-  display: string,
-  quantity: string,
-  quantityDisplay: string,
-  description: string
-}
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type UnitConverter = (v: any) => any;
 
 @Service({ autoProvided: false })
 export class UnitsService {
   private data = inject(DataService);
-
-
-  /**
-   * Definition of available Kip units to be used for conversion.
-   * Measure property has to match one Unit Conversion Function for proper operation.
-   * Description is human readable property.
-   */
-  private readonly _conversionList: IUnitGroup[] = [
-    { group: 'Unitless', units: [
-      { measure: 'unitless', description: "As-Is numeric value", symbol: '' },
-      { measure: ' ', description: "No unit label - As-Is numeric value", symbol: '' }
-    ] },
-    { group: 'Speed', units: [
-      { measure: 'knots', description: "Knots - Nautical miles per hour", symbol: 'kn'},
-      { measure: 'kph', description: "kph - Kilometers per hour"},
-      { measure: 'mph', description: "mph - Miles per hour"},
-      { measure: 'm/s', description: "m/s - Meters per second (base)"}
-    ] },
-    { group: 'Flow', units: [
-      { measure: 'm3/s', description: "Cubic meters per second (base)"},
-      { measure: 'l/min', description: "Liters per minute", symbol: 'L/min'},
-      { measure: 'l/h', description: "Liters per hour", symbol: 'L/h'},
-      { measure: 'g/min', description: "Gallons per minute", symbol: 'gal/min'},
-      { measure: 'g/h', description: "Gallons per hour", symbol: 'gal/h'}
-    ] },
-    { group: 'Fuel Distance', units: [
-      { measure: 'm/m3', description: "Meters per cubic meter (base)"},
-      { measure: 'nm/l', description: "Nautical Miles per liter"},
-      { measure: 'nm/g', description: "Nautical Miles per gallon"},
-      { measure: 'km/l', description: "Kilometers per liter"},
-      { measure: 'mpg', description: "Miles per Gallon"},
-    ] },
-    { group: 'Energy Distance', units: [
-      { measure: 'm/J', description: "Meters per Joule (base)"},
-      { measure: 'nm/J', description: "Nautical Miles per Joule"},
-      { measure: 'km/J', description: "Kilometers per Joule"},
-      { measure: 'nm/kWh', description: "Nautical Miles per Kilowatt-hour"},
-      { measure: 'km/kWh', description: "Kilometers per Kilowatt-hour"},
-    ] },
-    { group: 'Temperature', units: [
-      { measure: 'K', description: "Kelvin (base)"},
-      { measure: 'celsius', description: "Celsius", symbol: '°C'},
-      { measure: 'fahrenheit', description: "Fahrenheit", symbol: '°F'}
-     ] },
-    { group: 'Length', units: [
-      { measure: 'm', description: "Meters (base)"},
-      { measure: 'mm', description: "Millimeters"},
-      { measure: 'fathom', description: "Fathoms", symbol: 'fm'},
-      { measure: 'nm', description: "Nautical Miles"},
-      { measure: 'km', description: "Kilometers"},
-      { measure: 'mi', description: "Miles"},
-      { measure: 'feet', description: "Feet", symbol: 'ft'},
-      { measure: 'inch', description: "Inches", symbol: 'in'},
-    ] },
-    { group: 'Volume', units: [
-      { measure: 'liter', description: "Liters (base)", symbol: 'L'},
-      { measure: 'm3', description: "Cubic Meters", symbol: 'm³'},
-      { measure: 'gallon', description: "Gallons", symbol: 'gal'},
-     ] },
-    { group: 'Current', units: [
-      { measure: 'A', description: "Amperes (base)"},
-      { measure: 'mA', description: "Milliamperes"}
-    ] },
-    { group: 'Potential', units: [
-      { measure: 'V', description: "Volts (base)"},
-      { measure: 'mV', description: "Millivolts"}
-    ] },
-    { group: 'Charge', units: [
-      { measure: 'C', description: "Coulomb (base)"},
-      { measure: 'Ah', description: "Ampere*Hours"},
-    ] },
-    { group: 'Power', units: [
-      { measure: 'W', description: "Watts (base)"},
-      { measure: 'mW', description: "Milliwatts"},
-    ] },
-    { group: 'Energy', units: [
-      { measure: 'J', description: "Joules (base)"},
-      { measure: 'kWh', description: "Kilowatt*Hours"},
-    ] },
-    { group: 'Resistance', units: [
-      { measure: 'ohm', description: "\u2126 (base)", symbol: 'Ω'},
-      { measure: 'kiloohm', description: "k\u2126", symbol: 'kΩ'},
-    ] },
-    { group: 'Pressure', units: [
-      { measure: 'Pa', description: "Pa (base)" },
-      { measure: 'kPa', description: "kPa" },
-      { measure: 'hPa', description: "hPa" },
-      { measure: 'mbar', description: "mbar" },
-      { measure: 'bar', description: "Bars" },
-      { measure: 'psi', description: "psi" },
-      { measure: 'mmHg', description: "mmHg" },
-      { measure: 'inHg', description: "inHg" },
-    ] },
-    { group: 'Density', units: [ { measure: 'kg/m3', description: "Air density - kg/cubic meter (base)"} ] },
-    { group: 'Time', units: [
-      { measure: 's', description: "Seconds (base)" },
-      { measure: 'Minutes', description: "Minutes", symbol: 'min' },
-      { measure: 'Hours', description: "Hours", symbol: 'h' },
-      { measure: 'Days', description: "Days", symbol: 'd' },
-      { measure: 'D HH:MM:SS', description: "Day Hour:Minute:sec", symbol: ''}
-    ] },
-    { group: 'Angular Velocity', units: [
-      { measure: 'rad/s', description: "Radians per second (base)" },
-      { measure: 'deg/s', description: "Degrees per second" },
-      { measure: 'deg/min', description: "Degrees per minute" },
-    ] },
-    { group: 'Angle', units: [
-      { measure: 'rad', description: "Radians (base)" },
-      { measure: 'deg', description: "Degrees", symbol: '°' },
-      { measure: 'grad', description: "Gradians" },
-    ] },
-    { group: 'Frequency', units: [
-      { measure: 'rpm', description: "RPM - Rotations per minute" },
-      { measure: 'Hz', description: "Hz - Hertz (base)" },
-      { measure: 'KHz', description: "KHz - Kilohertz" },
-      { measure: 'MHz', description: "MHz - Megahertz" },
-      { measure: 'GHz', description: "GHz - Gigahertz" },
-    ] },
-    { group: 'Ratio', units: [
-      { measure: 'percent', description: "As percentage value", symbol: '%' },
-      { measure: 'percentraw', description: "As ratio 0-1 with % sign", symbol: '%' },
-      { measure: 'ratio', description: "Ratio 0-1 (base)", symbol: '' }
-    ] },
-    { group: 'Position', units: [
-      { measure: 'pdeg', description: "Position Degrees", symbol: '°' },
-      { measure: 'latitudeMin', description: "Latitude in minutes", symbol: '' },
-      { measure: 'latitudeSec', description: "Latitude in seconds", symbol: '' },
-      { measure: 'longitudeMin', description: "Longitude in minutes", symbol: '' },
-      { measure: 'longitudeSec', description: "Longitude in seconds", symbol: '' },
-    ] },
-  ];
-
-  public readonly skBaseUnits: ISkBaseUnit[] =
-    [
-      { unit: "s", properties: {
-          display: "s",
-          quantity: "Time",
-          quantityDisplay: "t",
-          description: "Elapsed time (interval) in seconds"
-        }
-      },
-      { unit: "Hz", properties: {
-          display: "Hz",
-          quantity: "Frequency",
-          quantityDisplay: "f",
-          description: "Frequency in Hertz"
-        }
-      },
-      { unit: "m3", properties: {
-          display: "m\u00b3",
-          quantity: "Volume",
-          quantityDisplay: "V",
-          description: "Volume in cubic meters"
-        }
-      },
-      { unit: "m3/s", properties: {
-          display: "m\u00b3/s",
-          quantity: "Flow",
-          quantityDisplay: "Q",
-          description: "Liquid or gas flow in cubic meters per second"
-        }
-      },
-      { unit: "kg/s", properties: {
-          display: "kg/s",
-          quantity: "Mass flow rate",
-          quantityDisplay: "\u1e41",
-          description: "Liquid or gas flow in kilograms per second"
-        }
-      },
-      { unit: "kg/m3", properties: {
-          display: "kg/m\u00b3",
-          quantity: "Density",
-          quantityDisplay: "\u03c1",
-          description: "Density in kg per cubic meter"
-        }
-      },
-      { unit: "deg", properties: {
-          display: "Position",
-          quantity: "Angle",
-          quantityDisplay: "\u2220",
-          description: "Latitude or longitude in decimal degrees"
-        }
-      },
-      { unit: "rad", properties: {
-          display: "\u00b0",
-          quantity: "Angle",
-          quantityDisplay: "\u2220",
-          description: "Angular arc in radians"
-        }
-      },
-      { unit: "rad/s", properties: {
-          display: "\u33ad/s",
-          quantity: "Rotation",
-          quantityDisplay: "\u03c9",
-          description: "Angular rate in radians per second"
-        }
-      },
-      { unit: "A", properties: {
-          display: "A",
-          quantity: "Current",
-          quantityDisplay: "I",
-          description: "Electrical current in ampere"
-        }
-      },
-      { unit: "C", properties: {
-          display: "C",
-          quantity: "Charge",
-          quantityDisplay: "Q",
-          description: "Electrical charge in Coulomb"
-        }
-      },
-      { unit: "V", properties: {
-          display: "V",
-          quantity: "Voltage",
-          quantityDisplay: "V",
-          description: "Electrical potential in volt"
-        }
-      },
-      { unit: "W", properties: {
-          display: "W",
-          quantity: "Power",
-          quantityDisplay: "P",
-          description: "Power in watt"
-        }
-      },
-      { unit: "Nm", properties: {
-          display: "Nm",
-          quantity: "Torque",
-          quantityDisplay: "\u03c4",
-          description: "Torque in Newton meter"
-        }
-      },
-      { unit: "J", properties: {
-          display: "J",
-          quantity: "Energy",
-          quantityDisplay: "E",
-          description: "Electrical energy in joule"
-        }
-      },
-      { unit: "ohm", properties: {
-          display: "\u2126",
-          quantity: "Resistance",
-          quantityDisplay: "R",
-          description: "Electrical resistance in ohm"
-        }
-      },
-      { unit: "m", properties: {
-          display: "m",
-          quantity: "Distance",
-          quantityDisplay: "d",
-          description: "Distance in meters"
-        }
-      },
-      { unit: "m/s", properties: {
-          display: "m/s",
-          quantity: "Speed",
-          quantityDisplay: "v",
-          description: "Speed in meters per second"
-        }
-      },
-      { unit: "m2", properties: {
-          display: "\u33a1",
-          quantity: "Area",
-          quantityDisplay: "A",
-          description: "(Surface) area in square meters"
-        }
-      },
-      { unit: "K", properties: {
-          display: "K",
-          quantity: "Temperature",
-          quantityDisplay: "T",
-          description: "Temperature in kelvin"
-        }
-      },
-      { unit: "Pa", properties: {
-          display: "Pa",
-          quantity: "Pressure",
-          quantityDisplay: "P",
-          description: "Pressure in pascal"
-        }
-      },
-      { unit: "kg", properties: {
-          display: "kg",
-          quantity: "Mass",
-          quantityDisplay: "m",
-          description: "Mass in kilogram"
-        }
-      },
-      { unit: "ratio", properties: {
-          display: "",
-          quantity: "Ratio",
-          quantityDisplay: "\u03c6",
-          description: "Relative value compared to reference or normal value. 0 = 0%, 1 = 100%, 1e-3 = 1 ppt"
-        }
-      },
-      { unit: "m/s2", properties: {
-          display: "m/s\u00b2",
-          quantity: "Acceleration",
-          quantityDisplay: "a",
-          description: "Acceleration in meters per second squared"
-        }
-      },
-      { unit: "rad/s2", properties: {
-          display: "rad/s\u00b2",
-          quantity: "Angular acceleration",
-          quantityDisplay: "a",
-          description: "Angular acceleration in radians per second squared"
-        }
-      },
-      { unit: "N", properties: {
-          display: "N",
-          quantity: "Force",
-          quantityDisplay: "F",
-          description: "Force in newton"
-        }
-      },
-      { unit: "T", properties: {
-          display: "T",
-          quantity: "Magnetic field",
-          quantityDisplay: "B",
-          description: "Magnetic field strength in tesla"
-        }
-      },
-      { unit: "Lux", properties: {
-          display: "lx",
-          quantity: "Light Intensity",
-          quantityDisplay: "Ev",
-          description: "Light Intensity in lux"
-        }
-      },
-      { unit: "Pa/s", properties: {
-          display: "Pa/s",
-          quantity: "Pressure rate",
-          quantityDisplay: "R",
-          description: "Pressure change rate in pascal per second"
-        }
-      },
-      { unit: "Pa.s", properties: {
-          display: "Pa s",
-          quantity: "Viscosity",
-          quantityDisplay: "\u03bc",
-          description: "Viscosity in pascal seconds"
-        }
-      }
-    ];
 
   private readonly _defaultUnits = inject(ConfigService).settings.unitDefaults;
 
@@ -571,6 +153,40 @@ export class UnitsService {
     'latitudeSec': v => degreesMinutesSeconds(v, 'N', 'S'),
     'longitudeMin': v => degreesMinutes(v, 'E', 'W'),
     'longitudeSec': v => degreesMinutesSeconds(v, 'E', 'W'),
+//  mass and mass flow
+    'kg': function(v) { return v; },
+    't': Qty.swiftConverter('kg', 'tonne'),
+    'lb': Qty.swiftConverter('kg', 'lb'),
+    'kg/s': function(v) { return v; },
+    'kg/h': Qty.swiftConverter('kg/s', 'kg/h'),
+    'lb/h': Qty.swiftConverter('kg/s', 'lb/h'),
+//  area
+    'm2': function(v) { return v; },
+    'ft2': Qty.swiftConverter('m^2', 'ft^2'),
+//  power of an alternating current
+    'VA': function(v) { return v; },
+    'kVA': function(v) { return v/1000; },
+    'VAR': function(v) { return v; },
+    'kVAR': function(v) { return v/1000; },
+//  force and torque
+    'N': function(v) { return v; },
+    'kN': function(v) { return v/1000; },
+    'lbf': Qty.swiftConverter('N', 'lbf'),
+    'Nm': function(v) { return v; },
+    'lbf.ft': Qty.swiftConverter('N*m', 'lbf*ft'),
+//  acceleration
+    'm/s2': function(v) { return v; },
+    'gravity': Qty.swiftConverter('m/s^2', 'gee'),
+    'rad/s2': function(v) { return v; },
+    'deg/s2': Qty.swiftConverter('rad/s^2', 'deg/s^2'),
+//  others
+    'Pa/s': function(v) { return v; },
+    'hPa/h': function(v) { return v*36; },
+    'T': function(v) { return v; },
+    'uT': function(v) { return v*1000000; },
+    'Lux': function(v) { return v; },
+    'Pa.s': function(v) { return v; },
+    'cP': Qty.swiftConverter('Pa*s', 'cP'),
   }
 
   /**
@@ -624,74 +240,70 @@ export class UnitsService {
     return this._defaultUnits();
   }
 
-  /**
-   * Return the list of possible conversions matrix by unit groups. Useful
-   * to present possible conversion or select a conversation units that are
-   * related.
-   *
-   * @return {*}  {IUnitGroup[]} an array of units by groups
-   * @memberof UnitsService
-   */
-  public getConversions(): IUnitGroup[] {
-    return this._conversionList;
+  /** All the units of KIP, by kind of data. */
+  public getConversions(): readonly IUnitGroup[] {
+    return UNIT_GROUPS;
   }
 
   /**
    * Short symbol to display next to a value converted to the given measure, e.g. 'knots' -> 'kn',
-   * 'celsius' -> '°C'. Measures whose key is already a symbol ('kph', 'V', 'kPa'...) are returned as is.
+   * 'celsius' -> '°C'.
    *
    * @param measure KIP unit measure key (a widget path's `convertUnitTo`)
    * @return the symbol, or '' for no unit
    */
   public getSymbol(measure: string | null | undefined): string {
-    if (!measure) return '';
-    for (const group of this._conversionList) {
-      const unit = group.units.find(u => u.measure === measure);
-      if (unit) return unit.symbol ?? unit.measure;
-    }
-    return measure;
+    return unitOf(measure)?.symbol ?? measure?.trim() ?? '';
   }
 
   /**
-   * Obtain a list of possible Kip value type conversions for a given path. ie,.: Speed conversion group
-   * (kph, Knots, etc.). The conversion list will be trimmed to only the conversions for the group in question.
-   * If a base value type (provided by server) for a path cannot be found,
-   * the full list is returned and with 'unitless' as the base. Same goes if the value type exists,
-   * but Kip does not handle it...yet.
+   * The units that a path can be shown in, from the unit that Signal K gives it. A group converts from one unit only
+   * (`IUnitGroup.signalK`): a value in another one, even one that KIP can write, is shown as it comes, never converted twice.
    *
-   * @param path The Signal K path of the value
-   * @return conversions Full list array or subset of list array
+   * Signal K sends the coordinates in degrees and every other angle in radians: degrees are never converted.
+   *
+   * @param path The Signal K path of the value.
+   * @param asNumber Without the units that write a text (a position, a duration), for what draws the value.
+   * @returns Its units. All of them when Signal K gives no unit: the user may know better.
+   * @example units.getConversionsForPath('self.navigation.speedOverGround').base // 'knots'
    */
-  public getConversionsForPath(path: string): IConversionPathList {
-    const pathUnitType = this.data.getPathUnitType(path);
-    const UNITLESS = 'unitless';
-    let defaultUnit = "unitless";
-
-    if (pathUnitType === null || pathUnitType === 'RFC 3339 (UTC)') {
-      return { base: UNITLESS, conversions: this._conversionList };
-    } else {
-      const groupList = this._conversionList.filter(unitGroup => {
-        if (unitGroup.group == 'Position' && (path.includes('position.latitude') || path.includes('position.longitude'))) {
-          return true;
-        }
-
-        const unitExists = unitGroup.units.find(unit => unit.measure == pathUnitType);
-        if (unitExists) {
-          defaultUnit = this._defaultUnits()[unitGroup.group];
-          return true;
-        }
-
-        return false;
-      });
-
-      if (groupList.length > 0) {
-        return { base: defaultUnit, conversions: groupList };
-      }
-
-      console.log("[Units Service] Unit type: " + pathUnitType + ", found for path: " + path + "\nbut Kip does not support it.");
-      return { base: UNITLESS, conversions: this._conversionList };
-    }
+  public getConversionsForPath(path: string, asNumber = false): IConversionPathList {
+    const all = this.conversionsOf(path);
+    if (!asNumber) return all;
+    const conversions = all.conversions
+      .map(group => ({ ...group, units: group.units.filter(({ measure }) => typeof this.convertToUnit(measure, 0) === 'number') }))
+      .filter(({ units }) => units.length);
+    const isNumber = conversions.some(({ units }) => units.some(({ measure }) => measure === all.base));
+    return { ...all, conversions, base: isNumber ? all.base : conversions[0].units[0].measure };
   }
+
+  private conversionsOf(path: string): IConversionPathList {
+    const unit = this.data.getPathUnitType(path);
+    const coordinate = coordinateOf(path);
+    if (coordinate && (!unit || unit === 'deg')) {
+      return { base: `${coordinate}Min`, conversions: only('Position', ({ measure }) => measure === 'pdeg' || measure.startsWith(coordinate)) };
+    }
+    if (unit === 'deg') return { base: 'pdeg', conversions: only('Position', ({ measure }) => measure === 'pdeg') };
+    if (unit === '%') return { base: 'percentraw', conversions: only('Ratio', ({ measure }) => measure === 'percentraw') };
+    if (!unit) return { base: 'unitless', conversions: UNIT_GROUPS, noUnit: true };
+
+    const group = UNIT_GROUPS.find(({ signalK }) => signalK === unit);
+    if (!group) return { base: 'unitless', conversions: asReceived(unit) };
+    const preferred = this._defaultUnits()[group.group];
+    return { base: group.units.some(({ measure }) => measure === preferred) ? preferred : group.units[0].measure, conversions: [group] };
+  }
+}
+
+/** Some of the units of a group. */
+function only(name: string, isKept: (unit: IUnit) => boolean): IUnitGroup[] {
+  return UNIT_GROUPS.filter(({ group }) => group === name).map(group => ({ ...group, units: group.units.filter(isKept) }));
+}
+
+/** No conversion, for a value in a unit that KIP does not convert from. */
+function asReceived(unit: string): IUnitGroup[] {
+  return only('Unitless', () => true).map(group => ({
+    ...group, units: group.units.map(none => ({ ...none, description: `As Signal K sends it, in ${unit}` }))
+  }));
 }
 
 /** A latitude or longitude as `45° 30.50' N`. */

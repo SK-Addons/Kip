@@ -33,6 +33,10 @@
   color: var(--mat-sys-error);
 }
 
+.note {
+  @include text.item-detail;
+}
+
 // No label: the row names it. 48px high, as the row.
 .unit-field {
   flex: none;

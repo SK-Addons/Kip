@@ -5,13 +5,19 @@ import { ConfigService } from '../config/config.service';
 import { fakeConfigService } from '../../../test-helpers/config.test-helper';
 import { DataService } from './data.service';
 
+/** Every unit in the metadata of Signal K 2.38 (`@signalk/path-metadata`). */
+const SIGNALK_UNITS = ['m', 'rad', 'm/s', 's', 'deg', 'rad/s', 'K', 'Pa', 'ratio', 'kg/m3', 'Lux', 'V', 'A', 'C', 'Hz', 'VAR', 'W', 'VA', '%', 'J', 'm3', 'Pa.s', 'm3/s', 'm2', 'kg'];
+
 describe('UnitsService', () => {
+  /** The unit that Signal K gives the path asked for. */
+  let signalKUnit: string | null = null;
   const service = (): UnitsService => {
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         UnitsService,
-        { provide: ConfigService, useValue: fakeConfigService({ unitDefaults: {} }) },
-        { provide: DataService, useValue: {} }
+        { provide: ConfigService, useValue: fakeConfigService({ unitDefaults: { Speed: 'kph', Angle: 'deg' } }) },
+        { provide: DataService, useValue: { getPathUnitType: () => signalKUnit } }
       ]
     });
     return TestBed.inject(UnitsService);
@@ -73,5 +79,73 @@ describe('UnitsService', () => {
     ['longitudeSec', 2.5, "2° 30' 00.00\" E"]
   ])('shows a position in %s', (unit, value, expected) => {
     expect(TestBed.inject(UnitsService).convertToUnit(unit, value)).toBe(expected);
+  });
+
+  describe('the units of a path', () => {
+    const of = (unit: string | null, path = 'self.any.path') => {
+      signalKUnit = unit;
+      const { base, conversions, noUnit } = service().getConversionsForPath(path);
+      return { base, noUnit, groups: conversions.map(({ group }) => group), measures: conversions.flatMap(({ units }) => units.map(({ measure }) => measure)) };
+    };
+
+    it.each(SIGNALK_UNITS)('are of one kind, the one of its unit in Signal K: %s', unit => {
+      const { base, groups, measures } = of(unit);
+
+      expect(groups).toHaveLength(1);
+      expect(groups).not.toEqual(['Unitless']);
+      expect(measures).toContain(base);
+    });
+
+    it('start with the one the user prefers', () => {
+      expect(of('m/s').base).toBe('kph');
+      expect(of('kg').base).toBe('kg');
+    });
+
+    it('are angles for radians, and never for degrees, which Signal K gives to the coordinates', () => {
+      expect(of('rad')).toMatchObject({ base: 'deg', groups: ['Angle'] });
+      expect(of('deg', 'self.navigation.racing.startLinePort.latitude')).toMatchObject({ base: 'latitudeMin', measures: ['pdeg', 'latitudeMin', 'latitudeSec'] });
+      expect(of('deg', 'self.navigation.position.longitude')).toMatchObject({ base: 'longitudeMin', measures: ['pdeg', 'longitudeMin', 'longitudeSec'] });
+      expect(of('deg', 'self.plugin.heading')).toMatchObject({ base: 'pdeg', measures: ['pdeg'] });
+    });
+
+    it('are those of a position for a coordinate without a unit, such as the next waypoint', () => {
+      expect(of(null, 'self.navigation.courseGreatCircle.nextPoint.position.latitude')).toMatchObject({ base: 'latitudeMin', noUnit: undefined });
+    });
+
+    it('write no text for what draws the value, such as a chart', () => {
+      signalKUnit = 'deg';
+      const position = service().getConversionsForPath('self.navigation.position.latitude', true);
+      expect([position.base, position.conversions.flatMap(({ units }) => units).length]).toEqual(['pdeg', 1]);
+      signalKUnit = 's';
+      expect(service().getConversionsForPath('self.any.path', true).conversions[0].units.map(({ measure }) => measure)).not.toContain('D HH:MM:SS');
+    });
+
+    it('are all of them when Signal K gives no unit', () => {
+      const { base, noUnit, groups } = of(null);
+      expect([base, noUnit]).toEqual(['unitless', true]);
+      expect(groups.length).toBeGreaterThan(20);
+    });
+
+    it('convert nothing from a unit that is not an SI one: its value would be converted twice', () => {
+      expect(of('kWh')).toMatchObject({ base: 'unitless', measures: ['unitless'], noUnit: undefined });
+      expect(of('%')).toMatchObject({ base: 'percentraw', measures: ['percentraw'] });
+    });
+  });
+
+  it('has a conversion, a name and one place for each unit', () => {
+    const units = service();
+    const all = units.getConversions().flatMap(group => group.units);
+    expect(new Set(all.map(({ measure }) => measure)).size).toBe(all.length);
+    for (const { measure, name } of all) {
+      expect(units.convertToUnit(measure, 1), measure).not.toBeNull();
+      expect(name.trim(), measure).toBeTruthy();
+    }
+  });
+
+  it.each([
+    ['kg', 'lb', 1, 2.2046], ['m2', 'ft2', 1, 10.7639], ['VA', 'kVA', 1500, 1.5], ['N', 'lbf', 1, 0.2248], ['Nm', 'lbf.ft', 1, 0.7376], ['kg/s', 'kg/h', 1, 3600],
+    ['Pa/s', 'hPa/h', 1, 36], ['m/s2', 'gravity', 9.80665, 1], ['rad/s2', 'deg/s2', Math.PI, 180], ['Pa.s', 'cP', 1, 1000], ['T', 'uT', 0.00005, 50], ['kg/s', 'lb/h', 1, 7936.64]
+  ])('converts the SI units of Signal K: %s to %s', (from, to, value, expected) => {
+    expect(service().convertBetween(from, to, value)).toBeCloseTo(expected, 2);
   });
 });

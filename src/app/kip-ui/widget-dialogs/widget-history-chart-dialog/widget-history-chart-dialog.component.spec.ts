@@ -92,7 +92,7 @@ describe('WidgetHistoryChartDialogComponent', () => {
         {
           provide: UnitsService,
           useValue: {
-            convertToUnit: convertToUnitMock
+            getSymbol: (unit: string) => unit, convertToUnit: convertToUnitMock
           }
         }
       ]

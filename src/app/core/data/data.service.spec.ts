@@ -403,6 +403,21 @@ describe('DataService', () => {
     expect(latestTree!.map(item => item.path)).toContain('self.navigation.speedOverGround');
   });
 
+  it('lists the paths that sent a value, not one known by its metadata alone or that only sent nulls', () => {
+    metadataUpdates$.next({ context: 'self', path: 'environment.depth.belowKeel', meta: { description: 'Depth', units: 'm', properties: {} } });
+    expect(service.getPathsAndMetaByType('number')).toEqual([]);
+    expect(service.hasData('self.environment.depth.belowKeel')).toBe(false);
+
+    const send = (value: number | null) =>
+      dataPathUpdates$.next({ context: 'self', path: 'environment.depth.belowKeel', source: 'test-source', timestamp: '2026-01-01T00:00:01.000Z', value });
+    send(null);
+    expect(service.getPathsAndMetaByType('number')).toEqual([]);
+    send(5);
+    send(null); // no reading for a moment
+    expect(service.getPathsAndMetaByType('number').map(({ path }) => path)).toEqual(['self.environment.depth.belowKeel']);
+    expect(service.hasData('self.environment.depth.belowKeel')).toBe(true);
+  });
+
   it('removePathsForContext while full-tree is inactive is reflected after startSkDataFullTree rebuild', () => {
     dataPathUpdates$.next({
       context: 'self',

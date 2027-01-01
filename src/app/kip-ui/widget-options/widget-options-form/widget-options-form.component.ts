@@ -1,11 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, inject, InjectionToken, Injector, type Signal, signal, type WritableSignal } from '@angular/core';
 import { FormField, form, type FieldTree, type SchemaPath, type SchemaPathTree } from '@angular/forms/signals';
+import { MatButton } from '@angular/material/button';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MatTabsModule } from '@angular/material/tabs';
-import { defaults, isEqual } from 'lodash-es';
+import { defaults } from 'lodash-es';
 import { ConfigService } from '../../../core/config/config.service';
 import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
@@ -22,7 +23,7 @@ import { OptionsSectionComponent } from '../../../widget-kit/options/layout/opti
 import { ListOptionComponent } from '../../../widget-kit/options/list-option/list-option.component';
 import { listRules, openItems } from '../../../widget-kit/options/list-option/list-rules';
 import { PathOptionComponent } from '../../../widget-kit/options/path-option/path-option.component';
-import { hasUnitChoice, type PathChoice, openPath, pathRules } from '../../../widget-kit/options/path-option/path-rules';
+import { hasUnitChoice, isWaiting, type OpenedPath, type PathChoice, openPath, pathRules } from '../../../widget-kit/options/path-option/path-rules';
 import { PathUnitComponent } from '../../../widget-kit/options/path-option/path-unit.component';
 import { pathNames } from '../../../widget-kit/options/path-option/path-names';
 import { choosesPath, fieldOf, hiddenUnlessShown, OPTIONS_FORM, type OptionsForm, sectionRules, widgetOptionRules } from '../../../widget-kit/options/option-kinds';
@@ -98,7 +99,7 @@ type TabItem = WidgetOptions[number] | (SectionSpec & { kind: 'group' });
   templateUrl: './widget-options-form.component.html',
   styleUrl: './widget-options-form.component.scss',
   imports: [
-    ErrorLabelComponent, FormField, ListOptionComponent, MatSlideToggleModule, MatTabsModule, NgTemplateOutlet, OptionsGridComponent,
+    ErrorLabelComponent, MatButton, FormField, ListOptionComponent, MatSlideToggleModule, MatTabsModule, NgTemplateOutlet, OptionsGridComponent,
     OptionsSectionComponent, PathOptionComponent, PathUnitComponent, WidgetOptionComponent
   ],
   providers: [
@@ -115,13 +116,18 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
 
   private readonly options = this.dialog.widget.OPTIONS ?? [];
   private readonly listBlocks = new Map<ListOption, ListBlock>();
-  private readonly config = signal(resolvedConfig(this.dialog.widget, this.dialog.config) as DialogConfig);
+  /** The config as the form opened it. */
+  private readonly opened = resolvedConfig(this.dialog.widget, this.dialog.config) as DialogConfig;
+  private readonly config = signal(this.opened);
   /** The paths the user can configure; the others belong to the widget's code. */
   private readonly pathKeys = Object.entries(this.config().paths ?? {})
     .filter(([, path]) => path.isPathConfigurable !== false)
     .map(([key]) => key);
+  /** What each path was when the form opened. */
+  private readonly openedPaths: ReadonlyMap<string, OpenedPath> = new Map(
+    this.pathKeys.map(key => [key, { path: this.opened.paths[key].path, canWait: this.canWait(key) }]));
   /** The unit the ends of the scale are in: the one of the path, when the widget has only one. */
-  private scaleUnit = this.config().paths?.[this.pathKeys[0]]?.convertUnitTo ?? '';
+  private scaleUnit = '';
   private readonly standard = standardOptions(this.dialog.widget.DEFAULT_CONFIG);
   protected readonly pathChoice = computed<PathChoice>(() => ({
     ownOnly: this.config().filterSelfPaths ?? false,
@@ -129,15 +135,16 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   }), { equal: (a, b) => a.ownOnly === b.ownOnly && a.publishedOnly === b.publishedOnly });
 
   public readonly form = form(this.config, config => {
-    widgetOptionRules(config, [...this.standard, ...flatOptions(this.options)]);
+    widgetOptionRules(config, [...this.standard, ...flatOptions(this.options)], this.dialog.adding ? undefined : this.opened);
     sectionRules(config, this.options);
     for (const key of this.pathKeys) {
       const path = config.paths[key] as SchemaPathTree<IWidgetPath>;
       hiddenUnlessShown(config, path as SchemaPath<unknown>, this.unitOptionsOf(key));
-      pathRules(path as SchemaPathTree<PathSettings>, valueOf => valueOf(path as SchemaPath<IWidgetPath>), this.pathChoice, this.data);
+      pathRules(path as SchemaPathTree<PathSettings>, valueOf => valueOf(path as SchemaPath<IWidgetPath>), this.pathChoice, this.data,
+        () => this.openedPaths.get(key));
     }
     for (const list of listOptions(this.options)) {
-      listRules(valueAt<SchemaPath<ListItem[]>>(config, list.key), list, this.pathChoice, this.data);
+      listRules(valueAt<SchemaPath<ListItem[]>>(config, list.key), list, this.pathChoice, this.data, valueAt<ListItem[] | undefined>(this.opened, list.key));
     }
   });
 
@@ -175,8 +182,22 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
       hasUnit: hasUnitChoice(field().value()) && !this.unitOptionsOf(key).length
     };
   });
+  /**
+   * The paths that the widget can do without, and that have no data now: the boat may not have them. They are not asked
+   * for, and keep their value: what they show appears with its data. One that the user changes is no longer one of them.
+   */
+  private readonly missingPaths = computed(() => this.pathFields.filter(({ key, field }) => {
+    const { path, pathRequired } = field().value();
+    return pathRequired === false && !field().hidden() && isWaiting(this.data, path, this.openedPaths.get(key));
+  }));
+  protected readonly missingNames = computed(() => this.missingPaths().map(({ field }) => field().value().description).join(', '));
+  /** The user asked to see the missing paths, to choose others. */
+  protected readonly showMissing = signal(false);
+  /** The paths that have their card in Data. */
+  protected readonly shownPaths = computed(() => this.pathFields.filter(path =>
+    !path.field().hidden() && (this.showMissing() || !this.missingPaths().includes(path))));
   /** The paths whose display unit the user chooses now: those with a unit to choose, once chosen and while shown. */
-  protected readonly unitPaths = computed(() => this.pathFields.filter(({ field, hasUnit }) => hasUnit && !!field.path().value() && !field().hidden()));
+  protected readonly unitPaths = computed(() => this.shownPaths().filter(({ field, hasUnit }) => hasUnit && !!field.path().value()));
   /** The name of each row of Units, told apart from the others. */
   protected readonly unitNames = computed(() => pathNames(this.unitPaths().map(({ field }) => field.path().value() ?? '')));
   protected readonly unitsInvalid = computed(() => this.unitPaths().some(({ unit }) => !!unit?.().invalid()));
@@ -193,19 +214,25 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   /** The tab shown: set when the form opens (`firstTab()`); Save with an error opens the tab of the first one. */
   protected readonly selectedTab = signal(0);
   private readonly injector = inject(Injector);
-  /** Each path as saved, and as the form opened it: without data, it has lost its source and its unit. */
-  private readonly openedPaths = new Map<string, { saved: IWidgetPath; opened: IWidgetPath }>();
   constructor() {
-    for (const { field, key } of this.pathFields) {
-      const saved = field().value();
-      const opened = openPath(saved, saved, this.pathChoice(), this.data);
-      field().value.set(opened);
-      this.openedPaths.set(key, { saved, opened });
+    for (const { field } of this.pathFields) {
+      field().value.update(path => openPath(path, path, this.data, this.units));
     }
+    this.scaleUnit = this.config().paths?.[this.pathKeys[0]]?.convertUnitTo ?? '';
     for (const { option, field } of listOptions(this.options).map(list => this.listOf(list))) {
-      field().value.update(items => openItems(items, option, this.pathChoice(), this.data));
+      field().value.update(items => openItems(items, option, this.data, this.units));
     }
     this.selectedTab.set(this.firstTab());
+  }
+
+  /**
+   * Whether a path can stay without data as the form opened it: not one that the user has just put to use, nor one that a
+   * widget being added needs.
+   */
+  private canWait(pathKey: string): boolean {
+    const options = this.unitOptionsOf(pathKey);
+    const wasUsed = !options.length || options.some(({ shownWhen }) => shownWhen?.(this.opened) ?? true);
+    return wasUsed && (!this.dialog.adding || this.opened.paths[pathKey].pathRequired === false);
   }
 
   /** The options that set the display unit of a path, for a widget that does not leave it in Units. */
@@ -338,11 +365,6 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
       return;
     }
     const config = structuredClone(this.config());
-    // A path not used now, and that the user did not change, is saved as it was: it may have data when it is used.
-    for (const { key, field } of this.pathFields) {
-      const path = this.openedPaths.get(key);
-      if (path && field().hidden() && isEqual(field().value(), path.opened)) config.paths[key] = path.saved;
-    }
     normalizeDeviceSelections(config);
     this.dialogRef.close(savedConfig(this.dialog.widget, config));
   }

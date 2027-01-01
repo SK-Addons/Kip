@@ -10,6 +10,8 @@ import { ToastService } from '../../../../core/ui/toast.service';
 import { rangeInUnit, zonesInUnit } from '../../../../widget-kit/runtime/widget-reading';
 import { StaleReadingDirective } from '../../../../widget-kit/stale/stale-reading.directive';
 import { zoneColorVar } from '../../../../core/theme/theme-colors.util';
+import { ChoiceItemComponent } from '../../../../widget-kit/options/choice-item/choice-item.component';
+import { unitChoices } from '../../../../widget-kit/options/choice-select/choices';
 import { ZonesBarComponent } from '../../../shared/zones-bar/zones-bar.component';
 import type { InspectorPath } from '../data-inspector.model';
 import { capitalize, copyPathToClipboard, formatInspectorNumber, formatInspectorValue, inspectorValueParts } from '../inspector-format';
@@ -24,7 +26,7 @@ import { metadataGroups, zoneLines } from './path-details.model';
   selector: 'path-details',
   templateUrl: './path-details.component.html',
   styleUrl: './path-details.component.scss',
-  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, StaleReadingDirective, ZonesBarComponent]
+  imports: [ChoiceItemComponent, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, StaleReadingDirective, ZonesBarComponent]
 })
 export class PathDetailsComponent {
   public readonly entry = input.required<InspectorPath>();
@@ -80,9 +82,8 @@ export class PathDetailsComponent {
       lines: zoneLines(meta.zones, this.show()).map(({ state, text }) => ({ text, color: zoneColorVar(state) })),
     };
   });
-  /** The units to choose from, each with its symbol. */
-  protected readonly unitChoices = computed(() => (this.conversions()?.conversions ?? [])
-    .flatMap(({ units }) => units.map(({ measure, description }) => ({ measure, description, symbol: this.units.getSymbol(measure) }))));
+  /** The units to choose from. */
+  protected readonly unitChoices = computed(() => unitChoices(this.conversions()?.conversions ?? []).flatMap(({ choices }) => choices));
   protected readonly unitSymbol = computed(() => {
     const unit = this.unit();
     return unit ? this.units.getSymbol(unit) || unit : '';

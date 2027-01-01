@@ -580,6 +580,7 @@ export class DataService implements OnDestroy {
         pathTimestamp: dataPath.timestamp,  // timestamp of the last update. Be mindful of source priorities
         defaultSource: dataPath.source,
         type: pathType,
+        hasSent: typedValue !== null,
         state: pendingState ?? States.Normal,
         staleSince: dataPath.staleSince,
         lastValue,
@@ -602,6 +603,7 @@ export class DataService implements OnDestroy {
       if (pathItem.defaultSource === undefined) {
         pathItem.defaultSource = dataPath.source;
       }
+      if (typedValue !== null) pathItem.hasSent = true;
       if (pathItem.type === undefined && typedValue !== null) {
         pathItem.type = typeof (typedValue);
         if (pathItem.type === "string" && isRfc3339StringDate(typedValue as string)) {
@@ -868,9 +870,20 @@ export class DataService implements OnDestroy {
         const hasZonesMatches = hasZones === true
           ? Array.isArray(item.meta?.zones) && item.meta.zones.length > 0
           : true;
-        return typeMatches && selfMatches && supportsPutMatches && hasZonesMatches;
+        return typeMatches && selfMatches && supportsPutMatches && hasZonesMatches && item.hasSent === true;
       })
       .map(item => ({ path: item.path, meta: item.meta }));
+  }
+
+  /**
+   * Whether a path has sent a value since KIP is connected, even if it has none now: not one known by its metadata alone, nor
+   * one that only ever sent nulls. `getPathsAndMetaByType()` lists the same ones.
+   *
+   * @param path Full Signal K path.
+   * @example dataService.hasData('self.navigation.speedOverGround')
+   */
+  public hasData(path: string): boolean {
+    return this._skData.get(path)?.hasSent === true;
   }
 
   public getPathObject(path: string): ISkPathData | null {

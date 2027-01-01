@@ -2,6 +2,7 @@ import type { NgGridStackWidget } from 'gridstack/dist/angular';
 import type { IAppConfig, IConfig, INotificationConfig } from '../../interfaces/app-settings.interfaces';
 import type { TDeviceSettings } from '../local-config.service';
 import { normalizeDeviceSelections } from '../../utils/tracked-devices.util';
+import { repairedUnit } from '../../data/unit-list';
 import { LATEST_CONFIG_VERSION } from '../config-file';
 
 /** Saved widget as written by KIP 4.x and older. */
@@ -21,7 +22,8 @@ const SPLIT_SHELL_DEFAULTS: Partial<IAppConfig> = {
  *   controls of the Switch and Zones State panels hold their path, a widget's `displayName` and `showLabel`
  *   become `title` and `showTitle`, a gauge's `highlightsWidth` and `barStartPosition` become `zoneWidth` and
  *   `startPosition`, the Label's `noBgColor` turns into `showBgColor`, the Data Chart's `showAverageData` into `series`,
- *   and the wind speeds turned off in Windsteer (`awsEnable`, `twsEnable`) into empty corners
+ *   and the wind speeds turned off in Windsteer (`awsEnable`, `twsEnable`) into empty corners;
+ *   a latitude or a longitude in the degrees of an angle, a wrong number, takes those of a position (`repairedUnit()`)
  * - the notification settings: `disableSound` becomes the mutes of what it silenced, but the emergencies always show and sound;
  *   what KIP 5 has no more goes (`convertNotifications()`)
  * - the name and the Remote Control of the device leave the user's configuration (`instanceName`,
@@ -155,6 +157,7 @@ function toVersion13(widgets: TLegacyWidget[]): NgGridStackWidget[] {
     renameKeys(config, TITLE_KEYS);
     renameKeys(config?.['gauge'], GAUGE_KEYS);
     showBackgroundOf(config);
+    repairUnits(config);
     if (properties?.type === 'widget-data-chart') seriesOf(config);
     if (properties?.type === 'widget-wind-steer') cornersOf(config);
     const children = converted.subGridOpts?.children;
@@ -234,4 +237,14 @@ function cornersOf(config: Record<string, unknown> | undefined): void {
   if (off.length) config['corners'] ??= Object.fromEntries(off.map(([, corner]) => [corner, { readout: 'none' }]));
   delete config['awsEnable'];
   delete config['twsEnable'];
+}
+
+/** The display units of a widget: of each of its paths, and of the one that a Data Chart draws. */
+function repairUnits(config: Record<string, unknown> | undefined): void {
+  if (!config) return;
+  const paths = Object.values(config['paths'] ?? {}) as ({ path?: string | null; convertUnitTo?: unknown } | null)[];
+  for (const path of paths) {
+    if (typeof path?.convertUnitTo === 'string') path.convertUnitTo = repairedUnit(path.path, path.convertUnitTo);
+  }
+  if (typeof config['convertUnitTo'] === 'string') config['convertUnitTo'] = repairedUnit(config['datachartPath'] as string | undefined, config['convertUnitTo']);
 }
