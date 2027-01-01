@@ -121,7 +121,7 @@ describe('WidgetDataChartComponent', () => {
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const unitsServiceStub: any = {
-      convertToUnit: (unit: string, value: number) => unit !== 'l/nm' ? value : value > 0 ? 1 / value : null,
+      convertToUnit: (_unit: string, value: number) => value,
       getSymbol: (unit: string | null | undefined) => unit ?? '',
     };
 
@@ -251,14 +251,6 @@ describe('WidgetDataChartComponent', () => {
       live.next(point(2, 6));
 
       expect(line('average')?.data).toEqual([{ x: 1, y: 4.5 }, { x: 2, y: 6.5 }]);
-    });
-
-    it('leaves a gap where a consumption by distance has no number: the boat is stopped', () => {
-      change({ series: 'value', convertUnitTo: 'l/nm' });
-      live.next(point(2, 0));
-
-      expect(line('value')?.data).toEqual([{ x: 1, y: 0.25 }, { x: 2, y: null }]);
-      expect(reading()).toBe('--');
     });
 
     it('gives the reading the colour of the zone of the value, and the main line the zones it crosses', () => {

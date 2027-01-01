@@ -30,7 +30,7 @@ class FakeDataService {
 }
 
 const unitsMock = {
-  convertToUnit: (unit: string, value: number) => unit === 'l/nm' ? (value > 0 ? 1 / value : null) : unit === 'text' ? `0:0${value}` : value * (unit === 'x100' ? 100 : 10),
+  convertToUnit: (unit: string, value: number) => unit === 'text' ? `0:0${value}` : value * (unit === 'x100' ? 100 : 10),
   getSymbol: (unit: string | null) => unit ?? ''
 };
 
@@ -165,18 +165,6 @@ describe('WidgetDataDirective reading()', () => {
     push('self.a', update(2, { meta }));
     expect(speed().value).toBe(20);
     expect(speed().zones).toBe(zones);
-  });
-
-  it('exchanges the ends of the zones and of the scale for a consumption: an alarm on a low economy is on a high consumption', () => {
-    const meta = {
-      zones: [{ state: States.Alarm, upper: 1 }, { state: States.Warn, lower: 1, upper: 2 }], displayScale: { lower: 0.5, upper: 4, type: 'linear' }
-    } as unknown as ISkMetadata;
-    service.path('self.a').next(update(2, { meta }));
-    data.applyDataConfigDiff(config('self.a', { unit: 'l/nm' }));
-
-    expect(data.reading('speed')()).toMatchObject({
-      value: 0.5, zones: [{ state: States.Alarm, lower: 1 }, { state: States.Warn, lower: 0.5, upper: 1 }], range: { min: 0.25, max: 2 }
-    });
   });
 
   it('has no zones nor zone state while the widget ignores zones', () => {

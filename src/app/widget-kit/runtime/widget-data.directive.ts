@@ -4,7 +4,6 @@ import { IWidgetStaleness, WidgetStalenessTracker } from './widget-staleness-tra
 import { isWildcardPath } from '../../core/utils/wildcard-path.util';
 import { DataService, emptyPathUpdate, IPathStaleness, IPathUpdate } from '../../core/data/data.service';
 import { UnitsService } from '../../core/data/units.service';
-import { zonesFor } from '../../core/data/inverse-units';
 import type { WidgetConfig } from '../../core/widget/widget-config';
 import { NO_ZONES, type Reading, readingOf, zonesInUnit } from './widget-reading';
 import { ISkMetadata, type ISkZone } from '../../core/interfaces/signalk-interfaces';
@@ -519,7 +518,7 @@ export class WidgetDataDirective implements OnDestroy {
       const zones = this.ignoreZones() ? null : skZones();
       const to = unit();
       if (!zones?.length) return NO_ZONES;
-      return to ? zonesInUnit(zonesFor(zones, to), bound => this.unitsService.convertToUnit(to, bound)) : zones;
+      return to ? zonesInUnit(zones, bound => this.unitsService.convertToUnit(to, bound)) : zones;
     });
   }
 
