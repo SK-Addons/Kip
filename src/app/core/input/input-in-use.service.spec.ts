@@ -18,7 +18,7 @@ describe('InputInUseService', () => {
     expect([input.isTouch(), input.isKeyboard()]).toEqual([true, false]);
   });
 
-  it.each([true, false])('follows the screen before the user does anything (no hover: %s)', matches => {
+  it.each([true, false])('follows the screen before the user does anything (one to touch: %s)', matches => {
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches } as MediaQueryList);
     expect(TestBed.inject(InputInUseService).isTouch()).toBe(matches);
   });

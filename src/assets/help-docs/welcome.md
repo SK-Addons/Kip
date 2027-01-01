@@ -84,12 +84,13 @@ KIP is now installed and available on your home screen.
 > When Signal K is served over plain HTTP, Android may only add a shortcut that opens KIP in a browser tab. Serving Signal K over HTTPS gives the full app.
 
 ## Fullscreen
-Toggle fullscreen mode on and off with the small Expand/Reduce button in the upper left corner of the Actions menu, or with the <kbd>F</kbd> key. The button is shown only where the browser can go fullscreen: computers, Android and iPad, not iPhone. Installed as an app, KIP already starts without the browser's bars.
+Toggle fullscreen mode on and off with the small Expand/Reduce button in the upper left corner of the Actions menu, or with the <kbd>F</kbd> key. The button is shown only where the browser can go fullscreen: computers, Android and iPad, not iPhone. It is hidden when KIP already fills the screen: installed as an app on Android, on a kiosk, or after <kbd>F11</kbd> on Windows and Linux.
 
 ## Keeping the Screen On
 KIP stops the screen from dimming and locking:
 - while it is in fullscreen mode,
-- on mobile devices, when it is opened from the Home Screen (see Mobile App above),
+- when it is opened as an app (see Mobile App above),
+- on a kiosk, or after <kbd>F11</kbd> on Windows and Linux,
 - on iPhone, in Safari, where fullscreen mode does not exist.
 
 To let the device dim and lock the screen as usual, turn off **Keep the screen on** in **Options › Display › Screen**. Fullscreen mode still keeps the screen on.
@@ -97,7 +98,7 @@ To let the device dim and lock the screen as usual, turn off **Keep the screen o
 **For the best experience**, open KIP from the Home Screen, with Signal K served over HTTPS. The browser then gives KIP its full support: the screen stays on reliably, and KIP takes it back by itself when you return from another app. Over plain HTTP, or in a browser tab, KIP uses workarounds that work on most devices but stay limited.
 
 Good to know:
-- Browsers require a tap or click to play sounds and keep the screen on. On mobile devices, a message says so when KIP starts: tap anywhere in KIP.
+- Most browsers require a tap or click to play sounds and keep the screen on. When something is blocked, a message says so: tap or click anywhere in KIP.
 - On iPhone and iPad, it needs iOS 16.4 or later in Safari, and iOS 18.4 or later from the Home Screen.
 - The device may still let the screen sleep on a low battery or in Low Power Mode.
 - If the screen still locks, set the device's own auto-lock to "Never" (iOS: Settings > Display & Brightness > Auto-Lock).

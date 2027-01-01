@@ -9,6 +9,7 @@ paths:
 # Platform and input rules
 
 - Each browser feature has one owner; go through it instead of calling the browser:
+  - system, browser, iframe, app or kiosk, touch device: the functions of `platform/platform.util.ts`; what the browser allows is tried by the service that needs it
   - page shown or hidden: `AppLifecycleService`
   - fullscreen and keeping the screen on: `ScreenService` (its helper: `ScreenWakeLock`)
   - every sound: `SoundService`

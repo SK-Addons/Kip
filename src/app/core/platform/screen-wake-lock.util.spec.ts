@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScreenWakeLock } from './screen-wake-lock.util';
 
 /** A browser lock: it can be released by KIP, or by the browser, which then tells it. */
@@ -124,6 +124,81 @@ describe('ScreenWakeLock', () => {
 
       expect(video.disable).toHaveBeenCalledTimes(1);
       expect(lock.held).toBe(false);
+    });
+
+    describe('the video', () => {
+      /** The browser's side of the video, which the test browser cannot play. */
+      let paused: boolean;
+      let play: ReturnType<typeof vi.spyOn>;
+      const video = () => document.querySelector('video')!;
+      const browserStopsIt = () => {
+        paused = true;
+        video().dispatchEvent(new Event('pause'));
+      };
+
+      beforeEach(() => {
+        paused = true;
+        vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(() => paused);
+        vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(browserStopsIt);
+        vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
+        play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => { paused = false; });
+      });
+
+      afterEach(() => {
+        vi.restoreAllMocks();
+        video()?.remove();
+      });
+
+      it('plays with its sound track on, out of sight', async () => {
+        expect(await new ScreenWakeLock(vi.fn(), undefined).acquire()).toBe(true);
+
+        expect([...video().querySelectorAll('source')].map(source => source.getAttribute('src')))
+          .toEqual(['assets/keep-awake.mp4', 'assets/keep-awake.webm']);
+        expect(video().muted).toBe(false);
+        expect(video().getAttribute('aria-hidden')).toBe('true');
+      });
+
+      it('goes back to its start before its end', async () => {
+        await new ScreenWakeLock(vi.fn(), undefined).acquire();
+        video().currentTime = 7.9;
+        video().dispatchEvent(new Event('timeupdate'));
+        expect(video().currentTime).toBe(7.9);
+
+        video().currentTime = 8.1;
+        video().dispatchEvent(new Event('timeupdate'));
+        expect(video().currentTime).toBe(0);
+      });
+
+      it('tells when it stops by itself, and plays again next time', async () => {
+        const onLost = vi.fn();
+        const lock = new ScreenWakeLock(onLost, undefined);
+        await lock.acquire();
+
+        browserStopsIt();
+        expect(onLost).toHaveBeenCalledTimes(1);
+        expect(lock.held).toBe(false);
+
+        expect(await lock.acquire()).toBe(true);
+        expect(play).toHaveBeenCalledTimes(2);
+      });
+
+      it('says nothing when KIP stops it', async () => {
+        const onLost = vi.fn();
+        const lock = new ScreenWakeLock(onLost, undefined);
+        await lock.acquire();
+
+        lock.release();
+
+        expect(lock.held).toBe(false);
+        expect(onLost).not.toHaveBeenCalled();
+      });
+
+      it('says when the browser refuses it', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        play.mockImplementation(async () => { throw new DOMException('Blocked', 'NotAllowedError'); });
+
+        expect(await new ScreenWakeLock(vi.fn(), undefined).acquire()).toBe(false);
+      });
     });
 
     it('makes no video until the screen must stay on', () => {

@@ -5,6 +5,12 @@ import { Observable, Subject } from 'rxjs';
 export type TActivationNeed = 'sound' | 'screen';
 
 /**
+ * A browser that holds the sounds or the video back may neither accept nor refuse, and some start them only after a
+ * while (Firefox): a request without an answer for this long counts as refused.
+ */
+export const BLOCKED_AFTER_MS = 2000;
+
+/**
  * The events that can count as the user's touch. A browser counts some of them only: Safari on iPhone counts a tap,
  * but not the end of a drag; others count a touch at its `pointerup`, a click at its press (`pointerup` comes just
  * after). One touch sends several of them: the first that the browser counts serves.

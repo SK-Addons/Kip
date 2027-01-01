@@ -1,7 +1,8 @@
 import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppLifecycleService } from './app-lifecycle.service';
-import { UserActivationService } from './user-activation.service';
+import { isTouchDevice } from './platform.util';
+import { BLOCKED_AFTER_MS, UserActivationService } from './user-activation.service';
 
 /** A sound file of KIP: `src/assets/<name>.mp3`. */
 export type TSoundName = 'notification' | 'alert' | 'warn' | 'alarm' | 'emergency';
@@ -58,9 +59,10 @@ type NavigatorWithAudioSession = Navigator & { audioSession?: { type: string } }
  * The service outlives the user's session: the session hands it its settings (`applySettings()`). Until then, it
  * plays nothing and starts no audio.
  *
- * Browsers play sounds only after the user touched the page. When the browser holds the audio back, the service asks
+ * Most browsers play sounds only after the user touched the page. When the browser holds the audio back, the service asks
  * `UserActivationService` for a touch and starts the audio during it: the loops then play, the short sounds asked for
- * before are dropped. Sound files load at their first use, once.
+ * before are dropped. On a phone or a tablet, it tries the audio as soon as the sounds are on, to ask before the first
+ * sound. On a computer it waits for a sound: a display without touch could never close the message. Sound files load at their first use, once.
  *
  * @example
  * const sound = inject(SoundService);
@@ -81,6 +83,8 @@ export class SoundService {
   private context: AudioContext | null = null;
   private readonly buffers = new Map<TSoundName, Promise<AudioBuffer | null>>();
   private loopCount = 0;
+  /** Runs while the browser has not answered a request to start the audio. */
+  private blockedTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     this.updateAudioSession(); // before anything plays, the video that keeps the screen on included
@@ -92,7 +96,12 @@ export class SoundService {
       if (this.loopCount > 0) void this.start(context);
       else context.resume().catch(() => undefined);
     });
-    inject(DestroyRef).onDestroy(() => this.context?.close().catch(() => undefined));
+    inject(DestroyRef).onDestroy(() => {
+      this.stopBlockedTimer();
+      if (!this.context) return;
+      this.context.onstatechange = null;
+      this.context.close().catch(() => undefined);
+    });
   }
 
   /**
@@ -103,6 +112,12 @@ export class SoundService {
    */
   public applySettings(settings: ISoundSettings): void {
     this.settings.set(settings);
+    if (!this.soundOn()) {
+      if (!this.loopCount) this.stopWaiting();
+    } else if (isTouchDevice() && !this.activation.hasBeenActive()) {
+      const context = this.getContext();
+      if (context && context.state !== 'running') void this.start(context);
+    }
   }
 
   /**
@@ -224,12 +239,18 @@ export class SoundService {
     if (!this.soundOn() && !this.loopCount) return;
     const context = this.getContext();
     if (!context || context.state === 'running') return;
+    this.stopBlockedTimer();
     context.resume().catch(() => undefined);
     const silence = context.createBufferSource();
     silence.buffer = context.createBuffer(1, 1, context.sampleRate);
     silence.connect(context.destination);
     silence.onended = () => silence.disconnect();
     silence.start();
+  }
+
+  private stopBlockedTimer(): void {
+    clearTimeout(this.blockedTimer);
+    this.blockedTimer = undefined;
   }
 
   /** Plays one note on the audio clock, from `start` (seconds), with a short fade in and out. */
@@ -269,14 +290,27 @@ export class SoundService {
 
   /** Asks the browser to start the audio, and the user for a touch when the browser holds it back. */
   private start(context: AudioContext): Promise<boolean> {
-    if (!this.activation.hasBeenActive()) this.activation.request('sound'); // held back for sure
+    // One wait for all the sounds: those that follow do not put the question off.
+    this.blockedTimer ??= setTimeout(() => this.askForTouch(context), BLOCKED_AFTER_MS);
     return context.resume().then(
       () => context.state === 'running',
       () => {
-        this.activation.request('sound');
+        this.askForTouch(context);
         return false;
       }
     );
+  }
+
+  /** The browser holds the audio back: asks the user for a touch, unless nothing can sound any more. */
+  private askForTouch(context: AudioContext): void {
+    this.stopBlockedTimer();
+    if (context.state !== 'running' && (this.soundOn() || this.loopCount)) this.activation.request('sound');
+  }
+
+  /** The audio runs, or is no longer needed: nothing waits for the user's touch. */
+  private stopWaiting(): void {
+    this.stopBlockedTimer();
+    this.activation.cancel('sound');
   }
 
   private getContext(): AudioContext | null {
@@ -285,8 +319,12 @@ export class SoundService {
     const Ctor: AudioContextCtor | undefined = window.AudioContext
       ?? (window as typeof window & { webkitAudioContext?: AudioContextCtor }).webkitAudioContext;
     if (!Ctor) return null;
-    this.context = new Ctor();
-    return this.context;
+    const context = new Ctor();
+    context.onstatechange = () => {
+      if (context.state === 'running') this.stopWaiting();
+    };
+    this.context = context;
+    return context;
   }
 
   /** Loads and decodes a sound file once. A file that fails to load is tried again at its next use. */
