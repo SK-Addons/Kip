@@ -5,7 +5,8 @@
    - Only what is drawn can be grabbed. On a touch screen, a widget is resized by its top left and bottom right
      corners, a group by the other two, so a widget in the corner of a group never shares it. With a mouse, both
      have all four. The rest of a widget or group moves it.
-   - The controls show on the item in use: the one under the mouse, or on a touch screen the one pressed last.
+   - The controls show on the item in use: the one under the mouse, or on a touch screen the one
+     pressed last or reached with the keyboard.
    - A thin line can be edited. A thick line in the primary colour is held, or has the
      keyboard focus. A dashed line is where it will land.
    - A widget is never changed: the veil and the controls are drawn over it.
@@ -228,9 +229,9 @@ $corners: (nw top left bottom right), (ne top right bottom left), (se bottom rig
 }
 
 /* -------------------------------------------------------------------------------------------------------------
-   A widget too small for its controls shows none: all of it moves it. Once pressed, it shows them around it, over
-   its neighbours (kip-handles-out, see handles-out.util.ts). With a mouse, the others meanwhile hide theirs, but
-   still answer.
+   A widget too small for its controls shows none: all of it moves it. Once in use, it shows them around it,
+   over its neighbours (kip-handles-out, see handles-out.util.ts). With a mouse, once it is pressed, the others
+   meanwhile hide theirs, but still answer.
    ------------------------------------------------------------------------------------------------------------- */
 :where(.grid-stack:not(.grid-stack-static)) > .grid-stack-item:not(.grid-stack-sub-grid) {
   container: kip-edited-widget / size;
@@ -294,7 +295,7 @@ $small: 2.5 * $handle-area + 2 * $cell-margin;
 }
 
 @media not all and (any-pointer: coarse) {
-  .grid-stack.kip-item-chosen:has(.kip-handles-out) .grid-stack-item:not(.kip-handles-out) > .ui-resizable-handle {
+  .grid-stack.kip-item-pressed:has(.kip-handles-out) .grid-stack-item:not(.kip-handles-out) > .ui-resizable-handle {
     &::before,
     &::after {
       visibility: hidden;
@@ -372,8 +373,8 @@ $small: 2.5 * $handle-area + 2 * $cell-margin;
      circle that moves a group with a title. A group shows them only while the pointer is not on one of its
      widgets, or while it moves. A control is pointed while the pointer is on it, or for a group's move control,
      on anything that moves the group.
-   - On a touch screen, only the item pressed last shows its controls (kip-chosen, see dashboard.component.ts), all
-     of them pointed: there is no hover. None shows when edit mode starts: gridstack would show them all.
+   - On a touch screen, only the item in use shows its controls (kip-in-use, EditKeysDirective), all of them pointed:
+     there is no hover. None shows when edit mode starts with a touch: gridstack would show them all.
    - The tab that moves a group without a title always shows: nothing else tells where to grab the group.
    Hidden controls do not answer.
    ------------------------------------------------------------------------------------------------------------- */
@@ -397,22 +398,22 @@ $small: 2.5 * $handle-area + 2 * $cell-margin;
 }
 
 @media (any-pointer: coarse) {
-  .grid-stack-item:not(.kip-chosen) {
+  .grid-stack-item:not(.kip-in-use) {
     > .ui-resizable-handle,
     > .grid-stack-item-content > group-widget.has-title > .group-handle {
       visibility: hidden;
     }
   }
 
-  .grid-stack-item.kip-chosen {
+  .grid-stack-item.kip-in-use {
     > .ui-resizable-handle,
     > .grid-stack-item-content > group-widget > .group-handle > .group-handle-icon {
       @include pointed-control;
     }
   }
 
-  /* Just shown under the finger: the second tap of a double tap goes to what is under them (kip-just-chosen). */
-  .grid-stack-item.kip-just-chosen {
+  /* Just shown under the finger: the second tap of a double tap goes to what is under them (kip-just-in-use). */
+  .grid-stack-item.kip-just-in-use {
     > .ui-resizable-handle,
     > .grid-stack-item-content > group-widget.has-title > .group-handle {
       pointer-events: none;
@@ -451,13 +452,13 @@ $small: 2.5 * $handle-area + 2 * $cell-margin;
   }
 }
 
-/* The one in use, as a held one: pressed last, or reached with the keyboard (`kip-edit-current`, EditKeysDirective). One at a
+/* The one in use, as a held one: pressed last, or reached with the keyboard (`kip-in-use`, EditKeysDirective). One at a
    time: it is the one the keys act on. */
 .grid-stack-item:focus {
   outline: none;
 }
 
-.grid-stack-item.kip-edit-current {
+.grid-stack-item.kip-in-use {
   @include held-outline;
 }
 

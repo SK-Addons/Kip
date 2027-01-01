@@ -17,7 +17,7 @@ import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { WidgetService } from '../../../core/widget/widget.service';
 import type { WidgetConfig } from '../../../core/widget/widget-config';
 import type { GesturePoint } from '../../../core/input/gesture.directive';
-import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
+import { EditKeysDirective } from './edit-keys.directive';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { DashboardClipboardBottomSheetComponent } from '../dashboard-clipboard-bottom-sheet/dashboard-clipboard-bottom-sheet.component';
 
@@ -132,7 +132,7 @@ describe('DashboardComponent', () => {
                 save: vi.fn().mockReturnValue([]),
                 load: vi.fn(),
                 batchUpdate: vi.fn(),
-                addWidget: vi.fn(() => Object.assign(document.createElement('div'), { gridstackNode: { subGrid: null, subGridOpts: {} } })),
+                addWidget: vi.fn(() => Object.assign(document.createElement('div'), { getAnimations: () => [], gridstackNode: { subGrid: null, subGridOpts: {} } })),
                 willItFit: vi.fn().mockReturnValue(true),
                 isAreaEmpty: vi.fn().mockReturnValue(true),
                 getGridItems: vi.fn().mockReturnValue([]),
@@ -834,16 +834,21 @@ describe('DashboardComponent', () => {
 
     describe('a press on a widget in edit mode', () => {
         const press = (target: Element) =>
-            (component as unknown as { onPress: (e: unknown) => void }).onPress({ target });
-        const chosen = () => [...document.querySelectorAll('.kip-chosen')].map(item => item.id);
+            (fixture.debugElement.query(By.directive(EditKeysDirective)).injector.get(EditKeysDirective) as unknown as { onPress: (e: unknown) => void })
+                .onPress({ target, pointerType: 'touch' });
+        const chosen = () => [...document.querySelectorAll('.kip-in-use')].map(item => item.id);
         const shown = () => [...document.querySelectorAll('.kip-handles-out')].map(item => item.id);
         let items: HTMLElement[];
         const setSmall = (item: HTMLElement, isSmall: boolean) =>
             (item.firstElementChild as HTMLElement).style.setProperty('--kip-handles-fit', isSmall ? '0' : '1');
 
+        /** The test ResizeObserver gives a size each time it is asked to observe. */
+        const sizeChanged = () => (component as unknown as { _itemSize: ResizeObserver })._itemSize.observe(items[0]);
+
         beforeEach(() => {
             mockDashboardService.isEditMode.set(true);
             Object.assign(gridMock.grid, { el: document.body });
+            TestBed.tick();
             items = ['small', 'smallToo', 'large'].map(id => {
                 const item = document.body.appendChild(document.createElement('div'));
                 item.id = id;
@@ -915,17 +920,43 @@ describe('DashboardComponent', () => {
         it('should let the second tap of a double tap reach what is under the controls it has just shown', () => {
             vi.useFakeTimers();
             press(items[2]);
-            expect(items[2].classList).toContain('kip-just-chosen');
+            expect(items[2].classList).toContain('kip-just-in-use');
 
             vi.advanceTimersByTime(300);
-            expect(items[2].classList).not.toContain('kip-just-chosen');
+            expect(items[2].classList).not.toContain('kip-just-in-use');
             expect(chosen()).toEqual(['large']);
             vi.useRealTimers();
         });
 
-        it('should choose none when the dashboard changes size', () => {
+        it('should keep it, and place its controls again, when it changes size with the dashboard', async () => {
+            const [small] = items;
+            press(small);
+            let moved = () => {};
+            small.getAnimations = () => [{ finished: new Promise<void>(resolve => { moved = resolve; }) } as unknown as Animation];
+            setSmall(small, false);
+            sizeChanged();
+            await Promise.resolve();
+            expect(shown()).toEqual(['small']); // still on its way
+
+            moved();
+            await vi.waitFor(() => expect(shown()).toEqual([]));
+            expect(chosen()).toEqual(['small']);
+        });
+
+        it('should leave the controls alone while it is dragged', async () => {
+            const [small] = items;
+            press(small);
+            await Promise.resolve();
+            TestBed.inject(DragStateService).isDragging.set(true);
+            setSmall(small, false);
+            sizeChanged();
+            await Promise.resolve();
+            expect(shown()).toEqual(['small']);
+        });
+
+        it('should leave none in use once it is deleted', () => {
             press(items[0]);
-            fixture.debugElement.query(By.directive(KipResizeObserverDirective)).triggerEventHandler('kipResize');
+            privateApi.deleteWidget(items[0]);
             expect([...chosen(), ...shown()]).toEqual([]);
         });
 
@@ -945,6 +976,7 @@ describe('DashboardComponent', () => {
 
         it('should do nothing on a locked dashboard', () => {
             mockDashboardService.isEditMode.set(false);
+            TestBed.tick();
             press(items[0]);
             expect([...chosen(), ...shown()]).toEqual([]);
         });
@@ -1131,6 +1163,7 @@ describe('DashboardComponent', () => {
         const grid: HTMLElement = fixture.nativeElement.querySelector('gridstack');
         const item = grid.appendChild(document.createElement('div'));
         item.className = 'grid-stack-item';
+        item.getAnimations = () => [];
         const longPress = (target: HTMLElement) => {
             vi.useFakeTimers();
             target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, pointerType: 'touch' }));

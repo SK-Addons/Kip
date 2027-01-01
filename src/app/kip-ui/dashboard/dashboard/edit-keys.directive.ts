@@ -1,4 +1,4 @@
-import { afterNextRender, Directive, effect, ElementRef, inject, Injector, input, output, untracked } from '@angular/core';
+import { afterNextRender, Directive, effect, ElementRef, inject, Injector, input, output, signal, untracked } from '@angular/core';
 import { GridstackComponent, type NgGridStackWidget } from 'gridstack/dist/angular';
 import type { GridItemHTMLElement } from 'gridstack';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
@@ -16,8 +16,14 @@ export interface IArrowStep {
   resize: boolean;
 }
 
-/** On the item in use: its outline shows (`_grid-edit.scss`). */
-const CURRENT_CLASS = 'kip-edit-current';
+/** The item in use is another one, or none. */
+export interface IItemInUseChange {
+  item: GridItemHTMLElement | undefined;
+  previous: GridItemHTMLElement | undefined;
+}
+
+/** On the item in use: its outline and its controls show (`_grid-edit.scss`). */
+const IN_USE_CLASS = 'kip-in-use';
 
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]
@@ -26,20 +32,24 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
 /**
  * The widget or group in use on a dashboard in edit mode, and the keyboard on it. The first one takes the focus when the
  * edit starts, but not after a touch. What is pressed, to be moved, resized or opened, is the one in use from then on: its
- * outline shows, one at a time, and stays when a menu or its options open. It has the focus too, but not after a touch. A
- * press beside them leaves none. Tab goes from one to the next as they are read on the
+ * outline and its controls show, one at a time, and stay when a menu or its options open. It has the focus too, but not
+ * after a touch. A press beside them leaves none. Tab goes from one to the next as they are read on the
  * screen, then to what comes after the grid; it comes back to the first one, and Shift+Tab to the last one. Enter asks
  * for the options, Space for the menu, an arrow for a move, and Shift with an arrow for a resize.
  *
  * Only one of them is a Tab stop at a time: gridstack keeps them in the order they were added, not in the order of
  * their places.
  *
+ * This is the one place that knows the item in use (`inUse`): the dashboard places its controls when it changes.
+ *
  * @example
- * <gridstack [kipEditKeys]="dashboard.isEditMode()" (optionsKey)="openOptions($event)" (menuKey)="openMenu($event)" (arrowKey)="step($event)" />
+ * <gridstack [kipEditKeys]="dashboard.isEditMode()" (optionsKey)="openOptions($event)" (menuKey)="openMenu($event)" (arrowKey)="step($event)"
+ *   (inUseChange)="showControls($event)" />
  */
 @Directive({
   selector: '[kipEditKeys]',
   host: {
+    '[class.kip-item-pressed]': 'pressed() && !!inUse()',
     '(keydown)': 'onKey($event)',
     '(pointerdown)': 'onPress($event)',
     '(mousedown)': 'onMouseDown($event)',
@@ -56,6 +66,8 @@ export class EditKeysDirective {
   public readonly optionsKey = output<GridItemHTMLElement>();
   public readonly menuKey = output<GridItemHTMLElement>();
   public readonly arrowKey = output<IArrowStep>();
+  /** Given at once, during the press: the controls are there before the second tap of a double tap. */
+  public readonly inUseChange = output<IItemInUseChange>();
 
   private readonly gridstack = inject(GridstackComponent);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -65,8 +77,11 @@ export class EditKeysDirective {
   private readonly injector = inject(Injector);
   /** The item that has the focus, or had it last. It is the Tab stop while the focus is in the grid. */
   private stop: GridItemHTMLElement | undefined;
-  /** The item whose outline shows. */
-  private shown: GridItemHTMLElement | undefined;
+  private readonly _inUse = signal<GridItemHTMLElement | undefined>(undefined);
+  /** The widget or group in use, whose outline and controls show; undefined without one. */
+  public readonly inUse = this._inUse.asReadonly();
+  /** It was pressed, not only reached with the keyboard. */
+  protected readonly pressed = signal(false);
   /** Shift+Tab is down: a focus that comes from outside the grid comes from what is after it. */
   private backwards = false;
 
@@ -104,7 +119,13 @@ export class EditKeysDirective {
 
   /** Gives the focus back to the item in use if a move took it away: into a group, or out of one, it leaves the page a moment. */
   public giveBackFocus(item: GridItemHTMLElement): void {
-    if (item === this.shown && document.activeElement === document.body) this.focus(item);
+    if (item === this.inUse() && document.activeElement === document.body) this.focus(item);
+  }
+
+  /** An item is deleted: it is not in use any more, nor is what it holds. */
+  public forget(item: GridItemHTMLElement): void {
+    const inUse = this.inUse();
+    if (inUse && item.contains(inUse)) this.show(undefined);
   }
 
   /** The item that takes the focus when this one goes: the next, else the one before. What a group holds goes with it. */
@@ -120,6 +141,7 @@ export class EditKeysDirective {
     const item = this.itemAt(target);
     if (item) this.use(item);
     else this.show(undefined);
+    this.pressed.set(!!item);
     if (item && pointerType !== 'touch') item.focus({ preventScroll: true });
     // The keys would act on another one than the one shown.
     else if (document.activeElement !== item && this.isItem(document.activeElement)) document.activeElement.blur();
@@ -189,11 +211,15 @@ export class EditKeysDirective {
     this.show(item);
   }
 
-  /** Shows the outline of one item only, or of none. */
+  /** Shows one item only as the one in use, or none. */
   private show(item: GridItemHTMLElement | undefined): void {
-    this.shown?.classList.remove(CURRENT_CLASS);
-    this.shown = item;
-    item?.classList.add(CURRENT_CLASS);
+    const previous = this.inUse();
+    if (item === previous) return;
+    previous?.classList.remove(IN_USE_CLASS);
+    item?.classList.add(IN_USE_CLASS);
+    this._inUse.set(item);
+    this.pressed.set(false);
+    this.inUseChange.emit({ item, previous });
   }
 
   private setTabStop(stop: GridItemHTMLElement | undefined, items = this.items()): void {
