@@ -1,3 +1,4 @@
+import { fromEvent, map, merge, type Observable } from 'rxjs';
 import packageInfo from '../../../../package.json';
 
 /*
@@ -55,9 +56,6 @@ export function osName({ userAgent, platform, maxTouchPoints }: TPlatformInfo): 
   return /ARM|aarch64|Raspberry/.test(userAgent) || /armv[78]l/.test(platform) ? 'Raspberry Pi' : 'Linux';
 }
 
-/** The display modes of a page without the browser's bars. */
-const APP_DISPLAY_MODES = ['fullscreen', 'standalone', 'minimal-ui'] as const;
-
 /** What of the window tells how KIP shows. */
 type TDisplayWindow = Pick<Window, 'matchMedia' | 'navigator' | 'innerWidth' | 'innerHeight' | 'outerWidth' | 'outerHeight' | 'screenY'>
   & { document: Pick<Document, 'fullscreenElement'>; screen: Pick<Screen, 'availHeight'> & { availTop?: number } };
@@ -65,8 +63,9 @@ type TDisplayWindow = Pick<Window, 'matchMedia' | 'navigator' | 'innerWidth' | '
 /** How far apart, in pixels, two edges may be and still be at the same place: the browser rounds them. */
 const SAME_PLACE_PX = 8;
 
-const matchesDisplayMode = (win: Pick<Window, 'matchMedia'>, mode: string): boolean =>
-  win.matchMedia(`(display-mode: ${mode})`).matches;
+/** Whether the browser shows the page in a display mode without its bars, as a query to read or to follow. */
+const displayMode = (win: Pick<Window, 'matchMedia'>, mode: 'fullscreen' | 'standalone' | 'minimal-ui'): MediaQueryList =>
+  win.matchMedia(`(display-mode: ${mode})`);
 
 /** Safari on iOS: the page was opened from the Home Screen. */
 const isIosHomeScreenApp = (win: Pick<Window, 'navigator'>): boolean =>
@@ -106,39 +105,33 @@ function hasNoBrowserBars({ navigator, innerWidth, innerHeight, outerWidth, oute
  */
 export function fillsScreen(win: TDisplayWindow = window): boolean {
   // A page made fullscreen by KIP matches `fullscreen` too.
-  return !isIosHomeScreenApp(win) && !win.document.fullscreenElement && matchesDisplayMode(win, 'fullscreen') && hasNoBrowserBars(win);
+  return !isIosHomeScreenApp(win) && !win.document.fullscreenElement && displayMode(win, 'fullscreen').matches && hasNoBrowserBars(win);
 }
 
 /**
  * Whether KIP shows without the browser's bars, and not because it asked for fullscreen: installed as an app (Add to Home
- * Screen, Install app), or `fillsScreen()`. It can change: see `onDisplayChange()`.
+ * Screen, Install app), or `fillsScreen()`. It can change: see `displayChanges()`.
  *
  * @example const keepScreenOn = isOpenedAsApp();
  */
 export function isOpenedAsApp(win: TDisplayWindow = window): boolean {
   return isIosHomeScreenApp(win) || fillsScreen(win)
-    || matchesDisplayMode(win, 'standalone') || matchesDisplayMode(win, 'minimal-ui');
+    || displayMode(win, 'standalone').matches || displayMode(win, 'minimal-ui').matches;
 }
 
 /**
- * Tells when how KIP shows may have changed: the display mode, or the size of the page, when the browser shows or hides its
+ * Emits when how KIP shows may have changed: the display mode, or the size of the page, when the browser shows or hides its
  * bars. Chromium in kiosk mode can say `browser` while the page loads, and `fullscreen` only after.
  *
- * @param listener Called after each change.
- * @returns Stops listening.
- * @example destroyRef.onDestroy(onDisplayChange(() => this.filled.set(fillsScreen())));
+ * @example displayChanges().pipe(takeUntilDestroyed()).subscribe(() => this.filled.set(fillsScreen()));
  */
-export function onDisplayChange(
-  listener: () => void,
-  win: Pick<Window, 'matchMedia' | 'addEventListener' | 'removeEventListener'> = window
-): () => void {
-  const queries = APP_DISPLAY_MODES.map(mode => win.matchMedia(`(display-mode: ${mode})`));
-  queries.forEach(query => query.addEventListener('change', listener));
-  win.addEventListener('resize', listener);
-  return () => {
-    queries.forEach(query => query.removeEventListener('change', listener));
-    win.removeEventListener('resize', listener);
-  };
+export function displayChanges(win: Window = window): Observable<void> {
+  return merge(
+    fromEvent(displayMode(win, 'fullscreen'), 'change'),
+    fromEvent(displayMode(win, 'standalone'), 'change'),
+    fromEvent(displayMode(win, 'minimal-ui'), 'change'),
+    fromEvent(win, 'resize')
+  ).pipe(map(() => undefined));
 }
 
 /**

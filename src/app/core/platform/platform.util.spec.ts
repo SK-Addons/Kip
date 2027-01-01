@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { browserName, fillsScreen, isEmbeddedInIframe, isOpenedAsApp, isTouchDevice, onDisplayChange, osName } from './platform.util';
+import { browserName, displayChanges, fillsScreen, isEmbeddedInIframe, isOpenedAsApp, isTouchDevice, osName } from './platform.util';
 
 const CHROME = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
@@ -46,23 +46,22 @@ describe('display mode', () => {
     expect([isOpenedAsApp(testWin), fillsScreen(testWin)]).toEqual([asApp, fills]);
   });
 
-  it('tells its changes, until stopped', () => {
-    const query = new EventTarget();
+  it('tells its changes, and those of the page\'s size, until stopped', () => {
+    const queries: EventTarget[] = [];
+    const page = Object.assign(new EventTarget(), { matchMedia: () => queries[queries.push(new EventTarget()) - 1] });
     const listener = vi.fn();
-    const page = new EventTarget();
-    const stop = onDisplayChange(listener, {
-      matchMedia: () => query as MediaQueryList,
-      addEventListener: page.addEventListener.bind(page),
-      removeEventListener: page.removeEventListener.bind(page)
-    });
-    query.dispatchEvent(new Event('change'));
-    page.dispatchEvent(new Event('resize'));
-    expect(listener).toHaveBeenCalledTimes(2);
+    const subscription = displayChanges(page as unknown as Window).subscribe(listener);
+    const change = () => {
+      queries.forEach(query => query.dispatchEvent(new Event('change')));
+      page.dispatchEvent(new Event('resize'));
+    };
+    change();
+    expect(queries).toHaveLength(3);
+    expect(listener).toHaveBeenCalledTimes(4);
 
-    stop();
-    query.dispatchEvent(new Event('change'));
-    page.dispatchEvent(new Event('resize'));
-    expect(listener).toHaveBeenCalledTimes(2);
+    subscription.unsubscribe();
+    change();
+    expect(listener).toHaveBeenCalledTimes(4);
   });
 });
 

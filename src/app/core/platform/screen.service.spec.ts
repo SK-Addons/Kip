@@ -106,6 +106,7 @@ describe('ScreenService', () => {
     Reflect.deleteProperty(navigator, 'wakeLock');
     vi.restoreAllMocks();
     vi.useRealTimers();
+    document.querySelectorAll('video').forEach(video => video.remove());
     for (const name of ['fullscreenEnabled', 'fullscreenElement', 'exitFullscreen']) Reflect.deleteProperty(document, name);
     Reflect.deleteProperty(document.documentElement, 'requestFullscreen');
   });
@@ -305,6 +306,39 @@ describe('ScreenService', () => {
     await vi.waitFor(() => expect(held()).toBe(1));
     service.toggleFullScreen();
     expect(fake.request).not.toHaveBeenCalled();
+  });
+
+  it('keeps the screen on when the window of the installed app goes fullscreen with its bar', async () => {
+    create({ installed: true });
+    await vi.waitFor(() => expect(held()).toBe(1));
+
+    browserShowsTabs(true);
+    browserSetsDisplayMode('fullscreen');
+    await settle();
+
+    expect(held()).toBe(1);
+  });
+
+  it('asks for a touch when the browser pauses the video, without playing it again over another app (plain HTTP)', async () => {
+    Reflect.deleteProperty(navigator, 'wakeLock');
+    let paused = true;
+    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(() => paused);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => { paused = false; });
+    create({ installed: true });
+    const activation = TestBed.inject(UserActivationService);
+    await settle();
+    expect(play).toHaveBeenCalledTimes(1);
+
+    paused = true;
+    document.querySelector('video:last-of-type')!.dispatchEvent(new Event('pause'));
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(activation.waiting()).toEqual(['screen']);
+
+    tap();
+    await settle();
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(activation.waiting()).toEqual([]);
   });
 
   it('follows F11: no button and the screen kept on, until the user leaves it', async () => {

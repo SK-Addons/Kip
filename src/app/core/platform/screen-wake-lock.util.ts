@@ -6,19 +6,21 @@ interface IVideoWakeLock {
   disable(): void;
 }
 
-/** Where the 10-second video goes back to its start, in seconds: early enough for a busy page to do it in time. */
-const REWIND_AT_S = 8;
+/** Where the 4-second video goes back to its start, in seconds: early enough for a busy page to do it in time. */
+const REWIND_AT_S = 2.5;
 
 /**
- * Plays a small video outside the page: browsers keep the screen on for it. Its silent audio track matters, and it must
- * not be muted: without them, Safari and Chromium let the screen sleep. It goes back to its start before its end rather
- * than with `loop`, which iOS is reported not to count (zakj/NoSleep.js#5). One image per second keeps it light.
+ * Plays a small video outside the page: browsers keep the screen on for it. What it needs:
+ * - A silent audio track, and not to be muted: else Safari and Chromium let the screen sleep.
+ * - 5 seconds at most: Chromium takes a longer one for music, which stops the music of the other apps on Android.
+ * - To go back to its start before its end, rather than `loop`, which iOS is reported not to count (zakj/NoSleep.js#5).
+ * - One image per second, to stay light.
  */
 class AwakeVideo implements IVideoWakeLock {
   private readonly video = document.createElement('video');
   private playing = false;
 
-  /** @param onStopped Called when the video stops by itself: a busy page let it reach its end, or the browser paused it. */
+  /** @param onStopped Called when the browser stops the video, and it does not play again by itself. */
   constructor(private readonly onStopped: () => void) {
     const video = this.video;
     video.setAttribute('playsinline', '');
@@ -31,10 +33,13 @@ class AwakeVideo implements IVideoWakeLock {
       video.append(source);
     }
     video.addEventListener('timeupdate', () => {
-      if (video.currentTime > REWIND_AT_S) video.currentTime = 0;
+      if (video.currentTime > REWIND_AT_S && !video.ended) video.currentTime = 0; // at its end, `ended` plays it again
+    });
+    video.addEventListener('ended', () => { // the page was too busy to go back in time
+      if (this.playing) this.enable().catch(() => this.onStopped());
     });
     video.addEventListener('pause', () => {
-      if (!this.playing) return; // stopped by KIP
+      if (!this.playing || video.ended) return; // stopped by KIP, or about to play again
       this.playing = false;
       this.onStopped();
     });
@@ -49,8 +54,10 @@ class AwakeVideo implements IVideoWakeLock {
     if (this.video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) this.video.load(); // the server was away
     try {
       await this.video.play();
-    } finally {
       this.playing = !this.video.paused;
+    } catch (error) {
+      this.playing = false; // `paused` can say false here: the video did not load
+      throw error;
     }
   }
 
@@ -81,14 +88,15 @@ export class ScreenWakeLock {
   private wanted = false;
 
   /**
-   * @param onLost Called when the browser takes the lock back by itself, or the video stops.
+   * @param onLost Called when the browser takes the lock back by itself (`released`), or pauses the video (`paused`): for
+   *   the sound of another app, which would stop if KIP played it again at once.
    * @param wakeLock The browser's Screen Wake Lock, if it has one.
    * @param createVideo Makes the video that stands in for it.
    */
   constructor(
-    private readonly onLost: () => void,
+    private readonly onLost: (how: 'released' | 'paused') => void,
     private readonly wakeLock: WakeLock | undefined = globalThis.navigator?.wakeLock,
-    private readonly createVideo: () => IVideoWakeLock = () => new AwakeVideo(onLost)
+    private readonly createVideo: () => IVideoWakeLock = () => new AwakeVideo(() => onLost('paused'))
   ) {}
 
   /** True while the screen is kept on. */
@@ -144,6 +152,6 @@ export class ScreenWakeLock {
   private onSentinelReleased(sentinel: WakeLockSentinel): void {
     if (this.sentinel !== sentinel) return; // released by KIP
     this.sentinel = null;
-    this.onLost();
+    this.onLost('released');
   }
 }

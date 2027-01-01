@@ -129,6 +129,7 @@ describe('ScreenWakeLock', () => {
     describe('the video', () => {
       /** The browser's side of the video, which the test browser cannot play. */
       let paused: boolean;
+      let ended: boolean;
       let play: ReturnType<typeof vi.spyOn>;
       const video = () => document.querySelector('video')!;
       const browserStopsIt = () => {
@@ -138,10 +139,12 @@ describe('ScreenWakeLock', () => {
 
       beforeEach(() => {
         paused = true;
+        ended = false;
+        vi.spyOn(HTMLMediaElement.prototype, 'ended', 'get').mockImplementation(() => ended);
         vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(() => paused);
         vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(browserStopsIt);
         vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
-        play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => { paused = false; });
+        play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => { paused = ended = false; });
       });
 
       afterEach(() => {
@@ -160,22 +163,51 @@ describe('ScreenWakeLock', () => {
 
       it('goes back to its start before its end', async () => {
         await new ScreenWakeLock(vi.fn(), undefined).acquire();
-        video().currentTime = 7.9;
+        video().currentTime = 2.4;
         video().dispatchEvent(new Event('timeupdate'));
-        expect(video().currentTime).toBe(7.9);
+        expect(video().currentTime).toBe(2.4);
 
-        video().currentTime = 8.1;
+        video().currentTime = 2.6;
         video().dispatchEvent(new Event('timeupdate'));
         expect(video().currentTime).toBe(0);
       });
 
-      it('tells when it stops by itself, and plays again next time', async () => {
+      it('plays again by itself when a busy page let it end', async () => {
+        const onLost = vi.fn();
+        const lock = new ScreenWakeLock(onLost, undefined);
+        await lock.acquire();
+
+        ended = true;
+        video().currentTime = 4;
+        video().dispatchEvent(new Event('timeupdate')); // going back now would hide the end from what follows
+        expect(video().currentTime).toBe(4);
+        browserStopsIt();
+        video().dispatchEvent(new Event('ended'));
+        await Promise.resolve();
+
+        expect(play).toHaveBeenCalledTimes(2);
+        expect(lock.held).toBe(true);
+        expect(onLost).not.toHaveBeenCalled();
+      });
+
+      it('does not count as playing when it could not load', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        play.mockImplementation(async () => {
+          paused = false; // as browsers do
+          throw new DOMException('No source', 'NotSupportedError');
+        });
+
+        expect(await new ScreenWakeLock(vi.fn(), undefined).acquire()).toBe(false);
+      });
+
+      it('tells when the browser pauses it, and plays again only when asked', async () => {
         const onLost = vi.fn();
         const lock = new ScreenWakeLock(onLost, undefined);
         await lock.acquire();
 
         browserStopsIt();
-        expect(onLost).toHaveBeenCalledTimes(1);
+        expect(onLost).toHaveBeenCalledExactlyOnceWith('paused');
+        expect(play).toHaveBeenCalledTimes(1);
         expect(lock.held).toBe(false);
 
         expect(await lock.acquire()).toBe(true);

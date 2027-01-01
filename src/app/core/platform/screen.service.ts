@@ -1,24 +1,17 @@
 import { computed, DestroyRef, effect, inject, Service, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { fromEvent } from 'rxjs';
+import { fromEvent, merge } from 'rxjs';
 import { AppLifecycleService } from './app-lifecycle.service';
-import { fillsScreen, isEmbeddedInIframe, isOpenedAsApp, onDisplayChange } from './platform.util';
+import { displayChanges, fillsScreen, isEmbeddedInIframe, isOpenedAsApp } from './platform.util';
 import { ScreenWakeLock } from './screen-wake-lock.util';
-import { BLOCKED_AFTER_MS, UserActivationService } from './user-activation.service';
+import { UserActivationService } from './user-activation.service';
 
 /**
- * The screen of the device: fullscreen, and keeping the screen on.
+ * The screen of the device: fullscreen, and keeping the screen on. When it offers fullscreen, and when it keeps the screen
+ * on: `docs/architecture.md`, App lifecycle and screen. In an iframe, the page around KIP decides.
  *
- * KIP offers fullscreen where the browser has it, unless the browser already fills the screen with KIP (a kiosk, an app
- * installed on Android, F11): it would change nothing. A fullscreen window that keeps its tabs still gets the button,
- * which hides them.
- *
- * KIP keeps the screen on while it is fullscreen. By itself, unless the user disabled the wake lock in Settings, it
- * also keeps the screen on while it shows without the browser's bars (installed as an app, a kiosk, F11), and in a
- * browser that cannot go fullscreen (Safari on iPhone), where the user has no other way to ask for it. In an iframe, the
- * page around KIP decides. The browser may refuse until the user touches the screen (Safari): `UserActivationService`
- * then asks the user, and KIP tries again at the touch. The browser also takes the lock back when KIP is hidden: KIP asks
- * again when it comes back.
+ * The browser may refuse to keep the screen on until the user touches it: `UserActivationService` then asks the user, and
+ * KIP tries again at the touch. The browser also takes the lock back when KIP is hidden: KIP asks again when it comes back.
  *
  * The service outlives the user's session: the session hands it the wake lock setting (`setWakeLockDisabled()`).
  * Until then, it keeps the screen on only in fullscreen.
@@ -35,15 +28,15 @@ export class ScreenService {
   /** The browser can make KIP fullscreen: computers, Android and iPad, not iPhone. */
   private readonly browserHasFullscreen = document.fullscreenEnabled === true;
   private readonly openedAsApp = signal(false);
+  /** An app in its own window stays one, also when the user makes that window fullscreen. */
+  private readonly startedAsApp = isOpenedAsApp() && !fillsScreen();
   /** The user's setting, unknown until the session hands it. */
   private readonly wakeLockDisabled = signal<boolean | null>(null);
-  /** True when KIP keeps the screen on by itself, without fullscreen. */
-  private readonly autoWakeLock = computed(() =>
-    this.wakeLockDisabled() === false && !this.embedded && (this.openedAsApp() || !this.browserHasFullscreen)
-  );
-  private readonly wakeLock = new ScreenWakeLock(() => this.onWakeLockLost());
-  /** Runs while the browser has not answered a request to keep the screen on. */
-  private blockedTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Whether KIP should keep the screen on now: in fullscreen, or by itself when the user lets it. */
+  private readonly keepAwake = computed(() => !this.embedded && (
+    this.fullscreenStatus() || (this.wakeLockDisabled() === false && (this.openedAsApp() || !this.browserHasFullscreen))
+  ));
+  private readonly wakeLock = new ScreenWakeLock(how => this.onWakeLockLost(how));
 
   constructor() {
     // Skip side-effectful logic during unit tests to avoid reloads / timers
@@ -51,13 +44,11 @@ export class ScreenService {
 
     this.readDisplay();
     console.log(`[Screen Service] Without the browser's bars: ${this.openedAsApp()}, in an iframe: ${this.embedded}, fullscreen offered: ${this.fullscreenSupported()}`);
-    const destroyRef = inject(DestroyRef);
-    destroyRef.onDestroy(onDisplayChange(() => this.readDisplay()));
-    fromEvent(document, 'fullscreenchange')
+    merge(displayChanges(), fromEvent(document, 'fullscreenchange'))
       .pipe(takeUntilDestroyed())
-      .subscribe(() => this.onFullscreenChange());
+      .subscribe(() => this.readDisplay());
     effect(() => {
-      this.autoWakeLock();
+      this.keepAwake();
       untracked(() => void this.syncWakeLock());
     });
     this.lifecycle.resumed$
@@ -66,8 +57,7 @@ export class ScreenService {
     this.activation.activated$
       .pipe(takeUntilDestroyed())
       .subscribe(() => void this.syncWakeLock(true));
-    destroyRef.onDestroy(() => {
-      clearTimeout(this.blockedTimer);
+    inject(DestroyRef).onDestroy(() => {
       this.activation.cancel('screen');
       this.wakeLock.release();
     });
@@ -94,25 +84,17 @@ export class ScreenService {
     // Ask for the lock first, during the user's tap: asking for fullscreen uses up the tap in some browsers.
     void this.wakeLock.acquire();
     document.documentElement.requestFullscreen()
-      .catch((error: unknown) => console.warn('[Screen Service] The browser refused fullscreen:', error))
-      .finally(() => this.onFullscreenChange());
-  }
-
-  private onFullscreenChange(): void {
-    this.readDisplay();
-    void this.syncWakeLock();
+      .catch((error: unknown) => {
+        console.warn('[Screen Service] The browser refused fullscreen:', error);
+        void this.syncWakeLock(); // gives the lock back, unless KIP wants it anyway
+      });
   }
 
   /** Reads how KIP shows now. */
   private readDisplay(): void {
     this.fullscreenStatus.set(!!document.fullscreenElement);
-    this.openedAsApp.set(isOpenedAsApp());
+    this.openedAsApp.set(this.startedAsApp || isOpenedAsApp());
     this.fullscreenSupported.set(this.browserHasFullscreen && !this.embedded && !fillsScreen());
-  }
-
-  /** Whether KIP should keep the screen on now. */
-  private keepAwake(): boolean {
-    return this.autoWakeLock() || (!this.embedded && this.fullscreenStatus());
   }
 
   /**
@@ -123,20 +105,14 @@ export class ScreenService {
    * @param duringTouch The request is made during the user's touch.
    */
   private async syncWakeLock(duringTouch = false): Promise<void> {
-    clearTimeout(this.blockedTimer);
     if (!this.keepAwake()) {
       this.activation.cancel('screen');
       this.wakeLock.release();
       return;
     }
-    if (!duringTouch) {
-      this.blockedTimer = setTimeout(() => {
-        if (!this.wakeLock.held) this.activation.request('screen');
-      }, BLOCKED_AFTER_MS);
-    }
+    if (!duringTouch) this.activation.requestIfBlocked('screen', () => this.keepAwake() && !this.wakeLock.held);
     const held = await this.wakeLock.acquire();
     if (!this.keepAwake()) return; // changed meanwhile: that change synced again
-    clearTimeout(this.blockedTimer);
     if (held) {
       this.activation.cancel('screen');
     } else if (duringTouch) {
@@ -146,8 +122,13 @@ export class ScreenService {
     }
   }
 
-  /** The browser took the lock back, or stopped the video. When KIP is hidden, it asks again when it comes back. */
-  private onWakeLockLost(): void {
-    if (this.lifecycle.visible()) void this.syncWakeLock();
+  /**
+   * The browser took the lock back, or paused the video. When KIP is hidden, it asks again when it comes back. KIP does not
+   * play a paused video again by itself, which could stop the sound of another app: the user decides, with a touch.
+   */
+  private onWakeLockLost(how: 'released' | 'paused'): void {
+    if (!this.lifecycle.visible()) return;
+    if (how === 'paused') this.activation.request('screen');
+    else void this.syncWakeLock();
   }
 }

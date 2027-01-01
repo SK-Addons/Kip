@@ -1,6 +1,7 @@
 import { Service } from '@angular/core';
 import { ssoSignInUrl } from './sso-sign-in.util';
 import type { ISsoInfo } from '../interfaces/signalk-auth.interfaces';
+import { isEmbeddedInIframe } from '../platform/platform.util';
 
 /** sessionStorage key: automatic SSO attempts made in this tab (E11). */
 const AUTO_ATTEMPTS_KEY = 'kipSsoAutoAttempts';
@@ -61,11 +62,7 @@ export class SsoSignInService {
   }
 
   protected isFramed(): boolean {
-    try {
-      return window.self !== window.top;
-    } catch {
-      return true; // a cross-origin parent hides window.top
-    }
+    return isEmbeddedInIframe();
   }
 
   /**
