@@ -13,8 +13,8 @@ const data = {
   getPathObject: (path: string) => SOURCES[path] ? { sources: Object.fromEntries(SOURCES[path].map(source => [source, {}])) } : null
 } as unknown as DataService;
 const units = {
-  getConversionsForPath: (path: string) => ({
-    [LATITUDE]: { base: 'latitudeMin', conversions: group('Position') },
+  getConversionsForPath: (path: string, asNumber?: boolean) => ({
+    [LATITUDE]: { base: asNumber ? 'pdeg' : 'latitudeMin', conversions: group('Position') },
     'self.speed': { base: 'knots', conversions: group('Speed') }
   })[path] ?? { base: 'unitless', conversions: group('Unitless') }
 } as unknown as UnitsService;
@@ -38,7 +38,7 @@ describe('pathError', () => {
 });
 
 describe('openUnit', () => {
-  const open = (path: string, unit: string | null) => openUnit(path, unit, data, units);
+  const open = (path: string, unit: string | null) => openUnit(path, unit, { pathType: 'number' }, data, units);
 
   it('keeps the unit saved, even one that is not for the path', () => {
     expect(open('self.speed', 'kph')).toBe('kph');
@@ -78,5 +78,11 @@ describe('the settings of a path', () => {
 
   it('leave alone a unit that the widget sets', () => {
     expect(openPath({ ...settings, convertUnitTo: '' }, { ...spec, showConvertUnitTo: false }, data, units).convertUnitTo).toBe('');
+  });
+
+  it('start with a number where the widget draws the value, as a gauge does with a latitude', () => {
+    const numeric = { ...spec, numericUnitsOnly: true };
+    expect(choosePath({ ...settings, path: LATITUDE }, numeric, data, units).convertUnitTo).toBe('pdeg');
+    expect(openPath({ ...settings, path: LATITUDE, convertUnitTo: '' }, numeric, data, units).convertUnitTo).toBe('pdeg');
   });
 });

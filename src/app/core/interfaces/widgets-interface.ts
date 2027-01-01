@@ -127,6 +127,13 @@ export interface IWidgetPath {
   /** False when the code sets the unit (its `PATHS` gives `convertUnitTo`), or for a path of a list item that has none to choose. */
   showConvertUnitTo?: boolean;
   /**
+   * Optional, false by default. Which display units the options dialog offers for the path: with `true`, only those that give
+   * a number, and not those that give a text, such as `45° 30.00' N` for a latitude or `2d 4:46:40` for a duration. Set it
+   * when the widget draws the value (a needle, a bar, a curve): it cannot place a text on a scale. Leave it out when the
+   * widget only writes the value. It changes neither the paths offered nor a unit already saved.
+   */
+  numericUnitsOnly?: boolean;
+  /**
    * Required: Used to throttle/limit the path's Observer emitted values
    * frequency and reduce Angular change detection cycles. Configure according
    * to data type and human perception. Value in milliseconds.

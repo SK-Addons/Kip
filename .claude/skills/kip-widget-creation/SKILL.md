@@ -21,7 +21,7 @@ Run `npm run generate:widget`. The flags are in `docs/widget-schematic.md`, Opti
 Open the generated `.component.ts`, `.config.ts` and `.definition.ts` before you change them: their rules load with them.
 
 - **Definition:** its description, and what applies of its sizes, plugins, `hasControls` and `automaticHistory`.
-- **Config:** each path the user sets, in `DEFAULT_CONFIG` and `PATHS`; each option, in `DEFAULT_CONFIG` and `OPTIONS`. Model: `widgets/horizon/`.
+- **Config:** each path the user sets, in `DEFAULT_CONFIG` and `PATHS` (`numericUnitsOnly: true` for a number that the widget draws); each option, in `DEFAULT_CONFIG` and `OPTIONS`. Model: `widgets/horizon/`.
 - **Icon:** draw it in the widget's `.icon.svg` (`docs/widget-styling.md`, Icon).
 - **Registry:** move its entry to its place in its category.
 - **Chart or trend, if it keeps one:** its dataset, with the `kip-dataset-orchestration` skill.

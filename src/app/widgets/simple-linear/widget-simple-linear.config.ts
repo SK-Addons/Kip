@@ -20,7 +20,7 @@ export const DEFAULT_CONFIG = {
 export type SimpleLinearConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const PATHS = {
-  gaugePath: { description: 'Numeric Data', pathType: 'number', pathSkUnitsFilter: 'V', showPathSkUnitsFilter: true }
+  gaugePath: { description: 'Numeric Data', pathType: 'number', numericUnitsOnly: true, pathSkUnitsFilter: 'V', showPathSkUnitsFilter: true }
 } satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<SimpleLinearConfig> = [

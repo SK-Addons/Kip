@@ -25,7 +25,7 @@ export const DEFAULT_CONFIG = {
 export type GaugeSteelConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const PATHS = {
-  gaugePath: { description: 'Numeric Data', pathType: 'number', showPathSkUnitsFilter: true }
+  gaugePath: { description: 'Numeric Data', pathType: 'number', numericUnitsOnly: true, showPathSkUnitsFilter: true }
 } satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<GaugeSteelConfig> = [
