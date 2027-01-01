@@ -21,7 +21,7 @@ export const DEFAULT_CONFIG = {
 export type ClinometerConfig = ConfigOf<typeof DEFAULT_CONFIG>;
 
 export const PATHS = {
-  angle: { description: 'Heel / Roll / Other Angle', pathType: 'number' }
+  angle: { description: 'Heel / Roll / Other Angle', pathType: 'number', numericUnitsOnly: true }
 } satisfies WidgetPaths;
 
 export const OPTIONS: WidgetOptions<ClinometerConfig> = [

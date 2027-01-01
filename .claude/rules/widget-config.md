@@ -31,5 +31,6 @@ paths:
 ## Config
 
 - A path the code sets is in `PATHS` with its `path` (the dialog does not show it); `pathRequired: false` makes a path the user sets optional: without data on the boat, KIP does not ask for it. Say it of every path that the widget can do without.
+- `numericUnitsOnly: true` in `PATHS` for a number that the widget draws (a needle, a bar, a curve) in a unit that the user chooses: the units that write a text (a position, a duration) are then not offered. Not for a number that it only writes.
 - Option changes reach the widget through its config signal (`widgetConfig()`); the widget reacts, it does not read the form.
 - Saved configs from earlier versions must still open: normalize old values instead of rejecting them.

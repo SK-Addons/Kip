@@ -168,8 +168,8 @@ describe('WidgetOptionsFormComponent', () => {
           provide: UnitsService, useValue: {
             getSymbol: () => '',
             getConversions: () => [SPEED_UNITS, LENGTH_UNITS],
-            getConversionsForPath: (path: string) => path === DEPTH
-              ? { base: 'feet', conversions: [LENGTH_UNITS, TEXT_UNITS] }
+            getConversionsForPath: (path: string, asNumber?: boolean) => path === DEPTH
+              ? { base: 'feet', conversions: asNumber ? [LENGTH_UNITS] : [LENGTH_UNITS, TEXT_UNITS] }
               : { base: 'knots', conversions: [SPEED_UNITS] },
             convertToUnit: (_unit: string, value: number) => value * 3,
             convertBetween: (from: string, to: string, value: number) => [from, to].some(unit => !['m', 'feet', 'knots', 'kph'].includes(unit)) ? null : value / (from === 'feet' ? 3 : 1) * (to === 'feet' ? 3 : 1) * (from === 'knots' ? 2 : 1) / (to === 'knots' ? 2 : 1)
@@ -706,6 +706,14 @@ describe('WidgetOptionsFormComponent', () => {
       expect((await save())?.paths).toMatchObject({ numericPath: { convertUnitTo: 'feet' } });
     });
 
+    it('offers the units that write a text to a widget that only writes its value', async () => {
+      await numericWith({ path: DEPTH, source: 'default', convertUnitTo: 'm' });
+      const field = await unitSelect();
+      await field.open();
+
+      expect(await Promise.all((await field.getOptions()).map(option => option.getText()))).toEqual(['Metres', 'Feet', 'Text']);
+    });
+
     describe('scale of the widget, when the unit changes', () => {
       const radialIn = (unit: string, displayScale: object) => open(radial, { displayScale, paths: { gaugePath: { path: DEPTH, source: 'default', convertUnitTo: unit } } });
       const choose = async (unit: string) => {
@@ -723,13 +731,14 @@ describe('WidgetOptionsFormComponent', () => {
         expect(await save()).toMatchObject({ displayScale: { lower: -1.1, upper: 20 } });
       });
 
-      it('keeps it through a unit that has none, and converts it from the last one that had', async () => {
+      it('is never in a unit that writes a text, which a widget that draws its value does not offer', async () => {
+        const offered = async () => {
+          const field = await unitSelect();
+          await field.open();
+          return Promise.all((await field.getOptions()).map(option => option.getText()));
+        };
         await radialIn('m', { lower: 0, upper: 20 });
-
-        await choose('Text');
-        expect(await save()).toMatchObject({ displayScale: { lower: 0, upper: 20 } });
-        await choose('Feet');
-        expect(await save()).toMatchObject({ displayScale: { lower: 0, upper: 60 } });
+        expect(await offered()).toEqual(['Metres', 'Feet']);
       });
 
       it('keeps its numbers from a unit that has none, then converts them', async () => {

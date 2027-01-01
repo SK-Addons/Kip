@@ -126,15 +126,15 @@ function hasUnit(path: PathSettings, spec: PathSpec): boolean {
  *
  * @param path The Signal K path.
  * @param unit The unit saved.
+ * @param spec What the widget says of the path.
  * @param data The live data.
  * @param units Gives the units of the path.
- * @param asNumber The widget draws the value: no unit that writes a text.
  * @returns The unit.
- * @example openUnit('self.navigation.position.latitude', 'deg', data, units) // 'pdeg'
+ * @example openUnit('self.navigation.position.latitude', 'deg', spec, data, units) // 'pdeg'
  */
-export function openUnit(path: string | null, unit: string | null | undefined, data: DataService, units: UnitsService, asNumber = false): string {
+export function openUnit(path: string | null, unit: string | null | undefined, spec: PathSpec, data: DataService, units: UnitsService): string {
   const saved = repairedUnit(path, unit ?? '');
-  return saved || !path || hasNoData(data, path) ? saved : units.getConversionsForPath(path, asNumber).base;
+  return saved || !path || hasNoData(data, path) ? saved : units.getConversionsForPath(path, spec.numericUnitsOnly).base;
 }
 
 /**
@@ -151,7 +151,7 @@ export function openUnit(path: string | null, unit: string | null | undefined, d
 export function openPath<P extends PathSettings>(path: P, spec: PathSpec, data: DataService, units: UnitsService): P {
   return {
     ...path, source: path.source || AUTOMATIC, sampleTime: path.sampleTime ?? 500,
-    ...(hasUnit(path, spec) && { convertUnitTo: openUnit(path.path, path.convertUnitTo, data, units) })
+    ...(hasUnit(path, spec) && { convertUnitTo: openUnit(path.path, path.convertUnitTo, spec, data, units) })
   };
 }
 
@@ -162,16 +162,15 @@ export function openPath<P extends PathSettings>(path: P, spec: PathSpec, data: 
  * @param spec What the widget says of the path.
  * @param data The live data.
  * @param units Gives the path's unit.
- * @param asNumber The widget draws the value: no unit that writes a text.
  * @returns The settings to edit.
  * @example field().value.set(choosePath(path, spec, data, units))
  */
-export function choosePath<P extends PathSettings>(path: P, spec: PathSpec, data: DataService, units: UnitsService, asNumber = false): P {
+export function choosePath<P extends PathSettings>(path: P, spec: PathSpec, data: DataService, units: UnitsService): P {
   // While the user types, or a path that waits for its data: what was set stays, for when it comes back.
   if (!path.path || hasNoData(data, path.path)) return path;
   const sources = data.getPathObject(path.path)?.sources ?? {};
   const source = path.source && path.source in sources ? path.source : AUTOMATIC;
-  return { ...path, source, ...(hasUnit(path, spec) && { convertUnitTo: units.getConversionsForPath(path.path, asNumber).base }) };
+  return { ...path, source, ...(hasUnit(path, spec) && { convertUnitTo: units.getConversionsForPath(path.path, spec.numericUnitsOnly).base }) };
 }
 
 /** How a rule reads the values of the form. */

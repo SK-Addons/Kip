@@ -20,7 +20,7 @@ import { chosenPath } from '../../../widget-kit/options/path-option/chosen-path'
 import { AUTOMATIC, choosePath, hasNoData, NO_DATA, openUnit, pathError, suitablePaths } from '../../../widget-kit/options/path-option/path-rules';
 import { sourceField } from '../../../widget-kit/options/path-option/path-sources';
 
-const CHARTED: PathSpec = { pathType: 'number' };
+const CHARTED: PathSpec = { pathType: 'number', numericUnitsOnly: true };
 
 /** The path that the chart draws, with its source and its unit, in the options of the widget. */
 @Component({
@@ -50,8 +50,7 @@ export class DatasetOptionComponent implements OnInit {
     return suitablePaths(this.data, CHARTED, this.ownPaths().value()).filter(item => item.path.toLowerCase().includes(text));
   });
   protected readonly sourceField = computed(() => sourceField(this.data, this.path(), this.source().value(), this.unit().value(), this.units));
-  // A chart draws numbers: not the units that write a text, such as those of a position.
-  private readonly conversions = computed(() => this.unit().disabled() ? null : this.units.getConversionsForPath(this.path(), true));
+  private readonly conversions = computed(() => this.unit().disabled() ? null : this.units.getConversionsForPath(this.path(), CHARTED.numericUnitsOnly));
   protected readonly unitGroups = computed(() => unitChoices(this.conversions()?.conversions ?? [], this.unit().value()));
   protected readonly unitHint = computed(() => this.conversions()?.noUnit ? NO_UNIT_NOTE : undefined);
   protected readonly hint = computed(() => this.path() && hasNoData(this.data, this.path()) ? NO_DATA : '');
@@ -62,7 +61,7 @@ export class DatasetOptionComponent implements OnInit {
 
   ngOnInit(): void {
     this.source().value.update(source => source || AUTOMATIC);
-    this.unit().value.update(unit => openUnit(this.path(), unit, this.data, this.units, true) || null);
+    this.unit().value.update(unit => openUnit(this.path(), unit, CHARTED, this.data, this.units) || null);
   }
 
   protected clear(): void {
@@ -72,7 +71,7 @@ export class DatasetOptionComponent implements OnInit {
   /** A path just chosen takes its own unit, and keeps its source when it still has it. */
   private settle(path: string): void {
     const { source, convertUnitTo } = choosePath(
-      { path, source: this.source().value(), sampleTime: 0, convertUnitTo: this.unit().value() ?? '' }, CHARTED, this.data, this.units, true);
+      { path, source: this.source().value(), sampleTime: 0, convertUnitTo: this.unit().value() ?? '' }, CHARTED, this.data, this.units);
     this.source().value.set(source);
     this.unit().value.set(convertUnitTo || null);
   }

@@ -135,7 +135,7 @@ export interface OwnOption<C extends object = object> extends Omit<OptionBase<C,
 export type PathSettings = Pick<IWidgetPath, 'path' | 'source' | 'sampleTime' | 'convertUnitTo'>;
 /** What the widget says of a path: which ones suit it, and what can be set. */
 export type PathSpec = Pick<IWidgetPath,
-  'pathType' | 'supportsPut' | 'zonesOnlyPaths' | 'pathRequired' | 'pathSkUnitsFilter' | 'showPathSkUnitsFilter' | 'showConvertUnitTo'>;
+  'pathType' | 'supportsPut' | 'zonesOnlyPaths' | 'pathRequired' | 'pathSkUnitsFilter' | 'showPathSkUnitsFilter' | 'showConvertUnitTo' | 'numericUnitsOnly'>;
 
 /** The path of a new item, before the user chooses one. */
 export const NEW_PATH: PathSettings = { path: null, source: 'default', sampleTime: 500 };
