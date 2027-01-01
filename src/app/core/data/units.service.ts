@@ -3,7 +3,6 @@ import { inject, Service } from '@angular/core';
 import Qty from 'js-quantities';
 
 import { ConfigService } from '../config/config.service';
-import { betweenInverseUnits, INVERSE_CONVERTERS, isInverseUnit, turnOver } from './inverse-units';
 
 /**
  * All valid Signal K numeric units supported by KIP.
@@ -133,9 +132,6 @@ export class UnitsService {
       { measure: 'nm/g', description: "Nautical Miles per gallon"},
       { measure: 'km/l', description: "Kilometers per liter"},
       { measure: 'mpg', description: "Miles per Gallon"},
-      { measure: 'l/nm', description: "Liters per nautical mile", symbol: 'L/nm'},
-      { measure: 'g/nm', description: "Gallons per nautical mile", symbol: 'gal/nm'},
-      { measure: 'l/100km', description: "Liters per 100 kilometers", symbol: 'L/100 km'},
     ] },
     { group: 'Energy Distance', units: [
       { measure: 'm/J', description: "Meters per Joule (base)"},
@@ -143,8 +139,6 @@ export class UnitsService {
       { measure: 'km/J', description: "Kilometers per Joule"},
       { measure: 'nm/kWh', description: "Nautical Miles per Kilowatt-hour"},
       { measure: 'km/kWh', description: "Kilometers per Kilowatt-hour"},
-      { measure: 'kWh/nm', description: "Kilowatt-hours per nautical mile"},
-      { measure: 'kWh/km', description: "Kilowatt-hours per kilometer"},
     ] },
     { group: 'Temperature', units: [
       { measure: 'K', description: "Kelvin (base)"},
@@ -486,8 +480,6 @@ export class UnitsService {
     'km/J': Qty.swiftConverter('m/J', 'km/J'),
     'nm/kWh': Qty.swiftConverter('m/J', 'naut-mile/kWh'),
     'km/kWh': Qty.swiftConverter('m/J', 'km/kWh'),
-//  consumption by distance, fuel and energy
-    ...INVERSE_CONVERTERS,
 //  temp
     "K": function(v) { return v; },
     "celsius": Qty.swiftConverter("tempK", "tempC"),
@@ -586,8 +578,7 @@ export class UnitsService {
    * source and destination units are compatible, ie. kph to degrees will be converted
    * but will return meaningless results.
    *
-   * If the unit is not know, or or the value is null, Null will be returned. So it is for 0 in an
-   * inverse unit (L/nm): `convertedOr()` tells it from a unit not known.
+   * If the unit is not know, or or the value is null, Null will be returned.
    *
    * @param {string} unit The conversion type unit
    * @param {number} value The source value
@@ -607,18 +598,11 @@ export class UnitsService {
    * @param from The unit of the number.
    * @param to The unit to give it in.
    * @param value The number.
-   * @returns The number in the new unit; null when one of the units is not known or writes a text, and for 0 between
-   * an economy and a consumption.
+   * @returns The number in the new unit; null when one of the units is not known or writes a text.
    * @example units.convertBetween('knots', 'kph', 20) // 37.04
    */
   public convertBetween(from: string, to: string, value: number): number | null {
-    if (isInverseUnit(from)) {
-      if (isInverseUnit(to)) return betweenInverseUnits(from, to, value);
-      const economy = turnOver(from, value);
-      const result: unknown = economy === null ? null : this.convertToUnit(to, economy);
-      return typeof result === 'number' ? result : null;
-    }
-    // Every other unit is a factor and an offset from the Signal K one: two points give the way back.
+    // Every unit is a factor and an offset from the Signal K one: two points give the way back.
     const [zero, one]: unknown[] = [this.convertToUnit(from, 0), this.convertToUnit(from, 1)];
     if (typeof zero !== 'number' || typeof one !== 'number') return null;
     const converted: unknown = this.convertToUnit(to, (value - zero) / (one - zero));

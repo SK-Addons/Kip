@@ -5,7 +5,6 @@ import { DatasetStreamService, IDatasetServiceDatapoint, IDatasetServiceDataSour
 import { Subscription } from 'rxjs';
 import { formatNumber } from '../../widget-kit/text/number-format.util';
 import { UnitsService } from '../../core/data/units.service';
-import { convertedOr } from '../../core/data/inverse-units';
 import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
 import { ITheme } from '../../core/theme/theme.service';
 
@@ -26,8 +25,7 @@ interface AnnPlugin {
     annotations?: Record<string, { value?: number; display?: boolean }>
   }
 }
-/** A point; its value is null where the unit gives no number: a gap in the line. */
-interface IDataSetRow { x: number | null, y: number | null }
+interface IDataSetRow { x: number, y: number }
 
 type Series = 'value' | 'average';
 
@@ -488,7 +486,7 @@ export class WidgetDataChartComponent implements OnDestroy {
 
   private transformDatasetRows(rows: IDatasetServiceDatapoint[], series: Series): IDataSetRow[] {
     const cfg = this.config();
-    const convert = (v: number) => convertedOr(this.unitsService.convertToUnit(cfg.convertUnitTo ?? '', v), cfg.convertUnitTo, v);
+    const convert = (v: number) => this.unitsService.convertToUnit(cfg.convertUnitTo ?? '', v) ?? v;
     const verticalChart = cfg.verticalChart === true;
     const average = ({ sma, lastAverage }: IDatasetServiceDatapoint['data']) =>
       ({ sma, avg: lastAverage })[cfg.datasetAverageArray];

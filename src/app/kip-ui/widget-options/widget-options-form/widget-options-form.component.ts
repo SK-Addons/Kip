@@ -9,8 +9,6 @@ import { defaults } from 'lodash-es';
 import { ConfigService } from '../../../core/config/config.service';
 import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
-import { isInverseUnit, scaleFor } from '../../../core/data/inverse-units';
-import type { ISkDisplayScale } from '../../../core/interfaces/signalk-interfaces';
 import type { IWidgetPath } from '../../../core/interfaces/widgets-interface';
 import type { WidgetConfig } from '../../../core/widget/widget-config';
 import type { WidgetConfigFile } from '../../../core/widget/widget-definition';
@@ -281,8 +279,7 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
       const next = { ...config };
       if (meta.displayName && config.title !== undefined) next.title = meta.displayName;
       if (meta.displayScale && config.displayScale) {
-        const { type, power } = meta.displayScale;
-        const { lower, upper } = this.scaleEnds(meta.displayScale, path.convertUnitTo);
+        const { lower, upper, type, power } = meta.displayScale;
         const inUnit = (value: number): number => this.units.convertToUnit(path.convertUnitTo ?? '', value) as number;
         next.displayScale = {
           ...config.displayScale,
@@ -296,12 +293,6 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     });
   }
 
-  /** The ends to take from the scale of a path. For an inverse unit, both or none: one alone could cross the widget's own. */
-  private scaleEnds(scale: ISkDisplayScale, unit: string | undefined): Pick<ISkDisplayScale, 'lower' | 'upper'> {
-    const ends = scaleFor(scale, unit);
-    return isInverseUnit(unit) && (ends.lower == null || ends.upper == null) ? {} : ends;
-  }
-
   /** The scale follows the unit the user has just chosen: 0 to 20 knots becomes 0 to 37.04 km/h. */
   protected convertScale(unit: string): void {
     const scale = this.config().displayScale;
@@ -311,15 +302,8 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     if (from !== unit) {
       // The widget draws its default for an end left empty: that one is converted too.
       const defaults = this.dialog.widget.DEFAULT_CONFIG.displayScale;
-      const ends = [scale.lower ?? defaults?.lower ?? 0, scale.upper ?? defaults?.upper ?? 0];
-      // From an economy to a consumption, or back, the lowest becomes the highest.
-      const turned = isInverseUnit(from) !== isInverseUnit(unit);
-      const [lower, upper] = (turned ? ends.reverse() : ends).map(end => this.units.convertBetween(from, unit, end));
-      // A scale from 0 has no end once turned over: it keeps its numbers, in the new unit.
-      if (turned && (lower === null || upper === null)) {
-        this.scaleUnit = unit;
-        return;
-      }
+      const lower = this.units.convertBetween(from, unit, scale.lower ?? defaults?.lower ?? 0);
+      const upper = this.units.convertBetween(from, unit, scale.upper ?? defaults?.upper ?? 0);
       // To a unit that writes a text: the scale waits, in its own unit, for the next choice.
       if (lower === null || upper === null) return;
       this.config.update(config => ({ ...config, displayScale: { ...scale, ...tidyEnds(lower, upper) } }));

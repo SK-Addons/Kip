@@ -1,7 +1,6 @@
 import { computed, type Signal } from '@angular/core';
 import { FRESH_STALENESS, type IPathStaleness, type IPathUpdate } from '../../core/data/data.service';
 import type { UnitsService } from '../../core/data/units.service';
-import { scaleFor, zonesFor } from '../../core/data/inverse-units';
 import type { ISkDisplayScale, ISkZone, TState } from '../../core/interfaces/signalk-interfaces';
 import { mostSevereState } from './zone-state.util';
 import { formatNumber, type NumberFormatOptions } from '../text/number-format.util';
@@ -97,12 +96,12 @@ export function readingOf({ latest, unit, ignoreZones, toValue }: ReadingSource,
     const list = ignoreZones() ? null : skZones();
     const to = unit();
     if (!list?.length) return NO_ZONES;
-    return to ? zonesInUnit(zonesFor(list, to), bound => units.convertToUnit(to, bound)) : list;
+    return to ? zonesInUnit(list, bound => units.convertToUnit(to, bound)) : list;
   });
   const displayScale = computed(() => latest()?.meta?.displayScale);
   const range = computed(() => {
     const to = unit();
-    return rangeInUnit(scaleFor(displayScale(), to), bound => (to ? units.convertToUnit(to, bound) : bound));
+    return rangeInUnit(displayScale(), bound => (to ? units.convertToUnit(to, bound) : bound));
   });
   return computed<Reading<unknown>>(() => {
     const update = latest();

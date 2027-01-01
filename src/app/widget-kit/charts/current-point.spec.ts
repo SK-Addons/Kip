@@ -2,7 +2,7 @@ import type { Chart } from 'chart.js';
 import { describe, expect, it, vi } from 'vitest';
 import { currentPoint, drawCurrentPoint, drawingScale } from './current-point';
 
-function chartWith(points: { x: number, y: number, skip?: boolean }[], indexAxis: 'x' | 'y', crossing?: { x: number, y: number }) {
+function chartWith(points: { x: number, y: number }[], indexAxis: 'x' | 'y', crossing?: { x: number, y: number }) {
   const interpolate = vi.fn(() => crossing);
   const chart = {
     options: { indexAxis }, chartArea: { left: 0, top: 10, right: 100, bottom: 90 },
@@ -24,10 +24,6 @@ describe('currentPoint', () => {
 
   it('is the last point while it has not reached the edge', () => {
     expect(currentPoint(chartWith([{ x: 60, y: 40 }], 'x').chart, 0)).toEqual({ x: 60, y: 40 });
-  });
-
-  it('is nowhere while the last point has no value', () => {
-    expect(currentPoint(chartWith([{ x: 50, y: 40 }, { x: 60, y: 90, skip: true }], 'x').chart, 0)).toBeNull();
   });
 
   it('is nowhere without a point, or once the line has left the chart', () => {
