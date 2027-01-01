@@ -20,6 +20,7 @@ import {
 import { ThemeService, ITheme } from '../../../core/theme/theme.service';
 import { formatNumber } from '../../../widget-kit/text/number-format.util';
 import { UnitsService } from '../../../core/data/units.service';
+import { convertedOr } from '../../../core/data/inverse-units';
 import { AuthenticationService } from '../../../core/session/authentication.service';
 import { historyPath } from '../../../core/contracts/kip-series-contract';
 import { THistoryPeriod, WidgetHistorySeriesService } from '../../../core/history/widget-history-series.service';
@@ -202,7 +203,7 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
         if (dualAxisSeries) {
           y = transformDualAxisMetricValue(dualAxisSeries, y);
         } else if (convertUnitTo) {
-          y = this.units.convertToUnit(convertUnitTo, y) ?? y;
+          y = convertedOr(this.units.convertToUnit(convertUnitTo, y), convertUnitTo, y);
         }
       }
       return { x: point.timestamp, y };

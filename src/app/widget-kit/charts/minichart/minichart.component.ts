@@ -4,6 +4,7 @@ import { IDatasetServiceDatasetConfig } from '../../../core/history/dataset-stre
 import { Subscription } from 'rxjs';
 import { ITheme } from '../../../core/theme/theme.service';
 import { UnitsService } from '../../../core/data/units.service';
+import { convertedOr } from '../../../core/data/inverse-units';
 
 import { Chart, ChartConfiguration, ChartData, TimeUnit } from 'chart.js';
 import 'chartjs-adapter-date-fns';
@@ -18,8 +19,9 @@ interface IChartColors {
   chartValue: string
 }
 interface IDataSetRow {
-  x: number,
-  y: number
+  x: number | null,
+  /** Null where the unit gives no number: a gap in the line. */
+  y: number | null
 }
 
 type AverageDatasetType = 'sma' | 'avg';
@@ -561,7 +563,7 @@ export class MinichartComponent implements OnDestroy {
 
   private transformDatasetRows(rows: IDatasetServiceDatapoint[], datasetType: 0 | AverageDatasetType): IDataSetRow[] {
     const convert = (v: number) =>
-      this.unitsService.convertToUnit(this.convertUnitTo ?? '', v) ?? v;
+      convertedOr(this.unitsService.convertToUnit(this.convertUnitTo ?? '', v), this.convertUnitTo, v);
     const verticalChart = this.verticalChart === true;
     const average = ({ sma, lastAverage }: IDatasetServiceDatapoint['data']) =>
       ({ sma, avg: lastAverage })[this.config.datasetAverageArray as 'sma' | 'avg'];

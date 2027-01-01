@@ -1,5 +1,6 @@
 import type { Clipboard } from '@angular/cdk/clipboard';
 import type { UnitsService } from '../../../core/data/units.service';
+import { convertedOr } from '../../../core/data/inverse-units';
 import type { ToastService } from '../../../core/ui/toast.service';
 import { formatNumber } from '../../../widget-kit/text/number-format.util';
 import { valueText } from './data-inspector.model';
@@ -46,7 +47,8 @@ export function formatInspectorNumber(value: number, unit: string | null, units:
 }
 
 function numberParts(value: number, unit: string | null, units: UnitsService): { text: string; symbol: string } {
-  const converted = unit ? units.convertToUnit(unit, value) ?? value : value;
+  const converted = unit ? convertedOr(units.convertToUnit(unit, value), unit, value) : value;
+  if (converted === null) return { text: '--', symbol: unit ? symbolOf(unit, units) : '' };
   // Some units write a text, whatever the type says: a duration, a latitude.
   if (typeof converted !== 'number') return { text: String(converted), symbol: '' };
   return { text: formatNumber(converted, Math.abs(converted) < 10 ? 3 : 2, { trim: true }), symbol: unit ? symbolOf(unit, units) : '' };

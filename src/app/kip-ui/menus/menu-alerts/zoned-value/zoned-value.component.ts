@@ -20,6 +20,6 @@ export class ZonedValueComponent {
   /** What the value is; empty when the card says it already. */
   public readonly label = input('');
 
-  protected readonly text = computed(() => valueText(this.reading().value));
+  protected readonly text = computed(() => valueText(this.reading().value ?? '--'));
   protected readonly isText = computed(() => typeof this.reading().value === 'string');
 }

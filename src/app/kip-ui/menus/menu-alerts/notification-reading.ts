@@ -3,6 +3,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { of, switchMap } from 'rxjs';
 import { DataService, type IPathUpdate } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
+import { convertedOr } from '../../../core/data/inverse-units';
 import { readingOf, type Reading } from '../../../widget-kit/runtime/widget-reading';
 import type { IFact } from './fact-table/fact-table.component';
 import { formatMeasure } from './notification-format';
@@ -68,7 +69,9 @@ function fieldText(value: unknown, path: string, units: UnitsService): string {
   if (typeof value !== 'number') return valueText(value);
   const unit = unitOf(path, units);
   const symbol = units.getSymbol(unit);
-  const text = valueText(units.convertToUnit(unit, value) ?? value);
+  const converted = convertedOr(units.convertToUnit(unit, value), unit, value);
+  if (converted === null) return '--';
+  const text = valueText(converted);
   return symbol ? `${text}${symbol === '°' ? '' : ' '}${symbol}` : text;
 }
 
