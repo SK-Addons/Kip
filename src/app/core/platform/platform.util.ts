@@ -1,4 +1,10 @@
+import { fromEvent, map, merge, type Observable } from 'rxjs';
 import packageInfo from '../../../../package.json';
+
+/*
+ * What KIP runs on, and how it was opened: the one place that reads it from the browser. What the browser allows (sounds,
+ * the screen kept on) is not here: it depends on the user's settings, so the service that needs it tries it.
+ */
 
 /** The version of KIP that runs. */
 export const KIP_VERSION: string = packageInfo.version;
@@ -31,6 +37,8 @@ export function browserName({ userAgent }: TPlatformInfo): string {
   return 'Unknown';
 }
 
+const isAndroid = ({ userAgent }: Pick<Navigator, 'userAgent'>): boolean => /Android/.test(userAgent);
+
 /**
  * The operating system, for the user to read.
  *
@@ -39,11 +47,99 @@ export function browserName({ userAgent }: TPlatformInfo): string {
  * @example const system = osName(navigator);
  */
 export function osName({ userAgent, platform, maxTouchPoints }: TPlatformInfo): string {
-  if (/Android/.test(userAgent)) return 'Android';
+  if (isAndroid({ userAgent })) return 'Android';
   // An iPad says it is a Mac; no Mac has a touch screen.
   if (/iPhone|iPad|iPod/.test(userAgent) || (platform.startsWith('Mac') && maxTouchPoints > 1)) return 'iOS';
   if (platform.startsWith('Mac')) return 'macOS';
   if (platform.startsWith('Win')) return 'Windows';
   if (!platform.includes('Linux')) return 'Unknown OS';
   return /ARM|aarch64|Raspberry/.test(userAgent) || /armv[78]l/.test(platform) ? 'Raspberry Pi' : 'Linux';
+}
+
+/** What of the window tells how KIP shows. */
+type TDisplayWindow = Pick<Window, 'matchMedia' | 'navigator' | 'innerWidth' | 'innerHeight' | 'outerWidth' | 'outerHeight' | 'screenY'>
+  & { document: Pick<Document, 'fullscreenElement'>; screen: Pick<Screen, 'availHeight'> & { availTop?: number } };
+
+/** How far apart, in pixels, two edges may be and still be at the same place: the browser rounds them. */
+const SAME_PLACE_PX = 8;
+
+/** Whether the browser shows the page in a display mode without its bars, as a query to read or to follow. */
+const displayMode = (win: Pick<Window, 'matchMedia'>, mode: 'fullscreen' | 'standalone' | 'minimal-ui'): MediaQueryList =>
+  win.matchMedia(`(display-mode: ${mode})`);
+
+/** Safari on iOS: the page was opened from the Home Screen. */
+const isIosHomeScreenApp = (win: Pick<Window, 'navigator'>): boolean =>
+  (win.navigator as { standalone?: boolean }).standalone === true;
+
+/**
+ * Whether KIP runs inside an iframe (Signal K app-dock, Freeboard…). The page around it then owns fullscreen and the
+ * screen (#1062).
+ *
+ * @example if (isEmbeddedInIframe()) hideFullscreenButton();
+ */
+export function isEmbeddedInIframe(win: { self: unknown; top: unknown } = window): boolean {
+  try {
+    return win.self !== win.top;
+  } catch {
+    return true; // the page around KIP is of another origin
+  }
+}
+
+/**
+ * Whether a fullscreen window shows neither tabs nor address bar. The page then takes the whole window: their proportions
+ * are compared, as the zoom changes the page's size. And the window starts at the top of the screen: Chrome on a Mac
+ * leaves its bars out of the window, above it. On Android, a fullscreen app never has bars, but its keyboard shrinks the page.
+ */
+function hasNoBrowserBars({ navigator, innerWidth, innerHeight, outerWidth, outerHeight, screenY, screen }: TDisplayWindow): boolean {
+  if (isAndroid(navigator)) return true;
+  return Math.abs(innerHeight * outerWidth - outerHeight * innerWidth) <= SAME_PLACE_PX * innerWidth
+    && screenY <= (screen.availTop ?? 0) + SAME_PLACE_PX;
+}
+
+/**
+ * Whether the browser fills the screen with KIP without KIP asking for it: a kiosk, an app installed on Android, or F11.
+ * A fullscreen window that keeps its tabs, as on a Mac, does not count, though the browser says `fullscreen` for it too.
+ * Nor does an iPad app from the Home Screen: it keeps the status bar.
+ *
+ * @example if (fillsScreen()) hideFullscreenButton();
+ */
+export function fillsScreen(win: TDisplayWindow = window): boolean {
+  // A page made fullscreen by KIP matches `fullscreen` too.
+  return !isIosHomeScreenApp(win) && !win.document.fullscreenElement && displayMode(win, 'fullscreen').matches && hasNoBrowserBars(win);
+}
+
+/**
+ * Whether KIP shows without the browser's bars, and not because it asked for fullscreen: installed as an app (Add to Home
+ * Screen, Install app), or `fillsScreen()`. It can change: see `displayChanges()`.
+ *
+ * @example const keepScreenOn = isOpenedAsApp();
+ */
+export function isOpenedAsApp(win: TDisplayWindow = window): boolean {
+  return isIosHomeScreenApp(win) || fillsScreen(win)
+    || displayMode(win, 'standalone').matches || displayMode(win, 'minimal-ui').matches;
+}
+
+/**
+ * Emits when how KIP shows may have changed: the display mode, or the size of the page, when the browser shows or hides its
+ * bars. Chromium in kiosk mode can say `browser` while the page loads, and `fullscreen` only after.
+ *
+ * @example displayChanges().pipe(takeUntilDestroyed()).subscribe(() => this.filled.set(fillsScreen()));
+ */
+export function displayChanges(win: Window = window): Observable<void> {
+  return merge(
+    fromEvent(displayMode(win, 'fullscreen'), 'change'),
+    fromEvent(displayMode(win, 'standalone'), 'change'),
+    fromEvent(displayMode(win, 'minimal-ui'), 'change'),
+    fromEvent(win, 'resize')
+  ).pipe(map(() => undefined));
+}
+
+/**
+ * Whether the device is used with a finger first: a phone, a tablet or a touch screen, without a mouse. A display with
+ * neither touch nor mouse is not one.
+ *
+ * @example const verb = isTouchDevice() ? 'Tap' : 'Click';
+ */
+export function isTouchDevice(win: Pick<Window, 'matchMedia'> = window): boolean {
+  return win.matchMedia('(hover: none) and (pointer: coarse)').matches;
 }

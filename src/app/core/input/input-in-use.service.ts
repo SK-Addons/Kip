@@ -1,5 +1,6 @@
 import { InputModalityDetector } from '@angular/cdk/a11y';
 import { inject, Service } from '@angular/core';
+import { isTouchDevice } from '../platform/platform.util';
 
 /**
  * What the user acts with now: a finger, a mouse or a keyboard, from the last thing they did. A tablet with a keyboard is
@@ -12,10 +13,10 @@ import { inject, Service } from '@angular/core';
 export class InputInUseService {
   private readonly detector = inject(InputModalityDetector);
 
-  /** A finger. Before the user does anything, whether the screen is one to touch. */
+  /** A finger. Before the user does anything, whether the device is one to touch. */
   public isTouch(): boolean {
     const last = this.detector.mostRecentModality;
-    return last ? last === 'touch' : window.matchMedia('(hover: none)').matches;
+    return last ? last === 'touch' : isTouchDevice();
   }
 
   /** A keyboard. */

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { UserActivationService } from './user-activation.service';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BLOCKED_AFTER_MS, UserActivationService } from './user-activation.service';
 
 describe('UserActivationService', () => {
   let service: UserActivationService;
@@ -54,6 +54,41 @@ describe('UserActivationService', () => {
 
     touch();
     expect(activations).toBe(1);
+  });
+
+  describe('without an answer from the browser', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('waits for a touch once the time is over, however many times it is asked', () => {
+      service.requestIfBlocked('sound', () => true);
+      vi.advanceTimersByTime(BLOCKED_AFTER_MS - 1);
+      service.requestIfBlocked('sound', () => true);
+      expect(service.waiting()).toEqual([]);
+
+      vi.advanceTimersByTime(1);
+      expect(service.waiting()).toEqual(['sound']);
+    });
+
+    it('asks for nothing when it is no longer blocked, or cancelled', () => {
+      service.requestIfBlocked('sound', () => false);
+      service.requestIfBlocked('screen', () => true);
+      service.cancel('screen');
+      vi.advanceTimersByTime(BLOCKED_AFTER_MS);
+
+      expect(service.waiting()).toEqual([]);
+    });
+
+    it('tells the services to try again at a touch that comes first', () => {
+      touch();
+      service.requestIfBlocked('screen', () => true);
+
+      touch();
+      vi.advanceTimersByTime(BLOCKED_AFTER_MS);
+
+      expect(activations).toBe(2);
+      expect(service.waiting()).toEqual([]);
+    });
   });
 
   it('lets a service that still fails ask again', () => {

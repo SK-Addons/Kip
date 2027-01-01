@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SoundService } from './sound.service';
-import { UserActivationService } from './user-activation.service';
+import { BLOCKED_AFTER_MS, UserActivationService } from './user-activation.service';
 
-/** What the fake browser allows: it starts the audio only when `allowsAudio` is true. */
-const browser = { allowsAudio: true };
+/** What the fake browser allows: it starts the audio only when `allowsAudio` is true. Else it refuses, or never answers. */
+const browser = { allowsAudio: true, answers: true };
 
 const param = () => ({ value: 1, setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() });
 const node = () => ({ connect: vi.fn(<T>(next: T) => next), disconnect: vi.fn() });
@@ -14,6 +14,7 @@ class FakeAudioContext {
   public static readonly made: FakeAudioContext[] = [];
   public state: 'suspended' | 'running' | 'closed' = 'suspended';
   public currentTime = 0;
+  public onstatechange: (() => void) | null = null;
   public readonly destination = {};
   public readonly sampleRate = 48000;
   public readonly oscillators: { type: string; frequency: { value: number }; start: ReturnType<typeof vi.fn> }[] = [];
@@ -25,8 +26,10 @@ class FakeAudioContext {
   }
 
   public resume = vi.fn(() => {
+    if (!browser.allowsAudio && !browser.answers) return new Promise<void>(() => undefined);
     if (!browser.allowsAudio) return Promise.reject(new DOMException('Blocked', 'NotAllowedError'));
     this.state = 'running';
+    this.onstatechange?.();
     return Promise.resolve();
   });
   public close = vi.fn(() => Promise.resolve());
@@ -65,6 +68,7 @@ describe('SoundService', () => {
   beforeEach(() => {
     FakeAudioContext.made.length = 0;
     browser.allowsAudio = true;
+    browser.answers = true;
     vi.stubGlobal('AudioContext', FakeAudioContext);
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) })));
     service = TestBed.inject(SoundService);
@@ -72,7 +76,11 @@ describe('SoundService', () => {
     activation = TestBed.inject(UserActivationService);
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
 
   it('plays nothing until the session hands the user\'s settings', () => {
     TestBed.resetTestingModule();
@@ -217,6 +225,89 @@ describe('SoundService', () => {
 
     alarm.stop();
     expect(audioSession.type).toBe('ambient');
+  });
+
+  describe('before the first touch', () => {
+    /** Starts the service anew on a phone or a tablet, or on a computer. */
+    const startOn = (device: 'touch' | 'computer') => {
+      vi.useFakeTimers();
+      vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: device === 'touch' } as MediaQueryList);
+      TestBed.resetTestingModule();
+      FakeAudioContext.made.length = 0;
+      service = TestBed.inject(SoundService);
+      activation = TestBed.inject(UserActivationService);
+    };
+
+    it('asks for nothing when the browser allows the sounds, such as a kiosk', async () => {
+      startOn('touch');
+      setSound(false, false);
+      service.chime('connected');
+      await vi.advanceTimersByTimeAsync(BLOCKED_AFTER_MS);
+
+      expect(context().state).toBe('running');
+      expect(activation.waiting()).toEqual([]);
+    });
+
+    it('asks for a touch on a phone or a tablet before any sound, once the browser has not answered', async () => {
+      browser.allowsAudio = browser.answers = false;
+      startOn('touch');
+      setSound(false, false);
+      await vi.advanceTimersByTimeAsync(BLOCKED_AFTER_MS - 1);
+      expect(activation.waiting()).toEqual([]);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(activation.waiting()).toEqual(['sound']);
+    });
+
+    it('asks for a touch on a computer only once a sound is held back', async () => {
+      browser.allowsAudio = browser.answers = false;
+      startOn('computer');
+      setSound(false, false);
+      await vi.advanceTimersByTimeAsync(BLOCKED_AFTER_MS);
+      expect(FakeAudioContext.made).toHaveLength(0);
+
+      service.beep();
+      await vi.advanceTimersByTimeAsync(BLOCKED_AFTER_MS);
+      expect(activation.waiting()).toEqual(['sound']);
+    });
+
+    it('asks for a touch on time, even when sounds keep coming', async () => {
+      browser.allowsAudio = browser.answers = false;
+      startOn('computer');
+      setSound(false, false);
+      service.beep();
+      await vi.advanceTimersByTimeAsync(BLOCKED_AFTER_MS - 500);
+      service.loop('alarm');
+      await vi.advanceTimersByTimeAsync(500);
+
+      expect(activation.waiting()).toEqual(['sound']);
+    });
+
+    it('no longer asks when the audio starts late, or when the user mutes every sound', async () => {
+      browser.allowsAudio = browser.answers = false;
+      startOn('touch');
+      setSound(false, false);
+      await vi.advanceTimersByTimeAsync(BLOCKED_AFTER_MS);
+      setSound(true, true);
+      expect(activation.waiting()).toEqual([]);
+
+      setSound(false, false);
+      await vi.advanceTimersByTimeAsync(BLOCKED_AFTER_MS);
+      expect(activation.waiting()).toEqual(['sound']);
+      browser.allowsAudio = true;
+      await context().resume();
+      expect(activation.waiting()).toEqual([]);
+    });
+
+    it('does not ask after a touch that came before the browser\'s answer', async () => {
+      browser.allowsAudio = browser.answers = false;
+      startOn('touch');
+      setSound(false, false);
+      touch();
+      await vi.advanceTimersByTimeAsync(BLOCKED_AFTER_MS);
+
+      expect(activation.waiting()).toEqual([]);
+    });
   });
 
   it('starts no sound for an alarm stopped before its file loaded', async () => {

@@ -10,7 +10,6 @@ import { type PinnedToast, ToastService } from './core/ui/toast.service';
 import type { ToastSeverity } from './kip-ui/shared/toast-snackbar/toast-snackbar.component';
 import { SoundService } from './core/platform/sound.service';
 import { TActivationNeed, UserActivationService } from './core/platform/user-activation.service';
-import { ScreenService } from './core/platform/screen.service';
 import { blockBrowserSwipes } from './core/input/browser-swipes.util';
 import { InputInUseService } from './core/input/input-in-use.service';
 import { showTaps } from './core/input/tap-feedback.util';
@@ -54,27 +53,12 @@ export class AppComponent {
   private readonly toast = inject(ToastService);
   private readonly _sound = inject(SoundService);
   private readonly _activation = inject(UserActivationService);
-  private readonly _screen = inject(ScreenService);
-  private readonly isTouchDevice = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+  private readonly input = inject(InputInUseService);
   private readonly _destroyRef = inject(DestroyRef);
 
   /** True from the chime of a lost connection until the chime of its return. */
   private _connectionLossChimed = false;
-  /**
-   * On a phone or a tablet, before the first touch, what the browser will block: the sounds, when they are on, and the
-   * screen, when KIP keeps it on by itself. On a computer, KIP waits for a service to be refused: a display without
-   * touch could never close the message.
-   */
-  private readonly startupNeeds = computed<TActivationNeed[]>(() => {
-    if (!this.isTouchDevice || this._activation.hasBeenActive()) return [];
-    return [
-      ...(this._sound.soundOn() ? ['sound' as const] : []),
-      ...(this._screen.autoWakeLock() ? ['screen' as const] : [])
-    ];
-  });
-  private readonly activationPrompt = computed(() =>
-    activationPromptMessage([...this.startupNeeds(), ...this._activation.waiting()], this.isTouchDevice)
-  );
+  private readonly activationPrompt = computed(() => activationPromptMessage(this._activation.waiting(), this.input.isTouch()));
   /** Whether the connection fails, until it is back. */
   private readonly connectionFailed = toSignal(this._connectionStateMachine.status$.pipe(
     filter(({ state }) => CONNECTION_FAILED.has(state) || CONNECTION_GOOD.has(state)), // the other states are steps
@@ -93,7 +77,7 @@ export class AppComponent {
 
   constructor() {
     this._destroyRef.onDestroy(blockBrowserSwipes());
-    this._destroyRef.onDestroy(showTaps(inject(InputInUseService)));
+    this._destroyRef.onDestroy(showTaps(this.input));
 
     // One toast for a lost connection, however many retries follow, and one for everything that waits for a touch.
     effect(() => {

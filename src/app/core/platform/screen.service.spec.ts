@@ -1,11 +1,10 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import screenfull from 'screenfull';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppLifecycleService, IAppResume } from './app-lifecycle.service';
-import { UserActivationService } from './user-activation.service';
-import { isEmbeddedInIframe, isInstalledApp, ScreenService } from './screen.service';
+import { BLOCKED_AFTER_MS, UserActivationService } from './user-activation.service';
+import { ScreenService } from './screen.service';
 
 /** A browser lock: it can be released by KIP, or by the browser, which then tells it. */
 class FakeSentinel extends EventTarget {
@@ -20,9 +19,12 @@ class FakeSentinel extends EventTarget {
 describe('ScreenService', () => {
   const testWindow = window as unknown as { __KIP_TEST__?: boolean };
   const flag = testWindow.__KIP_TEST__;
-  /** The test browser has no fullscreen: screenfull is then only `{ isEnabled: false }`. */
-  const original = { ...screenfull };
-  const fake = { isEnabled: true, isFullscreen: false, on: vi.fn(), off: vi.fn(), request: vi.fn(), exit: vi.fn() };
+  /** The browser's fullscreen, which the test browser does not have. */
+  const fake = { request: vi.fn(), exit: vi.fn() };
+  const define = (target: object, name: string, value: unknown) => Object.defineProperty(target, name, { configurable: true, value });
+  /** The display mode the browser says, and who listens to its changes. */
+  let displayMode: string;
+  let displayListeners: Set<() => void>;
   const lifecycle = { visible: signal(true), resumed$: new Subject<IAppResume>() };
   let sentinels: FakeSentinel[];
   /** Like Safari: a request is refused outside a tap or a key press. */
@@ -33,8 +35,18 @@ describe('ScreenService', () => {
   const held = () => sentinels.filter(sentinel => !sentinel.released).length;
   /** What the browser does: it changes the screen, then tells it. */
   const browserSetsFullscreen = (value: boolean) => {
-    Object.assign(screenfull, { isFullscreen: value });
-    fake.on.mock.calls.forEach(([, listener]) => listener());
+    define(document, 'fullscreenElement', value ? document.documentElement : null);
+    document.dispatchEvent(new Event('fullscreenchange'));
+  };
+  const browserShowsTabs = (shown: boolean) => {
+    for (const [name, value] of Object.entries({ innerWidth: 1280, innerHeight: shown ? 713 : 800, outerWidth: 1280, outerHeight: 800 })) {
+      vi.spyOn(window, name as 'innerWidth', 'get').mockReturnValue(value);
+    }
+    window.dispatchEvent(new Event('resize'));
+  };
+  const browserSetsDisplayMode = (mode: string) => {
+    displayMode = mode;
+    displayListeners.forEach(listener => listener());
   };
   /** Lets the service finish what it started: the browser's events never come in the middle. */
   const settle = () => new Promise(resolve => setTimeout(resolve));
@@ -45,8 +57,8 @@ describe('ScreenService', () => {
   };
   /** Starts the service; the session hands it the wake lock setting, unless `settingKnown` is false. */
   const create = ({ supported = true, installed = false, settingKnown = true } = {}) => {
-    Object.assign(screenfull, { isEnabled: supported });
-    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: installed } as MediaQueryList);
+    define(document, 'fullscreenEnabled', supported);
+    if (installed) displayMode = 'standalone';
     const service = TestBed.inject(ScreenService);
     if (settingKnown) service.setWakeLockDisabled(false);
     return service;
@@ -71,7 +83,17 @@ describe('ScreenService', () => {
         { provide: AppLifecycleService, useValue: lifecycle }
       ]
     });
-    Object.assign(screenfull, fake);
+    displayMode = 'browser';
+    displayListeners = new Set();
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+      get matches() { return query === `(display-mode: ${displayMode})`; },
+      addEventListener: (_: string, listener: () => void) => displayListeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => displayListeners.delete(listener)
+    }) as unknown as MediaQueryList);
+    define(document, 'fullscreenElement', null);
+    browserShowsTabs(false);
+    define(document, 'exitFullscreen', fake.exit);
+    define(document.documentElement, 'requestFullscreen', fake.request);
     fake.request.mockImplementation(async () => browserSetsFullscreen(await true));
     fake.exit.mockImplementation(async () => browserSetsFullscreen(await false));
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -83,8 +105,10 @@ describe('ScreenService', () => {
     testWindow.__KIP_TEST__ = flag;
     Reflect.deleteProperty(navigator, 'wakeLock');
     vi.restoreAllMocks();
-    Object.keys(fake).forEach(key => Reflect.deleteProperty(screenfull, key));
-    Object.assign(screenfull, original);
+    vi.useRealTimers();
+    document.querySelectorAll('video').forEach(video => video.remove());
+    for (const name of ['fullscreenEnabled', 'fullscreenElement', 'exitFullscreen']) Reflect.deleteProperty(document, name);
+    Reflect.deleteProperty(document.documentElement, 'requestFullscreen');
   });
 
   it('keeps the screen on from the start when KIP is installed as an app', async () => {
@@ -103,7 +127,7 @@ describe('ScreenService', () => {
     service.toggleFullScreen();
     await vi.waitFor(() => expect(service.fullscreenStatus()).toBe(false));
     await vi.waitFor(() => expect(held()).toBe(0));
-    expect(screenfull.exit).toHaveBeenCalledTimes(1);
+    expect(fake.exit).toHaveBeenCalledTimes(1);
   });
 
   it('asks for the lock during the tap that asks for fullscreen', () => {
@@ -156,7 +180,6 @@ describe('ScreenService', () => {
   it('keeps the screen on by itself only once the user\'s setting is known', async () => {
     const service = create({ installed: true, settingKnown: false });
     await settle();
-    expect(service.autoWakeLock()).toBe(false);
     expect(request).not.toHaveBeenCalled();
 
     service.setWakeLockDisabled(false);
@@ -167,7 +190,6 @@ describe('ScreenService', () => {
     const service = create({ installed: true });
     service.setWakeLockDisabled(true);
     await settle();
-    expect(service.autoWakeLock()).toBe(false);
     expect(request).not.toHaveBeenCalled();
 
     service.toggleFullScreen();
@@ -177,7 +199,6 @@ describe('ScreenService', () => {
   it('follows the setting when the user changes it', async () => {
     const service = create({ installed: true });
     await vi.waitFor(() => expect(held()).toBe(1));
-    expect(service.autoWakeLock()).toBe(true);
 
     service.setWakeLockDisabled(true);
     await vi.waitFor(() => expect(held()).toBe(0));
@@ -271,7 +292,109 @@ describe('ScreenService', () => {
     expect(service.fullscreenSupported()).toBe(false);
 
     service.toggleFullScreen();
-    expect(screenfull.request).not.toHaveBeenCalled();
+    expect(fake.request).not.toHaveBeenCalled();
+  });
+
+  it('hides its fullscreen button in a kiosk, even one the browser tells late, and keeps the screen on', async () => {
+    const service = create();
+    expect(service.fullscreenSupported()).toBe(true);
+    expect(request).not.toHaveBeenCalled();
+
+    browserSetsDisplayMode('fullscreen');
+
+    expect(service.fullscreenSupported()).toBe(false);
+    await vi.waitFor(() => expect(held()).toBe(1));
+    service.toggleFullScreen();
+    expect(fake.request).not.toHaveBeenCalled();
+  });
+
+  it('keeps the screen on when the window of the installed app goes fullscreen with its bar', async () => {
+    create({ installed: true });
+    await vi.waitFor(() => expect(held()).toBe(1));
+
+    browserShowsTabs(true);
+    browserSetsDisplayMode('fullscreen');
+    await settle();
+
+    expect(held()).toBe(1);
+  });
+
+  it('asks for a touch when the browser pauses the video, without playing it again over another app (plain HTTP)', async () => {
+    Reflect.deleteProperty(navigator, 'wakeLock');
+    let paused = true;
+    vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(() => paused);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => { paused = false; });
+    create({ installed: true });
+    const activation = TestBed.inject(UserActivationService);
+    await settle();
+    expect(play).toHaveBeenCalledTimes(1);
+
+    paused = true;
+    document.querySelector('video:last-of-type')!.dispatchEvent(new Event('pause'));
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(activation.waiting()).toEqual(['screen']);
+
+    tap();
+    await settle();
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(activation.waiting()).toEqual([]);
+  });
+
+  it('follows F11: no button and the screen kept on, until the user leaves it', async () => {
+    const service = create();
+    browserSetsDisplayMode('fullscreen');
+    await vi.waitFor(() => expect(held()).toBe(1));
+
+    browserSetsDisplayMode('browser');
+
+    expect(service.fullscreenSupported()).toBe(true);
+    await vi.waitFor(() => expect(held()).toBe(0));
+  });
+
+  it('keeps its button in a fullscreen window that still shows its tabs, and follows them', async () => {
+    const service = create();
+    browserShowsTabs(true);
+    browserSetsDisplayMode('fullscreen');
+    await settle();
+    expect(service.fullscreenSupported()).toBe(true);
+    expect(held()).toBe(0);
+
+    browserShowsTabs(false);
+    expect(service.fullscreenSupported()).toBe(false);
+
+    browserShowsTabs(true);
+    expect(service.fullscreenSupported()).toBe(true);
+  });
+
+  it.each(['before', 'after'])('keeps its button while KIP is fullscreen, the display mode told %s', order => {
+    const service = create();
+    if (order === 'before') browserSetsDisplayMode('fullscreen');
+    browserSetsFullscreen(true);
+    if (order === 'after') browserSetsDisplayMode('fullscreen');
+
+    expect([service.fullscreenSupported(), service.fullscreenStatus()]).toEqual([true, true]);
+  });
+
+  it('asks for a touch when the browser does not answer, and plays the video again during it (plain HTTP)', async () => {
+    vi.useFakeTimers();
+    Reflect.deleteProperty(navigator, 'wakeLock');
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockReturnValue(new Promise(() => undefined));
+    create({ installed: true });
+    const activation = TestBed.inject(UserActivationService);
+    await vi.advanceTimersByTimeAsync(BLOCKED_AFTER_MS - 1);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(activation.waiting()).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(activation.waiting()).toEqual(['screen']);
+
+    play.mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    tap();
+    await vi.advanceTimersByTimeAsync(BLOCKED_AFTER_MS);
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(activation.waiting()).toEqual([]);
   });
 
   it('lets the screen sleep again when it goes', async () => {
@@ -282,34 +405,5 @@ describe('ScreenService', () => {
     TestBed.resetTestingModule();
 
     expect(held()).toBe(0);
-  });
-});
-
-/** Installed from the browser (Add to Home Screen, Install app), KIP has no browser bars. */
-describe('isInstalledApp', () => {
-  const win = (displayMode: string, standalone?: boolean) => ({
-    matchMedia: (query: string) => ({ matches: query === `(display-mode: ${displayMode})` }) as MediaQueryList,
-    navigator: { standalone } as unknown as Navigator
-  });
-
-  it.each([
-    ['on iOS', win('browser', true), true],
-    ['on Android, with the fullscreen display of the manifest', win('fullscreen'), true],
-    ['where the browser fell back to standalone', win('standalone'), true],
-    ['in Safari on iOS', win('browser', false), false],
-    ['in a browser', win('browser'), false]
-  ])('%s', (_, testWin, expected) => {
-    expect(isInstalledApp(testWin)).toBe(expected);
-  });
-});
-
-/** In an iframe, the page around KIP owns fullscreen (#1062). */
-describe('isEmbeddedInIframe', () => {
-  it.each([
-    ['at the top level', () => { const win = { self: {} as unknown, top: {} as unknown }; win.self = win.top = win; return win; }, false],
-    ['in an iframe', () => ({ self: {}, top: {} }), true],
-    ['in an iframe of another origin', () => ({ self: {}, get top(): unknown { throw new Error('SecurityError'); } }), true]
-  ])('%s', (_, win, expected) => {
-    expect(isEmbeddedInIframe(win())).toBe(expected);
   });
 });

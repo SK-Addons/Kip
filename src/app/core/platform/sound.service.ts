@@ -1,6 +1,7 @@
 import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppLifecycleService } from './app-lifecycle.service';
+import { isTouchDevice } from './platform.util';
 import { UserActivationService } from './user-activation.service';
 
 /** A sound file of KIP: `src/assets/<name>.mp3`. */
@@ -58,9 +59,10 @@ type NavigatorWithAudioSession = Navigator & { audioSession?: { type: string } }
  * The service outlives the user's session: the session hands it its settings (`applySettings()`). Until then, it
  * plays nothing and starts no audio.
  *
- * Browsers play sounds only after the user touched the page. When the browser holds the audio back, the service asks
+ * Most browsers play sounds only after the user touched the page. When the browser holds the audio back, the service asks
  * `UserActivationService` for a touch and starts the audio during it: the loops then play, the short sounds asked for
- * before are dropped. Sound files load at their first use, once.
+ * before are dropped. On a phone or a tablet, it tries the audio as soon as the sounds are on, to ask before the first
+ * sound. Sound files load at their first use, once.
  *
  * @example
  * const sound = inject(SoundService);
@@ -103,6 +105,12 @@ export class SoundService {
    */
   public applySettings(settings: ISoundSettings): void {
     this.settings.set(settings);
+    if (!this.canSound()) {
+      this.activation.cancel('sound');
+    } else if (this.soundOn() && isTouchDevice() && !this.activation.hasBeenActive()) {
+      const context = this.getContext();
+      if (context && context.state !== 'running') void this.start(context);
+    }
   }
 
   /**
@@ -221,7 +229,7 @@ export class SoundService {
    * another reason: no new ask.
    */
   private startDuringTouch(): void {
-    if (!this.soundOn() && !this.loopCount) return;
+    if (!this.canSound()) return;
     const context = this.getContext();
     if (!context || context.state === 'running') return;
     context.resume().catch(() => undefined);
@@ -230,6 +238,11 @@ export class SoundService {
     silence.connect(context.destination);
     silence.onended = () => silence.disconnect();
     silence.start();
+  }
+
+  /** Whether something may sound: the settings let it, or a loop is asked for. */
+  private canSound(): boolean {
+    return this.soundOn() || this.loopCount > 0;
   }
 
   /** Plays one note on the audio clock, from `start` (seconds), with a short fade in and out. */
@@ -269,11 +282,12 @@ export class SoundService {
 
   /** Asks the browser to start the audio, and the user for a touch when the browser holds it back. */
   private start(context: AudioContext): Promise<boolean> {
-    if (!this.activation.hasBeenActive()) this.activation.request('sound'); // held back for sure
+    const isBlocked = (): boolean => context.state !== 'running' && this.canSound();
+    this.activation.requestIfBlocked('sound', isBlocked);
     return context.resume().then(
       () => context.state === 'running',
       () => {
-        this.activation.request('sound');
+        if (isBlocked()) this.activation.request('sound');
         return false;
       }
     );
@@ -285,8 +299,12 @@ export class SoundService {
     const Ctor: AudioContextCtor | undefined = window.AudioContext
       ?? (window as typeof window & { webkitAudioContext?: AudioContextCtor }).webkitAudioContext;
     if (!Ctor) return null;
-    this.context = new Ctor();
-    return this.context;
+    const context = new Ctor();
+    context.onstatechange = () => {
+      if (context.state === 'running') this.activation.cancel('sound');
+    };
+    this.context = context;
+    return context;
   }
 
   /** Loads and decodes a sound file once. A file that fails to load is tried again at its next use. */
