@@ -12,8 +12,9 @@ import type { Chart, LineElement } from 'chart.js';
 export function currentPoint(chart: Chart<'line'>, datasetIndex: number): { x: number, y: number } | null {
   const { chartArea } = chart;
   const line = chart.getDatasetMeta(datasetIndex)?.dataset as LineElement | undefined;
-  const last = line?.points?.at(-1) as { x: number, y: number } | undefined;
-  if (!line || !last) return null;
+  const last = line?.points?.at(-1) as { x: number, y: number, skip?: boolean } | undefined;
+  // Skipped: a point without a value, which Chart.js puts at the foot of the chart.
+  if (!line || !last || last.skip) return null;
   const vertical = chart.options.indexAxis === 'y';
   const past = vertical ? last.y < chartArea.top : last.x > chartArea.right;
   const edge = { x: chartArea.right, y: chartArea.top } as Parameters<LineElement['interpolate']>[0];

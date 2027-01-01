@@ -15,6 +15,10 @@ describe('formatInspectorNumber', () => {
     expect(formatInspectorNumber(12, null, units)).toBe('12');
   });
 
+  it('has no number for the consumption of a stopped boat', () => {
+    expect(formatInspectorNumber(0, 'l/nm', units)).toBe('-- L/nm');
+  });
+
   it('keeps the text of a unit that writes one', () => {
     expect(formatInspectorNumber(90, 'D HH:MM:SS', units)).toContain('0:01:30');
     expect(formatInspectorNumber(48.8566, 'latitudeMin', units)).toBe("48° 51.40' N");

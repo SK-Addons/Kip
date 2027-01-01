@@ -15,7 +15,7 @@ import { MatSelectHarness } from '@angular/material/select/testing';
 import { MatTabGroupHarness } from '@angular/material/tabs/testing';
 import { cloneDeep, get, merge } from 'lodash-es';
 import { EMPTY, Subject } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ConfigService } from '../../../core/config/config.service';
 import { DragStateService } from '../../../core/dashboard/drag-state.service';
 import { DataService } from '../../../core/data/data.service';
@@ -51,6 +51,7 @@ import { DialogShellComponent, type DialogShellData } from '../../shared/dialog-
 import { loadOwnControls, WIDGET_OPTIONS_FORM_DATA, WidgetOptionsFormComponent } from './widget-options-form.component';
 
 const DEPTH = 'self.environment.depth.belowKeel';
+const ECONOMY = 'self.propulsion.port.fuel.economy';
 const SPEED = 'self.navigation.speedOverGround';
 const OTHER_VESSEL = 'vessels.urn:mrn:imo:mmsi:123.navigation.speedOverGround';
 const SWITCH = 'self.electrical.switches.pump.state';
@@ -69,6 +70,7 @@ const PATHS: Record<string, { sources: string[]; meta?: object; type?: string; p
 };
 
 const LENGTH_UNITS = { group: 'Length', units: [{ measure: 'm', description: 'Metres' }, { measure: 'feet', description: 'Feet' }] };
+const FUEL_UNITS = { group: 'Fuel Distance', units: [{ measure: 'nm/l', description: 'Miles per liter' }, { measure: 'l/nm', description: 'Liters per mile' }] };
 const SPEED_UNITS = { group: 'Speed', units: [{ measure: 'knots', description: 'Knots' }, { measure: 'kph', description: 'Km/h' }] };
 const DEVICE_PATHS = ['self.electrical.batteries.house.voltage', 'self.electrical.batteries.start.voltage', 'self.electrical.solar.roof.power', 'self.electrical.solar.bow.power'];
 
@@ -166,9 +168,9 @@ describe('WidgetOptionsFormComponent', () => {
             getConversions: () => [SPEED_UNITS, LENGTH_UNITS],
             getConversionsForPath: (path: string) => path === DEPTH
               ? { base: 'feet', conversions: [LENGTH_UNITS, { group: 'Other', units: [{ measure: 'text', description: 'Text' }] }] }
-              : { base: 'knots', conversions: [SPEED_UNITS] },
+              : path === ECONOMY ? { base: 'nm/l', conversions: [FUEL_UNITS] } : { base: 'knots', conversions: [SPEED_UNITS] },
             convertToUnit: (_unit: string, value: number) => value * 3,
-            convertBetween: (from: string, to: string, value: number) => [from, to].some(unit => !['m', 'feet', 'knots', 'kph'].includes(unit)) ? null : value / (from === 'feet' ? 3 : 1) * (to === 'feet' ? 3 : 1) * (from === 'knots' ? 2 : 1) / (to === 'knots' ? 2 : 1)
+            convertBetween: (from: string, to: string, value: number) => from.includes('nm') ? (from === to ? value : value > 0 ? 1 / value : null) : [from, to].some(unit => !['m', 'feet', 'knots', 'kph'].includes(unit)) ? null : value / (from === 'feet' ? 3 : 1) * (to === 'feet' ? 3 : 1) * (from === 'knots' ? 2 : 1) / (to === 'knots' ? 2 : 1)
           }
         }
       ]
@@ -685,6 +687,20 @@ describe('WidgetOptionsFormComponent', () => {
         expect(await save()).toMatchObject({ displayScale: { lower: 0, upper: 10 } });
         await choose('Feet');
         expect(await save()).toMatchObject({ displayScale: { lower: 0, upper: 30 } });
+      });
+
+      it.each([
+        ['turns it over between an economy and a consumption', { lower: 0.5, upper: 4 }, { lower: 0.25, upper: 2 }],
+        ['keeps its numbers when it starts at 0, which has no consumption', { lower: 0, upper: 5 }, { lower: 0, upper: 5 }]
+      ])('%s, there and back', async (_what, scale, turned) => {
+        PATHS[ECONOMY] = { sources: ['derived'], meta: { units: 'm/m3' } };
+        onTestFinished(() => { delete PATHS[ECONOMY]; });
+        await open(radial, { displayScale: scale, paths: { gaugePath: { path: ECONOMY, source: 'default', convertUnitTo: 'nm/l' } } });
+
+        await choose('Liters per mile');
+        expect(await save()).toMatchObject({ displayScale: turned, paths: { gaugePath: { convertUnitTo: 'l/nm' } } });
+        await choose('Miles per liter');
+        expect(await save()).toMatchObject({ displayScale: scale });
       });
 
       it('converts the default of an end left empty, which the widget draws', async () => {

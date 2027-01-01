@@ -5,6 +5,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { UnitsService, type IConversionPathList } from '../../../../core/data/units.service';
+import { scaleFor, zonesFor } from '../../../../core/data/inverse-units';
 import { SignalKConnectionService } from '../../../../core/signalk/signalk-connection.service';
 import { ToastService } from '../../../../core/ui/toast.service';
 import { rangeInUnit, zonesInUnit } from '../../../../widget-kit/runtime/widget-reading';
@@ -64,7 +65,10 @@ export class PathDetailsComponent {
     const unit = this.unit();
     return (value: number) => formatInspectorNumber(value, unit, this.units);
   });
-  protected readonly groups = computed(() => metadataGroups(this.entry().meta, this.entry().type, this.show()));
+  protected readonly groups = computed(() => {
+    const { meta, type } = this.entry();
+    return metadataGroups(meta && { ...meta, displayScale: scaleFor(meta.displayScale, this.unit()) }, type, this.show());
+  });
   protected readonly value = computed(() => {
     const { value, type, meta } = this.entry();
     return inspectorValueParts(value, type, this.unit(), this.units, meta?.units);
@@ -74,10 +78,11 @@ export class PathDetailsComponent {
     const { value, state, meta } = this.entry();
     if (!Array.isArray(meta?.zones) || !meta.zones.length) return null;
     const unit = this.unit();
+    const zones = zonesFor(meta.zones, unit);
     const convert = (bound: number): unknown => unit ? this.units.convertToUnit(unit, bound) : bound;
     return {
-      reading: { value: typeof value === 'number' ? convert(value) : null, zones: zonesInUnit(meta.zones, convert), range: rangeInUnit(meta.displayScale, convert), state },
-      lines: zoneLines(meta.zones, this.show()).map(({ state, text }) => ({ text, color: zoneColorVar(state) })),
+      reading: { value: typeof value === 'number' ? convert(value) : null, zones: zonesInUnit(zones, convert), range: rangeInUnit(scaleFor(meta.displayScale, unit), convert), state },
+      lines: zoneLines(zones, this.show()).map(({ state, text }) => ({ text, color: zoneColorVar(state) })),
     };
   });
   /** The units to choose from, each with its symbol. */
