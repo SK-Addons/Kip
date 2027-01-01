@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormField, type FieldTree } from '@angular/forms/signals';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatIconButton } from '@angular/material/button';
@@ -7,18 +7,22 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatSelectModule } from '@angular/material/select';
 import { isEqual } from 'lodash-es';
-import { filter, merge, skip } from 'rxjs';
 import { DataService } from '../../../core/data/data.service';
-import { ISkBaseUnit, UnitsService } from '../../../core/data/units.service';
+import { dataKindOf, type IDataKind } from '../../../core/data/unit-list';
+import { UnitsService } from '../../../core/data/units.service';
+import type { IPathMetaData } from '../../../core/interfaces/app-interfaces';
 import type { PathSettings, PathSpec } from '../../../core/widget/widget-options';
+import { ChoiceItemComponent } from '../choice-item/choice-item.component';
+import { ChoiceSelectComponent } from '../choice-select/choice-select.component';
 import { OptionsGridComponent } from '../layout/options-grid/options-grid.component';
 import { NumberFieldDirective } from '../number-field/number-field.directive';
 import { chosenPath } from './chosen-path';
-import { choosePath, type PathChoice, sourcesOf, suitablePaths } from './path-rules';
+import { choosePath, hasNoData, isSuitable, NO_DATA, type PathChoice, suitablePaths } from './path-rules';
+import { sourceField } from './path-sources';
 
-const UNITLESS: ISkBaseUnit = { unit: 'unitless', properties: { display: '(null)', quantity: 'Unitless', quantityDisplay: '(null)', description: '' } };
+/** What the filter of a widget calls a path without a unit. */
+const NO_UNIT = 'unitless';
 
 /**
  * The fields of a path in the options dialog: the Signal K path, then its source and sample time. Its display unit is
@@ -31,7 +35,7 @@ const UNITLESS: ISkBaseUnit = { unit: 'unitless', properties: { display: '(null)
   selector: 'path-option',
   templateUrl: './path-option.component.html',
   styleUrl: './path-option.component.scss',
-  imports: [FormField, NumberFieldDirective, MatAutocompleteModule, MatFormFieldModule, MatIconButton, MatIconModule, MatInputModule, MatMenuModule, MatSelectModule, OptionsGridComponent]
+  imports: [ChoiceItemComponent, ChoiceSelectComponent, FormField, NumberFieldDirective, MatAutocompleteModule, MatFormFieldModule, MatIconButton, MatIconModule, MatInputModule, MatMenuModule, OptionsGridComponent]
 })
 export class PathOptionComponent {
   private readonly data = inject(DataService);
@@ -49,18 +53,31 @@ export class PathOptionComponent {
   protected readonly path = computed(() => this.field()().value());
   private readonly signalKPath = computed(() => this.path().path);
 
-  protected readonly unitless = UNITLESS;
-  protected readonly unitFilters: ISkBaseUnit[] = [UNITLESS, ...[...this.units.skBaseUnits].sort((left, right) =>
-    left.properties.quantity.localeCompare(right.properties.quantity) || left.properties.display.localeCompare(right.properties.display)
-  )];
+  /** What can be chosen, whatever its unit. */
+  private readonly suitable = computed(() => {
+    // The live data is no signal: looked up again at each key typed, for the paths that came since.
+    this.signalKPath();
+    return suitablePaths(this.data, this.needs(), this.choice().ownOnly);
+  });
   // On its own, so that an edit of the path does not put the user's filter back to this one.
-  private readonly configuredFilter = computed(() => this.unitFilters.find(item => item.unit === this.needs().pathSkUnitsFilter) ?? null);
-  /** The unit that narrows the list of paths. The one of the widget's config until the user changes it. */
-  protected readonly unitFilter = linkedSignal(() => this.configuredFilter());
+  private readonly configuredFilter = computed(() => this.needs().pathSkUnitsFilter ?? null);
+  /** The Signal K unit that narrows the list of paths. The one of the widget's config until the user changes it. */
+  protected readonly unitFilter = linkedSignal<string | null>(() => this.configuredFilter());
   protected readonly hasFilter = computed(() => this.needs().pathType === 'number' && !!this.needs().showPathSkUnitsFilter);
-  protected readonly filterLabel = computed(() => {
+  protected readonly filterKind = computed(() => {
     const unit = this.unitFilter();
-    return unit ? `Filter paths by unit: ${this.nameOf(unit)}` : 'Filter paths by unit';
+    return unit ? kindOf(unit).name : '';
+  });
+  /** The kinds of data that this boat has, by their unit in Signal K. */
+  protected readonly kinds = computed(() => {
+    const chosen = this.unitFilter();
+    const units = new Set([...this.suitable().map(signalKUnitOf), ...(chosen ? [chosen] : [])]);
+    return [...units].map(unit => ({ unit, ...kindOf(unit) })).sort((left, right) => left.name.localeCompare(right.name));
+  });
+  protected readonly hint = computed(() => {
+    const { path } = this.path();
+    if (path && hasNoData(this.data, path)) return NO_DATA;
+    return this.spec().pathRequired === false ? 'Leave blank to disable this path.' : '';
   });
 
   /** Whether the text of the field narrows the list. Not at first: a saved path would be the only one to choose. */
@@ -69,36 +86,41 @@ export class PathOptionComponent {
   protected readonly picked = signal(false);
   protected readonly matchingPaths = computed(() => {
     const text = this.narrowed() ? (this.signalKPath() ?? '').toLowerCase() : '';
-    const unit = this.unitFilter()?.unit;
-    return suitablePaths(this.data, this.needs(), this.choice().ownOnly)
-      .filter(item => !unit || (item.meta?.units || UNITLESS.unit) === unit)
+    const unit = this.unitFilter();
+    return this.suitable()
+      .filter(item => !unit || signalKUnitOf(item) === unit)
       .filter(item => item.path.toLowerCase().includes(text));
   });
-  protected readonly sources = computed(() => sourcesOf(this.data, this.signalKPath()));
+  protected readonly source = computed(() => {
+    const { path, source, convertUnitTo } = this.path();
+    return sourceField(this.data, path, source, convertUnitTo, this.units);
+  });
 
   constructor() {
-    // Another option of the item can make a path suit that did not: it then takes its source.
-    const needsChanged = toObservable(this.needs).pipe(skip(1), filter(() => !this.path().source));
-    merge(chosenPath(this.signalKPath, this.picked), needsChanged).pipe(takeUntilDestroyed()).subscribe(() => this.settle());
-  }
-
-  /** What a unit of the filter is called: its quantity and its symbol. */
-  protected nameOf(unit: ISkBaseUnit): string {
-    return unit === UNITLESS ? 'Unitless' : `${unit.properties.quantity} (${unit.properties.display})`;
+    chosenPath(this.signalKPath, this.picked).pipe(takeUntilDestroyed()).subscribe(() => this.settle());
   }
 
   protected clear(): void {
     this.field().path().value.set('');
   }
 
-  protected filterBy(unit: ISkBaseUnit | null): void {
+  protected filterBy(unit: string | null): void {
     this.unitFilter.set(unit);
     this.narrowed.set(true);
   }
 
   private settle(): void {
-    const settled = choosePath(this.path(), this.spec(), this.choice(), this.data, this.units);
+    const settled = choosePath(this.path(), this.spec(), this.data, this.units);
     this.field()().value.set(settled);
-    if (settled.source !== '') this.chosen.emit(settled);
+    if (settled.path && isSuitable(this.data, settled.path, this.spec(), this.choice().ownOnly)) this.chosen.emit(settled);
   }
+}
+
+/** The unit of a path in Signal K. */
+function signalKUnitOf({ meta }: IPathMetaData): string {
+  return meta?.units || NO_UNIT;
+}
+
+function kindOf(unit: string): IDataKind {
+  return dataKindOf(unit === NO_UNIT ? null : unit);
 }

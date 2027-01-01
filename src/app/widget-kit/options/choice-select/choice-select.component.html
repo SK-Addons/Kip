@@ -1,0 +1,30 @@
+<mat-form-field class="full-width" [subscriptSizing]="compact() ? 'dynamic' : 'fixed'">
+  @if (label(); as text) {
+    <mat-label>{{ text }}</mat-label>
+  }
+  <mat-select panelClass="kip-choice-list" [panelWidth]="compact() ? 300 : 'auto'" [formField]="field()"
+    [attr.aria-labelledby]="labelledBy()" (selectionChange)="chosen.emit($event.value)">
+    <mat-select-trigger>{{ chosenName() }}</mat-select-trigger>
+    @for (group of groups(); track group.label) {
+      @if (groups().length > 1) {
+        <mat-optgroup [label]="group.label">
+          @for (choice of group.choices; track choice.value) {
+            <mat-option [value]="choice.value"><choice-item [name]="choice.name" [what]="choice.what" /></mat-option>
+          }
+        </mat-optgroup>
+      } @else {
+        @for (choice of group.choices; track choice.value) {
+          <mat-option [value]="choice.value"><choice-item [name]="choice.name" [what]="choice.what" /></mat-option>
+        }
+      }
+    }
+  </mat-select>
+  @if (!compact()) {
+    @if (hint(); as text) {
+      <mat-hint>{{ text }}</mat-hint>
+    }
+    @if (error(); as message) {
+      <mat-error>{{ message }}</mat-error>
+    }
+  }
+</mat-form-field>

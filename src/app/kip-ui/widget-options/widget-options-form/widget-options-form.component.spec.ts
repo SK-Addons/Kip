@@ -68,8 +68,10 @@ const PATHS: Record<string, { sources: string[]; meta?: object; type?: string; p
   [OTHER_VESSEL]: { sources: ['ais'], meta: { units: 'm/s' } }
 };
 
-const LENGTH_UNITS = { group: 'Length', units: [{ measure: 'm', description: 'Metres' }, { measure: 'feet', description: 'Feet' }] };
-const SPEED_UNITS = { group: 'Speed', units: [{ measure: 'knots', description: 'Knots' }, { measure: 'kph', description: 'Km/h' }] };
+const unit = (measure: string, name: string) => ({ measure, name, symbol: name });
+const LENGTH_UNITS = { group: 'Length', units: [unit('m', 'Metres'), unit('feet', 'Feet')] };
+const SPEED_UNITS = { group: 'Speed', units: [unit('knots', 'Knots'), unit('kph', 'Km/h')] };
+const TEXT_UNITS = { group: 'Other', units: [unit('text', 'Text')] };
 const DEVICE_PATHS = ['self.electrical.batteries.house.voltage', 'self.electrical.batteries.start.voltage', 'self.electrical.solar.roof.power', 'self.electrical.solar.bow.power'];
 
 describe('WidgetOptionsFormComponent', () => {
@@ -99,6 +101,7 @@ describe('WidgetOptionsFormComponent', () => {
   const input = async (label: string) => (await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl(MatInputHarness))!;
   const select = async (label: string) => (await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getControl(MatSelectHarness))!;
   const errorsOf = async (label: string | RegExp) => (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getTextErrors();
+  const hintsOf = async (label: string | RegExp) => (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getTextHints();
   const unitSelect = () => loader.getHarness(MatSelectHarness.with({ ancestor: 'path-unit' }));
   const showData = async () => (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Data/ });
   const saveButton = () => loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
@@ -152,20 +155,21 @@ describe('WidgetOptionsFormComponent', () => {
             getPathsAndMetaByType: (type: string, putOnly: boolean, _zones: boolean, ownOnly: boolean) => Object.entries(PATHS)
               .filter(([path, known]) => (known.type ?? 'number') === type && (!putOnly || known.put) && (!ownOnly || path.startsWith('self.')))
               .map(([path, { meta }]) => ({ path, meta })),
-            getPathObject: (path: string) => PATHS[path] ? { sources: Object.fromEntries(PATHS[path].sources.map(source => [source, {}])) } : null,
+            hasData: (path: string) => path in PATHS,
+            getPathObject: (path: string) => PATHS[path] ? {
+              type: PATHS[path].type ?? 'number',
+              sources: Object.fromEntries(PATHS[path].sources.map((source, at) => [source, { sourceValue: at, sourceTimestamp: '2027-01-01T10:00:00Z' }]))
+            } : null,
             getCachedPaths: () => [],
             getPathMeta: (path: string) => PATHS[path]?.meta ?? null
           }
         },
         {
           provide: UnitsService, useValue: {
-            skBaseUnits: [
-              { unit: 'm/s', properties: { display: 'm/s', quantity: 'Speed', quantityDisplay: 'v', description: '' } },
-              { unit: 'm', properties: { display: 'm', quantity: 'Length', quantityDisplay: 'l', description: '' } }
-            ],
+            getSymbol: () => '',
             getConversions: () => [SPEED_UNITS, LENGTH_UNITS],
             getConversionsForPath: (path: string) => path === DEPTH
-              ? { base: 'feet', conversions: [LENGTH_UNITS, { group: 'Other', units: [{ measure: 'text', description: 'Text' }] }] }
+              ? { base: 'feet', conversions: [LENGTH_UNITS, TEXT_UNITS] }
               : { base: 'knots', conversions: [SPEED_UNITS] },
             convertToUnit: (_unit: string, value: number) => value * 3,
             convertBetween: (from: string, to: string, value: number) => [from, to].some(unit => !['m', 'feet', 'knots', 'kph'].includes(unit)) ? null : value / (from === 'feet' ? 3 : 1) * (to === 'feet' ? 3 : 1) * (from === 'knots' ? 2 : 1) / (to === 'knots' ? 2 : 1)
@@ -377,7 +381,7 @@ describe('WidgetOptionsFormComponent', () => {
     });
 
     it('shows each group as a section, in the order declared, then Units', async () => {
-      await open(windsteer);
+      await open(windsteer, { paths: { drift: { path: SPEED } } });
       await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
       const titles = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section h3')].map(title => title.textContent?.trim());
 
@@ -581,8 +585,6 @@ describe('WidgetOptionsFormComponent', () => {
   });
 
   describe('number', () => {
-    const hintsOf = async (label: string) => (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: label }))).getTextHints();
-
     it('shows its limits under it when it has no hint of its own', async () => {
       await open({
         DEFAULT_CONFIG: { places: 1, minutes: 5, start: 0, sector: 10 },
@@ -739,6 +741,14 @@ describe('WidgetOptionsFormComponent', () => {
         expect(await save()).toMatchObject({ displayScale: { lower: 0, upper: 30 } });
       });
 
+      it('converts it from the unit of the path for a widget saved without one', async () => {
+        await radialIn('', { lower: 3, upper: 60 });
+
+        await choose('Metres');
+
+        expect(await save()).toMatchObject({ displayScale: { lower: 1, upper: 20 } });
+      });
+
       it('converts the default of an end left empty, which the widget draws', async () => {
         await radialIn('m', { lower: 40, upper: null });
 
@@ -753,7 +763,7 @@ describe('WidgetOptionsFormComponent', () => {
         await typePath('self.nav');
         await typePath(SPEED);
         await (await select('Source')).open();
-        await (await select('Source')).clickOptions({ text: 'gps.1' });
+        await (await select('Source')).clickOptions({ text: /gps.1/ });
         await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
 
         await choose('Km/h');
@@ -790,28 +800,94 @@ describe('WidgetOptionsFormComponent', () => {
       expect(await (await loader.getAllHarnesses(MatFormFieldHarness)).at(-1)?.getLabel()).toBe('Sample Time');
     });
 
-    it('says in the row when the unit is missing, and opens Display on Save', async () => {
+    it('starts with the unit of the path when it was saved without one', async () => {
       await numericWith({ path: DEPTH, source: 'default', convertUnitTo: '' });
-      await showData();
 
-      expect(await cannotSave()).toBe(true);
-      await fixture.whenStable();
-
-      expect(await (await (await loader.getHarness(MatTabGroupHarness)).getSelectedTab()).getLabel()).toContain('Display');
-      expect((fixture.nativeElement as HTMLElement).querySelector('path-unit .error')?.textContent).toBe('Display Format is required.');
+      expect((await save())?.paths).toMatchObject({ numericPath: { convertUnitTo: 'feet' } });
     });
 
-    it('asks for the source when the path has several', async () => {
+    it('lets Signal K choose among several sources, says when they overwrite each other, and lets the user choose one', async () => {
       await numericWith({ path: SPEED, source: 'default', convertUnitTo: 'knots' });
-      expect(await cannotSave()).toBe(true);
+      expect(get(await save(), 'paths')).toMatchObject({ numericPath: { source: 'default' } });
 
       await showData();
+      expect(await hintsOf('Source')).toEqual(['No priority in Signal K: last value shown']);
       const source = await select('Source');
+      expect(await source.getValueText()).toBe('Automatic');
       await source.open();
-      expect(await Promise.all((await source.getOptions()).map(option => option.getText()))).toEqual(['gps.1', 'gps.2']);
-      await source.clickOptions({ text: 'gps.2' });
+      expect(await Promise.all((await source.getOptions()).map(option => option.getText()))).toEqual(
+        [expect.stringContaining('Automatic'), expect.stringContaining('gps.1'), expect.stringContaining('gps.2')]);
+      await source.clickOptions({ text: /gps.2/ });
 
+      expect(await source.getValueText()).toBe('gps.2');
+      expect(await hintsOf('Source')).toEqual([]);
       expect(get(await save(), 'paths')).toMatchObject({ numericPath: { source: 'gps.2', convertUnitTo: 'knots' } });
+    });
+
+    it('keeps a source that sends nothing any more, and says so', async () => {
+      await numericWith({ path: DEPTH, source: 'old.gps', convertUnitTo: 'm' });
+      await showData();
+
+      expect(await hintsOf('Source')).toEqual(['No data now']);
+      expect(get(await save(), 'paths')).toMatchObject({ numericPath: { source: 'old.gps' } });
+    });
+
+    it('lets the rest of a widget change while the path that the user chose has no data', async () => {
+      await numericWith({ path: 'self.gone', source: 'n2k.1', convertUnitTo: 'm' });
+      await (await input('Title')).setValue('Winter');
+      await showData();
+      expect(await hintsOf(/^Path/)).toEqual(['No data now']);
+      expect(await save()).toMatchObject({ title: 'Winter', paths: { numericPath: { path: 'self.gone', source: 'n2k.1', convertUnitTo: 'm' } } });
+
+      await typePath('self.gone.too');
+      expect(await errorsOf(/^Path/)).toEqual(['Unknown path. Choose one from the list.']);
+      expect(await cannotSave()).toBe(true);
+    });
+
+    describe('that the widget suggests', () => {
+      const suggesting = {
+        DEFAULT_CONFIG: {
+          paths: {
+            depth: { path: DEPTH, source: 'default', sampleTime: 500, convertUnitTo: 'm' },
+            drift: { path: 'self.environment.current.drift', source: 'default', sampleTime: 500, convertUnitTo: 'knots' }
+          }
+        },
+        PATHS: { depth: { description: 'Depth', pathType: 'number' }, drift: { description: 'Drift', pathType: 'number', pathRequired: false } }
+      } as const;
+      const element = () => fixture.nativeElement as HTMLElement;
+      const cards = () => [...element().querySelectorAll('.paths h3')].map(title => title.textContent?.trim());
+
+      it.each([true, false])('neither asks for an optional one without data nor loses it, adding the widget: %s', async adding => {
+        await open(suggesting, {}, adding);
+        await showData();
+
+        expect(cards()).toEqual(['Depth']);
+        expect(element().querySelector('.missing-text')?.textContent).toBe('No data now: Drift');
+        expect(await save()).toMatchObject({ paths: { drift: suggesting.DEFAULT_CONFIG.paths.drift } });
+      });
+
+      it('shows it on demand, to choose another', async () => {
+        await open(suggesting, {}, true);
+        element().querySelector<HTMLButtonElement>('.missing button')!.click();
+        await fixture.whenStable();
+        expect(cards()).toEqual(['Depth', 'Drift']);
+
+        const [, path] = await loader.getAllHarnesses(MatAutocompleteHarness);
+        await path.focus();
+        await path.selectOption({ text: new RegExp(SPEED) });
+
+        expect(cards()).toEqual(['Depth', 'Drift']);
+        expect(element().querySelector('.missing')).toBeNull();
+        expect(await save()).toMatchObject({ paths: { drift: { path: SPEED, source: 'default', convertUnitTo: 'knots' } } });
+      });
+
+      it('does not add a widget without the data it needs', async () => {
+        const needs = { ...suggesting, PATHS: { ...suggesting.PATHS, drift: { description: 'Drift', pathType: 'number' } } } as const;
+        await open(needs, {}, true);
+
+        expect(await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: /^Path/, hasErrors: true }))).getTextErrors()).toEqual(['No data now. Choose another path.']);
+        expect(await cannotSave()).toBe(true);
+      });
     });
 
     it('disables the source, sample time and unit of a path without data', async () => {
@@ -866,8 +942,10 @@ describe('WidgetOptionsFormComponent', () => {
       await filter.open();
       expect(await paths.isOpen()).toBe(false);
 
-      await filter.clickItem({ text: /Length\s*m$/ });
-      expect(await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: /^Path/ }))).getLabel()).toMatch(/^Path\s+· Length \(m\)$/);
+      expect(await Promise.all((await filter.getItems()).map(item => item.getText()))).toEqual(
+        [expect.stringContaining('All'), expect.stringContaining('Distance'), expect.stringContaining('No unit'), expect.stringContaining('Speed')]);
+      await filter.clickItem({ text: /Distance/ });
+      expect(await (await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: /^Path/ }))).getLabel()).toMatch(/^Path\s+· Distance$/);
       expect(await paths.isOpen()).toBe(false);
 
       await paths.enterText('self');
@@ -883,8 +961,8 @@ describe('WidgetOptionsFormComponent', () => {
       await paths.enterText('self.environment');
 
       const option = document.querySelector('.kip-choice-list mat-option')!;
-      expect(option.querySelector('.choice-headline')?.textContent?.trim()).toBe(DEPTH);
-      expect(option.querySelector('.choice-supporting')?.textContent?.trim()).toBe('Depth below keel');
+      expect(option.querySelector('.name')?.textContent?.trim()).toBe(DEPTH);
+      expect(option.querySelector('.what')?.textContent?.trim()).toBe('Depth below keel');
     });
   });
 
@@ -1052,7 +1130,7 @@ describe('WidgetOptionsFormComponent', () => {
       expect(rows()[1].querySelector('.summary')?.textContent).toBe('Choose a path that accepts commands.');
     });
 
-    it('takes the source of a path once another option makes it suit', async () => {
+    it('accepts a path once another option makes it suit', async () => {
       await openPanel(control('red', { path: { path: null, source: 'default', sampleTime: 500 } }));
 
       await typePath(NUMERIC);
@@ -1253,7 +1331,7 @@ describe('WidgetOptionsFormComponent', () => {
   });
 
   describe('dataset of the chart', () => {
-    it('takes the source of the path chosen, and asks for its unit', async () => {
+    it('takes the source and the unit of the path chosen', async () => {
       await open(chart);
       await showTab(/Dataset/);
       expect(await errorsOf(/^Path/)).toEqual(['Choose a path.']);
@@ -1264,13 +1342,11 @@ describe('WidgetOptionsFormComponent', () => {
       expect(sections[0].nextElementSibling?.matches('mat-slide-toggle')).toBe(true);
 
       await typePath(DEPTH);
-      expect(await cannotSave()).toBe(true);
-      await choose('Display Format', 'Feet');
 
       expect(await save()).toMatchObject({ datachartPath: DEPTH, datachartSource: 'default', convertUnitTo: 'feet' });
     });
 
-    it('asks for the unit again as soon as another path is picked in the list', async () => {
+    it('takes the unit of another path as soon as it is picked in the list', async () => {
       await open(chart, { datachartPath: SPEED, datachartSource: 'gps.1', convertUnitTo: 'knots' });
       await showTab(/Dataset/);
 
@@ -1278,13 +1354,13 @@ describe('WidgetOptionsFormComponent', () => {
       await field.focus();
       await field.selectOption({ text: new RegExp(DEPTH) });
 
-      expect(await cannotSave()).toBe(true);
+      expect(await save()).toMatchObject({ datachartPath: DEPTH, datachartSource: 'default', convertUnitTo: 'feet' });
     });
 
-    it('replaces a saved source that is gone when the path has only one', async () => {
-      await open(chart, { datachartPath: DEPTH, datachartSource: 'old.gps', convertUnitTo: 'm' });
+    it.each([true, false])('takes a path without data only for a chart that had it, adding the chart: %s', async adding => {
+      await open(chart, { datachartPath: 'self.gone', datachartSource: 'default', convertUnitTo: 'm' }, adding);
 
-      expect(await save()).toMatchObject({ datachartSource: 'default', convertUnitTo: 'm' });
+      expect(await cannotSave()).toBe(adding);
     });
 
     it('limits the duration to what its time scale allows', async () => {

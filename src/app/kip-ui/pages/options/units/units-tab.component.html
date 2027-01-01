@@ -2,15 +2,8 @@
 
 <settings-section label="Default units">
   <settings-item class="unit-grid">
-    @for (group of groupUnits | keyvalue; track group.key) {
-      <mat-form-field>
-        <mat-label>{{ group.key }}</mat-label>
-        <mat-select [formField]="fieldOf(group.key)">
-          @for (unit of group.value; track unit.measure) {
-            <mat-option [value]="unit.measure">{{ unit.description }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+    @for (group of groups; track group.name) {
+      <choice-select [label]="group.name" [field]="fieldOf(group.name)" [groups]="group.choices" />
     }
   </settings-item>
 </settings-section>

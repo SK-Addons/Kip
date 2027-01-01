@@ -1,0 +1,15 @@
+@use '../../../../styles/interface/lists';
+
+// Material 3's list item, 8px above and under its text.
+:host {
+  @include lists.choice-text;
+  padding-block: 8px;
+}
+
+.name {
+  @include lists.choice-headline;
+}
+
+.what {
+  @include lists.choice-supporting;
+}

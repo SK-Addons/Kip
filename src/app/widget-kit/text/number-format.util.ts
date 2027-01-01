@@ -47,3 +47,15 @@ export function formatPower(watts: number | null, nullUnit: 'W' | 'kW' = 'W'): [
   if (watts == null) return ['--', nullUnit];
   return Math.round(Math.abs(watts)) >= 1000 ? [formatNumber(watts / 1000, 2), 'kW'] : [formatNumber(watts, 0), 'W'];
 }
+
+/**
+ * A number and the symbol of its unit, as one text: a space between them, but before a degree or a percent sign.
+ *
+ * @param text The number, as `formatNumber()` writes it.
+ * @param symbol The symbol; empty for none.
+ * @returns The text.
+ * @example withSymbol('12.5', 'kn') // '12.5 kn'
+ */
+export function withSymbol(text: string, symbol: string): string {
+  return ['', '°', '%'].includes(symbol) ? text + symbol : `${text} ${symbol}`;
+}

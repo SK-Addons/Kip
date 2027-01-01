@@ -1,14 +1,14 @@
 import { Component, computed, inject, input, output } from '@angular/core';
-import { FormField, type FieldTree } from '@angular/forms/signals';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
+import type { FieldTree } from '@angular/forms/signals';
 import { UnitsService } from '../../../core/data/units.service';
 import type { PathSettings } from '../../../core/widget/widget-options';
+import { ChoiceSelectComponent } from '../choice-select/choice-select.component';
+import { NO_UNIT_NOTE, unitChoices } from '../choice-select/choices';
 
 let nextId = 0;
 
 /**
- * The display unit of a path, as a row: its name (`pathNames()`, told apart from the other rows'), its error under it,
+ * The display unit of a path, as a row: its name (`pathNames()`, told apart from the other rows'), its error or a note under it,
  * and the unit to choose at the end. Its rules are in `pathRules`.
  *
  * @example <path-unit [field]="form.paths.numericPath" name="BelowKeel" />
@@ -17,7 +17,7 @@ let nextId = 0;
   selector: 'path-unit',
   templateUrl: './path-unit.component.html',
   styleUrl: './path-unit.component.scss',
-  imports: [FormField, MatFormFieldModule, MatSelectModule]
+  imports: [ChoiceSelectComponent]
 })
 export class PathUnitComponent {
   private readonly units = inject(UnitsService);
@@ -32,5 +32,8 @@ export class PathUnitComponent {
   protected readonly path = computed(() => this.field().path().value() ?? '');
   protected readonly unitField = computed(() => this.field().convertUnitTo as FieldTree<string>);
   protected readonly error = computed(() => this.unitField()().errors()[0]?.message);
-  protected readonly unitGroups = computed(() => this.unitField()().disabled() ? [] : this.units.getConversionsForPath(this.path()).conversions);
+  /** None while the field is disabled: an unknown path would list every unit, at each key typed. */
+  private readonly conversions = computed(() => this.unitField()().disabled() ? null : this.units.getConversionsForPath(this.path()));
+  protected readonly groups = computed(() => unitChoices(this.conversions()?.conversions ?? [], this.unitField()().value()));
+  protected readonly note = computed(() => this.conversions()?.noUnit ? NO_UNIT_NOTE : '');
 }

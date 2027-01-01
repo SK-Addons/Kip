@@ -1,26 +1,5 @@
 @use './text';
 
-// A list of choices with their descriptions, as the paths of a Path field: Material 3's list item, each choice's name
-// (`.choice-headline`, Body Large in on-surface; a path has no space and breaks anywhere instead of being cut) over its
-// whole description (`.choice-supporting`), 8px above and under. The classes the panel's options use, in their component.
-@mixin choice-list {
-  .choice {
-    padding-block: 8px;
-  }
-
-  .choice-text {
-    @include choice-text;
-  }
-
-  .choice-headline {
-    @include choice-headline;
-  }
-
-  .choice-supporting {
-    @include choice-supporting;
-  }
-}
-
 // The text of a two-line item, its name over what it is.
 @mixin choice-text {
   display: flex;

@@ -6,15 +6,19 @@ import { MatIconButton } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { DataService } from '../../../core/data/data.service';
 import { UnitsService } from '../../../core/data/units.service';
+import type { WidgetConfig } from '../../../core/widget/widget-config';
 import type { OwnControl, PathSpec } from '../../../core/widget/widget-options';
 import type { DataChartConfig } from '../widget-data-chart.config';
+import { ChoiceItemComponent } from '../../../widget-kit/options/choice-item/choice-item.component';
+import { ChoiceSelectComponent } from '../../../widget-kit/options/choice-select/choice-select.component';
+import { NO_UNIT_NOTE, unitChoices } from '../../../widget-kit/options/choice-select/choices';
 import { OptionsGridComponent } from '../../../widget-kit/options/layout/options-grid/options-grid.component';
 import { OPTIONS_FORM } from '../../../widget-kit/options/option-kinds';
 import { chosenPath } from '../../../widget-kit/options/path-option/chosen-path';
-import { isSuitable, missingPath, sourcesOf, suitablePaths, unknownPath } from '../../../widget-kit/options/path-option/path-rules';
+import { AUTOMATIC, choosePath, hasNoData, NO_DATA, openUnit, pathError, suitablePaths } from '../../../widget-kit/options/path-option/path-rules';
+import { sourceField } from '../../../widget-kit/options/path-option/path-sources';
 
 const CHARTED: PathSpec = { pathType: 'number' };
 
@@ -23,7 +27,7 @@ const CHARTED: PathSpec = { pathType: 'number' };
   selector: 'dataset-option',
   templateUrl: './dataset-option.component.html',
   styleUrl: './dataset-option.component.scss',
-  imports: [FormField, MatAutocompleteModule, MatFormFieldModule, MatIconButton, MatIconModule, MatInputModule, MatSelectModule, OptionsGridComponent]
+  imports: [ChoiceItemComponent, ChoiceSelectComponent, FormField, MatAutocompleteModule, MatFormFieldModule, MatIconButton, MatIconModule, MatInputModule, OptionsGridComponent]
 })
 export class DatasetOptionComponent implements OnInit {
   private readonly data = inject(DataService);
@@ -45,45 +49,45 @@ export class DatasetOptionComponent implements OnInit {
     const text = this.narrowed() ? this.path().toLowerCase().trim() : '';
     return suitablePaths(this.data, CHARTED, this.ownPaths().value()).filter(item => item.path.toLowerCase().includes(text));
   });
-  protected readonly sources = computed(() => sourcesOf(this.data, this.path()));
-  protected readonly unitGroups = computed(() => this.unit().disabled() ? [] : this.units.getConversionsForPath(this.path()).conversions);
+  protected readonly sourceField = computed(() => sourceField(this.data, this.path(), this.source().value(), this.unit().value(), this.units));
+  // A chart draws numbers: not the units that write a text, such as those of a position.
+  private readonly conversions = computed(() => this.unit().disabled() ? null : this.units.getConversionsForPath(this.path(), true));
+  protected readonly unitGroups = computed(() => unitChoices(this.conversions()?.conversions ?? [], this.unit().value()));
+  protected readonly unitHint = computed(() => this.conversions()?.noUnit ? NO_UNIT_NOTE : undefined);
+  protected readonly hint = computed(() => this.path() && hasNoData(this.data, this.path()) ? NO_DATA : '');
 
   constructor() {
     chosenPath(this.path, this.picked).pipe(takeUntilDestroyed()).subscribe(path => this.settle(path));
   }
 
   ngOnInit(): void {
-    // The source saved may be gone since: a path with one source has no other to choose.
-    if (this.sources()[0] === 'default') this.source().value.set('default');
+    this.source().value.update(source => source || AUTOMATIC);
+    this.unit().value.update(unit => openUnit(this.path(), unit, this.data, this.units, true) || null);
   }
 
   protected clear(): void {
     this.field()().value.set('');
   }
 
-  /** A path just chosen: its only source is taken, and the user picks its unit. */
+  /** A path just chosen takes its own unit, and keeps its source when it still has it. */
   private settle(path: string): void {
-    const sources = path && isSuitable(this.data, path, CHARTED, this.ownPaths().value()) ? sourcesOf(this.data, path) : [];
-    const source = this.source().value();
-    if (sources.length === 1) this.source().value.set('default');
-    else if (!source || !sources.includes(source)) this.source().value.set(null);
-    this.unit().value.set(null);
+    const { source, convertUnitTo } = choosePath(
+      { path, source: this.source().value(), sampleTime: 0, convertUnitTo: this.unit().value() ?? '' }, CHARTED, this.data, this.units, true);
+    this.source().value.set(source);
+    this.unit().value.set(convertUnitTo || null);
   }
 }
 
 export const DATASET: OwnControl = {
   control: DatasetOptionComponent,
   choosesPath: true,
-  rules: (path: SchemaPathTree<string | null>, config: SchemaPathTree<DataChartConfig>) => {
+  rules: (path: SchemaPathTree<string | null>, config: SchemaPathTree<DataChartConfig>, saved?: WidgetConfig) => {
     const data = inject(DataService);
-    validate(path, ({ value, valueOf }) => {
-      if (!value()) return missingPath();
-      return isSuitable(data, value() as string, CHARTED, valueOf(config.filterSelfPaths)) ? undefined : unknownPath();
-    });
-    required(config.datachartSource, { message: 'Source is required.' });
+    const opened = saved && { path: saved.datachartPath ?? null, canWait: true };
+    validate(path, ({ value, valueOf }) => pathError(data, value(), CHARTED, { ownOnly: valueOf(config.filterSelfPaths), publishedOnly: true }, opened));
     required(config.convertUnitTo, { message: 'Display Format is required.' });
     for (const setting of [config.datachartSource, config.convertUnitTo]) {
-      disabled(setting, { when: ({ stateOf }) => stateOf(path).invalid() });
+      disabled(setting, { when: ({ stateOf, valueOf }) => stateOf(path).invalid() || hasNoData(data, valueOf(path)) });
     }
   }
 };

@@ -22,5 +22,18 @@ export const DefaultUnitsConfig: IUnitDefaults = {
   "Angle": 'deg',
   "Frequency": 'Hz',
   "Ratio": 'ratio',
-  "Resistance": 'ohm'
+  "Resistance": 'ohm',
+  "Mass": 'kg',
+  "Mass Flow": 'kg/h',
+  "Area": 'm2',
+  "Apparent Power": 'VA',
+  "Reactive Power": 'VAR',
+  "Force": 'N',
+  "Torque": 'Nm',
+  "Pressure Rate": 'hPa/h',
+  "Acceleration": 'm/s2',
+  "Angular Acceleration": 'rad/s2',
+  "Magnetic Field": 'uT',
+  "Illuminance": 'Lux',
+  "Viscosity": 'Pa.s'
 }

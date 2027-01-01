@@ -30,6 +30,6 @@ paths:
 
 ## Config
 
-- A path the code sets is in `PATHS` with its `path` (the dialog does not show it); `pathRequired: false` makes a path the user sets optional.
+- A path the code sets is in `PATHS` with its `path` (the dialog does not show it); `pathRequired: false` makes a path the user sets optional: without data on the boat, KIP does not ask for it. Say it of every path that the widget can do without.
 - Option changes reach the widget through its config signal (`widgetConfig()`); the widget reacts, it does not read the form.
 - Saved configs from earlier versions must still open: normalize old values instead of rejecting them.

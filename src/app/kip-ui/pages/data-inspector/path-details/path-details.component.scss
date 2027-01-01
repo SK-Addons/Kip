@@ -1,7 +1,6 @@
 @use '../../../../../styles/interface/header-bar';
 @use '../../../../../styles/interface/blocks';
 @use '../../../../../styles/interface/chips';
-@use '../../../../../styles/interface/lists';
 @use '../../../../../styles/interface/text';
 @use '../../../../../styles/interface/segmented-list';
 
@@ -125,18 +124,6 @@
 .unit-symbol {
   margin-left: 4px;
   color: var(--mat-sys-on-surface);
-}
-
-.unit-choice {
-  @include lists.menu-item-with-trailing;
-
-  &.chosen {
-    color: var(--mat-sys-primary);
-  }
-}
-
-.unit-choice-symbol {
-  @include lists.menu-trailing-text;
 }
 
 // The zones in words, under their bar: the colours alone do not say which is which, least of all at night.

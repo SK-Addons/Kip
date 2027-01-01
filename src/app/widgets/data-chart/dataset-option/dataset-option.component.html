@@ -8,47 +8,19 @@
       <mat-icon>close</mat-icon>
     </button>
   }
+  @if (hint(); as text) {
+    <mat-hint>{{ text }}</mat-hint>
+  }
   @if (field()().errors()[0]; as error) {
     <mat-error>{{ error.message }}</mat-error>
   }
   <mat-autocomplete #paths="matAutocomplete" class="kip-choice-list" (optionSelected)="picked.set(true)">
     @for (item of matchingPaths(); track item.path) {
-      <mat-option [value]="item.path" class="choice">
-        <span class="choice-text">
-          <span class="choice-headline">{{ item.path }}</span>
-          @if (item.meta?.description; as description) {
-            <span class="choice-supporting">{{ description }}</span>
-          }
-        </span>
-      </mat-option>
+      <mat-option [value]="item.path"><choice-item [name]="item.path" [what]="item.meta?.description" /></mat-option>
     }
   </mat-autocomplete>
 </mat-form-field>
 <options-grid class="settings" role="group" aria-label="Path settings">
-  <mat-form-field>
-    <mat-label>Source</mat-label>
-    <mat-select [formField]="source">
-      @for (item of sources(); track item) {
-        <mat-option [value]="item">{{ item }}</mat-option>
-      }
-    </mat-select>
-    @if (source().errors()[0]; as error) {
-      <mat-error>{{ error.message }}</mat-error>
-    }
-  </mat-form-field>
-  <mat-form-field>
-    <mat-label>Display Format</mat-label>
-    <mat-select [formField]="unit">
-      @for (group of unitGroups(); track group.group) {
-        <mat-optgroup [label]="group.group">
-          @for (item of group.units; track item.measure) {
-            <mat-option [value]="item.measure">{{ item.description }}</mat-option>
-          }
-        </mat-optgroup>
-      }
-    </mat-select>
-    @if (unit().errors()[0]; as error) {
-      <mat-error>{{ error.message }}</mat-error>
-    }
-  </mat-form-field>
+  <choice-select label="Source" [field]="source" [groups]="sourceField().groups" [hint]="sourceField().hint" />
+  <choice-select label="Display Format" [field]="unit" [groups]="unitGroups()" [hint]="unitHint()" />
 </options-grid>

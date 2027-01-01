@@ -46,12 +46,16 @@
           <options-error-label [label]="'Data'" [invalid]="pathsInvalid()" />
         </ng-template>
         <div class="paths">
-          @for (path of pathFields; track path.key) {
-            @if (!path.field().hidden()) {
-              <options-section [label]="path.field().value().description ?? ''" [invalid]="path.invalid()">
-                <path-option [field]="settingsOf(path.field)" [spec]="path.field().value()" [choice]="pathChoice()" (chosen)="useMetadataOf($event)" />
-              </options-section>
-            }
+          @for (path of shownPaths(); track path.key) {
+            <options-section [label]="path.field().value().description ?? ''" [invalid]="path.invalid()">
+              <path-option [field]="settingsOf(path.field)" [spec]="path.field().value()" [choice]="pathChoice()" (chosen)="useMetadataOf($event)" />
+            </options-section>
+          }
+          @if (missingNames(); as names) {
+            <div class="missing">
+              <p class="missing-text">No data now: {{ names }}</p>
+              <button type="button" matButton [attr.aria-expanded]="showMissing()" (click)="showMissing.set(!showMissing())">{{ showMissing() ? 'Hide' : 'Show' }}</button>
+            </div>
           }
           <ng-container *ngTemplateOutlet="ownPaths; context: { $implicit: pathFields.length > 1 }" />
         </div>

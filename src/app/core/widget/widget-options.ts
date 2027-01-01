@@ -112,9 +112,10 @@ export interface OwnControl {
   /**
    * What the form checks at the option's key, and of the config when the control sets more. Called in the form's schema, in an
    * injection context. The widget gives `field` the type of its value, such as
-   * `SchemaPath<string>`, and `config` its own: `SchemaPathTree<EngineConfig>`.
+   * `SchemaPath<string>`, and `config` its own: `SchemaPathTree<EngineConfig>`. `saved` is the config that the form opened;
+   * none while the widget is being added.
    */
-  rules?(field: never, config: never): void;
+  rules?(field: never, config: never, saved?: WidgetConfig): void;
   /** Its control chooses a path: its tab ends with Restrict to own vessel, as Data does. */
   choosesPath?: true;
 }

@@ -38,7 +38,7 @@ Look here before you draw a page. When nothing fits, look for the pattern in Mat
 | To search a list | Filled text field, over the list | `search-field` (`_lists.scss`) |
 | One of two to five short choices | Segmented button | `mat-button-toggle-group` (`.settings-choice`) |
 | One of a few choices that need a sentence each | Radio buttons | `mat-radio-group` |
-| One of many choices | Select, or autocomplete when it is to be searched | `mat-select`, `mat-autocomplete` ([Lists of choices](#lists-of-choices)) |
+| One of many choices | Select, or autocomplete when it is to be searched | `mat-select`, `choice-select` when the choices need explaining, `mat-autocomplete` ([Lists of choices](#lists-of-choices)) |
 | On or off | Switch; checkbox in a list or over a set | [Checkbox or switch](#checkbox-or-switch) |
 | The main action of a page or a dialog | Filled button, one at most | `matButton="filled"` |
 | The other actions | Outlined or text button; icon button where space is short | `matButton="outlined"`, `matButton`, `matIconButton` |
@@ -92,7 +92,7 @@ A number with limits says them in that line ("From 0 to 5"), unless it has a hin
 
 ## Lists of choices
 
-A choice with a description, as a path in the list of a Path field, is a Material 3 list item (the `choice` mixins of `styles/interface/_lists.scss`): its name in Body Large over its whole description in Body Medium and `on-surface-variant`, 8px above and under it. That space sets the items apart, not a line. A path breaks anywhere rather than being cut. Such a list takes up to 40 % of the screen (`kip-choice-list`). A menu item stays one line: a second piece of text, as the symbol of a unit, is trailing text in `on-surface-variant`.
+A choice with a description, as a path in the list of a Path field, is a Material 3 list item (`choice-item`, `widget-kit/options/choice-item/`): its name in Body Large over its whole description in Body Medium and `on-surface-variant`, 8px above and under it. That space sets the items apart, not a line. A path breaks anywhere rather than being cut. Such a list takes up to 40 % of the screen (`kip-choice-list`). A short list whose choices need a word of explanation, as the sources and the units, is a `choice-select`: closed, the field shows the name alone, and what must stay in sight is its hint. In a menu, the same item, with the class `kip-choice-menu` on the `mat-menu` and `chosen` on the one in use, as the filter of a Path field. A menu item without a description stays one line; a mark on it is trailing text in `on-surface-variant`.
 
 ## Sections and columns
 

@@ -18,7 +18,8 @@ import {
   transformDualAxisMetricValue
 } from './electrical-history-chart.contract';
 import { ThemeService, ITheme } from '../../../core/theme/theme.service';
-import { formatNumber } from '../../../widget-kit/text/number-format.util';
+import { formatNumber, withSymbol } from '../../../widget-kit/text/number-format.util';
+import { unitOf } from '../../../core/data/unit-list';
 import { UnitsService } from '../../../core/data/units.service';
 import { AuthenticationService } from '../../../core/session/authentication.service';
 import { historyPath } from '../../../core/contracts/kip-series-contract';
@@ -546,8 +547,7 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
   }
 
   private formatAxisTick(value: number, unit: string): string {
-    const text = formatNumber(value, 6, { trim: true });
-    return unit === '%' ? `${text}%` : `${text} ${unit}`;
+    return withSymbol(formatNumber(value, 6, { trim: true }), unit);
   }
 
   private buildLegendLabels(chart: Chart): LegendItem[] {
@@ -588,21 +588,8 @@ export class WidgetHistoryChartDialogComponent implements OnInit, AfterViewInit,
    * @returns string label for axis
    */
   private getUnitsLabel(unit: string | null | undefined): string {
-    if (!unit) return '';
-    switch (unit) {
-      case 'percent':
-      case 'percentraw':
-        return '%';
-      case 'latitudeMin':
-        return 'latitude in minutes';
-      case 'latitudeSec':
-        return 'latitude in secondes';
-      case 'longitudeMin':
-        return 'longitude in minutes';
-      case 'longitudeSec':
-        return 'longitude in secondes';
-      default:
-        return unit;
-    }
+    // The formats of a position have no symbol: their name says what they are.
+    const isPosition = /^(latitude|longitude)/.test(unit ?? '');
+    return isPosition ? unitOf(unit)?.name ?? '' : this.units.getSymbol(unit);
   }
 }

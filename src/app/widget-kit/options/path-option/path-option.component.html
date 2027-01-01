@@ -1,8 +1,8 @@
 <mat-form-field class="path-field">
   <mat-label>
     Path
-    @if (hasFilter() && unitFilter(); as unit) {
-      · {{ nameOf(unit) }}
+    @if (hasFilter() && filterKind(); as kind) {
+      · {{ kind }}
     }
     @if (spec().pathRequired === false) {
       <span class="optional-label">(optional)</span>
@@ -10,19 +10,19 @@
   </mat-label>
   <input matInput type="text"
     [formField]="field().path" [matAutocomplete]="pathList" #pathTrigger="matAutocompleteTrigger" (input)="narrowed.set(true); picked.set(false)" />
-  <!-- The paths listed, narrowed to one unit: a menu before the field, the unit chosen in its label. The block holds
+  <!-- The paths listed, narrowed to one kind of data: a menu before the field, the kind chosen in its label. The block holds
     one element, so that the field puts it in its place. One list at a time: the click stays on the button, as on the
     field it would open the list of paths, and the menu closes that list when it opens. -->
   @if (hasFilter()) {
     <button mat-icon-button type="button" matIconPrefix class="filter-button" [class.active]="unitFilter()"
-      [matMenuTriggerFor]="filterMenu" [attr.aria-label]="filterLabel()" (click)="$event.stopPropagation()"
+      [matMenuTriggerFor]="filterMenu" [attr.aria-label]="filterKind() ? 'Filter paths: ' + filterKind() : 'Filter paths'" (click)="$event.stopPropagation()"
       (menuOpened)="pathTrigger.closePanel()">
       <mat-icon>filter_alt</mat-icon>
     </button>
   }
 
-  @if (spec().pathRequired === false) {
-    <mat-hint>Leave blank to disable this path.</mat-hint>
+  @if (hint(); as text) {
+    <mat-hint>{{ text }}</mat-hint>
   }
   @if (path().path) {
     <button mat-icon-button type="button" matIconSuffix aria-label="Clear" (click)="clear()">
@@ -34,48 +34,25 @@
   }
   <mat-autocomplete #pathList="matAutocomplete" class="kip-choice-list" (optionSelected)="narrowed.set(true); picked.set(true)">
     @for (option of matchingPaths(); track option.path) {
-      <mat-option [value]="option.path" class="choice">
-        <span class="choice-text">
-          <span class="choice-headline">{{ option.path }}</span>
-          @if (option.meta?.description; as description) {
-            <span class="choice-supporting">{{ description }}</span>
-          }
-        </span>
-      </mat-option>
+      <mat-option [value]="option.path"><choice-item [name]="option.path" [what]="option.meta?.description" /></mat-option>
     }
   </mat-autocomplete>
 </mat-form-field>
 
-<mat-menu #filterMenu="matMenu">
-  <button mat-menu-item role="menuitemradio" [attr.aria-checked]="!unitFilter()" (click)="filterBy(null)">
-    <mat-icon [class.hidden-check]="unitFilter()">check</mat-icon>All units
+<mat-menu #filterMenu="matMenu" class="kip-choice-menu">
+  <button mat-menu-item role="menuitemradio" [class.chosen]="!unitFilter()" [attr.aria-checked]="!unitFilter()" (click)="filterBy(null)">
+    <choice-item name="All" what="Every path of this boat" />
   </button>
-  @for (item of unitFilters; track item.unit) {
-    <button mat-menu-item role="menuitemradio" [attr.aria-checked]="unitFilter() === item" (click)="filterBy(item)">
-      <mat-icon [class.hidden-check]="unitFilter() !== item">check</mat-icon>
-      <span class="unit-choice">
-        {{ item.properties.quantity }}
-        @if (item !== unitless) {
-          <span class="unit-symbol">{{ item.properties.display }}</span>
-        }
-      </span>
+  @for (kind of kinds(); track kind.unit) {
+    <button mat-menu-item role="menuitemradio" [class.chosen]="unitFilter() === kind.unit" [attr.aria-checked]="unitFilter() === kind.unit" (click)="filterBy(kind.unit)">
+      <choice-item [name]="kind.name" [what]="kind.examples" />
     </button>
   }
 </mat-menu>
 
 <!-- What is read of the path: its group, inset under it. -->
 <options-grid class="settings" role="group" aria-label="Path settings">
-  <mat-form-field>
-    <mat-label>Source</mat-label>
-    <mat-select [formField]="field().source">
-      @for (source of sources(); track source) {
-        <mat-option [value]="source">{{ source }}</mat-option>
-      }
-    </mat-select>
-    @if (field().source().errors()[0]; as error) {
-      <mat-error>{{ error.message }}</mat-error>
-    }
-  </mat-form-field>
+  <choice-select label="Source" [field]="field().source" [groups]="source().groups" [hint]="source().hint" />
   @if (!spec().zonesOnlyPaths) {
     <mat-form-field>
       <mat-label>Sample Time</mat-label>

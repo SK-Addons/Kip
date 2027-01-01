@@ -52,9 +52,20 @@
 }
 
 // A list of choices with their descriptions, as the paths of a Path field (`class="kip-choice-list"` on the
-// mat-autocomplete): its items are two or three lines high, so it takes up to 40 % of the screen instead of Material's 256px.
-div.mat-mdc-autocomplete-panel.kip-choice-list {
+// mat-autocomplete) and those of a `choice-select`: its items are two or three lines high, so it takes up to 40 % of the screen instead of Material's 256px.
+div.mat-mdc-autocomplete-panel.kip-choice-list,
+div.mat-mdc-select-panel.kip-choice-list {
   max-height: max(256px, 40vh);
+}
+
+// A menu of choices with their descriptions, each a `choice-item`, as the filter of a Path field. The one chosen has the
+// colour of what is chosen.
+.mat-mdc-menu-panel.kip-choice-menu {
+  max-height: max(256px, 40vh);
+
+  .mat-mdc-menu-item.chosen {
+    background-color: var(--mat-sys-secondary-container);
+  }
 }
 
 // The menus of the Help page, outlined, one surface above Material's.

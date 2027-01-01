@@ -21,13 +21,10 @@
           Show as <span class="unit-symbol">{{ unitSymbol() }}</span>
           <mat-icon iconPositionEnd>arrow_drop_down</mat-icon>
         </button>
-        <mat-menu #unitMenu="matMenu">
-          @for (choice of unitChoices(); track choice.measure) {
-            <button mat-menu-item role="menuitemradio" [attr.aria-checked]="choice.measure === unit()" (click)="unitChange.emit(choice.measure)">
-              <span class="unit-choice" [class.chosen]="choice.measure === unit()">
-                <span>{{ choice.description }}</span>
-                <span class="unit-choice-symbol">{{ choice.symbol }}</span>
-              </span>
+        <mat-menu #unitMenu="matMenu" class="kip-choice-menu">
+          @for (choice of unitChoices(); track choice.value) {
+            <button mat-menu-item role="menuitemradio" [class.chosen]="choice.value === unit()" [attr.aria-checked]="choice.value === unit()" (click)="unitChange.emit(choice.value)">
+              <choice-item [name]="choice.name" [what]="choice.what" />
             </button>
           }
         </mat-menu>

@@ -29,7 +29,7 @@ export function injectReading(path: Signal<string | null>): Signal<Reading<unkno
   const unit = computed(() => {
     skUnit();
     const name = path();
-    return isNumber() && name !== null ? unitOf(name, units) : null;
+    return isNumber() && name !== null ? units.getConversionsForPath(name).base : null;
   });
   const reading = readingOf({
     latest, unit, ignoreZones: NEVER_IGNORED, toValue: value => typeof value === 'number' && unit() ? units.convertToUnit(unit()!, value) : value
@@ -52,13 +52,6 @@ export function injectFields(path: Signal<string | null>): Signal<IFact[]> {
     .map(([name, update]) => ({ name: capitalized(name), value: fieldText(update.data.value, `${path()}.${name}`, units) })));
 }
 
-/** The unit the user chose for a path. A coordinate, which Signal K sends in degrees, is written as a position. */
-function unitOf(path: string, units: UnitsService): string {
-  if (path.endsWith('.latitude')) return 'latitudeMin';
-  if (path.endsWith('.longitude')) return 'longitudeMin';
-  return units.getConversionsForPath(path).base;
-}
-
 /** The path has a value now: one Signal K timed out does not count. */
 function isPresent(update: IPathUpdate | null): boolean {
   return update !== null && !update.staleness.stale && update.data.value !== null && update.data.value !== undefined;
@@ -66,7 +59,7 @@ function isPresent(update: IPathUpdate | null): boolean {
 
 function fieldText(value: unknown, path: string, units: UnitsService): string {
   if (typeof value !== 'number') return valueText(value);
-  const unit = unitOf(path, units);
+  const unit = units.getConversionsForPath(path).base;
   const symbol = units.getSymbol(unit);
   const text = valueText(units.convertToUnit(unit, value) ?? value);
   return symbol ? `${text}${symbol === '°' ? '' : ' '}${symbol}` : text;

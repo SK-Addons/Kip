@@ -74,6 +74,19 @@ describe('upgradeConfig', () => {
     expect(widgets.map(w => w['props']['widgetProperties']['config'])).toEqual([{ series: 'both' }, { series: 'value' }]);
   });
 
+  it('gives a latitude or a longitude in the degrees of an angle those of a position, and leaves the other units', () => {
+    const latitude = 'self.navigation.racing.startLinePort.latitude';
+    const pathOf = (path: string, convertUnitTo?: string) => ({ paths: { numericPath: { path, source: 'default', ...(convertUnitTo !== undefined && { convertUnitTo }) } } });
+    const unitsOf = (...configs: Record<string, unknown>[]) => upgraded(version11(configs.map((config, i) => widget(`w-${i}`, { w: 1, h: 1 }, config)))).widgets
+      .map(w => w['props']['widgetProperties']['config'] as { convertUnitTo?: string; paths?: { numericPath: { convertUnitTo?: string } } })
+      .map(config => config.paths ? config.paths.numericPath.convertUnitTo : config.convertUnitTo);
+
+    expect(unitsOf(pathOf(latitude, 'deg'), pathOf('self.navigation.position.longitude', 'rad'), { datachartPath: latitude, convertUnitTo: 'deg' })).toEqual(['pdeg', 'pdeg', 'pdeg']);
+    expect(unitsOf(pathOf(latitude, 'latitudeMin'), pathOf('self.navigation.headingTrue', 'deg'), pathOf('self.navigation.headingTrue'), { datachartPath: 'self.a.speed', convertUnitTo: 'knots' }))
+      .toEqual(['latitudeMin', 'deg', undefined, 'knots']);
+    expect(unitsOf(pathOf('self.entertainment.volume', ' '))).toEqual(['unitless']);
+  });
+
   it('leaves empty the corners of Windsteer whose wind speed was off', () => {
     const steer = (id: string, config: Record<string, unknown>) => {
       const saved = widget(id, { w: 1, h: 1 }, config);

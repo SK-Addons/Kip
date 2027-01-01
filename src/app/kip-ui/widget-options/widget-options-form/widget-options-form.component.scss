@@ -49,6 +49,18 @@ form,
   }
 }
 
+// The paths without data, in a line, and the way to them.
+.missing {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.missing-text {
+  @include text.section-text;
+  flex: 1;
+}
+
 // Restrict to own vessel: a switch at the start, what it does under its name, all in on-surface-variant: it serves
 // the paths, it is not one of the widget's options.
 .own-paths {

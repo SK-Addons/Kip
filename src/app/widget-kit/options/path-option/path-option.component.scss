@@ -1,11 +1,6 @@
-@use '../../../../styles/interface/lists';
-
 :host {
   display: block;
 }
-
-// A path of the list: Material 3's list item, the path over its whole description.
-@include lists.choice-list;
 
 .path-field {
   width: 100%;
@@ -16,11 +11,6 @@
   color: var(--mat-sys-primary);
 }
 
-// The check of the unit chosen; the others keep its place, so the names line up.
-.hidden-check {
-  visibility: hidden;
-}
-
 // Source and Sample Time: the path's own settings, a group inset 32px under it, in the columns of the dialog, against
 // its right edge: alone, Source takes the last column.
 .settings {
@@ -29,13 +19,4 @@
   > :only-child {
     grid-column: -2 / -1;
   }
-}
-
-// A unit of the filter: a one-line menu item, its quantity, and its symbol as trailing text in on-surface-variant.
-.unit-choice {
-  @include lists.menu-item-with-trailing;
-}
-
-.unit-symbol {
-  @include lists.menu-trailing-text;
 }
