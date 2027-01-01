@@ -82,3 +82,11 @@ body:
         4. See error
     validations:
       required: true
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Optional, but they help a lot. Drop a screenshot of the problem here. If a value is wrong or missing, add one of its path in Settings -> Data Inspector.
+    validations:
+      required: false
