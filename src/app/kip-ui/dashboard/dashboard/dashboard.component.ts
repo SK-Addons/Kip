@@ -1,6 +1,5 @@
 import { AfterViewInit, Component, DestroyRef, ElementRef, inject, OnDestroy, viewChild, effect, untracked, signal, computed } from '@angular/core';
 import { GestureDirective, GesturePoint, TOUCH_DOUBLE_TAP_MS } from '../../../core/input/gesture.directive';
-import { KipResizeObserverDirective } from '../../../core/utils/kip-resize-observer.directive';
 import { GridstackComponent, NgGridStackNode, NgGridStackWidget, NgGridStackOptions, elementCB, GridItemCompHTMLElement, nodesCB } from 'gridstack/dist/angular';
 import { GridItemHTMLElement, GridStack, GridStackNode, GridStackOptions } from 'gridstack';
 import { Dashboard, DashboardService, type TGroupPlace } from '../../../core/dashboard/dashboard.service';
@@ -29,24 +28,22 @@ import { adoptWidgetView, findGridItem, findGroups, findNearestFreePlace, findNe
 import { signalDragHold } from '../../../core/input/drag-hold.directive';
 import { InputInUseService } from '../../../core/input/input-in-use.service';
 import { tapSeen } from '../../../core/input/tap-feedback.util';
-import { EditKeysDirective, type IArrowStep } from './edit-keys.directive';
+import { EditKeysDirective, type IArrowStep, type IItemInUseChange } from './edit-keys.directive';
 import { hideHandlesAround, isTooSmallForHandles, showHandlesAround } from './handles-out.util';
 import { PluginConfigClientService } from '../../../core/plugin/plugin-config-client.service';
 import { DataService } from '../../../core/data/data.service';
 
 /** Marks the group under a moved widget when it has no room for it, see `_grid-edit.scss`. */
 const FULL_GROUP_CLASS = 'kip-group-full';
-/** Marks the widget or group that was pressed last: on a touch screen, the only one that shows its controls. */
-const CHOSEN_CLASS = 'kip-chosen';
 /**
- * Marks it during a double tap: on a touch screen, its controls have just shown under the finger, and let the second
- * tap reach what is under them.
+ * Marks the widget or group in use during a double tap: on a touch screen, its controls have just shown under the
+ * finger, and let the second tap reach what is under them.
  */
-const JUST_CHOSEN_CLASS = 'kip-just-chosen';
+const JUST_IN_USE_CLASS = 'kip-just-in-use';
 
 @Component({
   selector: 'dashboard',
-  imports: [GridstackComponent, DashboardScrollerComponent, MatIconModule, MatButtonModule, GestureDirective, KipResizeObserverDirective, EditKeysDirective],
+  imports: [GridstackComponent, DashboardScrollerComponent, MatIconModule, MatButtonModule, GestureDirective, EditKeysDirective],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
   host: {
@@ -108,9 +105,17 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   });
   /** Groups without enough room for the widget being moved. */
   private _refusingGroups: GridStackNode[] = [];
-  /** The widget or group pressed last, see `choose()`. */
-  protected readonly chosenItem = signal<HTMLElement | null>(null);
-  private _justChosenTimer?: ReturnType<typeof setTimeout>;
+  private _justInUseTimer?: ReturnType<typeof setTimeout>;
+  /** The last time the controls were asked to be placed again: only that one places them. */
+  private _placing = 0;
+  /**
+   * The item in use changes size with the dashboard, as when a tablet is turned: its controls are placed again. Not the
+   * size of the dashboard: gridstack gives the widgets theirs later.
+   */
+  private readonly _itemSize = new ResizeObserver(() => {
+    const item = this._editKeys().inUse();
+    if (item && !this._drag.isDragging()) void this.placeControlsAgain(item);
+  });
 
   constructor() {
     // Before gridstack ends the move: it listens on the document. For a touch, it sends a mouseup too, only for
@@ -147,7 +152,6 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
             gridCmp.grid?.setStatic(!isEditMode);
             gridCmp.grid?.setAnimation(isEditMode);
           } catch { /* ignore if grid not ready */ }
-          if (!isEditMode) this.choose(null);
         }
       });
     });
@@ -264,28 +268,27 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
     this._drag.isDragging.set(true);
   }
 
-  /** A press chooses the widget or group under it. A press beside them chooses none. */
-  protected onPress(event: Event): void {
-    if (!this.dashboard.isEditMode()) return;
-    const item = (event.target as Element).closest<HTMLElement>('.grid-stack-item');
-    if (item !== this.chosenItem()) this.choose(item);
+  /**
+   * The controls follow the widget or group in use (`EditKeysDirective`). On a touch screen, only that one shows them.
+   * One too small to hold them shows them around it, with a mouse too.
+   */
+  protected showControls({ item, previous }: IItemInUseChange): void {
+    clearTimeout(this._justInUseTimer);
+    if (previous) {
+      previous.classList.remove(JUST_IN_USE_CLASS);
+      hideHandlesAround(previous);
+      this._itemSize.unobserve(previous);
+    }
+    if (!item) return;
+    this.placeControls(item);
+    this._itemSize.observe(item);
   }
 
-  /**
-   * Chooses one widget or group, or none. On a touch screen, only the chosen one shows its controls. A widget too
-   * small to hold them shows them around it, with a mouse too.
-   */
-  protected choose(item: HTMLElement | null): void {
-    const previous = this.chosenItem();
-    if (previous) {
-      previous.classList.remove(CHOSEN_CLASS, JUST_CHOSEN_CLASS);
-      hideHandlesAround(previous);
-    }
-    clearTimeout(this._justChosenTimer);
-    this.chosenItem.set(item);
-    if (!item) return;
-    item.classList.add(CHOSEN_CLASS, JUST_CHOSEN_CLASS);
-    this._justChosenTimer = setTimeout(() => item.classList.remove(JUST_CHOSEN_CLASS), TOUCH_DOUBLE_TAP_MS);
+  private placeControls(item: HTMLElement): void {
+    hideHandlesAround(item);
+    clearTimeout(this._justInUseTimer);
+    item.classList.add(JUST_IN_USE_CLASS);
+    this._justInUseTimer = setTimeout(() => item.classList.remove(JUST_IN_USE_CLASS), TOUCH_DOUBLE_TAP_MS);
     const grid = this._gridstack().grid;
     if (grid && isTooSmallForHandles(item)) showHandlesAround(item, grid.el);
   }
@@ -347,25 +350,27 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
 
   protected onDragStop({ el }: elementCB): void {
     this.onInteractionStop();
-    void this.chooseAgain(el);
+    void this.keepInUse(el);
   }
 
   protected onResizeStop({ el }: elementCB): void {
     this.getGroup(el)?.stopResize();
     this.onInteractionStop();
-    void this.chooseAgain(el);
+    void this.keepInUse(el);
   }
 
-  /**
-   * A moved or resized item stays chosen. Once it has its final place and size, a small one shows its controls around
-   * it again, or inside it when it now has room.
-   */
-  private async chooseAgain(item: HTMLElement): Promise<void> {
-    if (item !== this.chosenItem()) return;
-    await Promise.allSettled(item.getAnimations().map(animation => animation.finished));
-    if (item !== this.chosenItem()) return;
-    this.choose(item);
+  /** A moved or resized item stays in use, with the focus. */
+  private async keepInUse(item: GridItemHTMLElement): Promise<void> {
+    if (item !== this._editKeys().inUse()) return;
+    await this.placeControlsAgain(item);
     this._editKeys().giveBackFocus(item);
+  }
+
+  /** Once the item in use has its final place and size: a small one shows its controls around it, or inside it when it now has room. */
+  private async placeControlsAgain(item: HTMLElement): Promise<void> {
+    const placing = ++this._placing;
+    await Promise.allSettled(item.getAnimations().map(animation => animation.finished));
+    if (placing === this._placing && item === this._editKeys().inUse()) this.placeControls(item);
   }
 
   private getWidget(item: GridItemHTMLElement): unknown {
@@ -406,7 +411,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
       if (size) grid.update(item, size);
       group?.stopResize();
     }
-    void this.chooseAgain(item);
+    void this.keepInUse(item);
   }
 
   protected onInteractionStop(): void {
@@ -423,8 +428,8 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   protected onPointerRelease(): void {
     if (!this._drag.isDragging()) return;
     this.onInteractionStop();
-    const chosen = this.chosenItem();
-    if (chosen) void this.chooseAgain(chosen);
+    const item = this._editKeys().inUse();
+    if (item) void this.keepInUse(item);
   }
 
   /** Also called for the widgets of a group: gridstack sends all events to the dashboard's grid. */
@@ -743,6 +748,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
   private deleteWidget(item: GridItemHTMLElement): void {
     // The menu has given the focus back to the widget: it would go with it.
     const heir = item === document.activeElement ? this._editKeys().heirOf(item) : undefined;
+    this._editKeys().forget(item);
     this.getGridOf(item)?.removeWidget(item);
     this._editKeys().focus(heir);
   }
@@ -764,6 +770,7 @@ export class DashboardComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this._drag.isDragging.set(false); // gridstack sends no dragstop when the page is left during a move
-    clearTimeout(this._justChosenTimer);
+    clearTimeout(this._justInUseTimer);
+    this._itemSize.disconnect();
   }
 }

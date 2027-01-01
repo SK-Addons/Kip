@@ -122,7 +122,7 @@ describe('EditKeysDirective', () => {
   });
 
   describe('shows the one in use, alone', () => {
-    const shown = () => Array.from(grid.querySelectorAll('.kip-edit-current')).map(({ id }) => id);
+    const shown = () => Array.from(grid.querySelectorAll('.kip-in-use')).map(({ id }) => id);
     const pressOn = (target: Element, pointerType: string) =>
       target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType }));
 
@@ -169,6 +169,39 @@ describe('EditKeysDirective', () => {
       (fixture.nativeElement.querySelector('#save') as HTMLElement).focus();
       keys.giveBackFocus(items[0]);
       expect(focused()).toBe('save');
+    });
+
+    it('says each change once, with the one before', () => {
+      const changes: unknown[] = [];
+      keys.inUseChange.subscribe(({ item, previous }) => changes.push([previous?.id, item?.id]));
+      edit();
+      pressOn(items[1], 'mouse');
+      pressOn(items[1], 'mouse');
+      press('Tab');
+      pressOn(grid, 'mouse');
+      expect(changes).toEqual([[undefined, 'group'], ['group', 'right'], ['right', 'bottom'], ['bottom', undefined]]);
+    });
+
+    it('hides the controls of the others only once it is pressed', () => {
+      const pressed = () => {
+        TestBed.tick();
+        return grid.classList.contains('kip-item-pressed');
+      };
+      edit();
+      expect(pressed()).toBe(false);
+      pressOn(items[2], 'mouse');
+      expect(pressed()).toBe(true);
+      press('Tab');
+      expect(pressed()).toBe(false);
+    });
+
+    it('none once it is deleted, alone or with the group that holds it', () => {
+      edit();
+      pressOn(items[2].querySelector('#first')!, 'touch');
+      keys.forget(items[1]);
+      expect(shown()).toEqual(['first']);
+      keys.forget(items[2]);
+      expect(shown()).toEqual([]);
     });
 
     it('none after a press beside them, nor once the edit ends', () => {
