@@ -1,4 +1,4 @@
-// Corner readouts of the steering dials (Wind Steer, Racesteer), in an HTML layer over the tile.
+// Corner readouts of Racesteer, in an HTML layer over the tile. Elsewhere: <corner-readout>.
 // The component sets each corner's font size (the value's size) so the readout fills the room
 // left in its corner by the dial; the label and the unit symbol (.kip-unit) are sized from it.
 // Sizes match CORNER_HEIGHT_EM and cornerWidthEm() in corner-readout.ts. Colours stay in each widget.

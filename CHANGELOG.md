@@ -55,6 +55,8 @@
 * AIS Radar widget: the details of a target show its speed in knots. Before, they showed metres per second under the name of knots.
 * Engine widget: a number past the end of the scale set in Signal K, or of the maximum RPM, stops at that end, like the needle or bar. On a dial with KIP's own scale, the number stays the true one.
 * Windsteer and Racesteer widgets: when data is stale, its marker or number leaves the dial, so an old direction is never shown among live ones. The readouts around the dial keep their last value, faded and hard to read on purpose.
+* Windsteer widget: choose what each corner shows, and in which unit, in the new Corner Readouts tab of its options: apparent or true wind speed, boat speed, speed over ground, VMG, depth, or nothing. The values take the color of their zone, unless Ignore Zones configuration is on for that corner. Size (Small, Medium or Large) sets all four, and their labels no longer change size with the values. The compass no longer fades behind the heading.
+* A value in a Nominal zone keeps the color of its widget, as in a Normal one, on every widget.
 * Windsteer and Racesteer widgets: data that an option hides no longer keeps the widget from showing "No data" when all it shows is stale.
 * Racer Start Line widget: a stale distance, time or line bias keeps its last value, faded; OCS shows only with a live distance. The line's length and name stay: the plugin sends them only when they change.
 * Racer Start Timer widget: with Enforce Data Timeouts on in Signal K, the countdown keeps its beeps, its start time and its keys after the first minute, and the time to start stays shown while the timer is stopped. A countdown that stops coming while it runs fades, without beeps.

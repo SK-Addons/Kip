@@ -1,7 +1,6 @@
-@use '../../../widget-kit/gauges/corner-readout';
 @use '../../../widget-kit/gauges/steering-dial';
 
-// Unit symbols follow the dial's own colours: white values, and one colour per corner (below).
+// Unit symbols follow the dial's own colours: white values.
 :host {
   --kip-unit-color: var(--kip-contrast-dim-color);
   display: block;
@@ -51,36 +50,12 @@ svg {
   paint-order: stroke;
 }
 
-// ---- Corner readouts (HTML layer over the tile; layout in _corner-readout.scss) ----
+// ---- Corner readouts (HTML layer over the tile) ----
 
 .corners {
   position: absolute;
   inset: 0;
   pointer-events: none;
-}
-
-.aws {
-  --kip-unit-color: var(--kip-orange-dim-color);
-  .c-value { color: var(--kip-orange-color); }
-  .c-label { color: var(--kip-orange-dim-color); }
-}
-
-.tws {
-  --kip-unit-color: var(--kip-yellow-dim-color);
-  .c-value { color: var(--kip-yellow-color); }
-  .c-label { color: var(--kip-yellow-dim-color); }
-}
-
-.depth {
-  --kip-unit-color: var(--kip-blue-dim-color);
-  .c-value { color: var(--kip-blue-color); }
-  .c-label { color: var(--kip-blue-dim-color); }
-}
-
-.speed {
-  --kip-unit-color: var(--kip-contrast-dim-color);
-  .c-value { color: var(--kip-contrast-color); }
-  .c-label { color: var(--kip-contrast-dim-color); }
 }
 
 .course-over-ground {

@@ -17,7 +17,6 @@ const THEME = {
   contrast: '#ffffff',
   contrastDim: '#cccccc',
   contrastDimmer: '#999999',
-  zoneNominal: '#00ff00',
   zoneWarn: '#ffff00',
   zoneAlarm: '#ff0000',
   zoneAlert: '#ff00ff',

@@ -35,7 +35,6 @@ export const THEME_COLORS = {
   yellowDimmer: '--kip-yellow-dimmer-color',
   port: '--kip-port-color',
   starboard: '--kip-starboard-color',
-  zoneNominal: '--kip-zone-nominal-color',
   zoneAlert: '--kip-zone-alert-color',
   zoneWarn: '--kip-zone-warn-color',
   zoneAlarm: '--kip-zone-alarm-color',

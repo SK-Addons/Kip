@@ -77,7 +77,10 @@ export interface ColorOption<C extends object = object> extends FieldOption<C, s
   kind: 'color';
 }
 
-/** The display unit of the widget's values. */
+/**
+ * The display unit of the widget's values. Or the one of a path (`paths.depthPath.convertUnitTo`), for a widget that shows it
+ * beside what the path is used for: the path then leaves Units, and its card is in Data only while one of its units is shown.
+ */
 export interface UnitOption<C extends object = object> extends FieldOption<C, string>, ColumnOption {
   kind: 'unit';
   /** Only the units of this group, such as `Length`. */
@@ -187,6 +190,8 @@ interface GroupFields<C extends object> {
   hint?: string;
   /** Without its outline: its title on the tab, its content set 16px in, as Material 3 sets a list under its header. For a tab of cards. */
   flat?: boolean;
+  /** Half the width of the tab, beside the next section like it, its options one under the other. The whole width on a phone. */
+  half?: boolean;
   /** The section, its checkbox included, can be changed only while this holds. Its values are kept meanwhile. */
   enabledWhen?(config: C): boolean;
   /** Why the section cannot be changed, shown in it while `enabledWhen` does not hold. */
@@ -281,7 +286,8 @@ export interface OptionTab<C extends object = object> {
 }
 
 /**
- * What the user can set on a widget, in the order of the dialog. The widget says what can be set; KIP builds the dialog
+ * What the user can set on a widget, in the order of the dialog. An option can be in several sections, the same but for its
+ * `shownWhen`: each one shows it when its own holds. These sections and their tab then have no condition nor checkbox. The widget says what can be set; KIP builds the dialog
  * and decides how it looks. The paths are not listed: every path of its `PATHS` that the user sets has its place.
  * Nor are the standard options (`STANDARD_KEYS`): KIP gives them from the keys of `DEFAULT_CONFIG`.
  *

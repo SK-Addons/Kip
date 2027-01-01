@@ -4,9 +4,9 @@ import { angleTurn, interpolateAngle, normalizeAngle } from '../../../core/utils
 import { stopTween, tweenTo, tweenValue } from '../../../widget-kit/gauges/tween.util';
 import { ringArc } from '../../../widget-kit/gauges/dial-geometry';
 import { TurningElement } from '../../../widget-kit/gauges/turning-element';
-import { CORNER_HEIGHT_EM, cornerWidthEm, digitMask, largestFit } from '../../../widget-kit/gauges/corner-readout';
-import { NO_READING, readingText, type Reading } from '../../../widget-kit/runtime/widget-reading';
-import { StaleReadingDirective } from '../../../widget-kit/stale/stale-reading.directive';
+import { CORNER_HEIGHT_EM, cornerReferenceEm, largestFit, type CornerSize } from '../../../widget-kit/gauges/corner-readout';
+import { type CornerPlace, CornerReadoutComponent } from '../../../widget-kit/gauges/corner-readout/corner-readout.component';
+import { readingText, type Reading } from '../../../widget-kit/runtime/widget-reading';
 
 /** Wind sector edges and middle, in degrees. */
 interface ISectorAngles { min: number; mid: number; max: number; }
@@ -14,14 +14,20 @@ interface ISectorAngles { min: number; mid: number; max: number; }
 /** Tween name of the laylines and sectors. */
 const TWEEN = 'windsteer';
 
-/** Corner readout font sizes (px) by corner. */
-interface ICornerSizes { aws: number; tws: number; depth: number; speed: number; }
+/** What a corner of the tile shows, and the name of the colour of its label. */
+export interface WindsteerCorner {
+  place: CornerPlace;
+  label: string;
+  color: string;
+  reading: Reading<number>;
+  ignoreZones: boolean;
+}
 
 @Component({
   selector: 'svg-windsteer',
   templateUrl: './svg-windsteer.component.svg',
   styleUrl: './svg-windsteer.component.scss',
-  imports: [StaleReadingDirective],
+  imports: [CornerReadoutComponent],
 })
 export class SvgWindsteerComponent implements OnDestroy {
   protected readonly rotatingDial = viewChild.required<ElementRef<SVGGElement>>('rotatingDial');
@@ -53,17 +59,9 @@ export class SvgWindsteerComponent implements OnDestroy {
   protected readonly twaEnabled = input.required<boolean>();
   /** Null without live data: its indicator and the laylines are then hidden. */
   protected readonly appWindAngle = input.required<number | null>();
-  // Corner readouts: each shows when enabled and once its path sent a value.
-  protected readonly appWindSpeed = input.required<Reading<number>>();
-  protected readonly awsEnabled = input.required<boolean>();
-  protected readonly trueWindSpeed = input.required<Reading<number>>();
-  protected readonly twsEnabled = input.required<boolean>();
-  protected readonly depth = input<Reading<number>>(NO_READING);
-  protected readonly depthEnabled = input<boolean>(false);
-  /** Boat speed (STW or SOG). */
-  protected readonly speed = input<Reading<number>>(NO_READING);
-  protected readonly speedLabel = input<string>('STW');
-  protected readonly speedEnabled = input<boolean>(false);
+  /** The corners to show; one that is not in the list is empty. */
+  protected readonly corners = input.required<readonly WindsteerCorner[]>();
+  protected readonly cornerSize = input.required<CornerSize>();
   protected readonly laylineAngle = input<number | undefined>(undefined);
   protected readonly closeHauledLineEnabled = input.required<boolean>();
   protected readonly windSectorEnabled = input.required<boolean>();
@@ -82,28 +80,25 @@ export class SvgWindsteerComponent implements OnDestroy {
   /** Gap between the corner readouts and the tile edge, the dial and each other: the standard tile padding. */
   protected readonly cornerPad = signal(widgetCardPadding());
 
-  // Corner values with every digit as 8: the sizing below reads these, so it only reruns when a
-  // value's digit pattern changes, not on every value.
-  private readonly awsMask = computed(() => digitMask(this.appWindSpeed().value, 1));
-  private readonly twsMask = computed(() => digitMask(this.trueWindSpeed().value, 1));
-  private readonly depthMask = computed(() => digitMask(this.depth().value, 1));
-  private readonly speedMask = computed(() => digitMask(this.speed().value, 1));
-
   /**
-   * Corner readout sizes: each as large as fits in its corner of the tile, without reaching the
-   * dial (which keeps its size) or the middle of the tile (so readouts never overlap). Widths are
-   * measured on the text with every digit as 8, so sizes don't jump as values change.
+   * Font size (px) of the largest usual value that fits in a corner of the tile, `cornerPad` clear of the tile's edges, of
+   * the dial (which keeps its size) and of the tile's middle lines (so readouts never overlap). It follows the tile only, not
+   * the values. All corners have the same room, so the top-left one is computed.
    */
-  protected readonly cornerSizes = computed<ICornerSizes>(() => {
+  protected readonly cornerRoom = computed(() => {
     const { width, height } = this.tileSize();
-    const pad = this.cornerPad();
-    const fit = (label: string, mask: string, unit: string) => this.fitCorner(width, height, pad, cornerWidthEm(label, mask, unit));
-    return {
-      aws: fit('AWS', this.awsMask(), this.appWindSpeed().unit),
-      tws: fit('TWS', this.twsMask(), this.trueWindSpeed().unit),
-      depth: fit('DPT', this.depthMask(), this.depth().unit),
-      speed: fit(this.speedLabel(), this.speedMask(), this.speed().unit),
-    };
+    if (!width || !height) return 0;
+    const pad = this.cornerPad(), widthEm = cornerReferenceEm();
+    const cx = width / 2, cy = height / 2;
+    // The dial sits `pad` in from the tile edges too, so its radius plus `pad` is half the tile.
+    const r = Math.min(width, height) / 2;
+    return largestFit(height, size => {
+      const x2 = pad + widthEm * size, y2 = pad + CORNER_HEIGHT_EM * size;
+      if (x2 > cx - pad / 2 || y2 > cy - pad / 2) return false;
+      // Nearest point of the box to the dial centre must be outside the dial.
+      const nx = Math.min(Math.max(cx, pad), x2), ny = Math.min(Math.max(cy, pad), y2);
+      return Math.hypot(cx - nx, cy - ny) >= r;
+    });
   });
 
   protected readonly headingValue = computed(() => {
@@ -340,25 +335,6 @@ export class SvgWindsteerComponent implements OnDestroy {
       this.sectorShown = state;
       port.setAttribute('d', this.computeSectorPath(state, true));
       stbd.setAttribute('d', this.computeSectorPath(state, false));
-    });
-  }
-
-  /**
-   * Largest font size (px) for a corner readout `widthEm` value-ems wide: its box, set `pad` in from
-   * the corner, must stay `pad` clear of the dial circle and of the tile's middle lines. All corners
-   * have the same room, so the top-left one is computed.
-   */
-  private fitCorner(width: number, height: number, pad: number, widthEm: number): number {
-    if (!width || !height) return 0;
-    const cx = width / 2, cy = height / 2;
-    // The dial sits `pad` in from the tile edges too, so its radius plus `pad` is half the tile.
-    const r = Math.min(width, height) / 2;
-    return largestFit(height, size => {
-      const x2 = pad + widthEm * size, y2 = pad + CORNER_HEIGHT_EM * size;
-      if (x2 > cx - pad / 2 || y2 > cy - pad / 2) return false;
-      // Nearest point of the box to the dial centre must be outside the dial.
-      const nx = Math.min(Math.max(cx, pad), x2), ny = Math.min(Math.max(cy, pad), y2);
-      return Math.hypot(cx - nx, cy - ny) >= r;
     });
   }
 

@@ -42,7 +42,7 @@ Paths are from `src/app/widget-kit/`, here and in the rest of the page, unless t
 | Another dial | `gauges/_dial-surface.scss` and `gauges/dial-geometry.ts`; the ring and face alone, `gauges/_dial-rim.scss` |
 | A card or marker that turns about the centre of a dial | `TurningElement` in `gauges/turning-element.ts` (Windsteer) |
 | A scale on an arc: band, ticks, numerals and needle | `gauges/arc-scale.ts` and `gauges/_arc-scale.scss` |
-| Readouts in the corners of a dial | `gauges/_corner-readout.scss` and `gauges/corner-readout.ts` |
+| A reading in a corner of the tile, around a dial | `<corner-readout>`, with a `reading()` and the room that the dial leaves, from `largestFit()` and `cornerReferenceEm()` in `gauges/corner-readout.ts` (Windsteer). Racesteer has its own layout of them, on `gauges/_corner-readout.scss` |
 | A line of small readings with a dot between them (`12.3 A · 160 W`) | `<widget-details>` |
 | Rows or cards of devices | `devices/_electrical-modern.scss`, with the readings of `deviceReadings()`. On `.elec`, set `--items` (how many rows or cards) and `--value-color` (the widget's colour) |
 | A panel of controls, its buttons | `controls/_control-panel.scss`, `controls/_panel-button.scss`; `controlColors()` in `controls/control-colors.ts` for the colours of a control, on and off |
@@ -74,7 +74,7 @@ A widget follows the rules of the app: [app-styling.md](app-styling.md#hover-pre
 - The user picks one widget colour. It has three tones: the full colour for the value, `dim` for titles and secondary text, `dimmer` for backgrounds and fills.
 - In SCSS, the same tones are `--kip-<name>-color`, `--kip-<name>-dim-color` and `--kip-<name>-dimmer-color`. `contrast` is the neutral one: white in the dark theme, black in the light one, red in the red night mode. In code, `paletteColorVar(color, shade)` gives the variable for a colour name, with `'full'` (the default), `'dim'` or `'dimmer'`; `getColors(color, theme)` gives the values, as `{ color, dim, dimmer }`, for a canvas.
 - A row or card in the colour of its zone, with a bar, a tint or a blink: the `kip-state-…` classes (`src/styles/data-state/_zones.scss`), nothing to import.
-- Zone states: `<widget-value>` and the gauges take the colour from their `reading()`. In a drawing of the widget's own, `zoneColorVar(reading().state)`. Zones colour the value; titles and unit symbols keep the widget colour.
+- Zone states: `<widget-value>` and the gauges take the colour from their `reading()`. In a drawing of the widget's own, `zoneColorVar(reading().state)`. Zones colour the value; titles and unit symbols keep the widget colour. Normal and nominal have no colour: the value keeps the one of the widget.
 - Port and starboard: `--kip-port-color` and `--kip-starboard-color`, never the colour of an alarm.
 - Tile background: `--kip-widget-card-background-color`. Group background: `--kip-group-background-color`. Unfilled part of a bar or ring: `--kip-widget-track-color`.
 

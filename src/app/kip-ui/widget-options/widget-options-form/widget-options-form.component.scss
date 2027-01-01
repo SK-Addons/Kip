@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../styles/interface/breakpoints';
 @use '../../../../styles/interface/text';
 
 :host {
@@ -32,11 +33,28 @@ form,
   padding: 16px var(--kip-shell-padding) 24px;
 }
 
+// Two columns for the sections of half the width, side by side; the others take both. One column on a phone.
+.display {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  > :not(.half) {
+    grid-column: 1 / -1;
+  }
+}
+
+@include breakpoints.phone {
+  .display {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 // Restrict to own vessel: a switch at the start, what it does under its name, all in on-surface-variant: it serves
 // the paths, it is not one of the widget's options.
 .own-paths {
   @include mat.slide-toggle-overrides((label-text-color: var(--mat-sys-on-surface-variant)));
   align-self: flex-start;
+  justify-self: start;
 }
 
 .own-paths-detail {

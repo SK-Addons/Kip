@@ -70,14 +70,6 @@
        y2="439.35551"
        gradientUnits="userSpaceOnUse"
        gradientTransform="translate(0,49.000266)" />
-    <!-- Soft-edged hole behind the heading readout (see layerHeading) -->
-    <filter id="ws-heading-mask-blur" x="-20%" y="-40%" width="140%" height="180%">
-      <feGaussianBlur stdDeviation="10" />
-    </filter>
-    <mask id="ws-heading-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
-      <rect width="1000" height="1000" fill="white" />
-      <rect x="365" y="52" width="270" height="122" rx="40" fill="black" filter="url(#ws-heading-mask-blur)" />
-    </mask>
   </defs>
   <g id="layerCompass">
     <g id="fixedDial">
@@ -104,8 +96,6 @@
          d="m -499.13846,208.89453 a 267.09439,554.67401 0 0 1 179.70925,558.92208"
          transform="scale(-1,1)" />
     </g>
-    <!-- Not rotated, so its mask stays put: the compass card fades out behind the heading -->
-    <g [attr.mask]="compassHeading() !== null ? 'url(#ws-heading-mask)' : null">
     <g #rotatingDial>
       <g id="barsAndText"
         class="contrast-stroke"
@@ -572,7 +562,6 @@
           style="fill:url(#linearGradient14);stroke:none;stroke-width:1.18648"
           d="m 563.93337,480.60403 -64.4901,-94.9673 -63.37665,95.71396 58.48691,-30.71299 0.77713,133.08346 c 0.0992,16.99331 2.52916,30.65913 5.44822,30.64209 2.91911,-0.0171 5.18926,-13.71032 5.09001,-30.70362 l -0.77782,-133.20444 z" />
       </g>
-    </g>
   </g>
   <g id="layerCurrent"
      [style.display]="driftVisible() ? 'inline' : 'none'">
@@ -652,31 +641,10 @@
   </g>
 </svg>
 
-<!-- Corner readouts: pinned to the tile's corners (not the dial's), each as large as fits in its
-     corner without touching the dial or the other readouts. Top: wind speeds. Bottom: boat speed and depth. -->
-<div class="corners" [style.--corner-pad.px]="cornerPad()">
-  @if (awsEnabled() && appWindSpeed().value !== null) {
-    <div class="corner top left aws" [kipStale]="appWindSpeed()" [style.font-size.px]="cornerSizes().aws">
-      <span class="c-label">AWS</span>
-      <span class="c-reading"><span class="c-value">{{ text(appWindSpeed().value, 1) }}</span><span class="kip-unit">{{ appWindSpeed().unit }}</span></span>
-    </div>
-  }
-  @if (twsEnabled() && trueWindSpeed().value !== null) {
-    <div class="corner top right tws" [kipStale]="trueWindSpeed()" [style.font-size.px]="cornerSizes().tws">
-      <span class="c-label">TWS</span>
-      <span class="c-reading"><span class="c-value">{{ text(trueWindSpeed().value, 1) }}</span><span class="kip-unit">{{ trueWindSpeed().unit }}</span></span>
-    </div>
-  }
-  @if (speedEnabled() && speed().value !== null) {
-    <div class="corner bottom left speed" [kipStale]="speed()" [style.font-size.px]="cornerSizes().speed">
-      <span class="c-label">{{ speedLabel() }}</span>
-      <span class="c-reading"><span class="c-value">{{ text(speed().value, 1) }}</span><span class="kip-unit">{{ speed().unit }}</span></span>
-    </div>
-  }
-  @if (depthEnabled() && depth().value !== null) {
-    <div class="corner bottom right depth" [kipStale]="depth()" [style.font-size.px]="cornerSizes().depth">
-      <span class="c-label">DPT</span>
-      <span class="c-reading"><span class="c-value">{{ text(depth().value, 1) }}</span><span class="kip-unit">{{ depth().unit }}</span></span>
-    </div>
+<!-- Corner readouts: pinned to the tile's corners (not the dial's), without touching the dial or the other readouts. -->
+<div class="corners">
+  @for (shown of corners(); track shown.place) {
+    <corner-readout [corner]="shown.place" [label]="shown.label" [color]="shown.color" [reading]="shown.reading"
+      [ignoreZones]="shown.ignoreZones" [room]="cornerRoom()" [size]="cornerSize()" />
   }
 </div>

@@ -18,7 +18,6 @@ $kip-light-color: (
   grey: #595959, grey-dim: #595959d9, grey-dimmer: #59595929,
   port: #b70000,
   starboard: #008700,
-  zone-nominal: #0164fa,
   zone-alert: #927300,
   zone-warn: #c24e00,
   zone-alarm: #dd0000,
@@ -68,7 +67,6 @@ $greyDimmer: map.get($kip-light-color, grey-dimmer);
 
 $port: map.get($kip-light-color, port);
 $starboard: map.get($kip-light-color, starboard);
-$zone-nominal: map.get($kip-light-color, zone-nominal);
 $zone-alert: map.get($kip-light-color, zone-alert);
 $zone-warn: map.get($kip-light-color, zone-warn);
 $zone-alarm: map.get($kip-light-color, zone-alarm);

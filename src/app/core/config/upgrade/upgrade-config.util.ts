@@ -20,7 +20,8 @@ const SPLIT_SHELL_DEFAULTS: Partial<IAppConfig> = {
  * - 12 (KIP 4) -> 13: gridstack's widget format, `selector`/`input` become `component`/`props`, the
  *   controls of the Switch and Zones State panels hold their path, a widget's `displayName` and `showLabel`
  *   become `title` and `showTitle`, a gauge's `highlightsWidth` and `barStartPosition` become `zoneWidth` and
- *   `startPosition`, the Label's `noBgColor` turns into `showBgColor`, and the Data Chart's `showAverageData` into `series`
+ *   `startPosition`, the Label's `noBgColor` turns into `showBgColor`, the Data Chart's `showAverageData` into `series`,
+ *   and the wind speeds turned off in Windsteer (`awsEnable`, `twsEnable`) into empty corners
  * - the notification settings: `disableSound` becomes the mutes of what it silenced, but the emergencies always show and sound;
  *   what KIP 5 has no more goes (`convertNotifications()`)
  * - the name and the Remote Control of the device leave the user's configuration (`instanceName`,
@@ -155,6 +156,7 @@ function toVersion13(widgets: TLegacyWidget[]): NgGridStackWidget[] {
     renameKeys(config?.['gauge'], GAUGE_KEYS);
     showBackgroundOf(config);
     if (properties?.type === 'widget-data-chart') seriesOf(config);
+    if (properties?.type === 'widget-wind-steer') cornersOf(config);
     const children = converted.subGridOpts?.children;
     if (Array.isArray(children)) {
       converted.subGridOpts = { ...converted.subGridOpts, children: toVersion13(children as TLegacyWidget[]) };
@@ -223,4 +225,13 @@ function seriesOf(config: Record<string, unknown> | undefined): void {
   if (!config || !('showAverageData' in config)) return;
   config['series'] ??= config['showAverageData'] === false ? 'value' : 'both';
   delete config['showAverageData'];
+}
+
+/** Windsteer showed the wind speeds in its top corners, each with its switch: `corners` says what each one shows. */
+function cornersOf(config: Record<string, unknown> | undefined): void {
+  if (!config) return;
+  const off = Object.entries({ awsEnable: 'topLeft', twsEnable: 'topRight' }).filter(([key]) => config[key] === false);
+  if (off.length) config['corners'] ??= Object.fromEntries(off.map(([, corner]) => [corner, { readout: 'none' }]));
+  delete config['awsEnable'];
+  delete config['twsEnable'];
 }

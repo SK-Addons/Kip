@@ -74,6 +74,17 @@ describe('upgradeConfig', () => {
     expect(widgets.map(w => w['props']['widgetProperties']['config'])).toEqual([{ series: 'both' }, { series: 'value' }]);
   });
 
+  it('leaves empty the corners of Windsteer whose wind speed was off', () => {
+    const steer = (id: string, config: Record<string, unknown>) => {
+      const saved = widget(id, { w: 1, h: 1 }, config);
+      saved.input.widgetProperties.type = 'widget-wind-steer';
+      return saved;
+    };
+    const { widgets } = upgraded(version11([steer('on', { awsEnable: true, twsEnable: true }), steer('off', { awsEnable: true, twsEnable: false })]));
+
+    expect(widgets.map(w => w['props']['widgetProperties']['config'])).toEqual([{}, { corners: { topRight: { readout: 'none' } } }]);
+  });
+
   it('calls the width of a gauge\'s bands zoneWidth, and where its scale starts startPosition', () => {
     const gauge = { type: 'ngRadial', highlightsWidth: 8, barStartPosition: 'right' };
     const { widgets } = upgraded(version11([widget('gauge', { w: 1, h: 1 }, { gauge })]));

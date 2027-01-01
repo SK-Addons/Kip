@@ -48,7 +48,6 @@ describe('WidgetClinometerComponent', () => {
     fixture.componentRef.setInput('type', 'widget-heel-gauge');
     fixture.componentRef.setInput('theme', {
       contrast: '#fff',
-      zoneNominal: '#0f0',
       zoneWarn: '#ff0',
       zoneAlarm: '#f00',
       zoneAlert: '#f0f',

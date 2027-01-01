@@ -160,8 +160,6 @@ export const DemoDashboardsConfig: Dashboard[] = [
               "waypointEnable": true,
               "courseOverGroundEnable": true,
               "driftEnable": true,
-              "awsEnable": true,
-              "twsEnable": true,
               "twaEnable": true
             }
           }

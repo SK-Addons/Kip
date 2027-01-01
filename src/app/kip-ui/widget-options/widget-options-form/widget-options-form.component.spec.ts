@@ -381,7 +381,7 @@ describe('WidgetOptionsFormComponent', () => {
       await (await loader.getHarness(MatTabGroupHarness)).selectTab({ label: /Display/ });
       const titles = [...(fixture.nativeElement as HTMLElement).querySelectorAll('options-section h3')].map(title => title.textContent?.trim());
 
-      expect(titles).toEqual(['Wind Guides', 'Corner Readouts', 'Advanced', 'Units']);
+      expect(titles).toEqual(['Wind Guides', 'Advanced', 'Units']);
     });
 
     it('marks the section that holds an error', async () => {
@@ -496,6 +496,58 @@ describe('WidgetOptionsFormComponent', () => {
 
     const fields = await loader.getAllHarnesses(MatFormFieldHarness);
     expect(await Promise.all(fields.map(field => field.getTextHints()))).toEqual(kinds.map(kind => [`About ${kind}`]));
+  });
+
+  describe('unit of a path, beside what the path is used for', () => {
+    const unitIn = (readout: string) => (config: { left: string; right: string }, corner: 'left' | 'right') => config[corner] === readout;
+    const side = (corner: 'left' | 'right') => ({
+      kind: 'group', label: corner, half: true, options: [
+        { kind: 'select', key: corner, label: `Readout ${corner}`, choices: [{ value: 'none', label: 'None' }, { value: 'depth', label: 'Depth' }, { value: 'missing', label: 'Missing' }] },
+        { kind: 'unit', key: 'paths.depth.convertUnitTo', label: `Depth unit ${corner}`, group: 'Length', shownWhen: (config: { left: string; right: string }) => unitIn('depth')(config, corner) },
+        { kind: 'unit', key: 'paths.missing.convertUnitTo', label: `Missing unit ${corner}`, group: 'Speed', shownWhen: (config: { left: string; right: string }) => unitIn('missing')(config, corner) }
+      ]
+    } as const);
+    const missing = { path: 'self.performance.velocityMadeGood', source: 'default', sampleTime: 500, convertUnitTo: 'knots' };
+    const widget = {
+      DEFAULT_CONFIG: {
+        left: 'depth', right: 'none',
+        paths: { depth: { path: DEPTH, source: 'default', sampleTime: 500, convertUnitTo: 'm' }, missing, other: { path: DEPTH, source: 'default', sampleTime: 500, convertUnitTo: 'm' } }
+      },
+      PATHS: {
+        depth: { description: 'Depth', pathType: 'number' }, missing: { description: 'Not Published', pathType: 'number' }, other: { description: 'Other', pathType: 'number' }
+      },
+      OPTIONS: [side('left'), side('right')]
+    } as const;
+    const unitLabels = async () => (await Promise.all((await loader.getAllHarnesses(MatFormFieldHarness)).map(field => field.getLabel()))).filter(label => label?.includes('unit'));
+    const pick = async (label: string, text: string) => (await select(label)).clickOptions({ text });
+    const cards = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('.paths h3')].map(title => title.textContent?.trim());
+
+    it('shows it in each section that uses the path, the same for all, and leaves only the others in Units', async () => {
+      await open(widget as never);
+      expect(await unitLabels()).toEqual(['Depth unit left']);
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('path-unit')).toHaveLength(1);
+
+      await pick('Readout right', 'Depth');
+      expect(await unitLabels()).toEqual(['Depth unit left', 'Depth unit right']);
+      await pick('Depth unit right', 'Feet');
+      expect(await (await select('Depth unit left')).getValueText()).toBe('Feet');
+
+      expect(await save()).toMatchObject({ paths: { depth: { convertUnitTo: 'feet' }, other: { convertUnitTo: 'm' } } });
+    });
+
+    it('neither shows nor checks a path that nothing uses, and saves it as it was', async () => {
+      await open(widget as never);
+      await showData();
+      expect(cards()).toEqual(['Depth', 'Other']);
+      expect(await save()).toMatchObject({ paths: { missing } });
+    });
+
+    it('checks a path once it is used', async () => {
+      await open(widget as never);
+      await pick('Readout right', 'Missing');
+      expect(await cannotSave()).toBe(true);
+      expect(cards()).toEqual(['Depth', expect.stringContaining('Not Published'), 'Other']);
+    });
   });
 
   describe('colour', () => {

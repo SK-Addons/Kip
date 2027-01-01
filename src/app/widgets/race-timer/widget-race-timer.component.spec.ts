@@ -7,7 +7,7 @@ import type { ITheme } from '../../core/theme/theme.service';
 
 const themeMock = {
   contrast: '#fff', dim: '#ccc', dimmer: '#999', color: '#fff',
-  zoneNominal: '#0f0', zoneWarn: '#fa0', zoneAlarm: '#f00', zoneAlert: '#f0f'
+  zoneWarn: '#fa0', zoneAlarm: '#f00', zoneAlert: '#f0f'
 } as unknown as ITheme;
 
 // The 'race' timer is a shared singleton subject. ensureTimer() is invoked from the config effect

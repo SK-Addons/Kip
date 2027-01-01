@@ -42,13 +42,13 @@ export function getColors(color: string, theme: ITheme): { color: string; dim: s
 }
 
 /** The zone states that colour a value. */
-const COLORED_STATES: readonly TState[] = [States.Nominal, States.Alert, States.Warn, States.Alarm, States.Emergency];
+const COLORED_STATES: readonly TState[] = [States.Alert, States.Warn, States.Alarm, States.Emergency];
 
 /**
  * The CSS variable of a zone state's colour. Follows the theme by itself, without reading it in the component.
  *
  * @param state The Signal K state of the value.
- * @returns A CSS variable reference, or null for a state with no colour of its own (normal, none).
+ * @returns A CSS variable reference, or null for a state with no colour of its own (normal, nominal, none).
  * @example zoneColorVar(States.Alarm) // 'var(--kip-zone-alarm-color)'
  */
 export function zoneColorVar(state: TState | null | undefined): string | null {
@@ -60,12 +60,11 @@ export function zoneColorVar(state: TState | null | undefined): string | null {
  *
  * @param state The Signal K state.
  * @param theme The colours of the theme.
- * @returns The colour, or null for a state with no colour of its own (normal, none).
+ * @returns The colour, or null for a state with no colour of its own (normal, nominal, none).
  * @example ctx.fillStyle = zoneThemeColor(States.Alarm, theme) ?? 'transparent';
  */
 export function zoneThemeColor(state: TState | null | undefined, theme: ITheme): string | null {
   const colors: Partial<Record<TState, string>> = {
-    [States.Nominal]: theme.zoneNominal,
     [States.Alert]: theme.zoneAlert,
     [States.Warn]: theme.zoneWarn,
     [States.Alarm]: theme.zoneAlarm,
