@@ -10,25 +10,11 @@ import { formatNumber } from '../../widget-kit/text/number-format.util';
 import type { ITheme } from '../../core/theme/theme.service';
 import { FakeWidgetData } from '../../../test-helpers/fake-widget-data';
 import { SvgWindsteerComponent } from './svg-windsteer/svg-windsteer.component';
-import { trueWindToBow, WidgetWindComponent } from './widget-windsteer.component';
+import { WidgetWindComponent } from './widget-windsteer.component';
 import { DEFAULT_CONFIG } from './widget-windsteer.config';
 
 const ANGLE = 'self.environment.wind.angleTrueWater';
 const DIRECTION = 'self.environment.wind.directionTrue';
-
-describe('trueWindToBow (#1066, #1063)', () => {
-  it.each([ANGLE, 'self.environment.wind.angleTrueGround', 'self.performance.beatAngle'])(
-    'keeps an angle to the bow as it is, whatever the heading: %s', path => {
-      expect(trueWindToBow(path, 45, 90)).toBe(45);
-      expect(trueWindToBow(path, 45, 130)).toBe(45);
-    });
-
-  it.each([DIRECTION, 'self.environment.wind.directionMagnetic'])('takes the heading off a compass direction: %s', path => {
-    expect(trueWindToBow(path, 135, 90)).toBe(45);
-    expect(trueWindToBow(path, 10, 350)).toBe(20);
-    expect(trueWindToBow(path, 350, 10)).toBe(340);
-  });
-});
 
 describe('WidgetWindComponent', () => {
   /** The widget with a true wind path, the values sent to it, and what its dial is given. */

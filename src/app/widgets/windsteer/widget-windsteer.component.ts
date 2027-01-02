@@ -3,13 +3,11 @@ import { Subscription, interval } from 'rxjs';
 import { SvgWindsteerComponent, type WindsteerCorner } from './svg-windsteer/svg-windsteer.component';
 import { widgetConfig } from '../../widget-kit/runtime/widget-runtime.directive';
 import { WidgetDataDirective } from '../../widget-kit/runtime/widget-data.directive';
-import type { CornerPlace } from '../../widget-kit/gauges/corner-readout/corner-readout.component';
+import { CORNER_PLACES } from '../../widget-kit/gauges/corner-readout';
 import { liveValue, type Reading } from '../../widget-kit/runtime/widget-reading';
 import { ITheme } from '../../core/theme/theme.service';
-import { angleTurn, normalizeAngle } from '../../core/utils/angle.util';
+import { angleTurn, isCompassDirection, normalizeAngle, trueWindToBow } from '../../core/utils/angle.util';
 import { type CornerPath, DEFAULT_CONFIG } from './widget-windsteer.config';
-
-const CORNERS: readonly CornerPlace[] = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'];
 
 @Component({
   selector: 'widget-wind-steer',
@@ -50,7 +48,7 @@ export class WidgetWindComponent implements OnDestroy {
   };
   protected readonly cornerSize = computed(() => this.cfg().cornerSize);
   /** The corners that show something, once its path sent a value. */
-  protected readonly corners = computed<WindsteerCorner[]>(() => CORNERS.flatMap(place => {
+  protected readonly corners = computed<WindsteerCorner[]>(() => CORNER_PLACES.flatMap(place => {
     const { readout, ignoreZones } = this.cfg().corners[place];
     if (readout === 'none') return [];
     const { label, color, reading } = this.readouts[readout];
@@ -220,27 +218,4 @@ export class WidgetWindComponent implements OnDestroy {
 /** An angle to the degree, 0-359: the dial moves only when the degree changes. */
 function wholeDegrees(angle: number | null): number | null {
   return angle === null ? null : normalizeAngle(Math.round(angle));
-}
-
-/** Signal K names tell the two kinds of true wind apart: `direction...` is a compass direction, others are angles to the bow. */
-function isCompassDirection(path: string): boolean {
-  return /direction/i.test(path);
-}
-
-/**
- * The true wind as an angle to the bow, where its marker is drawn.
- *
- * For a compass direction (`directionTrue`, `directionMagnetic`), it is what is left after the heading. Others,
- * such as `angleTrueWater` and `angleTrueGround`, already are angles to the bow: the heading has no part in
- * them (#1066, #1063).
- *
- * @param path Signal K path of the true wind.
- * @param value Value of the path, in degrees.
- * @param heading Heading of the boat, in degrees.
- * @returns The angle to the bow, in degrees.
- * @example
- * trueWindToBow('self.environment.wind.directionTrue', 135, 90); // 45
- */
-export function trueWindToBow(path: string, value: number, heading: number): number {
-  return isCompassDirection(path) ? normalizeAngle(value - heading) : value;
 }

@@ -42,7 +42,7 @@ Paths are from `src/app/widget-kit/`, here and in the rest of the page, unless t
 | Another dial | `gauges/_dial-surface.scss` and `gauges/dial-geometry.ts`; the ring and face alone, `gauges/_dial-rim.scss` |
 | A card or marker that turns about the centre of a dial | `TurningElement` in `gauges/turning-element.ts` (Windsteer) |
 | A scale on an arc: band, ticks, numerals and needle | `gauges/arc-scale.ts` and `gauges/_arc-scale.scss` |
-| A reading in a corner of the tile, around a dial | `<corner-readout>`, with a `reading()` and the room that the dial leaves, from `largestFit()` and `cornerReferenceEm()` in `gauges/corner-readout.ts` (Windsteer). Racesteer has its own layout of them, on `gauges/_corner-readout.scss` |
+| A reading in a corner of the tile, around a dial | `<corner-readout>`, with a `reading()` and the room that the dial leaves, from `largestFit()` and `cornerReferenceEm()` in `gauges/corner-readout.ts`. Its options: `cornersTab()` in `options/corner-options.ts` (Windsteer, Racesteer) |
 | A line of small readings with a dot between them (`12.3 A · 160 W`) | `<widget-details>` |
 | Rows or cards of devices | `devices/_electrical-modern.scss`, with the readings of `deviceReadings()`. On `.elec`, set `--items` (how many rows or cards) and `--value-color` (the widget's colour) |
 | A panel of controls, its buttons | `controls/_control-panel.scss`, `controls/_panel-button.scss`; `controlColors()` in `controls/control-colors.ts` for the colours of a control, on and off |

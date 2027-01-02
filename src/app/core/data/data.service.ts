@@ -886,6 +886,17 @@ export class DataService implements OnDestroy {
     return this._skData.get(path)?.hasSent === true;
   }
 
+  /**
+   * Whether a path has a value now, unlike one that only sent some before (`hasData()`), such as an output that the user
+   * turned off in its plugin.
+   *
+   * @param path Full Signal K path.
+   * @example dataService.hasValueNow('self.performance.polarSpeedRatio')
+   */
+  public hasValueNow(path: string): boolean {
+    return this._skData.get(path)?.pathValue != null;
+  }
+
   public getPathObject(path: string): ISkPathData | null {
     return cloneDeep(this._skData.get(path)) || null;
   }

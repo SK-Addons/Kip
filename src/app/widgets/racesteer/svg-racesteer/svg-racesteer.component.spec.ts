@@ -2,11 +2,17 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NO_READING, type Reading } from '../../../widget-kit/runtime/widget-reading';
 import { formatNumber } from '../../../widget-kit/text/number-format.util';
-import { SvgRacesteerComponent } from './svg-racesteer.component';
+import { type RacesteerCorner, SvgRacesteerComponent } from './svg-racesteer.component';
 
 const readingOf = (value: number | null, unit = ''): Reading<number> => ({ ...NO_READING, received: true, value, unit });
 const stale = (value: number): Reading<number> =>
     ({ ...readingOf(value), staleness: { stale: true, since: new Date('2026-01-01T10:00:00Z'), lastValue: value } });
+
+const cornersWith = (speed: Reading<number>): RacesteerCorner[] => [
+    { place: 'topRight', label: 'Speed', color: 'contrast', reading: speed, isPerformance: true },
+    { place: 'bottomRight', label: 'WPT VMG', color: 'orange', reading: readingOf(4.8, 'kn'), detail: { label: 'BRG', reading: readingOf(110, '°T') } },
+    { place: 'bottomLeft', label: 'DPT', color: 'blue', reading: readingOf(8, 'm') }
+];
 
 describe('SvgRacesteerComponent layout', () => {
     /** Top of the heading's digits in its line box, and their baseline, in ems (Roboto, line-height 1). */
@@ -30,9 +36,9 @@ describe('SvgRacesteerComponent layout', () => {
         fixture = TestBed.createComponent(SvgRacesteerComponent);
         component = fixture.componentInstance;
         Object.entries({
-            heading: readingOf(47), tackTrue: readingOf(130), polarSpeedRatio: 0.8, boatSpeed: readingOf(6.3, 'kn'),
-            trueWindAngle: 90, trueWindSpeed: readingOf(10.6, 'kn'), targetAngle: 86, optimalWindAngle: 40,
-            targetVMG: 5.4, VMG: 4.8, driftEnabled: false, waypointEnabled: true, vmgToWaypoint: readingOf(4.8, 'kn'), waypointBearing: readingOf(110),
+            heading: readingOf(47), polarSpeedRatio: 0.8, corners: cornersWith(readingOf(6.3, 'kn')), cornerSize: 'large',
+            trueWindAngle: 90, targetAngle: 86, targetAngleError: 4,
+            targetVMG: 5.4, VMG: 4.8, driftEnabled: false, waypointEnabled: true, waypointBearing: readingOf(110),
             gradianColor: { start: 'blue', stop: 'green' },
         }).forEach(([key, value]) => fixture.componentRef.setInput(key, value));
     };
@@ -55,6 +61,16 @@ describe('SvgRacesteerComponent layout', () => {
 
         expect(l.dialRadius).toBeCloseTo(300 / 2 - PADDING);
         expect(l.dialCenterY - l.dialRadius - (l.headingTop + BASELINE_EM * l.headingSize)).toBeCloseTo(HEADING_DIAL_GAP);
+    });
+
+    it('keeps the dial, the heading and the corners at their size whatever the values', () => {
+        const before = layoutAt(600, 480);
+        const room = component['cornerRoom']();
+        expect(room).toBeGreaterThan(0);
+
+        fixture.componentRef.setInput('corners', cornersWith(readingOf(100.1, 'kn')));
+        expect(component['layout']()).toEqual(before);
+        expect(component['cornerRoom']()).toBe(room);
     });
 
     it('is drawn at the size of its tile as soon as the browser gives it, without waiting for a change detection', () => {
@@ -105,7 +121,7 @@ describe('SvgRacesteerComponent markers', () => {
         fixture = TestBed.createComponent(SvgRacesteerComponent);
         component = fixture.componentInstance;
         set({
-            ...DATA, tackTrue: readingOf(180), boatSpeed: readingOf(6.3), trueWindSpeed: readingOf(10.6), vmgToWaypoint: readingOf(4.8), polarSpeedRatio: 0.8, optimalWindAngle: 40, targetVMG: 5.4, VMG: 4.8,
+            ...DATA, corners: cornersWith(readingOf(6.3)), cornerSize: 'large', polarSpeedRatio: 0.8, targetAngleError: -5, targetVMG: 5.4, VMG: 4.8,
             driftEnabled: true, waypointEnabled: true, gradianColor: { start: 'blue', stop: 'green' }
         });
     });
@@ -142,15 +158,13 @@ describe('SvgRacesteerComponent markers', () => {
     });
 
     it.each([
-        { name: 'without heading data', heading: readingOf(null), digits: /^--/, tack: /^--/, masked: false },
-        { name: 'with a stale heading', heading: stale(90), digits: /^90/, tack: /^90/, masked: true }
-    ])('$name, hides what is placed from it on the dial', ({ heading, digits, tack, masked }) => {
+        { name: 'without heading data', heading: readingOf(null), digits: /^--/, masked: false },
+        { name: 'with a stale heading', heading: stale(90), digits: /^90/, masked: true }
+    ])('$name, hides what is placed from it on the dial', ({ heading, digits, masked }) => {
         set({ heading });
 
         expect(text('.heading-digits')).toMatch(digits);
-        expect(text('.tack .c-value')).toMatch(tack);
         expect(isMasked('.heading-digits')).toBe(masked);
-        expect(isMasked('.tack')).toBe(masked);
         expect(fixture.nativeElement.querySelector('#barsAndText').classList).toContain('no-labels');
         expect(angleOf('rotatingDial')).toBe(0);
         expect(component['waypointActive']()).toBe(false);
@@ -179,22 +193,68 @@ describe('SvgRacesteerComponent markers', () => {
         expect([isShown('#LayerLayline'), isShown('#LayerWindShift')]).toEqual([true, true]);
     });
 
-    it('keeps the last value of a stale corner, under its mask', () => {
-        set({ boatSpeed: stale(6.3), trueWindSpeed: stale(10.6) });
+    /** The angle to the bow of the line of a tack. */
+    const lineOf = (tack: 'Port' | 'Stbd') => {
+        const [x, y] = /L (\d+),(\d+)/.exec(fixture.nativeElement.querySelector(`#${tack}Layline`).getAttribute('d'))!.slice(1).map(Number);
+        return Math.round(Math.atan2(x - 600, 620 - y) * 180 / Math.PI);
+    };
 
-        expect(text('.speed .c-value')).toBe(formatNumber(6.3, 1));
-        expect(text('.tws .c-value')).toBe(formatNumber(10.6, 1));
-        expect([isMasked('.speed'), isMasked('.tws'), isMasked('.tack')]).toEqual([true, true, false]);
+    it.each([
+        { name: 'starboard tack', wind: 42, target: 42, starboard: 0, port: 84 },
+        { name: 'port tack', wind: -42, target: -42, starboard: -84, port: 0 },
+        { name: 'starboard tack, too low', wind: 62, target: 42, starboard: 20, port: 104 },
+        { name: 'starboard gybe', wind: 150, target: 150, starboard: 0, port: -60 },
+        { name: 'port gybe', wind: -150, target: -150, starboard: 60, port: 0 }
+    ])('draws the line of each tack where the bow has to go, on $name', ({ wind, target, starboard, port }) => {
+        Object.assign(component, { ANIMATION_DURATION: 0 });
+        set({ trueWindAngle: wind, targetAngle: target });
+
+        expect(lineOf('Stbd')).toBeCloseTo(starboard, -0.5);
+        expect(lineOf('Port')).toBeCloseTo(port, -0.5);
     });
 
-    it('masks the part of the waypoint corner that is stale, or the corner once both are', () => {
-        set({ waypointBearing: stale(110) });
-        expect(text('.wpt .c-sub')).toMatch(/^BRG 110/);
-        expect(component['waypointActive']()).toBe(false);
-        expect([isMasked('.wpt'), isMasked('.wpt .c-sub'), isMasked('.wpt .c-reading')]).toEqual([false, true, false]);
+    it('draws the sector of each tack around its line', () => {
+        // True wind from 20 to 30 on the card, target 42: starboard tack from 338 to 348, port tack from 62 to 72.
+        set({ targetAngle: 42, trueWindMinHistoric: 20, trueWindMidHistoric: 25, trueWindMaxHistoric: 30 });
+        const wedge = (id: string) => [...(fixture.nativeElement.querySelector(id).getAttribute('d') as string).matchAll(/(-?[\d.]+),(-?[\d.]+)(?=[AL])/g)]
+            .map(([, x, y]) => Math.round((Math.atan2(Number(x), -Number(y)) * 180 / Math.PI + 360) % 360));
 
-        set({ vmgToWaypoint: stale(4.8) });
-        expect([isMasked('.wpt'), isMasked('.wpt .c-sub'), isMasked('.wpt .c-reading')]).toEqual([true, false, false]);
+        expect(wedge('#StbdSectorShift')).toContain(338);
+        expect(wedge('#portSectorShift')).toContain(62);
+    });
+
+    it('shows the VMG of the boat and its gap to the target, downwind as upwind', () => {
+        const vmg = () => ['.center-value', '.center-offset'].map(selector => parseFloat(text(selector).replace(',', '.').replace('−', '-')));
+        set({ VMG: 4.8, targetVMG: 5.4 });
+        expect(vmg()).toEqual([4.8, -0.6]);
+        const upwind = component['vmgColor']();
+
+        set({ VMG: -4.8 });
+        expect(vmg()).toEqual([4.8, -0.6]);
+        expect(component['vmgColor']()).toBe(upwind);
+    });
+
+    it('colours the wind marker by the distance to the target angle, and plainly without one', () => {
+        set({ gradianColor: { start: '#000000', stop: '#ffffff' }, targetAngleError: 0 });
+        expect(component['windColor']()).toBe('rgb(255, 255, 255)');
+        set({ targetAngleError: -48 });
+        expect(component['windColor']()).toBe('rgb(0, 0, 0)');
+        set({ targetAngleError: null });
+        expect(component['windColor']()).toBe('var(--kip-contrast-color)');
+    });
+
+    it('keeps the last value of a stale corner, under its mask, and gives the boat speed the colour of the speed line', () => {
+        set({ corners: cornersWith(stale(6.3)), polarSpeedRatio: 1, gradianColor: { start: '#000000', stop: '#ffffff' } });
+        const corner = fixture.nativeElement.querySelector('corner-readout.topRight') as HTMLElement;
+
+        expect(corner.querySelector('.value')?.textContent).toContain(formatNumber(6.3, 1));
+        expect(corner.classList).toContain('kip-stale-mask');
+        expect((corner.querySelector('.line') as HTMLElement).style.color).toBe('rgb(255, 255, 255)');
+    });
+
+    it('keeps the values of the bottom corners on one line when only one has a small line', () => {
+        expect(fixture.nativeElement.querySelector('.bottomLeft .detail')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('.topRight .detail')).toBeNull();
     });
 
     it('draws the dial, the markers and the laylines at once when their data comes back', () => {

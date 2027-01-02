@@ -1,4 +1,4 @@
-import { merge, pick, pickBy } from 'lodash-es';
+import { merge, omit, pick, pickBy } from 'lodash-es';
 import type { IWidgetPath } from '../interfaces/widgets-interface';
 import type { WidgetConfig } from './widget-config';
 import type { WidgetConfigFile } from './widget-definition';
@@ -20,6 +20,13 @@ export interface PathDescription extends Omit<PathSpec, 'showConvertUnitTo'>, Pa
   description: string;
   /** The widget gets no `null` before the first value, so it draws no placeholder first. */
   suppressBootstrapNull?: boolean;
+  /**
+   * For a path the user sets: the ones to suggest when the widget is added, the best first. The first that has a value is
+   * taken, instead of the one of `DEFAULT_CONFIG`. A widget already there keeps its path.
+   */
+  suggestedPaths?: readonly string[];
+  /** For a path of the code: what to do when it has no data. Data shows it under the path, as the user cannot choose another. */
+  noDataHint?: string;
 }
 
 /** The paths of a widget, by the key it observes them with. */
@@ -54,7 +61,7 @@ function describedPath(path: PathDescription, saved: Partial<IWidgetPath> | unde
   const fixed = isFixed(path);
   return {
     ...(fixed ? {} : settingsOf(saved)),
-    ...path,
+    ...omit(path, 'suggestedPaths', 'noDataHint'),
     isPathConfigurable: !fixed,
     ...(path.convertUnitTo !== undefined && { showConvertUnitTo: false })
   } as IWidgetPath;
@@ -82,6 +89,25 @@ export function savedConfig(widget: WidgetConfigFile | undefined, config: Widget
   const saved: WidgetConfig = { ...config, paths };
   if (!Object.keys(paths).length) delete saved.paths;
   return saved;
+}
+
+/**
+ * The config of a widget being added, with the best path that the boat has where the widget suggests several
+ * (`suggestedPaths`).
+ *
+ * @param widget The widget's `.config.ts`.
+ * @param config Its config, as `resolvedConfig()` gives it.
+ * @param hasValue Whether a path has a value now.
+ * @returns A new config.
+ * @example withSuggestedPaths(racesteer, resolvedConfig(racesteer, undefined), path => data.hasValueNow(path))
+ */
+export function withSuggestedPaths(widget: WidgetConfigFile | undefined, config: WidgetConfig, hasValue: (path: string) => boolean): WidgetConfig {
+  const paths = { ...config.paths };
+  for (const [key, { suggestedPaths }] of Object.entries<PathDescription>(widget?.PATHS ?? {})) {
+    const best = suggestedPaths?.find(hasValue);
+    if (best && paths[key]) paths[key] = { ...paths[key], path: best };
+  }
+  return { ...config, paths };
 }
 
 function settingsOf(path: Partial<IWidgetPath> | undefined): Partial<PathSettings> {

@@ -56,6 +56,8 @@ const OTHER_VESSEL = 'vessels.urn:mrn:imo:mmsi:123.navigation.speedOverGround';
 const SWITCH = 'self.electrical.switches.pump.state';
 const NUMERIC = 'self.red.autoLights.state';
 const LAMP = 'self.electrical.switches.lamp.state';
+/** It sent values, and sends none now. */
+const TURNED_OFF = 'self.performance.boatSpeedDamped';
 const PATHS: Record<string, { sources: string[]; meta?: object; type?: string; put?: boolean }> = {
   [SWITCH]: { sources: ['n2k.1'], type: 'boolean', put: true },
   [NUMERIC]: { sources: ['node-red.1'], put: true },
@@ -155,7 +157,8 @@ describe('WidgetOptionsFormComponent', () => {
             getPathsAndMetaByType: (type: string, putOnly: boolean, _zones: boolean, ownOnly: boolean) => Object.entries(PATHS)
               .filter(([path, known]) => (known.type ?? 'number') === type && (!putOnly || known.put) && (!ownOnly || path.startsWith('self.')))
               .map(([path, { meta }]) => ({ path, meta })),
-            hasData: (path: string) => path in PATHS,
+            hasData: (path: string) => path in PATHS || path === TURNED_OFF,
+            hasValueNow: (path: string) => path in PATHS,
             getPathObject: (path: string) => PATHS[path] ? {
               type: PATHS[path].type ?? 'number',
               sources: Object.fromEntries(PATHS[path].sources.map((source, at) => [source, { sourceValue: at, sourceTimestamp: '2027-01-01T10:00:00Z' }]))
@@ -888,6 +891,25 @@ describe('WidgetOptionsFormComponent', () => {
         expect(cards()).toEqual(['Depth', 'Drift']);
         expect(element().querySelector('.missing')).toBeNull();
         expect(await save()).toMatchObject({ paths: { drift: { path: SPEED, source: 'default', convertUnitTo: 'knots' } } });
+      });
+
+      it.each([
+        { name: 'takes the best path that the boat has when the widget is added', adding: true, path: SPEED },
+        { name: 'keeps the path of a widget already there', adding: false, path: suggesting.DEFAULT_CONFIG.paths.drift.path }
+      ])('$name', async ({ adding, path }) => {
+        const several = { ...suggesting, PATHS: { ...suggesting.PATHS, drift: { ...suggesting.PATHS.drift, suggestedPaths: [TURNED_OFF, SPEED, DEPTH] } } } as const;
+        await open(several, {}, adding);
+
+        expect(await save()).toMatchObject({ paths: { drift: { path, convertUnitTo: 'knots' } } });
+      });
+
+      it('says what to do under a path of its code that has no data, and nothing of one that has', async () => {
+        const fixed = (path: string) => ({ description: 'Ratio', pathType: 'number', path, source: 'default', sampleTime: 500, convertUnitTo: 'ratio', noDataHint: `Turn on ${path}.` }) as const;
+        await open({ ...suggesting, PATHS: { ...suggesting.PATHS, off: fixed('self.performance.polarSpeedRatio'), on: fixed(SPEED) } });
+        await showData();
+
+        const rows = [...element().querySelectorAll('.code-paths li')].map(row => [...row.querySelectorAll('span')].map(span => span.textContent));
+        expect(rows).toEqual([['performance.polarSpeedRatio', 'Turn on self.performance.polarSpeedRatio.']]);
       });
 
       it('does not add a widget without the data it needs', async () => {

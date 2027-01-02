@@ -1,7 +1,8 @@
 import type { ConfigOf, WidgetConfig } from '../../core/widget/widget-config';
 import type { WidgetPaths } from '../../core/widget/widget-paths';
-import type { OptionGroup, WidgetOptions } from '../../core/widget/widget-options';
+import type { WidgetOptions } from '../../core/widget/widget-options';
 import type { CornerSize } from '../../widget-kit/gauges/corner-readout';
+import { cornersTab } from '../../widget-kit/options/corner-options';
 
 /** The paths whose reading a corner can show, by their key. */
 export type CornerPath = 'appWindSpeed' | 'trueWindSpeed' | 'speedPath' | 'speedOverGround' | 'vmg' | 'depthPath';
@@ -99,12 +100,6 @@ export const PATHS = {
 const showsLaylines = (config: WindsteerConfig): boolean => config.laylineEnable === true;
 const showsWindSectors = (config: WindsteerConfig): boolean => config.windSectorEnable === true;
 
-const CORNER_SIZES: readonly { value: CornerSize; label: string }[] = [
-  { value: 'small', label: 'Small' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'large', label: 'Large' }
-];
-
 /** What a corner can show, each with the group of its units. */
 const READOUTS: readonly { value: CornerPath; label: string; units: string }[] = [
   { value: 'appWindSpeed', label: 'Apparent Wind Speed', units: 'Speed' },
@@ -114,23 +109,6 @@ const READOUTS: readonly { value: CornerPath; label: string; units: string }[] =
   { value: 'vmg', label: 'VMG', units: 'Speed' },
   { value: 'depthPath', label: 'Depth', units: 'Length' }
 ];
-
-/** The section of a corner: what it shows, in which unit, and whether it follows the zones. */
-function cornerSection(corner: keyof WindsteerConfig['corners'], label: string): OptionGroup<WindsteerConfig> {
-  return {
-    kind: 'group', label, half: true, options: [
-      { kind: 'select', key: `corners.${corner}.readout`, label: 'Readout', choices: [{ value: 'none', label: 'None' }, ...READOUTS] },
-      ...READOUTS.map(({ value, units }) => ({
-        kind: 'unit', key: `paths.${value}.convertUnitTo`, label: 'Unit', group: units,
-        shownWhen: (config: WindsteerConfig) => config.corners[corner].readout === value
-      } as const)),
-      {
-        kind: 'toggle', key: `corners.${corner}.ignoreZones`, label: 'Ignore Zones configuration',
-        shownWhen: config => config.corners[corner].readout !== 'none'
-      }
-    ]
-  };
-}
 
 export const OPTIONS: WidgetOptions<WindsteerConfig> = [
   {
@@ -149,13 +127,5 @@ export const OPTIONS: WidgetOptions<WindsteerConfig> = [
       { kind: 'toggle', key: 'driftEnable', label: 'Drift', wide: true }
     ]
   },
-  {
-    kind: 'tab', label: 'Corner Readouts', options: [
-      { kind: 'group', label: 'All Corners', options: [{ kind: 'select', key: 'cornerSize', label: 'Size', choices: CORNER_SIZES }] },
-      cornerSection('topLeft', 'Top Left'),
-      cornerSection('topRight', 'Top Right'),
-      cornerSection('bottomLeft', 'Bottom Left'),
-      cornerSection('bottomRight', 'Bottom Right')
-    ]
-  }
+  cornersTab<WindsteerConfig>(READOUTS, true)
 ];

@@ -4,8 +4,8 @@ import { angleTurn, interpolateAngle, normalizeAngle } from '../../../core/utils
 import { stopTween, tweenTo, tweenValue } from '../../../widget-kit/gauges/tween.util';
 import { ringArc } from '../../../widget-kit/gauges/dial-geometry';
 import { TurningElement } from '../../../widget-kit/gauges/turning-element';
-import { CORNER_HEIGHT_EM, cornerReferenceEm, largestFit, type CornerSize } from '../../../widget-kit/gauges/corner-readout';
-import { type CornerPlace, CornerReadoutComponent } from '../../../widget-kit/gauges/corner-readout/corner-readout.component';
+import { CORNER_HEIGHT_EM, cornerReferenceEm, largestFit, type CornerPlace, type CornerSize } from '../../../widget-kit/gauges/corner-readout';
+import { CornerReadoutComponent } from '../../../widget-kit/gauges/corner-readout/corner-readout.component';
 import { readingText, type Reading } from '../../../widget-kit/runtime/widget-reading';
 
 /** Wind sector edges and middle, in degrees. */

@@ -3,12 +3,13 @@ import { paletteColorVar } from '../../../core/theme/theme-colors.util';
 import type { Reading } from '../../runtime/widget-reading';
 import { StaleGroupDirective } from '../../stale/stale-group.directive';
 import { WidgetValueComponent } from '../../layout/value/value.component';
-import { cornerTextSizes, digitMask, type CornerSize } from '../corner-readout';
+import { cornerTextSizes, digitMask, type CornerPlace, type CornerSize } from '../corner-readout';
 
-const DECIMALS = 1;
-
-/** A corner of the tile. */
-export type CornerPlace = 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight';
+/** A small line under the value: a label, and a reading without decimals. */
+export interface CornerDetail {
+  label: string;
+  reading: Reading<number>;
+}
 
 /**
  * A reading in a corner of a tile, around a round dial: a short label over the value and its unit, in the colour of
@@ -42,12 +43,29 @@ export class CornerReadoutComponent {
   public readonly color = input('contrast');
   /** The value does not take the colour of its zone. */
   public readonly ignoreZones = input(false);
+  /** A colour for the value, as CSS, for one that has a meaning of its own; the colour of its zone goes before it. */
+  public readonly valueColor = input<string | null>(null);
+  public readonly decimals = input(1);
+  /** The north of a bearing, such as `T`: small, after its degree sign. */
+  public readonly reference = input('');
+  /** The small line under the value: it takes `CORNER_DETAIL_EM` more of the height. */
+  public readonly detail = input<CornerDetail | null>(null);
+  /** Without a small line, keeps its place empty: two corners side by side then have their values on one line. */
+  public readonly keepsDetailLine = input(false);
 
-  protected readonly decimals = DECIMALS;
   protected readonly labelColor = computed(() => paletteColorVar(this.color(), 'dim'));
-  protected readonly shown = computed<Reading<number>>(() => this.ignoreZones() ? { ...this.reading(), state: null } : this.reading());
+  protected readonly shown = computed(() => this.zoned(this.reading()));
+  protected readonly shownDetail = computed(() => {
+    const detail = this.detail();
+    return detail && { label: detail.label, reading: this.zoned(detail.reading) };
+  });
   /** Measured again only when the number of digits changes, not with each value. */
-  private readonly mask = computed(() => digitMask(this.reading().value, DECIMALS));
+  private readonly mask = computed(() => digitMask(this.reading().value, this.decimals()));
   private readonly unit = computed(() => this.reading().unit);
   protected readonly sizes = computed(() => cornerTextSizes(this.room(), this.size(), this.mask(), this.unit()));
+
+  /** A reading as it is, or without its zone when the corner ignores them. */
+  private zoned(reading: Reading<number>): Reading<number> {
+    return this.ignoreZones() ? { ...reading, state: null } : reading;
+  }
 }
