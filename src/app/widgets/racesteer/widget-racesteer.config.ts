@@ -111,6 +111,8 @@ export const PATHS = {
   drift: { description: 'Drift Speed Impact', pathType: 'number', pathRequired: false, pathSkUnitsFilter: 'm/s' }
 } satisfies WidgetPaths;
 
+const showsWindSectors = (config: RacesteerConfig): boolean => config.windSectorEnable === true;
+
 /** What a corner can show, each with the group of its units; the heading after a tack has no unit to choose. No zones: the colours of this widget tell the performance. */
 const READOUTS: readonly { value: Exclude<CornerReadout, 'none'>; label: string; units?: string }[] = [
   { value: 'trueWindSpeed', label: 'True Wind Speed', units: 'Speed' },
@@ -126,7 +128,7 @@ export const OPTIONS: WidgetOptions<RacesteerConfig> = [
     kind: 'group', label: 'Wind Guides', options: [
       { kind: 'toggle', key: 'laylineEnable', label: 'Target Laylines', wide: true },
       { kind: 'toggle', key: 'windSectorEnable', label: 'Wind Sectors' },
-      { kind: 'number', key: 'windSectorWindowSeconds', label: 'Sector Duration (sec)', min: 1, max: 90 }
+      { kind: 'number', key: 'windSectorWindowSeconds', label: 'Sector Duration (sec)', min: 1, max: 90, enabledWhen: showsWindSectors }
     ]
   },
   {
