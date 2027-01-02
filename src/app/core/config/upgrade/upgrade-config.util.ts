@@ -22,7 +22,7 @@ const SPLIT_SHELL_DEFAULTS: Partial<IAppConfig> = {
  *   controls of the Switch and Zones State panels hold their path, a widget's `displayName` and `showLabel`
  *   become `title` and `showTitle`, a gauge's `highlightsWidth` and `barStartPosition` become `zoneWidth` and
  *   `startPosition`, the Label's `noBgColor` turns into `showBgColor`, the Data Chart's `showAverageData` into `series`,
- *   and the wind speeds turned off in Windsteer (`awsEnable`, `twsEnable`) into empty corners;
+ *   and the wind speeds turned off in Windsteer and Racesteer (`awsEnable`, `twsEnable`) into empty corners;
  *   a latitude or a longitude in the degrees of an angle, a wrong number, takes those of a position (`repairedUnit()`)
  * - the notification settings: `disableSound` becomes the mutes of what it silenced, but the emergencies always show and sound;
  *   what KIP 5 has no more goes (`convertNotifications()`)
@@ -159,7 +159,8 @@ function toVersion13(widgets: TLegacyWidget[]): NgGridStackWidget[] {
     showBackgroundOf(config);
     repairUnits(config);
     if (properties?.type === 'widget-data-chart') seriesOf(config);
-    if (properties?.type === 'widget-wind-steer') cornersOf(config);
+    if (properties?.type === 'widget-wind-steer') cornersOf(config, { awsEnable: 'topLeft', twsEnable: 'topRight' });
+    if (properties?.type === 'widget-racesteer') cornersOf(config, { twsEnable: 'topLeft' });
     const children = converted.subGridOpts?.children;
     if (Array.isArray(children)) {
       converted.subGridOpts = { ...converted.subGridOpts, children: toVersion13(children as TLegacyWidget[]) };
@@ -230,10 +231,14 @@ function seriesOf(config: Record<string, unknown> | undefined): void {
   delete config['showAverageData'];
 }
 
-/** Windsteer showed the wind speeds in its top corners, each with its switch: `corners` says what each one shows. */
-function cornersOf(config: Record<string, unknown> | undefined): void {
+/**
+ * Windsteer and Racesteer showed the wind speeds in their top corners, each with its switch: `corners` says what each one shows.
+ *
+ * @param switches The corner of each switch.
+ */
+function cornersOf(config: Record<string, unknown> | undefined, switches: Record<string, string>): void {
   if (!config) return;
-  const off = Object.entries({ awsEnable: 'topLeft', twsEnable: 'topRight' }).filter(([key]) => config[key] === false);
+  const off = Object.entries(switches).filter(([key]) => config[key] === false);
   if (off.length) config['corners'] ??= Object.fromEntries(off.map(([, corner]) => [corner, { readout: 'none' }]));
   delete config['awsEnable'];
   delete config['twsEnable'];

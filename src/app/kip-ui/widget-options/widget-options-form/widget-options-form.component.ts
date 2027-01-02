@@ -13,7 +13,7 @@ import { UnitsService } from '../../../core/data/units.service';
 import type { IWidgetPath } from '../../../core/interfaces/widgets-interface';
 import type { WidgetConfig } from '../../../core/widget/widget-config';
 import type { WidgetConfigFile } from '../../../core/widget/widget-definition';
-import { resolvedConfig, savedConfig } from '../../../core/widget/widget-paths';
+import { type PathDescription, resolvedConfig, savedConfig, withSuggestedPaths } from '../../../core/widget/widget-paths';
 import { normalizeDeviceSelections } from '../../../core/utils/tracked-devices.util';
 import { flatOptions, inSectionOrder, type ListItem, type ListOption, listOptions, type OptionGroup, type PathSettings, sectionTitle, valueAt, type WidgetOption, type WidgetOptions } from '../../../core/widget/widget-options';
 import { InvalidErrorStateMatcher } from '../../../widget-kit/options/invalid-error-state-matcher';
@@ -117,7 +117,7 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
   private readonly options = this.dialog.widget.OPTIONS ?? [];
   private readonly listBlocks = new Map<ListOption, ListBlock>();
   /** The config as the form opened it. */
-  private readonly opened = resolvedConfig(this.dialog.widget, this.dialog.config) as DialogConfig;
+  private readonly opened = this.openedConfig();
   private readonly config = signal(this.opened);
   /** The paths the user can configure; the others belong to the widget's code. */
   private readonly pathKeys = Object.entries(this.config().paths ?? {})
@@ -191,6 +191,9 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
     return pathRequired === false && !field().hidden() && isWaiting(this.data, path, this.openedPaths.get(key));
   }));
   protected readonly missingNames = computed(() => this.missingPaths().map(({ field }) => field().value().description).join(', '));
+  /** The paths of the widget's code that have no data, with what the widget says to do. */
+  protected readonly missingCodePaths = Object.values<PathDescription>(this.dialog.widget.PATHS ?? {}).flatMap(({ path, noDataHint }) =>
+    path && noDataHint && !this.data.hasValueNow(path) ? [{ path: path.replace(/^self\./, ''), hint: noDataHint }] : []);
   /** The user asked to see the missing paths, to choose others. */
   protected readonly showMissing = signal(false);
   /** The paths that have their card in Data. */
@@ -223,6 +226,13 @@ export class WidgetOptionsFormComponent implements OptionsForm, DialogShellConte
       field().value.update(items => openItems(items, option, this.data, this.units));
     }
     this.selectedTab.set(this.firstTab());
+  }
+
+  /** The config to edit: the saved one, or for a widget being added, its default one with the best paths of the boat. */
+  private openedConfig(): DialogConfig {
+    const { widget, config, adding } = this.dialog;
+    const resolved = resolvedConfig(widget, config);
+    return (adding ? withSuggestedPaths(widget, resolved, path => this.data.hasValueNow(path)) : resolved) as DialogConfig;
   }
 
   /**

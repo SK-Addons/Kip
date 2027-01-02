@@ -51,6 +51,18 @@
               <path-option [field]="settingsOf(path.field)" [spec]="path.field().value()" [choice]="pathChoice()" (chosen)="useMetadataOf($event)" />
             </options-section>
           }
+          @if (missingCodePaths.length) {
+            <options-section label="No data now">
+              <ul class="code-paths">
+                @for (missing of missingCodePaths; track missing.path) {
+                  <li>
+                    <span class="code-path">{{ missing.path }}</span>
+                    <span class="code-path-hint">{{ missing.hint }}</span>
+                  </li>
+                }
+              </ul>
+            </options-section>
+          }
           @if (missingNames(); as names) {
             <div class="missing">
               <p class="missing-text">No data now: {{ names }}</p>

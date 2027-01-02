@@ -4,8 +4,12 @@ import { fontsVersion, readingPattern, textWidthEm, unitWidthEm } from '../text/
 /**
  * Corner readouts of the steering dials (Wind Steer, Racesteer): a small label above a value and
  * its unit, pinned to a tile corner and sized to fill the room the dial leaves there. Sizes are in
- * value font sizes (em); see `<corner-readout>`, and _corner-readout.scss for Racesteer, for the matching styles.
+ * value font sizes (em); see `<corner-readout>` for the matching styles.
  */
+
+/** A corner of the tile. */
+export type CornerPlace = 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight';
+export const CORNER_PLACES: readonly CornerPlace[] = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'];
 
 /** How large the user wants a corner readout: a share of the room in its corner. */
 export type CornerSize = 'small' | 'medium' | 'large';
@@ -13,6 +17,8 @@ const SIZE_SHARE: Record<CornerSize, number> = { small: 0.7, medium: 0.85, large
 
 /** Corner readout height in value font sizes: label 0.42, then the value line, with a 0.07 gap. */
 export const CORNER_HEIGHT_EM = 0.42 + 1 + 0.07;
+/** What the small line under the value adds to it: the line, 0.32, and the gap. */
+export const CORNER_DETAIL_EM = 0.32 + 0.07;
 
 /**
  * The value as shown, with every digit as 8 ('12.3' -> '88.8'). Sizing reads this rather than the
@@ -23,16 +29,13 @@ export function digitMask(value: number | null, decimals: number): string {
 }
 
 /**
- * Width of a corner readout in value font sizes: the wider of the label and the value line
- * (value, then its unit symbol).
+ * Width of the value line of a corner readout (value, then its unit symbol) in value font sizes. Labels are shorter.
  *
- * @param label Label text, drawn bold at 0.42em.
  * @param mask Value text as from digitMask().
  * @param unit Unit symbol, in the shared symbol style; empty for none.
  */
-export function cornerWidthEm(label: string, mask: string, unit: string): number {
-  return Math.max(textWidthEm(label, 'bold') * 0.42,
-    textWidthEm(mask, 'bold') + unitWidthEm(unit));
+function valueWidthEm(mask: string, unit: string): number {
+  return textWidthEm(mask, 'bold') + unitWidthEm(unit);
 }
 
 /**
@@ -41,7 +44,7 @@ export function cornerWidthEm(label: string, mask: string, unit: string): number
  */
 export function cornerReferenceEm(): number {
   fontsVersion();
-  return cornerWidthEm('', digitMask(88.8, 1), 'kn');
+  return valueWidthEm(digitMask(88.8, 1), 'kn');
 }
 
 /**
@@ -56,7 +59,7 @@ export function cornerReferenceEm(): number {
  */
 export function cornerTextSizes(room: number, size: CornerSize, mask: string, unit: string): { reference: number; value: number } {
   const reference = room * SIZE_SHARE[size];
-  const largest = room * cornerReferenceEm() / cornerWidthEm('', mask, unit);
+  const largest = room * cornerReferenceEm() / valueWidthEm(mask, unit);
   return { reference, value: Math.min(reference, largest) };
 }
 

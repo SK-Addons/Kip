@@ -1,13 +1,14 @@
 import { afterNextRender, ChangeDetectorRef, Component, ElementRef, input, viewChild, signal, effect, computed, untracked, OnDestroy, inject } from '@angular/core';
 import { interpolateRgb } from 'd3-interpolate';
-import { combine, liveValue, readingText, type Reading } from '../../../widget-kit/runtime/widget-reading';
-import { StaleGroupDirective } from '../../../widget-kit/stale/stale-group.directive';
+import { liveValue, readingText, type Reading } from '../../../widget-kit/runtime/widget-reading';
 import { StaleReadingDirective } from '../../../widget-kit/stale/stale-reading.directive';
 import { textWidthEm, unitWidthEm, widgetCardPadding } from '../../../widget-kit/text/text.util';
 import { angleTurn, interpolateAngle, normalizeAngle } from '../../../core/utils/angle.util';
 import { interpolateValue, stopTween, tweenTo, tweenValue } from '../../../widget-kit/gauges/tween.util';
 import { ringArc, rotate } from '../../../widget-kit/gauges/dial-geometry';
-import { CORNER_HEIGHT_EM, cornerWidthEm, digitMask, largestFit } from '../../../widget-kit/gauges/corner-readout';
+import { CORNER_DETAIL_EM, CORNER_HEIGHT_EM, cornerReferenceEm, largestFit, type CornerPlace, type CornerSize } from '../../../widget-kit/gauges/corner-readout';
+import { type CornerDetail, CornerReadoutComponent } from '../../../widget-kit/gauges/corner-readout/corner-readout.component';
+import { angleLevel, performanceLevel, targetHeadings, wholeBearing } from '../race-angles';
 
 /** Wind sector edges and middle, in degrees. */
 interface ISectorAngles { min: number; mid: number; max: number; }
@@ -15,8 +16,23 @@ interface ISectorAngles { min: number; mid: number; max: number; }
 /** Elements turned about the dial centre. */
 type TurningElement = 'dial' | 'twa' | 'wpt' | 'tack' | 'set';
 
-/** Corner readout widths in value font sizes, by corner. */
-interface ICornerWidths { speed: number; tack: number; tws: number; wpt: number; }
+/** What a corner of the tile shows, and the name of the colour of its label. */
+export interface RacesteerCorner {
+  place: CornerPlace;
+  label: string;
+  color: string;
+  reading: Reading<number>;
+  decimals?: number;
+  /** The north of a bearing, such as `T`. */
+  reference?: string;
+  /** A small line under the value. */
+  detail?: CornerDetail;
+  /** The value has the colour of the polar ratio, as the speed line. */
+  isPerformance?: boolean;
+}
+
+/** What a row of the tile has in its corners: nothing, readouts, or at least one with a small line under its value. */
+type CornerRow = null | 'plain' | 'detail';
 
 /** Tween name, the same for every animated element. */
 const TWEEN = 'racesteer';
@@ -27,10 +43,6 @@ const CENTER_Y = 620;
 /** Polar speed line: from the centre (ratio 0) up to this y (ratio 1). */
 const SPEED_LINE_TOP = 166;
 
-/** Sub line under the value (WPT VMG heading): font size, and the extra height it adds. */
-const CORNER_SUB_SIZE_EM = 0.32;
-const CORNER_SUB_EM = CORNER_SUB_SIZE_EM + 0.07;
-
 /** Heading text box (line-height 1, Roboto): baseline and top of the digits, in ems from the box top. */
 const HEADING_BASELINE_EM = 0.84;
 const HEADING_DIGIT_TOP_EM = 0.13;
@@ -40,8 +52,6 @@ const HEADING_DIAL_GAP = 5;
 const HEADING_TO_CORNER = 1.2;
 /** Size of the T (true) after a bearing's degree sign (see .true-ref). */
 const TRUE_REF_SIZE_EM = 0.4;
-/** The same T in the small bearing line of the WPT VMG corner. */
-const SUB_REF_SIZE_EM = 0.7;
 const HEADING_MIN_SHARE = 0.09;
 const HEADING_MAX_SHARE = 0.2;
 
@@ -53,14 +63,14 @@ interface ILayout { width: number; height: number; pad: number; headingSize: num
 
 /** A bearing as text, 0 to 359; `--` without one. */
 function bearingText(bearing: number | null): string {
-  return bearing === null ? '--' : normalizeAngle(Math.round(bearing)).toString();
+  return bearing === null ? '--' : wholeBearing(bearing).toString();
 }
 
 @Component({
   selector: 'svg-racesteer',
   templateUrl: './svg-racesteer.component.svg',
   styleUrl: './svg-racesteer.component.scss',
-  imports: [StaleReadingDirective, StaleGroupDirective],
+  imports: [StaleReadingDirective, CornerReadoutComponent],
 })
 export class SvgRacesteerComponent implements OnDestroy {
   protected readonly rotatingDial = viewChild.required<ElementRef<SVGGElement>>('rotatingDial');
@@ -81,29 +91,23 @@ export class SvgRacesteerComponent implements OnDestroy {
   private readonly tileSize = signal({ width: 0, height: 0 });
   private resizeObserver: ResizeObserver | null = null;
 
-  // The heading and the corner readouts are readings: a stale one keeps its last value, under the mask. The
-  // others are on the dial, and null without live data.
+  // The heading and the corners are readings: a stale one keeps its last value, under the mask. The others are on
+  // the dial, and null without live data.
   protected readonly heading = input.required<Reading<number>>();
-  protected readonly tackTrue = input.required<Reading<number>>();
   protected readonly polarSpeedRatio = input.required<number | null>();
-  protected readonly boatSpeed = input.required<Reading<number>>();
   /** True wind, as an angle to the bow. */
   protected readonly trueWindAngle = input.required<number | null>();
-  protected readonly trueWindSpeed = input.required<Reading<number>>();
   /** Short unit symbols, e.g. 'kn'. */
   protected readonly vmgUnit = input<string>('');
   protected readonly driftUnit = input<string>('');
-  /** Corner readouts shown: TWS (top left), boat speed (top right), Tack / Gybe (bottom left),
-   *  waypoint VMG (bottom right, also needs the waypoint). */
-  protected readonly twsEnabled = input<boolean>(true);
-  protected readonly speedEnabled = input<boolean>(true);
-  protected readonly tackEnabled = input<boolean>(true);
-  protected readonly waypointVmgEnabled = input<boolean>(true);
-  protected readonly waypointVmgShown = computed(() => this.waypointEnabled() && this.waypointVmgEnabled());
+  /** The corners to show; one that is not in the list is empty. */
+  protected readonly corners = input.required<readonly RacesteerCorner[]>();
+  protected readonly cornerSize = input.required<CornerSize>();
   protected readonly laylineEnabled = input<boolean>(true);
   protected readonly windSectorEnabled = input<boolean>(true);
   protected readonly targetAngle = input.required<number | null>();
-  protected readonly optimalWindAngle = input.required<number | null>();
+  /** How far the true wind is from the target angle, as the plugin gives it: 0 on it. */
+  protected readonly targetAngleError = input.required<number | null>();
   protected readonly targetVMG = input.required<number | null>();
   protected readonly VMG = input.required<number | null>();
   protected readonly driftEnabled = input.required<boolean>();
@@ -111,9 +115,8 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly driftSet = input<number | null>(null);
   protected readonly driftFlow = input<number | null>(null);
   protected readonly waypointEnabled = input.required<boolean>();
-  /** True waypoint bearing (readout; the marker is drawn relative to the heading); no value without a waypoint. */
+  /** True waypoint bearing (the marker is drawn relative to the heading); no value without a waypoint. */
   protected readonly waypointBearing = input.required<Reading<number>>();
-  protected readonly vmgToWaypoint = input.required<Reading<number>>();
   protected readonly trueWindMinHistoric = input<number | undefined>();
   protected readonly trueWindMidHistoric = input<number | undefined>();
   protected readonly trueWindMaxHistoric = input<number | undefined>();
@@ -126,7 +129,6 @@ export class SvgRacesteerComponent implements OnDestroy {
 
   protected readonly text = readingText;
   protected readonly headingValue = computed(() => bearingText(this.heading().value));
-  protected readonly waypointBearingText = computed(() => bearingText(this.waypointBearing().value));
   /** The heading what is on the dial is placed from; null without live data: what needs it is then hidden. */
   protected readonly liveHeading = computed(() => liveValue(this.heading()));
   protected readonly hasLiveHeading = computed(() => this.liveHeading() !== null);
@@ -137,38 +139,35 @@ export class SvgRacesteerComponent implements OnDestroy {
    * angle to this heading, so it follows it too.
    */
   private readonly dialHeading = computed(() => Math.round(this.liveHeading() ?? 0));
-  /** Colour scale from the theme's start (ratio 0) to stop (ratio 1) colours. */
+  /** Colour scale from the theme's start (level 0) to stop (level 1) colours. */
   private readonly colorScale = computed(() => {
     const { start, stop } = this.gradianColor();
     return interpolateRgb(start, stop);
   });
 
-  /** Turn to the heading of the other tack. */
-  protected readonly nextTargetDirection = computed(() =>
-    combine([this.tackTrue(), this.heading()], (tack: number, heading: number) => Math.abs(angleTurn(tack, heading))));
-  protected windAnglePerformanceRatioColor = computed(() => {
-    const optimal = this.optimalWindAngle();
-    const target = this.targetAngle();
-    if (optimal == null || target == null) return this.gradianColor().start;
-    return this.ratioColor(1 - Math.abs(optimal - target) / 180);
+  /** The true wind marker tells how near the wind is to the target angle. */
+  protected readonly windColor = computed(() => {
+    const error = this.targetAngleError();
+    return error == null ? 'var(--kip-contrast-color)' : this.colorScale()(angleLevel(error));
   });
-  protected targetVMGOffset = computed(() => {
-    const VMG = this.VMG();
-    const targetVMG = this.targetVMG();
-    return readingText(VMG == null || targetVMG == null ? null : VMG - targetVMG, 1);
-  });
-  protected targetVMGOffsetRatioColor = computed(() => {
+  /** VMG to the wind without its sign, negative downwind: its target never has one. */
+  protected readonly speedMadeGood = computed(() => {
     const vmg = this.VMG();
+    return vmg == null ? null : Math.abs(vmg);
+  });
+  protected readonly targetVMGOffset = computed(() => {
+    const vmg = this.speedMadeGood();
+    const target = this.targetVMG();
+    return readingText(vmg == null || target == null ? null : vmg - target, 1, { signed: true });
+  });
+  protected readonly vmgColor = computed(() => {
+    const vmg = this.speedMadeGood();
     const target = this.targetVMG();
     // No usable target (missing or zero): plain contrast colour rather than an undefined blend.
-    if (vmg == null || target == null || !(target > 0)) return 'var(--kip-contrast-color)';
-    return this.ratioColor(vmg / target);
+    return this.performanceColor(vmg == null || target == null || !(target > 0) ? null : vmg / target);
   });
   /** Boat speed readout colour: the polar ratio's, as the speed line's. */
-  protected readonly polarColor = computed(() => {
-    const ratio = this.polarSpeedRatio();
-    return ratio == null ? 'var(--kip-contrast-color)' : this.ratioColor(ratio);
-  });
+  protected readonly polarColor = computed(() => this.performanceColor(this.polarSpeedRatio()));
   protected readonly waypointActive = computed(() => this.hasLiveHeading() && this.waypointEnabled() && Number.isFinite(this.waypointMarkerBearing()));
   protected readonly laylinesVisible = computed(() => this.laylineEnabled() && this.trueWindAngle() != null && this.targetAngle() != null);
   protected readonly driftVisible = computed(() => this.driftEnabled() && this.driftFlow() != null);
@@ -194,23 +193,23 @@ export class SvgRacesteerComponent implements OnDestroy {
   protected readonly headingSuffixEm = computed(() => unitWidthEm('°') + (0.05 + textWidthEm('T')) * TRUE_REF_SIZE_EM);
 
   /**
-   * Heading and corner sizes. The heading is HEADING_TO_CORNER times the corner values, as large as
+   * Heading size, and the room of the corners: both follow the tile and what the corners show, not their values. The
+   * heading is HEADING_TO_CORNER times the corner values, as large as
    * that allows: a larger heading takes a taller band above the dial (smaller dial) and leaves the
    * top corners less room beside it, so the largest heading that still keeps the ratio is searched.
    */
   private readonly sizing = computed<{ layout: ILayout; corner: number }>(() => {
     const { width, height } = this.tileSize();
     const min = Math.min(width, height);
-    const widths = this.cornerWidths();
     // Heading half width in heading ems: digits centred, then the degree sign and T on one side.
     const headingHalfEm = textWidthEm('888', 'bold') / 2 + this.headingSuffixEm();
     const sizeFor = (headingSize: number) => {
       const layout = this.layoutFor(width, height, headingSize);
-      return { layout, corner: this.cornerSizeFor(layout, widths, headingHalfEm) };
+      return { layout, corner: this.cornerRoomFor(layout, headingHalfEm) };
     };
     let lo = min * HEADING_MIN_SHARE, hi = min * HEADING_MAX_SHARE;
     // No corner readouts: nothing to keep the ratio with, the heading takes its largest size.
-    if (!this.speedEnabled() && !this.tackEnabled() && !this.twsEnabled() && !this.waypointVmgShown()) return sizeFor(hi);
+    if (!this.topRow() && !this.bottomRow()) return sizeFor(hi);
     let best = sizeFor(lo);
     for (let i = 0; i < 14; i++) {
       const mid = (lo + hi) / 2;
@@ -220,8 +219,10 @@ export class SvgRacesteerComponent implements OnDestroy {
     return best;
   });
   protected readonly layout = computed(() => this.sizing().layout);
-  /** Corner readout size (value font size, px), the same for the four corners. */
-  protected readonly cornerSize = computed(() => this.sizing().corner);
+  /** Font size (px) of the largest usual value that fits in the corners, the same for the four. */
+  protected readonly cornerRoom = computed(() => this.sizing().corner);
+  /** Whether a bottom corner has a small line under its value: the other one keeps the place of one. */
+  protected readonly hasBottomDetail = computed(() => this.bottomRow() === 'detail');
 
   /**
    * Tile layout for a heading size. The heading's digits and the dial below them are one block: it
@@ -240,35 +241,26 @@ export class SvgRacesteerComponent implements OnDestroy {
     return { width, height, pad, headingSize, band, dialRadius, dialCenterY, headingTop };
   }
 
-  // Corner values with every digit as 8: the widths below read these, so they only rerun when a
-  // value's digit pattern changes, not on every value.
-  private readonly boatSpeedMask = computed(() => digitMask(this.boatSpeed().value, 1));
-  private readonly trueWindSpeedMask = computed(() => digitMask(this.trueWindSpeed().value, 1));
-  private readonly vmgToWaypointMask = computed(() => digitMask(this.vmgToWaypoint().value, 1));
+  /** What the two rows of the tile have. They change with the options only, not with the values. */
+  private readonly topRow = computed(() => this.rowOf('top'));
+  private readonly bottomRow = computed(() => this.rowOf('bottom'));
 
-  /** Corner readout widths (value ems), measured once per digit pattern; the sizing searches reuse them. */
-  private readonly cornerWidths = computed<ICornerWidths>(() => ({
-    speed: cornerWidthEm('Speed', this.boatSpeedMask(), this.boatSpeed().unit),
-    tack: cornerWidthEm('Tack / Gybe', '888', '°'),
-    tws: cornerWidthEm('TWS', this.trueWindSpeedMask(), this.trueWindSpeed().unit),
-    wpt: Math.max(cornerWidthEm('WPT VMG', this.vmgToWaypointMask(), this.vmgToWaypoint().unit),
-      (textWidthEm('BRG 888°') + (0.05 + textWidthEm('T')) * SUB_REF_SIZE_EM) * CORNER_SUB_SIZE_EM),
-  }));
+  private rowOf(side: 'top' | 'bottom'): CornerRow {
+    const row = this.corners().filter(({ place }) => place.startsWith(side));
+    if (!row.length) return null;
+    return row.some(({ detail }) => detail) ? 'detail' : 'plain';
+  }
 
   /**
-   * Corner readout size for a layout: the largest that fits in every shown corner of the tile,
+   * Font size of the largest usual value (`cornerReferenceEm()`) that fits in each row of the tile for a layout,
    * without reaching the dial, the heading or the middle of the tile (so readouts never overlap).
-   * Widths are measured on the text with every digit as 8, so the size doesn't jump as values change.
    */
-  private cornerSizeFor(layout: ILayout, widths: ICornerWidths, headingHalfEm: number): number {
-    // Tack / Gybe takes the WPT VMG corner's height, so their titles and values line up.
-    const bottomHeight = CORNER_HEIGHT_EM + (this.waypointVmgShown() ? CORNER_SUB_EM : 0);
-    const sizes: number[] = [];
-    if (this.speedEnabled()) sizes.push(this.fitCorner(layout, true, widths.speed, CORNER_HEIGHT_EM, headingHalfEm));
-    if (this.tackEnabled()) sizes.push(this.fitCorner(layout, false, widths.tack, bottomHeight, headingHalfEm));
-    if (this.twsEnabled()) sizes.push(this.fitCorner(layout, true, widths.tws, CORNER_HEIGHT_EM, headingHalfEm));
-    if (this.waypointVmgShown()) sizes.push(this.fitCorner(layout, false, widths.wpt, bottomHeight, headingHalfEm));
-    return sizes.length ? Math.min(...sizes) : 0;
+  private cornerRoomFor(layout: ILayout, headingHalfEm: number): number {
+    const widthEm = cornerReferenceEm();
+    const fit = (row: CornerRow, isTop: boolean): number =>
+      row ? this.fitCorner(layout, isTop, widthEm, CORNER_HEIGHT_EM + (row === 'detail' ? CORNER_DETAIL_EM : 0), headingHalfEm) : Infinity;
+    const room = Math.min(fit(this.topRow(), true), fit(this.bottomRow(), false));
+    return Number.isFinite(room) ? room : 0;
   }
 
   /** Turns an element about the dial centre to `angle`, animated from where it is drawn (shortest way round). */
@@ -396,7 +388,7 @@ export class SvgRacesteerComponent implements OnDestroy {
     });
   }
 
-  /** Laylines: either side of the true wind, half the target angle away. Without one of them they are hidden, then drawn at once. */
+  /** Laylines: the heading at the target angle on each tack, in the colour of that tack. Without the wind or the target they are hidden, then drawn at once. */
   private updateLaylines(): void {
     const targetAngle = this.targetAngle();
     if (this.twaAngle == null || targetAngle == null) {
@@ -407,9 +399,7 @@ export class SvgRacesteerComponent implements OnDestroy {
       this.laylineTarget = null;
       return;
     }
-    const half = Math.round(targetAngle) / 2;
-    const port = normalizeAngle(this.twaAngle - half);
-    const stbd = normalizeAngle(this.twaAngle + half);
+    const { port, starboard: stbd } = targetHeadings(this.twaAngle, Math.round(targetAngle));
     if (this.laylineTarget?.port === port && this.laylineTarget.stbd === stbd) return;
     this.laylineTarget = { port, stbd };
 
@@ -463,15 +453,14 @@ export class SvgRacesteerComponent implements OnDestroy {
   }
 
   /**
-   * Wind sector wedge from the dial centre between its min and max angles, half the target angle
-   * to port or starboard, drawn with the shared ringArc (d3-shape) in the group translated to the
-   * dial centre. The edges are unwrapped around the middle angle so a sector crossing north is
-   * drawn the short way.
+   * Wind sector wedge from the dial centre: where the layline of a tack went while the wind was between its min and max.
+   * Drawn with the shared ringArc (d3-shape) in the group translated to the dial centre. The edges are unwrapped
+   * around the middle angle so a sector crossing north is drawn the short way.
    */
   private sectorPath(state: ISectorAngles, isPort: boolean): string {
-    const offset = (Number(this.targetAngle()) || 0) / 2 * (isPort ? -1 : 1);
-    const mid = normalizeAngle(state.mid + offset);
-    const edge = (a: number) => mid + angleTurn(mid, normalizeAngle(a + offset));
+    const at = (wind: number) => targetHeadings(wind, this.targetAngle() ?? 0)[isPort ? 'port' : 'starboard'];
+    const mid = at(state.mid);
+    const edge = (wind: number) => mid + angleTurn(mid, at(wind));
     return ringArc(0, this.RADIUS, edge(state.min), edge(state.max));
   }
 
@@ -487,7 +476,7 @@ export class SvgRacesteerComponent implements OnDestroy {
   private drawSpeedLine(ratio: number): void {
     this.speedRatioShown = ratio;
     const tipY = CENTER_Y - (CENTER_Y - SPEED_LINE_TOP) * ratio;
-    const color = this.ratioColor(ratio);
+    const color = this.performanceColor(ratio);
     const line = this.speedLine().nativeElement;
     const tip = this.speedTip().nativeElement;
     line.setAttribute('y2', tipY.toFixed(1));
@@ -497,9 +486,9 @@ export class SvgRacesteerComponent implements OnDestroy {
     tip.style.stroke = color;
   }
 
-  /** Colour between the theme's start (ratio 0) and stop (ratio 1) colours. */
-  private ratioColor(ratio: number): string {
-    return this.colorScale()(this.clampRatio(ratio));
+  /** Colour of a speed or a VMG from its share of the target; the plain one without it. */
+  private performanceColor(ratio: number | null): string {
+    return ratio == null ? 'var(--kip-contrast-color)' : this.colorScale()(performanceLevel(ratio));
   }
 
   /** Ratio clamped to 0-1; a missing or non-finite ratio (e.g. from a zero target) is 0. */

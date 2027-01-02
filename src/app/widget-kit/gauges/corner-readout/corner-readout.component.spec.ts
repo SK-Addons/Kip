@@ -79,4 +79,40 @@ describe('CornerReadoutComponent', () => {
     show({ value: 9.2 });
     expect(host().classList).not.toContain('kip-stale-mask');
   });
+
+  it('gives the value its own colour, decimals and north, and a small line under it', () => {
+    show({ value: 62.2, unit: '°' }, { valueColor: 'blue', decimals: 0, reference: 'T', detail: { label: 'TURN', reading: { ...NO_READING, received: true, value: 84, unit: '°' } } });
+
+    expect(host().querySelector<HTMLElement>('.line')!.style.color).toBe('blue');
+    expect(host().querySelector('.line')!.textContent?.replace(/\s/g, '')).toBe('62°T');
+    expect(host().querySelector('.detail')!.textContent?.replace(/\s/g, '')).toBe('TURN84°');
+  });
+
+  it('gives neither the value nor the small line the colour of a zone when zones are ignored', () => {
+    const detail = { label: 'BRG', reading: { ...NO_READING, received: true, value: 110, unit: '°T', state: States.Alarm } };
+    const colours = () => [value(), host().querySelector<HTMLElement>('.detail widget-value')!].map(element => element.style.color);
+    show({ value: 4.8, state: States.Warn }, { detail });
+    expect(colours()).toEqual(['var(--kip-zone-warn-color)', 'var(--kip-zone-alarm-color)']);
+
+    show({ value: 4.8, state: States.Warn }, { ignoreZones: true });
+    expect(colours()).toEqual(['', '']);
+  });
+
+  it('masks only what is stale of the value and its small line, or the corner once both are', () => {
+    const staleness = { stale: true, since: null, lastValue: 110 };
+    const bearing = { ...NO_READING, received: true, value: 110, unit: '°T', staleness };
+    const isMasked = (selector: string) => host().querySelector(selector)!.classList.contains('kip-stale-mask');
+    show({ value: 4.8 }, { detail: { label: 'BRG', reading: bearing } });
+    expect([host().classList.contains('kip-stale-mask'), isMasked('.value'), isMasked('.detail widget-value')]).toEqual([false, false, true]);
+
+    show({ value: 4.8, staleness: { stale: true, since: null, lastValue: 4.8 } });
+    expect([host().classList.contains('kip-stale-mask'), isMasked('.value'), isMasked('.detail widget-value')]).toEqual([true, false, false]);
+  });
+
+  it('keeps the place of the small line when asked to', () => {
+    show({ value: 4.8 });
+    expect(host().querySelector('.detail')).toBeNull();
+    show({ value: 4.8 }, { keepsDetailLine: true });
+    expect(host().querySelector('.detail')).not.toBeNull();
+  });
 });

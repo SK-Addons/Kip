@@ -61,6 +61,27 @@ form,
   flex: 1;
 }
 
+// The paths of the widget's code without data: each over what to do, 12px apart.
+.code-paths {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+}
+
+.code-path {
+  @include text.item-name;
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.code-path-hint {
+  @include text.item-detail;
+  display: block;
+}
+
 // Restrict to own vessel: a switch at the start, what it does under its name, all in on-surface-variant: it serves
 // the paths, it is not one of the widget's options.
 .own-paths {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { angleTurn, interpolateAngle, normalizeAngle } from './angle.util';
+import { angleTurn, interpolateAngle, normalizeAngle, trueWindToBow } from './angle.util';
 
 describe('angle.util', () => {
   it('normalizes angles to 0-360', () => {
@@ -22,5 +22,19 @@ describe('angle.util', () => {
     const back = interpolateAngle(10, 350);
     expect(back(0.5)).toBeCloseTo(0);
     expect(interpolateAngle(0, 90)(0.5)).toBeCloseTo(45);
+  });
+});
+
+describe('trueWindToBow (#1066, #1063)', () => {
+  it.each(['self.environment.wind.angleTrueWater', 'self.environment.wind.angleTrueGround', 'self.performance.beatAngle'])(
+    'keeps an angle to the bow as it is, whatever the heading: %s', path => {
+      expect(trueWindToBow(path, 45, 90)).toBe(45);
+      expect(trueWindToBow(path, 45, 130)).toBe(45);
+    });
+
+  it.each(['self.environment.wind.directionTrue', 'self.environment.wind.directionMagnetic'])('takes the heading off a compass direction: %s', path => {
+    expect(trueWindToBow(path, 135, 90)).toBe(45);
+    expect(trueWindToBow(path, 10, 350)).toBe(20);
+    expect(trueWindToBow(path, 350, 10)).toBe(340);
   });
 });

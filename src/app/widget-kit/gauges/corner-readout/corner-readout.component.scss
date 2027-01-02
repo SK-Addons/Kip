@@ -41,3 +41,17 @@
   height: 1em;
   color: var(--kip-contrast-color);
 }
+
+.reference {
+  margin-left: 0.05em;
+  font-size: 0.4em;
+  font-weight: 500;
+  color: var(--kip-contrast-dim-color);
+}
+
+// Its height matches CORNER_DETAIL_EM in corner-readout.ts.
+.detail {
+  font-size: 0.32em;
+  font-weight: 500;
+  color: var(--kip-contrast-dim-color);
+}

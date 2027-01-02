@@ -416,6 +416,9 @@ describe('DataService', () => {
     send(null); // no reading for a moment
     expect(service.getPathsAndMetaByType('number').map(({ path }) => path)).toEqual(['self.environment.depth.belowKeel']);
     expect(service.hasData('self.environment.depth.belowKeel')).toBe(true);
+    expect(service.hasValueNow('self.environment.depth.belowKeel')).toBe(false);
+    send(6);
+    expect(service.hasValueNow('self.environment.depth.belowKeel')).toBe(true);
   });
 
   it('removePathsForContext while full-tree is inactive is reflected after startSkDataFullTree rebuild', () => {
